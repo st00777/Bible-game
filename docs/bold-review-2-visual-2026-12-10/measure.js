@@ -48,5 +48,5 @@ out.sched=Object.keys(ctx.SCHEDULE||{}).length;
 const slots={},emo=new Set();let items=0;
 for(const c of C)for(const it of [c.baseItem,c.bonusItem]){if(it){items++;slots[it.slot]=(slots[it.slot]||0)+1;emo.add(it.emoji)}}
 out.items=items;out.slots=slots;out.uniqueItemEmoji=emo.size;
-fs.writeFileSync(process.argv[2]+'/measure.json',JSON.stringify(out,null,1));
+fs.writeFileSync((process.argv[2]||__dirname)+'/measure.json',JSON.stringify(out,null,1));
 console.log(JSON.stringify(out,null,1));
