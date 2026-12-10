@@ -991,15 +991,9 @@ function renderBookDetail(bookKey) {
   document.getElementById('book-detail-body').innerHTML = html;
 }
 
-// ── 分享次數 +1 ──────────────────────────────────────────────
-async function incrementShareCount() {
-  if (!currentUser) return;
-  try {
-    await db.collection('users').doc(currentUser.uid)
-      .collection('stats').doc('data')
-      .set({ shareCount: firebase.firestore.FieldValue.increment(1) }, { merge: true });
-  } catch(e) { console.warn('Share count error:', e); }
-}
+// ── 分享次數（已停寫）──────────────────────────────────────
+// stats.shareCount 已於 2026-12-10 停寫：讀它的成就 first_share／share_10 早已退役，
+// 沒有任何功能再用。舊值留在 Firestore 不刪；分享使用量改看 events 的 share 事件。
 
 let _appOpenFired = false;
 auth.onAuthStateChanged(async user => {
@@ -2593,7 +2587,6 @@ function pickCommit(k, mode) {
 // ══ COPY SHARE ══════════════════════════════════════════
 
 function copyShare() {
-  incrementShareCount();
   track('share', { chapter: selectedChapter });
   const text = document.getElementById('share-text').innerText;
   const btn = document.querySelector('#reward-overlay .green-btn');
