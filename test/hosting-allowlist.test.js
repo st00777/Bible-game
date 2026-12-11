@@ -10,6 +10,8 @@ const ROOT = path.join(__dirname, '..');
 
 // 允許公開的檔案（新增要公開的檔案＝在這裡加一行，審過才上）
 const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js'];
+// 書桌主畫面樣品（2026-12-11 James 同意上預覽站給目標朋友試走；靜態頁＋圖，不含金鑰、不連 Firebase）
+PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'hub/book-cover.webp', 'hub/book-page-r.webp', 'hub/book-page-l.webp');
 // A1 圖片目錄：public/img/ 只允許圖片檔（封面／人物立繪），由 deploy.sh 從根目錄 img/ 同步
 const PUBLIC_IMG_DIR = 'img/';
 const IMG_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
