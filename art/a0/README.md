@@ -19,3 +19,14 @@ STYLE (same every image): Adult narrative gouache illustration for a Bible devot
 ```
 CHARACTER SHEET, one character only: AARON the high priest, second year after the Exodus, about 83 years old, ancient Israelite man. Broader face, olive-brown skin, dark brown eyes, rounded nose tip, short thick white beard, steady stance, calm and kind expression. Wearing a fine white linen tunic, an all-blue robe, over it a woven ephod and sash of gold thread, blue, purple, scarlet and white linen; a square breastpiece on the chest with twelve gemstones in four rows of three, one set stone on each shoulder strap. The hem of the blue robe has alternating small golden bells and pomegranate ornaments. A fine white linen turban, with a plain gold plate on the forehead tied with a blue cord; the plate is completely blank, no engraving and no writing. The clothes are woven fabric, not metal armor; the turban is not a crown. Layout: landscape 3:2. Left 60%: full-body front view. Upper right: full-body side view. Lower right: three-quarter face close-up. Same person, same clothes, same calm expression in all three views. Plain warm-grey background, soft neutral light, feet fully visible, arms relaxed, no props covering the clothes, no scenery, no labels.
 ```
+
+## 12/11 晚：民 6 方圖＋直圖（小居 Codex image_gen）
+- 半屏章首示意 https://claude.ai/artifact/EMgD6sGCuTtx1zHcgycaHP （mockup-c.html）：40% 用 num6-scene（3:2）、55% 用 num6-sq（1:1）、點圖放大用 num6-tall（2:3）。James 要求各比例重畫、不裁同一張。
+- 生法：`codex exec -s workspace-write --skip-git-repo-check --ephemeral -i aaron-sheet.png,num6-scene.png - < prompt.txt`（隔離暫存資料夾、提示詞走 stdin），兩張並行約 1 分鐘，第一輪即可用。提示詞＝prompt-num6-sq.txt／prompt-num6-tall.txt。
+- 原圖 PNG 不進 repo（照羊圈 10/27 做法），放 `~/glc-work/bible-game-art-src/a0/`；webp 800px q80：sq 89KB、tall 118KB。
+
+## 12/11 晚 James 拍板
+- 首屏採 **C：章首圖占 55%**（方圖 1:1），金句接在下面、「進入情境題」按鈕帶往下。
+- 開場動畫留完整版（翻書＋飛入）；滿版只在首次進新書卷，平常點章首圖可放大滿版。
+- 母圖比例：直式 2:3 當滿版圖；首屏 55% 用 1:1。**點開放大的圖必須跟點的那張看起來是同一張畫**（James：示意頁放大後出現另一個構圖，像舊版，之後要避免）→ 做法：先定 1:1 主圖，2:3 以 1:1 為參考圖「上下延伸、人物位置與姿勢不變」生成，或直接放大同一張。
+- 不做「第一次打開選字級」；沿用現有小／中／大設定，入口放到閱讀頁看得到的位置。
