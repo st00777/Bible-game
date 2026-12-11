@@ -86,7 +86,7 @@ button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
 /* 點圖放大：滿版 */
 .lightbox{position:fixed;inset:0;z-index:50;background:var(--ink);border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;cursor:zoom-out}
 .lightbox:not([open]){display:none}
-.lightbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:51% 28%}
+.lightbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
 .lightbox .shade{position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(180deg,rgba(var(--scrim),0),rgba(var(--scrim),.88))}
 .lightbox .t{position:absolute;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 28px);color:#fff;display:flex;flex-direction:column;gap:6px}
 .lightbox .t small{font-size:13px;letter-spacing:.06em}
@@ -98,7 +98,7 @@ button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
 </style>
 
 <div class="wrap">
-  <div class="note"><b>半屏章首示意 · 民數記第 6 章（12/20）</b><br>切換三種版本，看手機框最上面那一屏的感覺。「圖 40%／55%」的圖可以點，點了會放大成滿版，再點一下回來。經文和情境題是民 6 已上線的正式內容，圖是 AI 繪製。</div>
+  <div class="note"><b>半屏章首示意 · 民數記第 6 章（12/20）</b><br>切換三種版本，看手機框最上面那一屏的感覺。「圖 40%／55%」的圖可以點，點了會放大成滿版，再點一下回來。三種比例各用一張專門畫的圖（40% 用橫圖、55% 用方圖、放大用直圖），不是同一張裁切。經文和情境題是民 6 已上線的正式內容，圖是 AI 繪製。</div>
 
   <div class="switch" role="group" aria-label="切換版本">
     <button type="button" data-v="a0" aria-pressed="false">A0 窄帶</button>
@@ -113,7 +113,7 @@ button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
 
       <!-- C：半屏章首 -->
       <button class="hero" id="hero" type="button" aria-label="放大章首圖">
-        <img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
+        <img id="hero-img" src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
         <span class="zoom">⤢ 點圖放大</span><span class="ai">AI 繪製</span>
         <span class="shade"></span>
         <span class="t"><small>12月20日（日）· 約 4 分鐘</small><strong>民數記 第6章</strong><span>亞倫為百姓祝福</span></span>
@@ -161,7 +161,7 @@ button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
 </div>
 
 <dialog class="lightbox" id="lb" aria-label="章首圖滿版">
-  <img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
+  <img src="num6-tall.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
   <span class="ai">AI 繪製</span>
   <span class="shade"></span>
   <div class="t">
@@ -180,7 +180,7 @@ function fit(){
   const sw=document.querySelector('.switch').offsetHeight;
   const h=Math.max(560,Math.min(860,window.innerHeight-sw-28));
   phone.style.height=h+'px';
-  if(mode!=='a0'){hero.style.height=Math.round(h*Number(mode)/100)+'px'}
+  if(mode!=='a0'){hero.style.height=Math.round(h*Number(mode)/100)+'px';const im=document.getElementById('hero-img');if(mode==='55'){im.src='num6-sq.webp';im.style.objectPosition='50% 20%'}else{im.src='num6-scene.webp';im.style.objectPosition='51% 28%'}}
 }
 function show(m){
   mode=m;
