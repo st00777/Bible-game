@@ -84,7 +84,8 @@ button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
 .mini span{font-size:12.5px;background:var(--card);border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px var(--shadow)}
 
 /* 點圖放大：滿版 */
-.lightbox{position:fixed;inset:0;z-index:50;background:var(--ink);border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;cursor:zoom-out;display:block}
+.lightbox{position:fixed;inset:0;z-index:50;background:var(--ink);border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;cursor:zoom-out}
+.lightbox:not([open]){display:none}
 .lightbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:51% 28%}
 .lightbox .shade{position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(180deg,rgba(var(--scrim),0),rgba(var(--scrim),.88))}
 .lightbox .t{position:absolute;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 28px);color:#fff;display:flex;flex-direction:column;gap:6px}
