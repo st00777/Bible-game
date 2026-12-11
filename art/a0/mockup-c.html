@@ -1,0 +1,198 @@
+<title>靈修冒險 半屏章首示意</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700&display=swap">
+<style>
+/* 版面：上方三段切換（A0 窄帶／圖 40%／圖 55%），下方一個「手機框」＝一個螢幕高、框內捲動；沿用遊戲 token＋民數記卷色，單一淺色外觀 */
+:root{
+  --sky:#E8F4FD; --sky-deep:#B8D9F0; --sand:#F5E6C8; --sand-dark:#E8D0A0;
+  --purple:#9C7BB5; --green:#4CAF50; --text:#3D2B1F; --text-soft:#7A6050;
+  --card:#FFFDF8; --shadow:rgba(61,43,31,.12);
+  --num-ochre:#9A5A2B; --num-dusk:#4F6D7A; --num-gold:#E3B766;
+  --page:#EAF2F7; --ink:#2B2420; --scrim:43,36,32;
+  --sans:'Noto Sans TC',system-ui,sans-serif; --serif:'Noto Serif TC','Songti TC',serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px}
+.wrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.note{font-size:12.5px;color:var(--text-soft);background:var(--card);border:1px dashed var(--sand-dark);border-radius:12px;padding:9px 12px}
+.note b{color:var(--text)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--page)}
+.switch{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:999px;padding:4px;box-shadow:0 2px 10px var(--shadow)}
+.switch button{font:700 13.5px var(--sans);border:0;background:none;color:var(--text-soft);padding:9px 4px;border-radius:999px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--purple);color:#fff}
+button:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
+
+/* 手機框：高度＝一個螢幕，框內捲動；框頂看到的就是「第一屏」 */
+.phone{position:relative;height:720px;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);border-radius:24px;box-shadow:0 6px 24px var(--shadow);border:6px solid #fff}
+.inner{padding:12px 12px 20px;display:flex;flex-direction:column;gap:12px}
+.cap{font-size:12px;color:var(--text-soft);text-align:center;margin:0}
+.top{display:flex;gap:6px;align-items:center}
+.chip{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px var(--shadow)}
+.chip.book{background:var(--num-ochre);color:#fff}
+.top .sp{flex:1}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:16px;padding:4px;font-size:13px;font-weight:700;text-align:center}
+.tabs span{padding:7px;border-radius:12px;color:var(--text-soft)}
+.tabs span.on{background:var(--purple);color:#fff}
+.ai{position:absolute;right:8px;top:8px;z-index:2;font-size:10px;color:#fff;background:rgba(var(--scrim),.5);padding:1px 6px;border-radius:6px}
+
+/* C：半屏章首圖。高度由 JS 設成手機框高 × 40% 或 55% */
+.hero{position:relative;display:block;width:100%;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--num-dusk);box-shadow:0 4px 14px var(--shadow);cursor:zoom-in;text-align:left}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:51% 28%}
+.hero .shade{position:absolute;inset:auto 0 0;height:62%;background:linear-gradient(180deg,rgba(var(--scrim),0) 0%,rgba(var(--scrim),.72) 48%,rgba(var(--scrim),.9) 100%)}
+.hero .t{position:absolute;left:16px;right:16px;bottom:14px;color:#fff;display:flex;flex-direction:column;gap:2px}
+.hero .t small{font-size:12.5px;letter-spacing:.06em;opacity:.95}
+.hero .t strong{font-family:var(--serif);font-size:28px;line-height:1.25;font-weight:700}
+.hero .t span{font-size:13.5px;opacity:.95}
+.zoom{position:absolute;left:8px;top:8px;z-index:2;font-size:11.5px;color:#fff;background:rgba(var(--scrim),.5);padding:2px 9px;border-radius:999px}
+
+/* A0：窄卷頭帶＋今日卡 */
+.band{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:10/3.6;background:var(--num-dusk);box-shadow:0 3px 12px var(--shadow)}
+.band img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.band::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--scrim),.55) 0%,rgba(var(--scrim),0) 55%)}
+.band .t{position:absolute;left:14px;top:10px;z-index:1;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+.band .t small{display:block;font-size:11.5px;letter-spacing:.08em}
+.band .t strong{font-family:var(--serif);font-size:22px;line-height:1.25}
+.band .ai{top:auto;bottom:6px}
+.today{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 12px;margin-top:-4px;box-shadow:0 2px 8px var(--shadow)}
+.today .d{flex:1;font-size:13px;color:var(--text-soft)}
+.today .d b{color:var(--num-ochre)}
+.cta{font:700 14px var(--sans);color:#fff;background:var(--green);border:0;border-radius:12px;padding:9px 16px;cursor:pointer;box-shadow:0 3px 8px rgba(76,175,80,.3)}
+.cta.wide{width:100%;padding:13px;font-size:15.5px}
+
+.verse{background:linear-gradient(180deg,#FFF8E6,var(--card));border:1.5px solid var(--sand-dark);border-radius:18px;padding:14px 16px 10px}
+.verse .lab{font-size:12px;font-weight:700;color:var(--num-ochre);letter-spacing:.06em}
+.verse p{font-family:var(--serif);font-size:18px;line-height:1.8;margin:.3em 0 .1em;color:var(--ink)}
+.verse .ref{text-align:right;font-size:12.5px;color:var(--text-soft);font-style:italic}
+
+.scene{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 3px 12px var(--shadow);scroll-margin-top:12px}
+.scene figure{margin:0;position:relative;aspect-ratio:3/2}
+.scene figure img{width:100%;height:100%;object-fit:cover;display:block}
+.scene .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.scene .s{font-size:14px;color:var(--text-soft);margin:0}
+.scene .q{font-weight:700;font-size:15.5px;margin:0}
+.choice{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;font:400 14px/1.55 var(--sans);color:var(--text);background:#fff;border:2px solid var(--sky-deep);border-radius:14px;padding:10px 12px;cursor:pointer}
+.choice b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--sky);font-size:12px;color:var(--num-dusk)}
+.choice[aria-pressed="true"]{border-color:var(--num-ochre);background:#FFF6EC}
+.hint{font-size:12px;color:var(--text-soft);text-align:center;margin:0}
+.rows{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 2px 8px var(--shadow)}
+.row{display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;border:0;border-top:1px solid #F1E6D2;background:none;font:500 14px var(--sans);color:var(--text);text-align:left;cursor:pointer;gap:8px}
+.row:first-child{border-top:0}
+.row .pm{margin-left:auto;color:var(--text-soft);font-size:18px}
+.mini{display:flex;flex-wrap:wrap;gap:8px}
+.mini span{font-size:12.5px;background:var(--card);border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px var(--shadow)}
+
+/* 點圖放大：滿版 */
+.lightbox{position:fixed;inset:0;z-index:50;background:var(--ink);border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;cursor:zoom-out;display:block}
+.lightbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:51% 28%}
+.lightbox .shade{position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(180deg,rgba(var(--scrim),0),rgba(var(--scrim),.88))}
+.lightbox .t{position:absolute;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 28px);color:#fff;display:flex;flex-direction:column;gap:6px}
+.lightbox .t small{font-size:13px;letter-spacing:.06em}
+.lightbox .t strong{font-family:var(--serif);font-size:32px;line-height:1.2}
+.lightbox .t p{font-family:var(--serif);font-size:17px;line-height:1.75;margin:4px 0 0;opacity:.95}
+.lightbox .back{font-size:13px;opacity:.8;margin-top:8px}
+.lightbox .ai{top:calc(env(safe-area-inset-top,0px) + 12px);right:max(12px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:no-preference){.lightbox[open]{animation:lb .28s cubic-bezier(.23,1,.32,1)}@keyframes lb{from{opacity:0;transform:scale(1.03)}}}
+</style>
+
+<div class="wrap">
+  <div class="note"><b>半屏章首示意 · 民數記第 6 章（12/20）</b><br>切換三種版本，看手機框最上面那一屏的感覺。「圖 40%／55%」的圖可以點，點了會放大成滿版，再點一下回來。經文和情境題是民 6 已上線的正式內容，圖是 AI 繪製。</div>
+
+  <div class="switch" role="group" aria-label="切換版本">
+    <button type="button" data-v="a0" aria-pressed="false">A0 窄帶</button>
+    <button type="button" data-v="40" aria-pressed="true">圖 40%</button>
+    <button type="button" data-v="55" aria-pressed="false">圖 55%</button>
+  </div>
+
+  <section class="phone" id="phone" aria-label="手機畫面示意">
+    <div class="inner">
+      <div class="top"><span class="chip book">📖 民數記 第6章</span><span class="sp"></span><span class="chip">⋯</span><span class="chip">🔥 12</span></div>
+      <div class="tabs"><span class="on">今日靈修</span><span>書卷與成就</span></div>
+
+      <!-- C：半屏章首 -->
+      <button class="hero" id="hero" type="button" aria-label="放大章首圖">
+        <img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
+        <span class="zoom">⤢ 點圖放大</span><span class="ai">AI 繪製</span>
+        <span class="shade"></span>
+        <span class="t"><small>12月20日（日）· 約 4 分鐘</small><strong>民數記 第6章</strong><span>亞倫為百姓祝福</span></span>
+      </button>
+
+      <!-- A0：窄帶＋今日卡 -->
+      <div class="band" id="band" hidden>
+        <img src="num-banner.webp" alt="黃昏的曠野營地，會幕在正中，上方雲柱透出火光">
+        <div class="t"><small>在西奈 · 第 6 / 36 章</small><strong>民數記</strong></div>
+        <span class="ai">AI 繪製</span>
+      </div>
+      <div class="today" id="today" hidden><div class="d">今天 · 12月20日（日）<br><b>民數記 第6章</b> · 約 4 分鐘</div><button class="cta" type="button" data-go>開始靈修</button></div>
+
+      <div class="verse">
+        <div class="lab">今日經文</div>
+        <p>「願耶和華賜福給你，保護你。願耶和華使他的臉光照你，賜恩給你。願耶和華向你仰臉，賜你平安。」</p>
+        <div class="ref">—— 民數記 6:24-26</div>
+      </div>
+
+      <button class="cta wide" id="go" type="button" data-go>進入情境題 ↓</button>
+
+      <div class="scene" id="scene">
+        <figure id="scene-fig" hidden><img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福"><span class="ai">AI 繪製</span></figure>
+        <div class="body">
+          <p class="s">營排好了，人也數好了。這一章先寫一種特別的人：有人自己許了願，在一段日子裡不喝酒、不剃頭、不挨近死屍。章末，神把一段祝福交給亞倫和他的兒子，要他們對以色列人說出口。</p>
+          <p class="q">這一章前面是一個人自己許的願，後面是神交給祭司說出口的祝福。讀完之後，哪一處讓你停下來？</p>
+          <button class="choice" type="button" aria-pressed="false"><b>A</b>「願耶和華賜福給你，保護你」——這段話我聽過很多次，今天才讀到它原來寫在這裡</button>
+          <button class="choice" type="button" aria-pressed="false"><b>B</b>第2節「無論男女」都可以許拿細耳人的願——是自己選的，在一段日子裡離俗歸耶和華</button>
+          <button class="choice" type="button" aria-pressed="false"><b>C</b>第12節「先前的日子要歸徒然」——旁邊忽然有人死了，日子就得重來，讀了有點難受</button>
+          <button class="choice" type="button" aria-pressed="false"><b>D</b>老實說，一條一條的規定讀下來，到最後那段祝福，我也沒什麼感覺</button>
+          <p class="hint">點一下預覽，再點一次確認（機制不變）</p>
+        </div>
+      </div>
+
+      <div class="rows">
+        <button class="row" type="button">先看本章導讀<span class="pm">＋</span></button>
+        <button class="row" type="button">本章段落大綱<span class="pm">＋</span></button>
+        <button class="row" type="button">讀的時候可能卡住的地方<span class="pm">＋</span></button>
+        <button class="row" type="button">這章讀起來吃力？先認識《民數記》<span class="pm">›</span></button>
+      </div>
+      <div class="mini"><span>🧑 Lv.4 · 230/400 XP</span><span>🔒 衣櫃：再 1 天解鎖</span><span>📅 補讀或看其他日期</span></div>
+    </div>
+  </section>
+  <p class="cap" id="cap">手機框＝你手機的一個螢幕高，框裡可以往下捲。</p>
+</div>
+
+<dialog class="lightbox" id="lb" aria-label="章首圖滿版">
+  <img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽">
+  <span class="ai">AI 繪製</span>
+  <span class="shade"></span>
+  <div class="t">
+    <small>12月20日（日）· 民數記 第6章</small>
+    <strong>亞倫為百姓祝福</strong>
+    <p>「願耶和華賜福給你，保護你。」</p>
+    <span class="back">點一下回到今日靈修</span>
+  </div>
+</dialog>
+
+<script>
+const phone=document.getElementById('phone'),hero=document.getElementById('hero'),band=document.getElementById('band'),today=document.getElementById('today'),go=document.getElementById('go'),fig=document.getElementById('scene-fig'),lb=document.getElementById('lb');
+let mode='40';
+function fit(){
+  const top=phone.getBoundingClientRect().top+window.scrollY;
+  const sw=document.querySelector('.switch').offsetHeight;
+  const h=Math.max(560,Math.min(860,window.innerHeight-sw-28));
+  phone.style.height=h+'px';
+  if(mode!=='a0'){hero.style.height=Math.round(h*Number(mode)/100)+'px'}
+}
+function show(m){
+  mode=m;
+  document.querySelectorAll('.switch button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));
+  const a0=m==='a0';
+  hero.hidden=a0;go.hidden=a0;band.hidden=!a0;today.hidden=!a0;fig.hidden=!a0;
+  phone.scrollTop=0;fit();
+}
+document.querySelectorAll('.switch button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>document.getElementById('scene').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
+hero.onclick=()=>{lb.showModal()};
+lb.onclick=()=>lb.close();
+document.querySelectorAll('.choice').forEach(c=>c.onclick=()=>{document.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed',x===c))});
+window.addEventListener('resize',fit);
+show('40');
+</script>
