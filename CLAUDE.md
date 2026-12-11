@@ -10,7 +10,7 @@
 **部署網址（三站區分 · 正本，全 repo 其餘各處一律指向此處）**：
 - **玩家正式站（GitHub Pages）**：`https://st00777.github.io/Bible-game/bible-game-v2.html` —— 玩家實際使用的唯一正式站，對應 `main` 分支
 - 固定測試站（Firebase hosting:main）：`bible-game-bcb84.web.app` —— 測試用，**不是正式站**
-- 臨時預覽（Firebase preview channel）：`https://bible-game-bcb84--dev-01luz2yz.web.app/bible-game-v2.html` —— dev 分支預覽用，`bash deploy.sh channel dev` 部署（每次自動延長 30 天）
+- 預覽站（Firebase preview channel，網址固定、每次部署自動延長 30 天）：`https://bible-game-bcb84--dev-01luz2yz.web.app/bible-game-v2.html` —— dev 分支預覽用，`bash deploy.sh channel dev` 部署（每次自動延長 30 天）
 - 🔴 **規則：發布後的玩家端終驗只對正式站進行。驗測試站等同未驗。**（James 2026-08-20 確認）終驗＝`bible-playtest` skill 自動 17 步＋`docs/playtest-checklist.md` 真機 8 步（2026-08-28 起）。
 **GitHub Repo**：`github.com/st00777/Bible-game`
 **目前版本**：`2026.10.16`（經文互動加固五項，PR #179、#180；10/23 同版號補第 4/7/8 項 PR #182，不升版號以免預告第三次彈出，James 2026-10-23 破例同意；前版 2026.10.12 互動第一週預告 PR #177。日期版號制 2026-06-05 起，最後語意版號 v2.16。更早近況見 docs/history/）
@@ -155,7 +155,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 - **視覺成長三原則**：出席驅動（絕不評默想品質／字數）、雙層節奏、累計成就不因 streak 中斷歸零。
 - **核心指標**：「本週有幾個人完成靈修」＋守門（其中幾人寫默想、平均字數、連續 4 週未出現的人名）；看月趨勢與人名清單。
 - **內容產線＝CC 一條龍**（ADR 0002）：CC 生成＋CUNP1 逐句驗（`npm run verify:scripture`）→ dev 預覽＋PR → James 手機審稿。平常章 Sonnet 寫、雷區章與主編審查用高階模型。
-- 視野到系統封版（暫定 2027 Q1）＋全本產完，正本＝`docs/endgame-blueprint-2026-11.md`；Rive 不做、animation-map 已作廢改靜態樣板；未定案項見 ADR 0001「尚未定案」節，勿當已決。
+- 視野＝全本產完（封版規定 James 2026-12-11 暫時取消，見藍圖註記），正本＝`docs/endgame-blueprint-2026-11.md`；Rive 不做、animation-map 已作廢改靜態樣板；未定案項見 ADR 0001「尚未定案」節，勿當已決。
 
 ---
 
