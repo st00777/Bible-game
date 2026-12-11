@@ -1,4 +1,5 @@
 <title>書桌主畫面 v1</title>
+<link rel="preload" as="image" href="book-cover.webp"><link rel="preload" as="image" href="book-page-r.webp"><link rel="preload" as="image" href="book-page-l.webp">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* 版面：上方一行說明，中間一支手機比例的舞台，下方控制列。單一暗色調（像夜裡看手機），刻意不做淺色版。 */
@@ -63,34 +64,34 @@ h1{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0;letter-sp
 /* 書 */
 .book-wrap{position:absolute;left:50%;top:69cqh;width:54cqw;height:36cqw;margin-left:-27cqw;margin-top:-18cqw;perspective:120cqw}
 .book{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:translateX(-25%) rotateX(34deg)}
-.page-right{position:absolute;left:50%;top:0;width:50%;height:100%;background:#f6eedb;border-radius:0 .8cqw .8cqw 0;
-  box-shadow:0 1.2cqw 0 #d9ccb0,0 2.2cqw 2cqw rgba(0,0,0,.35);overflow:hidden}
+.page-right{position:absolute;left:50%;top:0;width:50%;height:100%;background:#f3e2bd url(book-page-r.webp) center/100% 100%;border-radius:0 .8cqw .8cqw 0;
+  box-shadow:0 1.2cqw 0 #b98a52,0 2.2cqw 2cqw rgba(0,0,0,.35);overflow:hidden}
 .illus{position:absolute;inset:12% 12% 18% 10%;background:url(num-cover.webp) center/cover;border-radius:.4cqw;
-  box-shadow:0 0 0 .4cqw #e7dcc3}
+  box-shadow:0 0 0 .4cqw #f3e2bd,0 0 0 .55cqw rgba(120,80,40,.45)}
 .page-right .glow{position:absolute;inset:0;background:radial-gradient(circle at 45% 45%,rgba(255,236,190,.95),rgba(255,236,190,0) 70%);opacity:0}
 .cover{position:absolute;left:50%;top:0;width:50%;height:100%;transform-origin:0 50%;transform-style:preserve-3d;transform:rotateY(0deg)}
 .cover .front,.cover .back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.cover .front{background:linear-gradient(135deg,#5b2e1a,#3d1d10);border-radius:0 1cqw 1cqw 0;
-  box-shadow:inset 0 0 0 1.2cqw #4a2414,inset 0 0 0 1.6cqw #b8862f,0 1.6cqw 0 #2a140a,0 2.6cqw 2.4cqw rgba(0,0,0,.4)}
-.cover .front::before{content:"";position:absolute;left:50%;top:26%;width:1.6cqw;height:46%;margin-left:-.8cqw;background:#c99a4a;border-radius:.3cqw}
-.cover .front::after{content:"";position:absolute;left:30%;right:30%;top:38%;height:1.6cqw;background:#c99a4a;border-radius:.3cqw}
-.cover .back{transform:rotateY(180deg);background:#f6eedb;border-radius:.8cqw 0 0 .8cqw;
-  box-shadow:0 1.2cqw 0 #d9ccb0}
-.cover .back::before{content:"";position:absolute;inset:12% 10% 18% 12%;
+.cover .front{background:#5b2e1a url(book-cover.webp) center/100% 100%;border-radius:0 1cqw 1cqw 0;
+  box-shadow:0 1.6cqw 0 #3d1d10,0 2.6cqw 2.4cqw rgba(0,0,0,.4)}
+.cover .front::before{content:none;position:absolute;left:50%;top:26%;width:1.6cqw;height:46%;margin-left:-.8cqw;background:#c99a4a;border-radius:.3cqw}
+.cover .front::after{content:none;position:absolute;left:30%;right:30%;top:38%;height:1.6cqw;background:#c99a4a;border-radius:.3cqw}
+.cover .back{transform:rotateY(180deg);background:#f3e2bd url(book-page-l.webp) center/100% 100%;border-radius:.8cqw 0 0 .8cqw;
+  box-shadow:0 1.2cqw 0 #b98a52}
+.cover .back::before{content:none;position:absolute;inset:12% 10% 18% 12%;
   background:repeating-linear-gradient(180deg,transparent 0 2.2cqw,rgba(90,60,30,.22) 2.2cqw 2.5cqw)}
 
 /* 內頁（翻過去的那幾頁）：照 StPageFlip 的做法，紙始終是平的，沿一條直線折過去（頁角往左移），陰影越翻越寬越淡 */
 /* 所有內頁放在同一個平面（不參與 3D 深度排序），上下層用 z-index 決定，各瀏覽器結果一致 */
 .leaves{position:absolute;inset:0;transform:translateZ(.3px)}
 .leaf{position:absolute;left:50%;top:0;width:50%;height:100%}
-.lf{position:absolute;inset:0;background:#f6eedb;border-radius:0 .8cqw .8cqw 0}
+.lf{position:absolute;inset:0;background:#f3e2bd url(book-page-r.webp) center/100% 100%;border-radius:0 .8cqw .8cqw 0}
 .lsh{position:absolute;inset:0}
-.lb{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;background:#f6eedb;overflow:hidden;visibility:hidden}
-.lb::before{content:"";position:absolute;inset:12% 10% 18% 12%;
+.lb{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;background:#f3e2bd url(book-page-l.webp) center/100% 100%;overflow:hidden;visibility:hidden}
+.lb::before{content:none;position:absolute;inset:12% 10% 18% 12%;
   background:repeating-linear-gradient(180deg,transparent 0 2.2cqw,rgba(90,60,30,.22) 2.2cqw 2.5cqw)}
 .g{position:absolute;transform-origin:0 50%;pointer-events:none;background:linear-gradient(90deg,#28160a,rgba(40,22,8,0))}
 /* 每頁正面（右頁）＝前幾章的章圖（暫代：卷首圖裁不同位置＋換色調） */
-.leaf .pic{position:absolute;inset:12% 12% 18% 10%;background:url(num-cover.webp) center/260% auto no-repeat;border-radius:.4cqw;box-shadow:0 0 0 .4cqw #e7dcc3}
+.leaf .pic{position:absolute;inset:12% 12% 18% 10%;background:url(num-cover.webp) center/260% auto no-repeat;border-radius:.4cqw;box-shadow:0 0 0 .4cqw #f3e2bd,0 0 0 .55cqw rgba(120,80,40,.45)}
 .leaf .pic::after{content:"";position:absolute;inset:0;background:var(--tint);border-radius:inherit}
 .cap{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:600 2.6cqw/1 var(--serif);color:#7a5a3a;letter-spacing:.1em}
 
@@ -123,7 +124,7 @@ h1{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0;letter-sp
 </style>
 
 <h1>點聖經，飛進民數記</h1>
-<p class="hint">點畫面中間發光的聖經。書桌換成小居畫的正式圖第一版（desk-v1），標籤是程式疊上去的，民 3–5 的章圖也是暫代（卷首圖換色裁切）；這頁只看動作。</p>
+<p class="hint">點畫面中間發光的聖經。書桌與聖經（封面、內頁、翻頁正反面）都換成小居畫的水粉材質，標籤是程式疊上去的，民 3–5 的章圖也是暫代（卷首圖換色裁切）；這頁只看動作。</p>
 
 <div class="stage" id="stage">
   <div class="world" id="world">

@@ -15,3 +15,15 @@ FIXED LAYOUT (keep positions exactly, a program will place buttons on these obje
 - Lower right of the desk: a small wooden keepsake box, lid slightly open, a faint warm glint inside.
 Mood: calm, unhurried, warm, a place to meet God in the morning. Not a student bedroom: no posters, no laptop, no phone, no lamp clutter, no toys, no plants crowding the desk. Every object large and readable when shrunk to 400px wide.
 ```
+
+## 聖經材質三連圖（12/11，James：聖經與畫風差太多、翻頁內頁也要一致）
+
+接在風格段後。程式只換 CSS 底圖，翻頁幾何不動。三格各 3:4，對應：封面正面／右頁（今日頁、翻頁正面，章圖由程式疊在中間）／左頁（封面內側、翻頁背面）。
+
+```
+BOOK TEXTURE SHEET for a Bible that will lie on the empty center of the desk in the previous image, same morning light and same painting style. Landscape 3:2. Three separate flat panels side by side with clear gaps, on a plain warm-grey background. Each panel exactly 3:4 portrait, seen perfectly straight on from above, completely flat, no perspective, no tilt, no shadow outside the panel, nothing overlapping the panel edges.
+Panel 1 (left): the FRONT COVER of a closed Bible. Worn dark brown leather, softly rounded corners, a thin gold tooled border inset from the edge, a simple plain gold cross in the center a little above middle. Subtle leather grain and gentle wear on the corners. No text, no title, no letters.
+Panel 2 (middle): a RIGHT-HAND BOOK PAGE, warm cream paper with soft hand-painted grain, slightly darker soft shading along the left edge where the page meets the spine, the outer right edge very slightly irregular like real paper. The page is otherwise empty; the middle will be covered by a picture added by the program.
+Panel 3 (right): a LEFT-HAND BOOK PAGE, the same cream paper, soft shading along the RIGHT edge (spine side). On it, about fourteen very faint pale brown horizontal lines evenly spaced in the middle area, like the impression of printed lines seen from far away; absolutely no letters, no characters, no symbols.
+All three panels must match the gouache desk painting: matte, light paper grain, thin warm-brown contours, warm limited palette.
+```
