@@ -399,9 +399,9 @@ test('chapter_pending：同章只留一筆、依帳號分 key、可移除；壞�
   assert.deepEqual(core.parseChapterPending(JSON.stringify([{ key: 'x' }])), []);
 });
 
-test('ownerAction：同帳號／舊資料＝same、訪客＝fromGuest、別人＝switch、登出＝signedOut', () => {
+test('ownerAction：同帳號＝same、舊資料＝fromLegacy、訪客＝fromGuest、別人＝switch、登出＝signedOut', () => {
   assert.equal(core.ownerAction('U1', 'U1'), 'same');
-  assert.equal(core.ownerAction('legacy', 'U1'), 'same');
+  assert.equal(core.ownerAction('legacy', 'U1'), 'fromLegacy');
   assert.equal(core.ownerAction('guest', 'U1'), 'fromGuest');
   assert.equal(core.ownerAction('U2', 'U1'), 'switch');
   assert.equal(core.ownerAction('U1', null), 'signedOut');

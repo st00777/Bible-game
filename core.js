@@ -476,10 +476,12 @@
   //   same     ＝本機就是這個帳號的 → 合併雲端
   //   switch   ＝本機是「別的帳號」的 → 先收起來（stash），換成這個帳號自己的那份，絕不帶過去
   //   fromGuest＝本機是訪客的 → 雲端已有進度就用雲端（舊行為），雲端沒有才把訪客進度轉給這個新帳號（舊行為）
-  //   legacy 一律照「同一帳號」處理（＝改版前的行為；登出後才登入新帳號的舊裝置無法分辨，是已知限制）
+  //   fromLegacy＝改版前留下、不知道是誰的 → 同 fromGuest（雲端有進度就以雲端為準＝舊行為，不做聯集合併；
+  //              雲端沒有才轉給這個帳號）。這樣升版當天在共用手機登入別的帳號，不會把前一人的進度併進去。
   function ownerAction(owner, uid) {
     if (!uid) return 'signedOut';
-    if (owner === uid || owner === 'legacy' || owner == null) return 'same';
+    if (owner === uid) return 'same';
+    if (owner === 'legacy' || owner == null) return 'fromLegacy';
     if (owner === 'guest') return 'fromGuest';
     return 'switch';
   }

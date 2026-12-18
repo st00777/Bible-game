@@ -192,6 +192,28 @@ const SCN = {
     s = S(a, 'test-A');
     record(n, '兩支斷網各完成同章、同時連線：統計只加一次', s.chapterDocs === 3 && s.statsTotalDays === 3 && s.profileTotalDays === 3, brief(s));
   },
+  async S7_upgradeFromOld() {
+    const n = 'S7 從舊版升級（同一台手機）';
+    // 乙先在舊版建好雲端進度；甲在舊版玩過、沒登出
+    const b = await openFrame('B');
+    W(b).location.href = 'base/index.html?device=B'; await sleep(300); await ready(b);
+    await login(b, 'B'); await setup(b, '乙'); await complete(b, 'NUM5', ''); await sleep(2500);
+    const a = await openFrame('A');
+    W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a);
+    await login(a, 'A'); await sleep(1200); await setup(a, '甲'); await complete(a, 'NUM4', ''); await sleep(2500);
+    // 換成新版（甲仍登入、本機資料沒有歸屬標記＝legacy）
+    W(a).location.href = '../index.html?device=A'; await sleep(300); await ready(a); await sleep(1500);
+    record(n, '升級後甲照常：進度在、歸屬標成甲', L(a).owner === 'test-A' && JSON.stringify(L(a).completed) === '["NUM4"]', local(a));
+    await complete(a, 'NUM6', ''); await settled(a, 'test-A'); await sleep(1700);
+    let sa = S(a, 'test-A');
+    record(n, '升級後完成新章：雲端一致＝2', consistent(sa, 2), brief(sa));
+    // 模擬「舊版登出後留在本機」：清掉歸屬標記，再登入已有進度的乙
+    await logout(a);
+    E(a, "localStorage.setItem('bible_state', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('bible_state_stash_v1'))['test-A'].state))); localStorage.removeItem('bible_state_owner')");
+    await login(a, 'B'); await sleep(1800);
+    const sb = S(a, 'test-B');
+    record(n, '舊資料（不知道是誰）＋登入已有進度的乙：用乙的雲端，不併入甲', L(a).name === '乙' && JSON.stringify(L(a).completed) === '["NUM5"]' && sb.mainCompleted === 1 && sb.mainName === '乙', local(a) + ' ' + brief(sb));
+  },
 };
 async function runAll(names) {
   for (const k of names || Object.keys(SCN)) {

@@ -117,8 +117,7 @@ function switchToOwner(owner) {
 // 本機這份是不是屬於目前登入的帳號（寫雲端前一律先問）
 function stateBelongsToCurrentUser() {
   if (!currentUser) return false;
-  const o = getStateOwner();
-  return o === currentUser.uid || o === 'legacy';
+  return getStateOwner() === currentUser.uid;   // legacy 也不算：要等登入流程判定歸屬後才寫
 }
 // 帳號切換是否已處理完（處理完之前，任何寫雲端的動作都等）
 let _ownerSettled = Promise.resolve();
@@ -720,7 +719,7 @@ async function initAchievements() {
       Object.keys(cloud).forEach(k => { if (cloud[k]) unlockedAchievements[k] = cloud[k]; });
       localStorage.setItem('ach_unlocked', JSON.stringify(unlockedAchievements));
     } else {
-      await ref.set({ unlockedAt: unlockedAchievements, progress: {} }, { merge: true });
+      if (stateBelongsToCurrentUser()) await ref.set({ unlockedAt: unlockedAchievements, progress: {} }, { merge: true });
     }
   } catch(e) { console.warn('Achievements init error:', e); }
   // Check for any newly achievable badges
@@ -753,8 +752,9 @@ const LS_KEYS = ['bible_state','avatar_state','tut_done','ach_unlocked','local_s
   'has_submitted_feedback','last_seen_version','line_state','login_choice_made',
   'nt_finale_seen','profile_nudge_last_shown','profile_nudge_last_skip',
   'profile_nudge_skip_count','commit_ask_enabled','commit_slot','fontSize',
-  'bible_state_owner','bible_state_stash_v1','bible_state_nomerge'];
-// ★ refl_pending_v1:* 與 chapter_pending_v1:*（待補送的默想與完成紀錄）刻意不在表內：全部重置也不丟還沒送上雲端的資料。
+  'bible_state_owner','bible_state_nomerge'];
+// ★ 刻意不在表內（全部重置也不清）：refl_pending_v1:*、chapter_pending_v1:*（還沒送上雲端的默想與完成紀錄）、
+//   bible_state_stash_v1（這支手機上其他帳號／訪客收起來的進度——全部重置是目前這個人按的，不能清掉別人的）。
 function loadLocalStats() { try { return JSON.parse(localStorage.getItem(LOCAL_STATS_KEY) || '{}'); } catch(e) { return {}; } }
 function bumpLocalStats(fields) {
   const st = loadLocalStats();
@@ -838,7 +838,7 @@ let unlockedAchievements = JSON.parse(localStorage.getItem('ach_unlocked') || '{
 
 function saveUnlocked() {
   localStorage.setItem('ach_unlocked', JSON.stringify(unlockedAchievements));
-  if (currentUser) {
+  if (currentUser && stateBelongsToCurrentUser()) {   // R3：本機成就不是這個帳號的就不寫
     db.collection('users').doc(currentUser.uid)
       .collection('achievements').doc('data')
       .set({ unlockedAt: unlockedAchievements }, { merge: true }).catch(() => {});
@@ -1141,9 +1141,8 @@ auth.onAuthStateChanged(async user => {
     if (owner !== 'guest' && owner !== 'legacy') {
       stashCurrentState(owner);
       switchToOwner('guest');
-      if (prevUser) {
-        if (state.setup) { showMainAppScreen(); } else { showWelcomeScreen(); }
-      }
+      // 真的登出、或開啟時就已是登出狀態（例：別的分頁登出）：都換成訪客那份的畫面，不留上一個人的畫面
+      if (state.setup) { showMainAppScreen(); } else { showWelcomeScreen(); }
     } else if (owner === 'legacy') {
       setStateOwner('guest');   // 改版前就以訪客身分在玩的裝置
     }
@@ -1192,7 +1191,8 @@ async function _settleOwnerForUser(user) {
     }
     return;
   }
-  // fromGuest：訪客進度 vs 這個帳號的雲端
+  // fromGuest／fromLegacy：訪客（或改版前不知道是誰）的進度 vs 這個帳號的雲端
+  const fromLabel = action === 'fromLegacy' ? 'legacy' : 'guest';
   let doc = null;
   try { doc = await db.collection('users').doc(user.uid).get(); }
   catch(e) {
@@ -1200,13 +1200,13 @@ async function _settleOwnerForUser(user) {
     console.warn('Post-auth Firestore load error:', e);
     if (!state.setup) showSetupScreen();
     showToast('📶 暫時連不上雲端，進度先留在這支手機');
-    window.addEventListener('online', () => { if (currentUser?.uid === user.uid && getStateOwner() === 'guest') _settleOwnerForUser(user); }, { once: true });
+    window.addEventListener('online', () => { if (currentUser?.uid === user.uid && getStateOwner() === fromLabel) _settleOwnerForUser(user); }, { once: true });
     return;
   }
   if (currentUser?.uid !== user.uid) return;
   if (doc.exists && doc.data().setup) {
-    // 這個帳號已有雲端進度 → 用雲端（舊行為）；訪客那份收起來，登出後還在
-    stashCurrentState('guest');
+    // 這個帳號已有雲端進度 → 用雲端（舊行為）；本機那份收起來（訪客的登出後還在；legacy 的只保留不再使用）
+    stashCurrentState(fromLabel);
     switchToOwner(user.uid);
     const data = doc.data();
     SYNC_FIELDS.forEach(f => { if (data[f] !== undefined) state[f] = data[f]; });
@@ -1215,7 +1215,7 @@ async function _settleOwnerForUser(user) {
     showMainAppScreen();
     showToast('☁️ 已從雲端載入進度');
   } else {
-    // 新帳號、雲端沒進度 → 訪客進度轉給這個帳號（舊行為）
+    // 新帳號、雲端沒進度 → 本機進度轉給這個帳號（舊行為）
     setStateOwner(user.uid);
     if (state.setup) { showMainAppScreen(); flushToFirestore(); }
     else showSetupScreen();
