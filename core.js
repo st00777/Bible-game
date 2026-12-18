@@ -401,7 +401,7 @@
     if (!old) return list.concat([entry]).slice(-CHAPTER_PENDING_MAX);
     const merged = Object.assign({}, old);
     if (entry.hasReflection && !old.hasReflection) {
-      ['hasReflection', 'reflectionText', 'aiResponse', 'aiIsFallback'].forEach(k => { if (entry[k] !== undefined) merged[k] = entry[k]; });
+      ['hasReflection', 'reflId', 'reflectionText', 'aiResponse', 'aiIsFallback'].forEach(k => { if (entry[k] !== undefined) merged[k] = entry[k]; });
       merged.statsInc = Object.assign({}, old.statsInc, { reflectionCount: 1 });
     }
     return list.map(p => p.key === entry.key ? merged : p);

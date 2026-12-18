@@ -620,7 +620,9 @@ async function saveChapterRecord(ch, choiceSelected, hasReflection, hasRead, ref
     choiceSelected: choiceSelected || '', hasReflection: !!hasReflection, hasRead: !!hasRead,
     statsInc, ts: Date.now(), tries: 0,
   };
-  if (reflectionText) entry.reflectionText = reflectionText;
+  // 默想正文只保存一份（默想佇列 refl_pending／雲端 reflections 子集合）：完成紀錄佇列只記「是哪一篇」，
+  // 補送時才從那兩處取正文寫進 chapters/{key}（日記讀這裡）。這樣手機上不會多一份默想原文。
+  if (hasReflection && lastReflId && lastReflKey === chapterKey(ch)) entry.reflId = lastReflId;
   if (sessionMood) entry.mood = sessionMood;  // 情緒2.0：當天起點心情，玩家本人回顧用；null（先不說）不寫此欄（紅線7）
   if (sessionInteract) entry.interact = sessionInteract;  // 經文互動：只存 kind／result／hintUsed
   if (lastAiResponse) { entry.aiResponse = lastAiResponse; entry.aiIsFallback = lastAiIsFallback; }
@@ -650,12 +652,24 @@ function _writeChapterPending(uid, list) {
 }
 // 一章一次交易：讀 chapters/{key} → planChapterWrite 決定 create／upgrade／noop → 照做。
 // 逾時算失敗（離線時交易不會結束）；就算逾時後其實寫進去了，下次重送會看到「已有紀錄」而 noop，不會重複加。
-function _writeChapterRecordTxn(uid, entry) {
+function _writeChapterRecordTxn(uid, entry0) {
   const userRef = db.collection('users').doc(uid);
-  const chRef = userRef.collection('chapters').doc(entry.key);
+  const chRef = userRef.collection('chapters').doc(entry0.key);
   const inc = firebase.firestore.FieldValue.increment;
+  // 默想正文：先看手機上的默想佇列還在不在（還沒送上雲端），不在就到雲端那篇默想文件讀（已送上去）
+  let localText;
+  if (entry0.reflId && entry0.reflectionText === undefined) {
+    const lp = _readReflPending(uid).find(p => p.key === entry0.key && p.id === entry0.reflId);
+    if (lp) localText = lp.text;
+  }
   const txn = db.runTransaction(async tx => {
     const snap = await tx.get(chRef);
+    let entry = entry0;
+    if (localText !== undefined) entry = Object.assign({}, entry0, { reflectionText: localText });
+    else if (entry0.reflId && entry0.reflectionText === undefined) {
+      const rs = await tx.get(chRef.collection('reflections').doc(entry0.reflId));
+      if (rs.exists && rs.data().reflectionText) entry = Object.assign({}, entry0, { reflectionText: rs.data().reflectionText });
+    }
     const plan = planChapterWrite(snap.exists ? snap.data() : null, entry);
     if (plan.op === 'noop') return plan.op;
     if (plan.op === 'create') {
@@ -1982,6 +1996,7 @@ function resetSessionState() {
   pendingChoice = null;
   choiceConfirmed = false;
   reflSubmitted = false;
+  lastReflId = null; lastReflKey = null;
   sessionChoice = null;
   sessionHasRead = false;
   sessionMood = null;  // 情緒2.0：跨章不留痕——任何 selectChapter 呼叫都清掉；mood-picked 路徑在 proceedToChapter 於此之後重設
@@ -2339,6 +2354,7 @@ function selectChoice(btn, choice) {
 
 let lastAiResponse = '';
 let lastAiIsFallback = false;
+var lastReflId = null, lastReflKey = null;   // 這一章送出的默想是哪一篇（完成紀錄只記這個，不再存一份正文）
 
 // ── 默想暫存（封版藍圖期 1，2026-11-08）──────────────────────
 // 佇列規則（依帳號分開、同篇不重複）在 core.js；這裡負責讀寫 localStorage 和重送。
@@ -2411,6 +2427,7 @@ async function submitReflection() {
   if (currentUser) {
     const uid = currentUser.uid;
     const item = { key: chapterKey(selectedChapter), id: String(Date.now()), text, ts: Date.now() };
+    lastReflId = item.id; lastReflKey = item.key;
     const kept = _writeReflPending(uid, addReflPending(_readReflPending(uid), item));
     try {
       await _writeReflDoc(uid, item);

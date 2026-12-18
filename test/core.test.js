@@ -387,10 +387,12 @@ test('planChapterWrite：雲端已有但沒默想、這次有 → upgrade，只�
 test('chapter_pending：同章只留一筆、依帳號分 key、可移除；壞資料讀成空', () => {
   assert.notEqual(core.chapterPendingKey('A'), core.chapterPendingKey('B'));
   const a = { key: 'NUM4', opId: '1', date: 'd', hasReflection: false, statsInc: { totalDays: 1 } };
-  const b = { key: 'NUM4', opId: '2', date: 'd', hasReflection: true, reflectionText: 't', statsInc: { totalDays: 1, reflectionCount: 1 } };
+  const b = { key: 'NUM4', opId: '2', date: 'd', hasReflection: true, reflId: 'r1', statsInc: { totalDays: 1, reflectionCount: 1 } };
   let l = core.upsertChapterPending([], a);
   l = core.upsertChapterPending(l, b);
   assert.equal(l.length, 1);
+  assert.equal(l[0].reflId, 'r1');                 // 只記是哪一篇默想
+  assert.equal(l[0].reflectionText, undefined);    // 不存正文（正文只在默想佇列／雲端）
   assert.equal(l[0].opId, '1');
   assert.equal(l[0].hasReflection, true);
   assert.equal(l[0].statsInc.reflectionCount, 1);
