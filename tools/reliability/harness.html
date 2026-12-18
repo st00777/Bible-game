@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>可靠性情境測試</title>
+<style>body{font:13px sans-serif;margin:8px}iframe{width:380px;height:300px;border:1px solid #999;margin:2px}#out td{border:1px solid #ccc;padding:2px 6px;vertical-align:top}.pass{background:#c8e6c9}.fail{background:#ffcdd2}</style></head>
+<body>
+<div><b>可靠性情境測試</b>（假資料庫、與正式資料無關）　來源版本：<span id="src"></span></div>
+<table id="out"><tr><th>情境</th><th>檢查</th><th>結果</th><th>實際值</th></tr></table>
+<div id="frames"></div>
+<script>
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+window.__results = results;
+window.__done = false;
+fetch('SOURCE').then(r => r.text()).then(t => document.getElementById('src').textContent = t.trim());
+function record(scn, check, ok, actual) {
+  results.push({ scn, check, ok, actual });
+  const tr = document.createElement('tr'); tr.className = ok ? 'pass' : 'fail';
+  tr.innerHTML = `<td>${scn}</td><td>${check}</td><td>${ok ? '通過' : '失敗'}</td><td>${typeof actual === 'string' ? actual : JSON.stringify(actual)}</td>`;
+  document.getElementById('out').appendChild(tr);
+}
+function resetAll() {
+  const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+  ks.forEach(k => { if (!k.startsWith('sheepfold')) localStorage.removeItem(k); });
+  document.getElementById('frames').innerHTML = '';
+}
+async function waitFor(fn, ms = 15000, step = 100) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) {} await sleep(step); }
+  return false;
+}
+async function openFrame(dev, tag) {
+  const f = document.createElement('iframe');
+  f.src = `index.html?device=${dev}&tab=${tag || 1}`;
+  document.getElementById('frames').appendChild(f);
+  await ready(f);
+  return f;
+}
+async function ready(f) {
+  await waitFor(() => f.contentWindow && f.contentWindow.document.readyState === 'complete' && f.contentWindow.eval("typeof finalizeCompletion==='function' && typeof state!=='undefined'"), 20000);
+  await sleep(700);   // 等登入狀態解算、雲端載入
+}
+async function reload(f) { f.contentWindow.location.reload(); await sleep(100); await ready(f); }
+const W = f => f.contentWindow;
+const E = (f, code) => W(f).eval(code);
+async function login(f, k) { await W(f).__fake.login(k); await sleep(900); }
+async function logout(f) { await W(f).__fake.logout(); await sleep(600); }
+async function setup(f, name) {
+  E(f, `document.getElementById('setup-name').value=${JSON.stringify(name)}; finishSetup();`);
+  await sleep(300);
+  E(f, `document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'))`);
+}
+// 完成一章：有默想走「送出默想 → AI → 領取綠鈕」，沒默想直接 finalizeCompletion（同「直接完成」）
+async function complete(f, ch, refl, opts) {
+  E(f, `document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'));
+    selectChapter(${JSON.stringify(ch)}); sessionChoice='A'; choiceConfirmed=true;
+    document.getElementById('refl-text').value=${JSON.stringify(refl || '')};`);
+  if (refl) {
+    const p = W(f).eval('completeDevotional()');
+    const got = await waitFor(() => [...W(f).document.querySelectorAll('#ai-resp .green-btn')].some(b => b.textContent.includes('完成靈修')), 20000);
+    if (!got) { await p; return 'no-claim-button'; }
+    const t0 = Date.now();
+    [...W(f).document.querySelectorAll('#ai-resp .green-btn')].find(b => b.textContent.includes('完成靈修')).click();
+    if (opts && opts.doubleClick) E(f, 'finalizeCompletion()');
+    const shown = await waitFor(() => W(f).document.getElementById('reward-overlay').classList.contains('show'), 15000, 50);
+    return shown ? `reward-in-${Date.now() - t0}ms` : 'reward-not-shown';
+  } else {
+    const t0 = Date.now();
+    const p = W(f).eval('finalizeCompletion()');
+    if (opts && opts.doubleClick) E(f, 'finalizeCompletion()');
+    const shown = await waitFor(() => W(f).document.getElementById('reward-overlay').classList.contains('show'), 15000, 50);
+    return shown ? `reward-in-${Date.now() - t0}ms` : 'reward-not-shown';
+  }
+}
+const S = (f, uid) => W(f).__fake.summary(uid);
+const settled = (f, uid) => waitFor(() => { const s = S(f, uid); return s.pendingChapters === 0 && s.pendingReflections === 0; }, 25000, 200);
+const local = f => E(f, 'JSON.stringify({owner: localStorage.getItem("bible_state_owner"), name: state.name, setup: state.setup, completed: Object.keys(state.completed||{}).sort(), items: (state.items||[]).filter(i=>i&&i.chapter).map(i=>i.chapter).sort()})');
+const L = f => JSON.parse(local(f));
+const screen = f => ['welcome-screen', 'setup-screen', 'main-app'].find(id => { const el = W(f).document.getElementById(id); return el && el.style.display && el.style.display !== 'none'; }) || 'unknown';
+function consistent(s, n) { return s.mainCompleted === n && s.chapterDocs === n && s.statsTotalDays === n && s.pendingChapters === 0; }
+const brief = s => `主文件${s.mainCompleted}／紀錄${s.chapterDocs}／統計${s.statsTotalDays}／profile${s.profileTotalDays}／默想${s.reflectionDocs}／待補${s.pendingChapters}+${s.pendingReflections}`;
+
+const SCN = {
+  async S1_cloudReject() {
+    const n = 'S1 雲端拒絕寫入';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    W(a).__fake.setMode('fail');
+    const r = await complete(a, 'NUM4', '測試默想一');
+    record(n, '玩家照常領到裝備（流程不卡）', r.startsWith('reward-in'), r);
+    let s = S(a, 'test-A');
+    record(n, '失敗時完成紀錄與默想都留在手機待補送', s.pendingChapters === 1 && s.pendingReflections === 1, brief(s));
+    W(a).__fake.setMode('ok'); await reload(a); await settled(a, 'test-A'); await sleep(1500);
+    s = S(a, 'test-A');
+    record(n, '恢復後重開：本機完成沒被雲端舊資料蓋掉', L(a).completed.includes('NUM4'), L(a).completed);
+    record(n, '恢復後重開：主文件／章節紀錄／統計一致＝1、默想文件 1', consistent(s, 1) && s.reflectionDocs === 1 && s.pendingReflections === 0, brief(s));
+    record(n, '裝備還在背包', L(a).items.includes('NUM4'), L(a).items);
+  },
+  async S2_offlineAndClose() {
+    const n = 'S2 斷網完成＋中途關閉';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    W(a).__fake.setMode('offline');
+    const r = await complete(a, 'NUM4', '測試默想二');
+    record(n, '斷網時按完成不會卡住（有出現領獎畫面）', r.startsWith('reward-in'), r);
+    await reload(a);   // 斷網中關掉重開（記憶體中的雲端寫入全部消失）
+    let s = S(a, 'test-A');
+    record(n, '斷網中重開：本機進度還在', L(a).completed.includes('NUM4'), L(a).completed);
+    record(n, '斷網中重開：完成紀錄與默想仍在待補送', s.pendingChapters === 1 && s.pendingReflections === 1, brief(s));
+    W(a).__fake.setMode('ok');   // 網路回來（不重新整理）
+    await settled(a, 'test-A'); await sleep(2000);
+    s = S(a, 'test-A');
+    record(n, '網路回來後自動補齊：主文件／紀錄／統計＝1、默想 1', consistent(s, 1) && s.reflectionDocs === 1, brief(s));
+  },
+  async S3_accountSwitch() {
+    const n = 'S3 共用手機換帳號';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    await complete(a, 'NUM4', ''); await settled(a, 'test-A'); await sleep(1700);
+    await logout(a);
+    record(n, '登出後畫面不再顯示甲的進度', L(a).name !== '甲' && L(a).completed.length === 0, local(a));
+    record(n, '登出後回到歡迎畫面', screen(a) === 'welcome-screen', screen(a));
+    await login(a, 'B'); await sleep(800);
+    record(n, '乙（新帳號）登入：看到的是建立角色，不是甲的進度', screen(a) === 'setup-screen' && L(a).completed.length === 0, screen(a) + ' ' + local(a));
+    await sleep(1800);
+    let sb = S(a, 'test-B');
+    record(n, '乙的雲端沒有被寫進甲的資料', sb.mainCompleted === 0 && sb.mainName !== '甲' && sb.profileTotalDays === 0, brief(sb) + ' name=' + sb.mainName);
+    await setup(a, '乙'); await complete(a, 'NUM5', ''); await settled(a, 'test-B'); await sleep(1700);
+    await logout(a); await login(a, 'A'); await sleep(1500);
+    record(n, '甲再登入：拿回自己的進度（只有 NUM4）', L(a).name === '甲' && JSON.stringify(L(a).completed) === '["NUM4"]', local(a));
+    const sa = S(a, 'test-A'); sb = S(a, 'test-B');
+    record(n, '兩個帳號雲端各自一致、互不混入', consistent(sa, 1) && consistent(sb, 1) && sb.mainName === '乙', `甲:${brief(sa)} 乙:${brief(sb)}`);
+  },
+  async S3b_guestRules() {
+    const n = 'S3b 訪客進度轉移（照舊規則）';
+    const a = await openFrame('A');
+    E(a, "chooseGuestMode()"); await sleep(300); await setup(a, '訪客');
+    await complete(a, 'NUM6', ''); await sleep(500);
+    await login(a, 'C'); await sleep(1800);   // 新帳號、雲端沒資料 → 訪客進度轉給它（舊行為）
+    const sc = S(a, 'test-C');
+    record(n, '訪客→新帳號：訪客進度轉給新帳號（舊行為不變）', L(a).completed.includes('NUM6') && sc.mainCompleted === 1, local(a) + ' ' + brief(sc));
+    await logout(a);
+    record(n, '新帳號登出：本機不留該帳號進度', L(a).completed.length === 0, local(a));
+  },
+  async S4_duplicateSubmit() {
+    const n = 'S4 重複送出／逾時後其實成功';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    await complete(a, 'NUM4', '', { doubleClick: true }); await settled(a, 'test-A'); await sleep(1700);
+    let s = S(a, 'test-A');
+    record(n, '連點兩下完成：只算一次', consistent(s, 1), brief(s));
+    W(a).__fake.latency = 11000;   // 比逾時（10 秒）久：玩家這邊判定失敗，但雲端其實寫進去了
+    await complete(a, 'NUM5', '');
+    await sleep(12500);
+    s = S(a, 'test-A');
+    record(n, '逾時當下：紀錄其實已寫入、但手機仍留著待補送', s.chapterDocs === 2 && s.pendingChapters === 1, brief(s));
+    W(a).__fake.latency = 30;
+    await E(a, 'flushChapterPending()'); await E(a, 'flushChapterPending()');
+    await sleep(800); s = S(a, 'test-A');
+    record(n, '再補送兩次：統計不重複（仍是 2）', s.statsTotalDays === 2 && s.profileTotalDays === 2 && s.pendingChapters === 0, brief(s));
+  },
+  async S5_multiTab() {
+    const n = 'S5 同一支手機開兩個分頁';
+    const t1 = await openFrame('A', 1); await login(t1, 'A'); await setup(t1, '甲');
+    const t2 = await openFrame('A', 2); await sleep(800);
+    await complete(t1, 'NUM4', ''); await settled(t1, 'test-A'); await sleep(1700);
+    record(n, '分頁二自動得知分頁一已完成', L(t2).completed.includes('NUM4'), local(t2));
+    const r = await complete(t2, 'NUM4', '');
+    await sleep(1700);
+    let s = S(t1, 'test-A');
+    record(n, '分頁二再按完成：不重複計', consistent(s, 1) && L(t2).items.filter(c => c === 'NUM4').length === 1, brief(s) + ' ' + r);
+    // 兩個分頁同時補送同一筆
+    E(t1, "localStorage.setItem('chapter_pending_v1:test-A', JSON.stringify([{key:'NUM5',opId:'dup',date:'2026-12-18',hasReflection:false,hasRead:false,statsInc:{totalDays:1},ts:1,tries:0}]))");
+    await Promise.all([E(t1, 'flushChapterPending()'), E(t2, 'flushChapterPending()')]);
+    await sleep(1000); s = S(t1, 'test-A');
+    record(n, '兩分頁同時補送同一章：統計只加一次', s.chapterDocs === 2 && s.statsTotalDays === 2, brief(s));
+  },
+  async S6_multiDevice() {
+    const n = 'S6 兩支手機同一帳號';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    const b = await openFrame('B'); await login(b, 'A'); await sleep(1500);
+    await complete(a, 'NUM4', '默想A'); await settled(a, 'test-A'); await sleep(1700);
+    await complete(b, 'NUM4', '');   // B 不知道 A 已完成
+    await settled(b, 'test-A'); await sleep(1700);
+    let s = S(a, 'test-A');
+    record(n, '兩支手機完成同一章：紀錄 1、統計 1', s.chapterDocs === 1 && s.statsTotalDays === 1 && s.profileTotalDays === 1, brief(s));
+    await complete(b, 'NUM5', ''); await settled(b, 'test-A'); await sleep(1700);
+    await reload(a); await sleep(1500);
+    s = S(a, 'test-A');
+    const dupIds = E(a, "(()=>{const ids=(state.items||[]).map(itemIdentity);return ids.length-new Set(ids).size})()");
+    record(n, 'A 重開後合併：兩章都在、同一件裝備不重複', JSON.stringify(L(a).completed) === '["NUM4","NUM5"]' && dupIds === 0, local(a) + ' 重複件數=' + dupIds);
+    record(n, '雲端一致＝2', consistent(s, 2), brief(s));
+    // 同時：兩支都斷網各完成 NUM6，再同時連線
+    W(a).__fake.setMode('offline'); W(b).__fake.setMode('offline');
+    await Promise.all([complete(a, 'NUM6', ''), complete(b, 'NUM6', '')]);
+    W(a).__fake.setMode('ok'); W(b).__fake.setMode('ok');
+    await settled(a, 'test-A'); await settled(b, 'test-A'); await sleep(2500);
+    s = S(a, 'test-A');
+    record(n, '兩支斷網各完成同章、同時連線：統計只加一次', s.chapterDocs === 3 && s.statsTotalDays === 3 && s.profileTotalDays === 3, brief(s));
+  },
+};
+async function runAll(names) {
+  for (const k of names || Object.keys(SCN)) {
+    resetAll(); await sleep(200);
+    try { await SCN[k](); } catch (e) { record(k, '執行錯誤', false, String(e && e.stack || e).slice(0, 300)); }
+  }
+  window.__done = true;
+}
+const only = new URLSearchParams(location.search).get('only');
+if (new URLSearchParams(location.search).get('auto') !== '0') runAll(only ? only.split(',') : null);
+</script>
+</body></html>

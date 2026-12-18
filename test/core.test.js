@@ -329,3 +329,80 @@ test('默想暫存：同章同 id 重存只留一筆、不同 id 各自保留、
   assert.deepEqual(q.map(p => p.text), ['b', 'c']);
   assert.deepEqual(core.parseReflPending(JSON.stringify(q)), q);
 });
+
+// ── 可靠性修復 R1–R4（2026-12-18）──────────────────────────────
+const SF = ['setup','name','gender','level','xp','streak','hat','body','item','bg','title','items','completed','rewardClaimed','rewardClaimedMigrated'];
+const it1 = { emoji: '🪔', name: '燈', slot: 'hand', chapter: 'NUM4' };
+const it2 = { emoji: '📜', name: '卷', slot: 'body', chapter: 'NUM5' };
+
+test('mergeSyncState：本機多完成的章（雲端寫入失敗）會保留，並標 changed', () => {
+  const local = { setup: true, name: '甲', xp: 40, level: 1, streak: 2, items: [it1, it2], completed: { NUM4: '2026-12-17', NUM5: '2026-12-18' }, rewardClaimed: { NUM4: true, NUM5: true } };
+  const cloud = { setup: true, name: '甲', xp: 25, level: 1, streak: 1, items: [it1], completed: { NUM4: '2026-12-17' }, rewardClaimed: { NUM4: true } };
+  const m = core.mergeSyncState(local, cloud, SF);
+  assert.equal(m.changed, true);
+  assert.deepEqual(Object.keys(m.state.completed).sort(), ['NUM4', 'NUM5']);
+  assert.equal(m.state.items.length, 2);
+  assert.equal(m.state.xp, 40);
+  assert.equal(m.state.streak, 2);
+  assert.equal(m.state.rewardClaimed.NUM5, true);
+});
+test('mergeSyncState：雲端較新（別台裝置）→ 取雲端，不標 changed；同件裝備不重複', () => {
+  const local = { setup: true, xp: 25, level: 1, streak: 1, items: [it1], completed: { NUM4: '2026-12-17' }, rewardClaimed: { NUM4: true } };
+  const cloud = { setup: true, xp: 40, level: 1, streak: 2, items: [Object.assign({}, it1), it2], completed: { NUM4: '2026-12-17', NUM5: '2026-12-18' }, rewardClaimed: { NUM4: true, NUM5: true } };
+  const m = core.mergeSyncState(local, cloud, SF);
+  assert.equal(m.changed, false);
+  assert.equal(m.state.items.length, 2);
+  assert.equal(m.state.xp, 40);
+});
+test('mergeSyncState：同章兩邊日期不同取較早；暱稱等其他欄位以雲端為準', () => {
+  const m = core.mergeSyncState({ name: '本機', completed: { A: '2026-12-10' }, items: [] }, { name: '雲端', completed: { A: '2026-12-12' }, items: [] }, SF);
+  assert.equal(m.state.completed.A, '2026-12-10');
+  assert.equal(m.state.name, '雲端');
+});
+
+test('planChapterWrite：雲端沒有 → create，統計照加、profile +1', () => {
+  const e = { key: 'NUM4', opId: 'x', date: '2026-12-18', hasReflection: true, hasRead: false, reflectionText: 't', statsInc: { totalDays: 1, reflectionCount: 1 } };
+  const p = core.planChapterWrite(null, e);
+  assert.equal(p.op, 'create');
+  assert.deepEqual(p.statsInc, { totalDays: 1, reflectionCount: 1 });
+  assert.equal(p.profileInc, 1);
+  assert.equal(p.chapterData.reflectionText, 't');
+  assert.equal('statsInc' in p.chapterData, false);
+});
+test('planChapterWrite：雲端已有（重送、別分頁、別裝置）→ noop，不重複加（R4）', () => {
+  const e = { key: 'NUM4', opId: 'x', date: '2026-12-18', hasReflection: false, statsInc: { totalDays: 1 } };
+  const p = core.planChapterWrite({ date: '2026-12-18', hasReflection: false }, e);
+  assert.equal(p.op, 'noop');
+  assert.deepEqual(p.statsInc, {});
+  assert.equal(p.profileInc, 0);
+});
+test('planChapterWrite：雲端已有但沒默想、這次有 → upgrade，只加 reflectionCount', () => {
+  const e = { key: 'NUM4', opId: 'x', date: '2026-12-18', hasReflection: true, reflectionText: 't', statsInc: { totalDays: 1, reflectionCount: 1 } };
+  const p = core.planChapterWrite({ hasReflection: false }, e);
+  assert.equal(p.op, 'upgrade');
+  assert.deepEqual(p.statsInc, { reflectionCount: 1 });
+  assert.equal(p.profileInc, 0);
+});
+
+test('chapter_pending：同章只留一筆、依帳號分 key、可移除；壞資料讀成空', () => {
+  assert.notEqual(core.chapterPendingKey('A'), core.chapterPendingKey('B'));
+  const a = { key: 'NUM4', opId: '1', date: 'd', hasReflection: false, statsInc: { totalDays: 1 } };
+  const b = { key: 'NUM4', opId: '2', date: 'd', hasReflection: true, reflectionText: 't', statsInc: { totalDays: 1, reflectionCount: 1 } };
+  let l = core.upsertChapterPending([], a);
+  l = core.upsertChapterPending(l, b);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].opId, '1');
+  assert.equal(l[0].hasReflection, true);
+  assert.equal(l[0].statsInc.reflectionCount, 1);
+  assert.equal(core.removeChapterPending(l, 'NUM4', '1').length, 0);
+  assert.deepEqual(core.parseChapterPending('not json'), []);
+  assert.deepEqual(core.parseChapterPending(JSON.stringify([{ key: 'x' }])), []);
+});
+
+test('ownerAction：同帳號／舊資料＝same、訪客＝fromGuest、別人＝switch、登出＝signedOut', () => {
+  assert.equal(core.ownerAction('U1', 'U1'), 'same');
+  assert.equal(core.ownerAction('legacy', 'U1'), 'same');
+  assert.equal(core.ownerAction('guest', 'U1'), 'fromGuest');
+  assert.equal(core.ownerAction('U2', 'U1'), 'switch');
+  assert.equal(core.ownerAction('U1', null), 'signedOut');
+});
