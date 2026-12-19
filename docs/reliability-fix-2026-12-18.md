@@ -1,6 +1,6 @@
 # 可靠性修復 R1–R4（2026-12-18）
 
-> 狀態：已在本機分支 `fix/reliability-r1-r4` 實作並於隔離環境驗證；**未推送、未部署、未進 dev／main**。等 James 核准。
+> 狀態：2026-12-19 James 核准上線（版本 2026.12.19）。PR #225 合 dev，再隨 release PR 上 main。
 > 驗證紀錄（問題來源）：https://claude.ai/artifact/QvMZ9Egn3ZBorqaXqSCgJS
 
 ## 一、四件事分開記帳（設計原則）
