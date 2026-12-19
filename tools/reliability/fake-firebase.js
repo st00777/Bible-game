@@ -295,4 +295,29 @@
     document.body.appendChild(fab); document.body.appendChild(panel);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPanel); else mountPanel();
+
+  // ── 測試環境專用：用區網網址（http://192.168.x.x）開時不是「安全連線」，瀏覽器不提供 crypto.randomUUID；
+  //    正式站是 https，有這個函式。這裡只在測試副本補一個，避免 track() 出錯把畫面打斷。
+  if (window.crypto && typeof window.crypto.randomUUID !== 'function') {
+    window.crypto.randomUUID = function () {
+      const b = new Uint8Array(16); window.crypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+      const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    };
+  }
+
+  // ── 測試環境專用：錯誤回報（Safari 等沒有開發者工具的裝置用）──
+  // 錯誤訊息以網址帶回測試伺服器的記錄檔（/__err?...，伺服器回 404 但會記下），畫面左上也顯示紅字。只在測試副本裡有。
+  function reportErr(kind, msg, where) {
+    const text = `${kind}: ${msg} @ ${where || ''}`.slice(0, 600);
+    try { new Image().src = '/__err?' + encodeURIComponent(text) + '&ua=' + encodeURIComponent(navigator.userAgent.slice(0, 120)) + '&t=' + Date.now(); } catch (e) {}
+    try {
+      let box = document.getElementById('__errbox');
+      if (!box) { box = document.createElement('div'); box.id = '__errbox'; box.style.cssText = 'position:fixed;left:4px;right:4px;top:22px;z-index:99999;background:#c62828;color:#fff;font:11px monospace;padding:4px;max-height:30vh;overflow:auto;border-radius:6px'; (document.body || document.documentElement).appendChild(box); }
+      box.textContent += text + '\n';
+    } catch (e) {}
+  }
+  window.addEventListener('error', e => reportErr('error', e.message, (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno));
+  window.addEventListener('unhandledrejection', e => reportErr('promise', (e.reason && (e.reason.stack || e.reason.message)) || String(e.reason), ''));
 })();
