@@ -181,3 +181,42 @@
 - **斷網時寫默想，約 8.5 秒才出領取鈕**：James 12/19 同意在這次修復上線後另外處理。初步方向是手機偵測到離線（`navigator.onLine === false`）時不等 8 秒，直接存進手機並顯示領取鈕。這會動到 11/08 上線的默想存檔流程，改之前要先跑 bible-firestore-safety。
 - **iOS 15.4 以前的 Safari 沒有 `crypto.randomUUID`**：舊風險，與本次修復無關。正式站在這些手機上，`track()` 出錯可能打斷畫面。
 - **舊版遺留的跨帳號污染**：對帳腳本可以找出「主文件有、但沒有章節紀錄」的章。要不要清理，需要逐帳號判斷，屬於修改真實玩家資料，另案提給 James。
+
+## 十二、上線紀錄（2026-12-19）
+
+- 上正式站：版本 2026.12.19（main＝dev＝ec72a7d；PR #225 → #228 進版 → #229 上 main）。不彈公告。
+- 正式站自動測玩 17 步：15 ✅、2 ⚠️（字級沒有逐張目視、GA 狀態碼工具看不到），0 console error，AI 是真實回應。
+- 上線前唯讀對帳快照（只有彙總數字，`tools/reliability/recon-readonly.js`）：
+
+```json
+{
+ "players": 77,
+ "stats_eq_chapters": 77,
+ "completed_eq_chapterDocs": 63,
+ "has_reflection_without_chapterDoc": 9,
+ "orphan_refl_chapters": 17,
+ "reflDocs_gt_chapterHasReflection": 9,
+ "completed_gt_chapterDocs": 13,
+ "profileDays_ne_statsDays": 14,
+ "completed_lt_chapterDocs": 1,
+ "diff_hist": {
+  "0": 77
+ },
+ "completed_minus_chapterDocs_hist": {
+  "0": 63,
+  "+3以上": 6,
+  "+1~2": 7,
+  "-3以下": 1
+ },
+ "totals": {
+  "chapterDocs": 1697,
+  "completedKeys": 1724,
+  "statsDays": 1697,
+  "reflDocs": 1422,
+  "chaptersWithReflFlag": 1528
+ }
+}
+```
+
+- 待做：12/20（上線 24 小時）、12/26（上線一週）再跑同一支腳本比對。退回判準：「統計天數 ≠ 章節紀錄」的人數比快照（0 人）多 1 個以上 → 只退 #225（只動 app.js、core.js），退之前先問 James。
+- 對帳要用這台 Mac 上的唯讀憑證，只能在本機跑；提醒交給 James 手機上的 Claude Duet。
