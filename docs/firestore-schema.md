@@ -55,7 +55,7 @@ users/{userId}/stats/data                ← 累計統計
   totalDays:       12                    // 累計完成天數
   reflectionCount: 8                     // 累計填寫默想次數
   readCount:       5                     // 累計點閱讀完整章節次數
-  shareCount:      3                     // 累計分享次數
+  shareCount:      3                     // 累計分享次數（2026-12-10 起停寫，舊值保留；改看 events share）
   makeupCount:     2                     // 累計補讀次數（日期已過才完成）
   morningCount:    4                     // 清晨靈修次數（05:00-08:59）
   nightCount:      1                     // 深夜靈修次數（22:00-04:59）

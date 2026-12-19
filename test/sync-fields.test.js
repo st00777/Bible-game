@@ -42,6 +42,9 @@ test('SYNC_FIELDS 與 firestore-schema.md 主文件欄位一致（無漂移）',
 
 test('主文件的雲端寫入端只用 SYNC_FIELDS 這一張表', () => {
   // set(data) 的 data 一律由 SYNC_FIELDS.forEach 組成；新增第三個寫入路徑時這裡會失衡。
+  // 2026-12-18 起兩個寫入端共用 _mainDocData()（R1–R4 修復），組資料的地方只剩一處。
   const forEachWrites = (appJs.match(/SYNC_FIELDS\.forEach\(f => \{ data\[f\] = state\[f\]; \}\)/g) || []).length;
-  assert.equal(forEachWrites, 2, 'saveToFirestore／flushToFirestore 以外多了主文件寫入路徑，請同步 schema 與本測試');
+  assert.equal(forEachWrites, 1, '主文件資料應只在 _mainDocData 組一次，請同步 schema 與本測試');
+  const callers = (appJs.match(/\.set\(_mainDocData\(\), \{ merge: true \}\)/g) || []).length;
+  assert.equal(callers, 2, 'saveToFirestore／flushToFirestore 以外多了主文件寫入路徑，請同步 schema 與本測試');
 });

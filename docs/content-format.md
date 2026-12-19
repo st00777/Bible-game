@@ -46,7 +46,7 @@ const CHAPTERS = [...];            // 每日靈修內容陣列
     D: '...'
   },
   reflectionTitle: '...',   // 默想主題標題（2-4字）
-  reflection: '...',        // 默想引導（兩段，第一段背景，第二段個人問題）
+  reflection: '...',        // 默想引導：只放問題（前面最多一句接上）；不寫背景段（2026-12-11 欄位分工，見 bible-content-generator skill）
   baseItem: {               // 完成靈修獲得的基本裝備
     emoji: '✉️',
     name: '羅馬的書信',

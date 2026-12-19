@@ -17,6 +17,11 @@ sync_public() {
   # A1 圖片（封面／人物立繪）正本在根目錄 img/a1/，跟著同步；rsync --delete 讓刪圖也同步、不留孤兒
   mkdir -p img/a1 public/img
   rsync -a --delete --exclude art img/ public/img/
+  # 書桌主畫面樣品（給目標朋友試走，ADR 0006 2026-12-11 第 6 條）：網址＝站台根目錄 /hub/
+  # 原檔是示意頁格式（沒有 doctype／charset／viewport），同步時補上，原檔不動
+  mkdir -p public/hub
+  { printf '<!doctype html>\n<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'; cat art/hub/flythrough-desk.html; } > public/hub/index.html
+  cp -f art/hub/desk-v2.webp art/hub/num-cover.webp art/hub/book-cover.webp art/hub/book-page-r.webp art/hub/book-page-l.webp public/hub/
   echo "▶ 已同步 public/（index.html + bible-game-v2.html + schedule.js + content.js + core.js + shared/ + img/）"
 }
 

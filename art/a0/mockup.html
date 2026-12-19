@@ -1,0 +1,175 @@
+<title>靈修冒險 A0 示意頁</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700&display=swap">
+<style>
+/* 版面：手機單欄 400px，頂部「現況／新版」切換；新版沿用遊戲原 token，只加民數記卷色 */
+:root{
+  --sky:#E8F4FD; --sky-deep:#B8D9F0; --sand:#F5E6C8; --sand-dark:#E8D0A0;
+  --purple:#9C7BB5; --green:#4CAF50; --text:#3D2B1F; --text-soft:#7A6050;
+  --card:#FFFDF8; --shadow:rgba(61,43,31,.12);
+  --num-ochre:#9A5A2B; --num-dusk:#4F6D7A; --num-gold:#E3B766;
+  --page:#EAF2F7; --ink:#2B2420;
+  --sans:'Noto Sans TC',system-ui,sans-serif; --serif:'Noto Serif TC','Songti TC',serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px}
+.wrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.note{font-size:12.5px;color:var(--text-soft);background:var(--card);border:1px dashed var(--sand-dark);border-radius:12px;padding:10px 12px}
+.note b{color:var(--text)}
+.switch{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:999px;padding:4px;box-shadow:0 2px 10px var(--shadow)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--page)}
+.switch button{font:700 14px var(--sans);border:0;background:none;color:var(--text-soft);padding:9px;border-radius:999px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--purple);color:#fff}
+.switch button:focus-visible,.row:focus-visible,.choice:focus-visible,.cta:focus-visible{outline:3px solid var(--num-dusk);outline-offset:2px}
+.phone{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);border-radius:24px;padding:14px 12px 20px;box-shadow:0 6px 24px var(--shadow);display:flex;flex-direction:column;gap:12px}
+.shot{width:100%;border-radius:14px;display:block}
+.cap{font-size:12px;color:var(--text-soft);text-align:center;margin-top:-6px}
+/* 遊戲頂部（不動） */
+.top{display:flex;gap:6px;align-items:center}
+.chip{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px var(--shadow)}
+.chip.book{background:var(--num-ochre);color:#fff}
+.top .sp{flex:1}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:16px;padding:4px;font-size:13px;font-weight:700;text-align:center}
+.tabs span{padding:7px;border-radius:12px;color:var(--text-soft)}
+.tabs span.on{background:var(--purple);color:#fff}
+/* 卷頭帶 */
+.band{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:10/3.6;background:var(--num-dusk);box-shadow:0 3px 12px var(--shadow)}
+.band img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.band::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,36,32,.55) 0%,rgba(43,36,32,0) 55%)}
+.band .t{position:absolute;left:14px;top:10px;z-index:1;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+.band .t small{display:block;font-size:11.5px;letter-spacing:.08em;opacity:.95}
+.band .t strong{font-family:var(--serif);font-size:22px;line-height:1.25}
+.ai{position:absolute;right:8px;bottom:6px;z-index:1;font-size:10px;color:#fff;background:rgba(43,36,32,.45);padding:1px 6px;border-radius:6px}
+.today{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 12px;margin-top:-4px;box-shadow:0 2px 8px var(--shadow)}
+.today .d{flex:1;font-size:13px;color:var(--text-soft)}
+.today .d b{color:var(--num-ochre)}
+.cta{font:700 14px var(--sans);color:#fff;background:var(--green);border:0;border-radius:12px;padding:9px 16px;cursor:pointer;box-shadow:0 3px 8px rgba(76,175,80,.3)}
+/* 金句 */
+.verse{background:linear-gradient(180deg,#FFF8E6,var(--card));border:1.5px solid var(--sand-dark);border-radius:18px;padding:16px 16px 12px}
+.verse .lab{font-size:12px;font-weight:700;color:var(--num-ochre);letter-spacing:.06em}
+.verse p{font-family:var(--serif);font-size:18px;line-height:1.85;margin:.4em 0 .2em;color:var(--ink)}
+.verse .ref{text-align:right;font-size:12.5px;color:var(--text-soft);font-style:italic}
+/* 收合列 */
+.rows{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 2px 8px var(--shadow)}
+.row{display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;border:0;border-top:1px solid #F1E6D2;background:none;font:500 14px var(--sans);color:var(--text);text-align:left;cursor:pointer;gap:8px}
+.row:first-child{border-top:0}
+.row .n{font-size:11px;color:var(--text-soft);background:var(--sand);border-radius:999px;padding:0 7px}
+.row .pm{margin-left:auto;color:var(--text-soft);font-size:18px}
+.panel{padding:2px 14px 12px;font-size:14px;color:var(--text);border-top:0}
+.panel ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+.panel .focus{margin-top:8px;padding:8px 10px;background:#F6EDE0;border-radius:10px;font-size:13.5px}
+/* 情境卡＋章圖 */
+.scene{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 3px 12px var(--shadow)}
+.scene figure{margin:0;position:relative;aspect-ratio:3/2}
+.scene figure img{width:100%;height:100%;object-fit:cover;display:block}
+.scene .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.scene .s{font-size:14px;color:var(--text-soft);margin:0}
+.scene .q{font-weight:700;font-size:15.5px;margin:0}
+.choice{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;font:400 14px/1.55 var(--sans);color:var(--text);background:#fff;border:2px solid var(--sky-deep);border-radius:14px;padding:10px 12px;cursor:pointer}
+.choice b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--sky);font-size:12px;color:var(--num-dusk)}
+.choice[aria-pressed="true"]{border-color:var(--num-ochre);background:#FFF6EC}
+.hint{font-size:12px;color:var(--text-soft);text-align:center;margin:0}
+/* 往下移的舊元素 */
+.mini{display:flex;flex-wrap:wrap;gap:8px}
+.mini span{font-size:12.5px;background:var(--card);border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px var(--shadow)}
+.all{align-self:center;font-size:13px;color:var(--purple);font-weight:700;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.fold{font-size:11.5px;color:var(--text-soft);text-align:center;border-top:2px dashed var(--num-gold);padding-top:4px;margin-block:-4px}
+.verdict{background:var(--card);border-radius:16px;padding:14px;font-size:14px}
+.verdict h2{font-size:15px;margin:0 0 6px}
+.verdict ul{margin:0;padding-left:1.1em}
+@media (prefers-reduced-motion:no-preference){.panel{animation:open .25s cubic-bezier(.23,1,.32,1)}@keyframes open{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+
+<div class="wrap">
+  <div class="note"><b>A0 示意頁 · 民數記第 6 章（12/20）</b><br>只有一件事要判：切到「新版」，陽春感有沒有少一半？回我「過」或「不過」就好。經文、導讀、情境題都是民 6 已上線的正式內容；Lv、🔥、衣櫃天數是示意數字；圖是 AI 繪製。</div>
+
+  <div class="switch" role="group" aria-label="切換現況與新版">
+    <button type="button" id="b-old" aria-pressed="false">現況</button>
+    <button type="button" id="b-new" aria-pressed="true">新版</button>
+  </div>
+
+  <!-- 現況 -->
+  <section id="v-old" class="phone" hidden>
+    <img class="shot" src="shots/04-main-top.jpg" alt="現況首屏：Lv 卡、衣櫃解鎖卡、補讀日曆、今日卡">
+    <img class="shot" src="shots/05-main-guide.jpg" alt="現況第二屏：金句與導讀全文">
+    <img class="shot" src="shots/06-main-scenario.jpg" alt="現況第三屏：情境題">
+    <p class="cap">現況截圖取自 12/10（利未記 23 章），每章版面相同。<br>全程 0 張圖，金句在第一屏底部，情境題要捲到第三屏。</p>
+  </section>
+
+  <!-- 新版 -->
+  <section id="v-new" class="phone">
+    <div class="top"><span class="chip book">📖 民數記 第6章</span><span class="sp"></span><span class="chip">⋯</span><span class="chip">🔥 12</span></div>
+    <div class="tabs"><span class="on">今日靈修</span><span>書卷與成就</span></div>
+
+    <div class="band">
+      <img src="num-banner.webp" alt="黃昏的曠野營地，會幕在正中，上方雲柱透出火光">
+      <div class="t"><small>在西奈 · 第 6 / 36 章</small><strong>民數記</strong></div>
+      <span class="ai">AI 繪製</span>
+    </div>
+    <div class="today"><div class="d">今天 · 12月20日（日）<br><b>民數記 第6章</b> · 約 4 分鐘</div><button class="cta" type="button">開始靈修</button></div>
+
+    <div class="verse">
+      <div class="lab">今日經文</div>
+      <p>「願耶和華賜福給你，保護你。願耶和華使他的臉光照你，賜恩給你。願耶和華向你仰臉，賜你平安。」</p>
+      <div class="ref">—— 民數記 6:24-26</div>
+    </div>
+
+    <div class="fold">▲ 手機首屏到這裡（約 60 字）</div>
+
+    <div class="scene">
+      <figure><img src="num6-scene.webp" alt="清晨的營地，大祭司亞倫舉起雙手為百姓祝福，兩個兒子站在身後，會眾低頭聆聽"><span class="ai">AI 繪製</span></figure>
+      <div class="body">
+        <p class="s">營排好了，人也數好了。這一章先寫一種特別的人：有人自己許了願，在一段日子裡不喝酒、不剃頭、不挨近死屍。章末，神把一段祝福交給亞倫和他的兒子，要他們對以色列人說出口。</p>
+        <p class="q">這一章前面是一個人自己許的願，後面是神交給祭司說出口的祝福。讀完之後，哪一處讓你停下來？</p>
+        <button class="choice" type="button" aria-pressed="false"><b>A</b>「願耶和華賜福給你，保護你」——這段話我聽過很多次，今天才讀到它原來寫在這裡</button>
+        <button class="choice" type="button" aria-pressed="false"><b>B</b>第2節「無論男女」都可以許拿細耳人的願——是自己選的，在一段日子裡離俗歸耶和華</button>
+        <button class="choice" type="button" aria-pressed="false"><b>C</b>第12節「先前的日子要歸徒然」——旁邊忽然有人死了，日子就得重來，讀了有點難受</button>
+        <button class="choice" type="button" aria-pressed="false"><b>D</b>老實說，一條一條的規定讀下來，到最後那段祝福，我也沒什麼感覺</button>
+        <p class="hint">點一下預覽，再點一次確認（機制不變）</p>
+      </div>
+    </div>
+
+    <div class="rows">
+      <button class="row" type="button" aria-expanded="false" data-p="p1">先看本章導讀<span class="pm">＋</span></button>
+      <div class="panel" id="p1" hidden>第六章有兩段。前面是拿細耳人的條例：無論男女，許了特別的願，就在一段日子裡離俗歸耶和華——不喝酒、不吃葡萄做的東西、不剃頭、不挨近死屍；日子滿了，在會幕門口獻祭、剃頭。後面是神教亞倫和他兒子為以色列人祝福的話：「願耶和華賜福給你，保護你。」<div class="focus">今天聚焦在22-27節的祝福——三句都從「願耶和華」開始，最後一句是神自己說「我也要賜福給他們」。</div></div>
+      <button class="row" type="button" aria-expanded="false" data-p="p2">本章段落大綱<span class="n">4</span><span class="pm">＋</span></button>
+      <div class="panel" id="p2" hidden><ul>
+        <li><b>1-8節</b>　無論男女許了拿細耳人的願，要離俗歸耶和華：遠離清酒濃酒和一切葡萄樹上結的，不用剃頭刀剃頭，不挨近死屍。</li>
+        <li><b>9-12節</b>　若在他旁邊忽然有人死了，他要剃頭、獻祭，另選離俗歸耶和華的日子。</li>
+        <li><b>13-21節</b>　離俗的日子滿了，在會幕門口獻祭，剃下離俗的頭髮，放在平安祭下的火上。</li>
+        <li><b>22-27節</b>　耶和華教亞倫和他兒子這樣為以色列人祝福：「我也要賜福給他們」。 ✦</li>
+      </ul></div>
+      <button class="row" type="button" aria-expanded="false" data-p="p3">讀的時候可能卡住的地方<span class="n">2</span><span class="pm">＋</span></button>
+      <div class="panel" id="p3" hidden><ul>
+        <li>3-8節葡萄做的東西、頭髮、喪事一條一條列，不用記；第8節收在一句：「在他一切離俗的日子是歸耶和華為聖」。</li>
+        <li>9-12節讀起來很嚴：第9節說是「忽然有人死了」在他旁邊，第12節卻說「先前的日子要歸徒然」。接著寫的是怎麼重新開始：剃頭、獻祭、另選離俗的日子。</li>
+      </ul></div>
+      <button class="row" type="button">這章讀起來吃力？先認識《民數記》<span class="pm">›</span></button>
+    </div>
+
+    <div class="mini"><span>🧑 Lv.4 · 230/400 XP</span><span>🔒 衣櫃：再 1 天解鎖</span><span>📅 補讀或看其他日期</span></div>
+    <button class="all" type="button" id="expand">展開全部（照舊一頁看完）</button>
+  </section>
+
+  <div class="verdict">
+    <h2>新版改了什麼</h2>
+    <ul>
+      <li>首屏只剩卷頭帶、今天這章、金句：約 60 字（現況約 280 字）。</li>
+      <li>章圖放在情境題上方，畫的是本章那一幕。</li>
+      <li>導讀、大綱、卡住的地方全部保留，預設收起來；「展開全部」一鍵回到舊樣子。</li>
+      <li>Lv、衣櫃、補讀移到下面縮成一行，功能都在。</li>
+      <li>民數記的卷色（赭土、暮藍）只用在卷頭帶與書卷標籤。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const bOld=document.getElementById('b-old'),bNew=document.getElementById('b-new'),vOld=document.getElementById('v-old'),vNew=document.getElementById('v-new');
+function show(isNew){vNew.hidden=!isNew;vOld.hidden=isNew;bNew.setAttribute('aria-pressed',isNew);bOld.setAttribute('aria-pressed',!isNew)}
+bOld.onclick=()=>show(false);bNew.onclick=()=>show(true);
+document.querySelectorAll('.row[data-p]').forEach(r=>r.onclick=()=>{const p=document.getElementById(r.dataset.p);p.hidden=!p.hidden;r.setAttribute('aria-expanded',!p.hidden);r.querySelector('.pm').textContent=p.hidden?'＋':'－'});
+document.getElementById('expand').onclick=()=>document.querySelectorAll('.row[data-p]').forEach(r=>{const p=document.getElementById(r.dataset.p);if(p.hidden)r.click()});
+document.querySelectorAll('.choice').forEach(c=>c.onclick=()=>{document.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed',x===c))});
+</script>

@@ -377,6 +377,115 @@
     return list.filter(p => !(p.key === key && p.id === id));
   }
 
+  // ── 可靠性修復 R1–R4（2026-12-18）────────────────────────────
+  // 四件事各自獨立、不混為一談：
+  //   默想保存＝refl_pending（上面）；章節完成紀錄＋統計＝chapter_pending（下面）；
+  //   裝備發放＝本機 state.items＋主文件（合併規則 mergeSyncState）；AI 回應＝失敗就用預設文字，不影響前三者。
+
+  // 章節完成紀錄待補送佇列：一章一筆（key 相同就合併），依帳號分開存。
+  //   一筆＝{ key, opId, date, timeOfDay, choiceSelected, hasReflection, hasRead,
+  //           reflectionText?, mood?, interact?, aiResponse?, aiIsFallback?, statsInc:{欄位:1}, ts, tries }
+  //   補送時用交易先查「這章在雲端有沒有紀錄」→ 沒有才建立並加統計（planChapterWrite），所以重送幾次都只算一次。
+  const CHAPTER_PENDING_MAX = 200;
+  function chapterPendingKey(uid) { return `chapter_pending_v1:${uid}`; }
+  function parseChapterPending(raw) {
+    let a;
+    try { a = JSON.parse(raw || '[]'); } catch (e) { return []; }
+    if (!Array.isArray(a)) return [];
+    return a.filter(p => p && typeof p.key === 'string' && p.key && typeof p.opId === 'string'
+      && typeof p.date === 'string' && p.statsInc && typeof p.statsInc === 'object');
+  }
+  // 同一章再進佇列（例：本機先無默想完成、之後不可能再完成，但防萬一）→ 保留最早那筆，默想資訊取有的那一份
+  function upsertChapterPending(list, entry) {
+    const old = list.find(p => p.key === entry.key);
+    if (!old) return list.concat([entry]).slice(-CHAPTER_PENDING_MAX);
+    const merged = Object.assign({}, old);
+    if (entry.hasReflection && !old.hasReflection) {
+      ['hasReflection', 'reflId', 'reflectionText', 'aiResponse', 'aiIsFallback'].forEach(k => { if (entry[k] !== undefined) merged[k] = entry[k]; });
+      merged.statsInc = Object.assign({}, old.statsInc, { reflectionCount: 1 });
+    }
+    return list.map(p => p.key === entry.key ? merged : p);
+  }
+  function removeChapterPending(list, key, opId) {
+    return list.filter(p => !(p.key === key && p.opId === opId));
+  }
+  // 交易內的決定（R4 防重複）：existing＝雲端 chapters/{key} 目前的資料（沒有就 null）
+  //   create  ＝雲端還沒有這章 → 建立紀錄＋統計照 statsInc 加＋profile.totalDays +1
+  //   upgrade ＝雲端已有、但當時沒默想，這次有 → 只補默想欄位＋reflectionCount +1
+  //   noop    ＝雲端已有（別的裝置、別的分頁或上次補送其實已成功）→ 什麼都不加
+  function planChapterWrite(existing, entry) {
+    const RECORD_FIELDS = ['date', 'timeOfDay', 'choiceSelected', 'hasReflection', 'hasRead',
+      'reflectionText', 'mood', 'interact', 'aiResponse', 'aiIsFallback'];
+    if (!existing) {
+      const chapterData = {};
+      RECORD_FIELDS.forEach(k => { if (entry[k] !== undefined && entry[k] !== null) chapterData[k] = entry[k]; });
+      chapterData.hasReflection = !!entry.hasReflection;
+      chapterData.hasRead = !!entry.hasRead;
+      return { op: 'create', chapterData, statsInc: Object.assign({}, entry.statsInc), profileInc: 1 };
+    }
+    if (entry.hasReflection && !existing.hasReflection) {
+      const chapterData = { hasReflection: true };
+      ['reflectionText', 'aiResponse', 'aiIsFallback'].forEach(k => { if (entry[k] !== undefined && entry[k] !== null) chapterData[k] = entry[k]; });
+      return { op: 'upgrade', chapterData, statsInc: { reflectionCount: 1 }, profileInc: 0 };
+    }
+    return { op: 'noop', chapterData: null, statsInc: {}, profileInc: 0 };
+  }
+
+  // 主文件合併（R1/R2/多裝置）：載入雲端時不再整份蓋掉本機，「只會增加」的欄位取聯集。
+  //   ★ 只能在「本機資料確定屬於同一個帳號」時呼叫（歸屬判斷在 app.js），否則就是 R3 的跨帳號污染。
+  //   completed：聯集，同章兩邊日期不同取較早；rewardClaimed：聯集；items：雲端＋本機多出的（同章同部位同名視為同一件）
+  //   xp／level／streak：取大（多裝置同時各完成一章時可能少算一次，但不會多算）
+  //   其他欄位（暱稱、穿戴、稱號…）：雲端為準（同舊行為）
+  function itemIdentity(i) {
+    if (!i || typeof i !== 'object') return String(i);
+    return [i.chapter == null ? '' : String(i.chapter), i.slot || '', i.name || '', i.emoji || ''].join('|');
+  }
+  function mergeSyncState(local, cloud, fields) {
+    const out = Object.assign({}, local);
+    fields.forEach(f => { if (cloud[f] !== undefined) out[f] = cloud[f]; });
+    let changed = false;
+    const lc = local.completed || {}, cc = cloud.completed || {};
+    const completed = Object.assign({}, cc);
+    Object.keys(lc).forEach(k => {
+      if (!(k in completed)) { completed[k] = lc[k]; changed = true; }
+      else if (lc[k] && completed[k] && lc[k] < completed[k]) { completed[k] = lc[k]; changed = true; }
+    });
+    out.completed = completed;
+    const rc = Object.assign({}, cloud.rewardClaimed || {});
+    Object.keys(local.rewardClaimed || {}).forEach(k => { if (local.rewardClaimed[k] && !rc[k]) { rc[k] = true; changed = true; } });
+    out.rewardClaimed = rc;
+    const items = Array.isArray(cloud.items) ? cloud.items.slice() : [];
+    const seen = new Set(items.map(itemIdentity));
+    (Array.isArray(local.items) ? local.items : []).forEach(i => {
+      const id = itemIdentity(i);
+      if (!seen.has(id)) { items.push(i); seen.add(id); changed = true; }
+    });
+    out.items = items;
+    ['xp', 'level', 'streak'].forEach(f => {
+      const a = Number(local[f]) || 0, b = Number(cloud[f]) || 0;
+      if (cloud[f] === undefined) { out[f] = local[f]; return; }
+      out[f] = Math.max(a, b);
+      if (a > b) changed = true;
+    });
+    if (local.setup && !cloud.setup) { out.setup = true; changed = true; }
+    if (local.rewardClaimedMigrated && !cloud.rewardClaimedMigrated) { out.rewardClaimedMigrated = true; changed = true; }
+    return { state: out, changed };
+  }
+
+  // 本機進度歸屬（R3）：bible_state 屬於誰。'guest'＝訪客；uid＝該帳號；'legacy'＝改版前留下、不知道是誰
+  //   same     ＝本機就是這個帳號的 → 合併雲端
+  //   switch   ＝本機是「別的帳號」的 → 先收起來（stash），換成這個帳號自己的那份，絕不帶過去
+  //   fromGuest＝本機是訪客的 → 雲端已有進度就用雲端（舊行為），雲端沒有才把訪客進度轉給這個新帳號（舊行為）
+  //   fromLegacy＝改版前留下、不知道是誰的 → 同 fromGuest（雲端有進度就以雲端為準＝舊行為，不做聯集合併；
+  //              雲端沒有才轉給這個帳號）。這樣升版當天在共用手機登入別的帳號，不會把前一人的進度併進去。
+  function ownerAction(owner, uid) {
+    if (!uid) return 'signedOut';
+    if (owner === uid) return 'same';
+    if (owner === 'legacy' || owner == null) return 'fromLegacy';
+    if (owner === 'guest') return 'fromGuest';
+    return 'switch';
+  }
+
   return {
     chapterKey, getChapter, resetChapterIndex,
     dateStr, calDateStr, calWeekOfMonth, calWeeksInMonth, timeOfDay, formatThreadTime,
@@ -389,5 +498,7 @@
     chapterType, reviewChapters, choiceEmoji,
     interactKind, seededShuffle, interactLayout, interactSummary,
     reflPendingKey, parseReflPending, addReflPending, removeReflPending,
+    chapterPendingKey, parseChapterPending, upsertChapterPending, removeChapterPending, planChapterWrite,
+    itemIdentity, mergeSyncState, ownerAction,
   };
 });

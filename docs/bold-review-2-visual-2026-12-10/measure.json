@@ -1,0 +1,320 @@
+{
+ "total": 298,
+ "types": {
+  "normal": 281,
+  "node": 4,
+  "review": 4,
+  "node+order": 1,
+  "normal+match": 5,
+  "normal+order": 3
+ },
+ "fields": {
+  "guide_intro": {
+   "n": 298,
+   "mean": 119,
+   "med": 116,
+   "p90": 160,
+   "max": 282,
+   "min": 58
+  },
+  "guide_outline": {
+   "n": 298,
+   "mean": 248,
+   "med": 217,
+   "p90": 411,
+   "max": 722,
+   "min": 94
+  },
+  "guide_focus": {
+   "n": 298,
+   "mean": 53,
+   "med": 48,
+   "p90": 77,
+   "max": 148,
+   "min": 23
+  },
+  "guide_hard": {
+   "n": 298,
+   "mean": 60,
+   "med": 0,
+   "p90": 188,
+   "max": 333,
+   "min": 0
+  },
+  "verse": {
+   "n": 298,
+   "mean": 38,
+   "med": 36,
+   "p90": 56,
+   "max": 106,
+   "min": 14
+  },
+  "scene": {
+   "n": 298,
+   "mean": 115,
+   "med": 109,
+   "p90": 155,
+   "max": 254,
+   "min": 44
+  },
+  "q": {
+   "n": 298,
+   "mean": 57,
+   "med": 52,
+   "p90": 93,
+   "max": 130,
+   "min": 0
+  },
+  "choices": {
+   "n": 298,
+   "mean": 106,
+   "med": 108,
+   "p90": 140,
+   "max": 190,
+   "min": 0
+  },
+  "responses_all4": {
+   "n": 298,
+   "mean": 453,
+   "med": 478,
+   "p90": 639,
+   "max": 824,
+   "min": 0
+  },
+  "response_one": {
+   "n": 298,
+   "mean": 113,
+   "med": 120,
+   "p90": 160,
+   "max": 206,
+   "min": 0
+  },
+  "refl_title": {
+   "n": 298,
+   "mean": 4,
+   "med": 4,
+   "p90": 5,
+   "max": 20,
+   "min": 2
+  },
+  "reflection": {
+   "n": 298,
+   "mean": 217,
+   "med": 221,
+   "p90": 329,
+   "max": 442,
+   "min": 60
+  },
+  "base_desc": {
+   "n": 298,
+   "mean": 34,
+   "med": 34,
+   "p90": 51,
+   "max": 107,
+   "min": 6
+  },
+  "bonus_desc": {
+   "n": 298,
+   "mean": 32,
+   "med": 30,
+   "p90": 50,
+   "max": 78,
+   "min": 9
+  },
+  "interact": {
+   "n": 298,
+   "mean": 18,
+   "med": 0,
+   "p90": 0,
+   "max": 687,
+   "min": 0
+  },
+  "node": {
+   "n": 298,
+   "mean": 1,
+   "med": 0,
+   "p90": 0,
+   "max": 100,
+   "min": 0
+  }
+ },
+ "read": {
+  "n": 298,
+  "mean": 1194,
+  "med": 1143,
+  "p90": 1641,
+  "max": 2319,
+  "min": 641
+ },
+ "top3": [
+  {
+   "ch": "EXO14",
+   "ty": "node+order",
+   "read": 2319,
+   "readAll": 2854,
+   "guide_intro": 212,
+   "guide_outline": 722,
+   "guide_focus": 61,
+   "guide_hard": 217,
+   "verse": 24,
+   "scene": 206,
+   "q": 96,
+   "choices": 108,
+   "responses_all4": 714,
+   "response_one": 179,
+   "refl_title": 3,
+   "reflection": 365,
+   "base_desc": 36,
+   "bonus_desc": 38,
+   "interact": 621,
+   "node": 55
+  },
+  {
+   "ch": "EXO21",
+   "ty": "normal",
+   "read": 2173,
+   "readAll": 2714,
+   "guide_intro": 166,
+   "guide_outline": 625,
+   "guide_focus": 57,
+   "guide_hard": 333,
+   "verse": 33,
+   "scene": 182,
+   "q": 108,
+   "choices": 87,
+   "responses_all4": 722,
+   "response_one": 181,
+   "refl_title": 3,
+   "reflection": 340,
+   "base_desc": 17,
+   "bonus_desc": 44,
+   "interact": 0,
+   "node": 0
+  },
+  {
+   "ch": "EXO20",
+   "ty": "normal",
+   "read": 2094,
+   "readAll": 2646,
+   "guide_intro": 200,
+   "guide_outline": 602,
+   "guide_focus": 70,
+   "guide_hard": 300,
+   "verse": 26,
+   "scene": 104,
+   "q": 122,
+   "choices": 98,
+   "responses_all4": 736,
+   "response_one": 184,
+   "refl_title": 4,
+   "reflection": 340,
+   "base_desc": 27,
+   "bonus_desc": 21,
+   "interact": 0,
+   "node": 0
+  }
+ ],
+ "bottom": [
+  {
+   "ch": 11,
+   "ty": "normal",
+   "read": 641,
+   "readAll": 751,
+   "guide_intro": 76,
+   "guide_outline": 126,
+   "guide_focus": 49,
+   "guide_hard": 0,
+   "verse": 20,
+   "scene": 61,
+   "q": 54,
+   "choices": 105,
+   "responses_all4": 147,
+   "response_one": 37,
+   "refl_title": 5,
+   "reflection": 78,
+   "base_desc": 18,
+   "bonus_desc": 17,
+   "interact": 0,
+   "node": 0
+  },
+  {
+   "ch": 12,
+   "ty": "normal",
+   "read": 666,
+   "readAll": 770,
+   "guide_intro": 86,
+   "guide_outline": 159,
+   "guide_focus": 44,
+   "guide_hard": 0,
+   "verse": 25,
+   "scene": 83,
+   "q": 44,
+   "choices": 111,
+   "responses_all4": 139,
+   "response_one": 35,
+   "refl_title": 5,
+   "reflection": 60,
+   "base_desc": 8,
+   "bonus_desc": 11,
+   "interact": 0,
+   "node": 0
+  }
+ ],
+ "recent20": {
+  "n": 20,
+  "mean": 1416,
+  "med": 1448,
+  "p90": 1656,
+  "max": 1661,
+  "min": 1101
+ },
+ "first20": {
+  "n": 20,
+  "mean": 751,
+  "med": 764,
+  "p90": 845,
+  "max": 857,
+  "min": 641
+ },
+ "books": {
+  "ACT": 19,
+  "ROM": 16,
+  "COR1_": 16,
+  "COR2_": 13,
+  "GAL": 6,
+  "EPH": 6,
+  "PHP": 4,
+  "COL": 4,
+  "TH1_": 5,
+  "TH2_": 3,
+  "TIM1_": 6,
+  "TIM2_": 4,
+  "TIT": 3,
+  "PHM": 1,
+  "HEB": 13,
+  "JAS": 5,
+  "PE1_": 5,
+  "PE2_": 3,
+  "JN1_": 5,
+  "JN2_": 1,
+  "JN3_": 1,
+  "JUD": 1,
+  "REV": 22,
+  "GEN": 50,
+  "EXO": 40,
+  "LEV": 27,
+  "NUM": 19
+ },
+ "booksCount": 27,
+ "chars": 26,
+ "bookIntro": 27,
+ "sched": 275,
+ "items": 596,
+ "slots": {
+  "hand": 190,
+  "body": 87,
+  "bg": 170,
+  "hat": 149
+ },
+ "uniqueItemEmoji": 251
+}

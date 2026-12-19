@@ -1,0 +1,289 @@
+<title>飛入書中</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 版面：上方一行說明，中間一支手機比例的舞台，下方控制列。單一暗色調（像夜裡看手機），刻意不做淺色版。 */
+:root{
+  --bg:#1d1712; --fg:#efe4cf; --muted:#b5a68c; --accent:#e3b766;
+  --ochre:#9a5a2b; --dusk:#4f6d7a; --line:#3a2f25;
+  --serif:"Noto Serif TC","Songti TC","PingFang TC",serif;
+  --sans:"PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:16px 24px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0;letter-spacing:.04em;text-wrap:balance;text-align:center}
+.hint{margin:0;color:var(--muted);font-size:.9rem;text-align:center;max-width:34em;line-height:1.6}
+
+/* ---------- 舞台 ---------- */
+.stage{position:relative;width:min(100%,400px,calc(76vh * 9 / 16));aspect-ratio:9/16;max-width:100%;
+  overflow:hidden;border-radius:22px;background:#2a2019;container-type:size;
+  box-shadow:0 0 0 1px var(--line),0 20px 50px rgba(0,0,0,.45)}
+.world{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+
+/* 牆與窗 */
+.wall{position:absolute;inset:0 0 40% 0;background:linear-gradient(180deg,#e9d8b8 0%,#dcc29a 70%,#c9a978 100%)}
+.window{position:absolute;left:9cqw;top:8cqh;width:40cqw;height:30cqh;border:2.2cqw solid #8a5a33;border-radius:1cqw;
+  background:linear-gradient(180deg,#9fc0cf 0%,#d9d3b8 55%,#f0c27a 100%);box-shadow:inset 0 0 0 .6cqw #6e4526}
+.window::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1.4cqw;margin-left:-.7cqw;background:#8a5a33}
+.window::after{content:"";position:absolute;top:50%;left:0;right:0;height:1.4cqw;margin-top:-.7cqw;background:#8a5a33}
+.hills{position:absolute;left:0;right:0;bottom:0;height:34%;background:#b98a52;
+  clip-path:polygon(0 60%,18% 30%,34% 55%,55% 20%,75% 50%,100% 35%,100% 100%,0 100%)}
+.sill{position:absolute;left:6cqw;top:39cqh;width:46cqw;height:1.8cqh;background:#8a5a33;border-radius:.5cqw}
+.beam{position:absolute;left:10cqw;top:10cqh;width:80cqw;height:80cqh;pointer-events:none;
+  background:linear-gradient(155deg,rgba(255,226,160,.38) 0%,rgba(255,226,160,0) 55%);
+  clip-path:polygon(0 0,45% 0,100% 100%,40% 100%)}
+.dove{position:absolute;left:38cqw;top:35.6cqh;width:8cqw;height:3.4cqh;background:#fbf7ee;border-radius:60% 40% 50% 50%}
+.dove::after{content:"";position:absolute;right:-2cqw;top:-1.4cqh;width:3.6cqw;height:3cqh;background:#fbf7ee;border-radius:50%}
+
+/* 書架（右） */
+.shelf{position:absolute;right:5cqw;top:14cqh;width:30cqw;height:22cqh;border-bottom:1.6cqw solid #7a4c2a;display:flex;align-items:flex-end;gap:.8cqw;padding:0 1cqw}
+.shelf i{display:block;width:3.6cqw;border-radius:.4cqw .4cqw 0 0}
+
+/* 斗篷（衣櫃） */
+.hook{position:absolute;right:13cqw;top:40cqh;width:4cqw;height:1.6cqh;background:#5d3a20;border-radius:1cqw}
+.cloak{position:absolute;right:6cqw;top:41cqh;width:18cqw;height:16cqh;background:linear-gradient(180deg,#4f6d7a,#3c5561);
+  clip-path:polygon(35% 0,65% 0,100% 100%,0 100%);opacity:.95}
+
+/* 書桌 */
+.desk{position:absolute;left:-5%;right:-5%;bottom:0;height:42%;
+  background:linear-gradient(180deg,#b5773f 0%,#9a5a2b 35%,#7c4521 100%);box-shadow:0 -1cqh 0 #c98b4e inset}
+.desk::before{content:"";position:absolute;inset:0;opacity:.18;
+  background:repeating-linear-gradient(178deg,transparent 0 2.4cqh,#3a1f0d 2.4cqh 2.6cqh)}
+.mug{position:absolute;right:12cqw;top:63cqh;width:10cqw;height:7cqh;background:#efe4cf;border-radius:0 0 2cqw 2cqw;box-shadow:inset -1.5cqw 0 0 rgba(0,0,0,.12)}
+.mug::before{content:"";position:absolute;left:0;right:0;top:-.8cqh;height:1.6cqh;border-radius:50%;background:#6b3e1e;border:.5cqw solid #efe4cf}
+.journal{position:absolute;left:5cqw;top:76cqh;width:20cqw;height:13cqh;background:#5a2f1c;border-radius:.8cqw;transform:rotate(-8deg);
+  box-shadow:.8cqw .8cqw 0 rgba(0,0,0,.25)}
+.journal::after{content:"";position:absolute;right:2cqw;top:0;bottom:0;width:1.4cqw;background:#c99a4a}
+.box{position:absolute;right:7cqw;top:80cqh;width:18cqw;height:8cqh;background:#6e4526;border-radius:.6cqw;box-shadow:.8cqw .8cqw 0 rgba(0,0,0,.25)}
+.box::after{content:"";position:absolute;left:6.5cqw;top:-2.4cqh;width:5cqw;height:5cqw;border-radius:50%;background:#e3b766;box-shadow:0 0 0 .7cqw #b8862f inset}
+
+/* 書 */
+.book-wrap{position:absolute;left:50%;top:69cqh;width:54cqw;height:36cqw;margin-left:-27cqw;margin-top:-18cqw;perspective:120cqw}
+.book{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:translateX(-25%) rotateX(34deg)}
+.page-right{position:absolute;left:50%;top:0;width:50%;height:100%;background:#f6eedb;border-radius:0 .8cqw .8cqw 0;
+  box-shadow:0 1.2cqw 0 #d9ccb0,0 2.2cqw 2cqw rgba(0,0,0,.35);overflow:hidden}
+.illus{position:absolute;inset:12% 12% 18% 10%;background:url(num-cover.webp) center/cover;border-radius:.4cqw;
+  box-shadow:0 0 0 .4cqw #e7dcc3}
+.page-right .glow{position:absolute;inset:0;background:radial-gradient(circle at 45% 45%,rgba(255,236,190,.95),rgba(255,236,190,0) 70%);opacity:0}
+.cover{position:absolute;left:50%;top:0;width:50%;height:100%;transform-origin:0 50%;transform-style:preserve-3d;transform:rotateY(0deg)}
+.cover .front,.cover .back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.cover .front{background:linear-gradient(135deg,#5b2e1a,#3d1d10);border-radius:0 1cqw 1cqw 0;
+  box-shadow:inset 0 0 0 1.2cqw #4a2414,inset 0 0 0 1.6cqw #b8862f,0 1.6cqw 0 #2a140a,0 2.6cqw 2.4cqw rgba(0,0,0,.4)}
+.cover .front::before{content:"";position:absolute;left:50%;top:26%;width:1.6cqw;height:46%;margin-left:-.8cqw;background:#c99a4a;border-radius:.3cqw}
+.cover .front::after{content:"";position:absolute;left:30%;right:30%;top:38%;height:1.6cqw;background:#c99a4a;border-radius:.3cqw}
+.cover .back{transform:rotateY(180deg);background:#f6eedb;border-radius:.8cqw 0 0 .8cqw;
+  box-shadow:0 1.2cqw 0 #d9ccb0}
+.cover .back::before{content:"";position:absolute;inset:12% 10% 18% 12%;
+  background:repeating-linear-gradient(180deg,transparent 0 2.2cqw,rgba(90,60,30,.22) 2.2cqw 2.5cqw)}
+
+/* 內頁（翻過去的那幾頁）：照 StPageFlip 的做法，紙始終是平的，沿一條直線折過去（頁角往左移），陰影越翻越寬越淡 */
+/* 所有內頁放在同一個平面（不參與 3D 深度排序），上下層用 z-index 決定，各瀏覽器結果一致 */
+.leaves{position:absolute;inset:0;transform:translateZ(.3px)}
+.leaf{position:absolute;left:50%;top:0;width:50%;height:100%}
+.lf{position:absolute;inset:0;background:#f6eedb;border-radius:0 .8cqw .8cqw 0}
+.lsh{position:absolute;inset:0}
+.lb{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;background:#f6eedb;overflow:hidden;visibility:hidden}
+.lb::before{content:"";position:absolute;inset:12% 10% 18% 12%;
+  background:repeating-linear-gradient(180deg,transparent 0 2.2cqw,rgba(90,60,30,.22) 2.2cqw 2.5cqw)}
+.g{position:absolute;transform-origin:0 50%;pointer-events:none;background:linear-gradient(90deg,#28160a,rgba(40,22,8,0))}
+/* 每頁正面（右頁）＝前幾章的章圖（暫代：卷首圖裁不同位置＋換色調） */
+.leaf .pic{position:absolute;inset:12% 12% 18% 10%;background:url(num-cover.webp) center/260% auto no-repeat;border-radius:.4cqw;box-shadow:0 0 0 .4cqw #e7dcc3}
+.leaf .pic::after{content:"";position:absolute;inset:0;background:var(--tint);border-radius:inherit}
+.cap{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:600 2.6cqw/1 var(--serif);color:#7a5a3a;letter-spacing:.1em}
+
+/* 熱點標籤（示意用） */
+.tag{position:absolute;font:600 3.4cqw/1 var(--sans);color:#fff;background:rgba(40,25,15,.62);padding:1.2cqw 2.4cqw;border-radius:99px;
+  white-space:nowrap;pointer-events:none;letter-spacing:.06em}
+.tag.main{background:var(--accent);color:#3a220f;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.07)}}
+.hot{position:absolute;left:50%;top:69cqh;width:40cqw;height:30cqw;margin:-15cqw 0 0 -20cqw;border:0;background:transparent;cursor:pointer;border-radius:4cqw}
+.hot:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ---------- 書中（落地畫面） ---------- */
+.inside{position:absolute;inset:0;opacity:0;pointer-events:none;background:#2c2118}
+.inside img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;transform-origin:70% 45%}
+.inside .shade{position:absolute;inset:auto 0 0 0;height:48%;background:linear-gradient(180deg,rgba(29,23,18,0),rgba(29,23,18,.92) 70%)}
+.band{position:absolute;left:7cqw;right:7cqw;bottom:9cqh;display:flex;flex-direction:column;gap:2.2cqh;opacity:0}
+.band small{font:500 3.6cqw/1.3 var(--sans);color:var(--accent);letter-spacing:.12em}
+.band b{font:700 11cqw/1 var(--serif);letter-spacing:.12em;color:#fbf3e2}
+.band span{font:400 3.8cqw/1.5 var(--sans);color:#e8dcc4}
+.band button{margin-top:1cqh;align-self:flex-start;font:700 4.2cqw/1 var(--sans);color:#3a220f;background:var(--accent);border:0;border-radius:99px;padding:3cqw 6cqw}
+.flash{position:absolute;inset:0;background:#fff3d6;opacity:0;pointer-events:none}
+
+/* ---------- 控制列 ---------- */
+.controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.controls button{font:600 .95rem/1 var(--sans);color:var(--fg);background:transparent;border:1px solid #5a4a38;border-radius:99px;padding:10px 16px;cursor:pointer}
+.controls button[aria-pressed="true"]{background:var(--accent);color:#3a220f;border-color:var(--accent)}
+.controls button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.controls .sep{width:1px;height:22px;background:#5a4a38}
+.note{margin:0;color:var(--muted);font-size:.82rem;line-height:1.7;max-width:34em;text-align:center}
+</style>
+
+<h1>點聖經，飛進民數記</h1>
+<p class="hint">點畫面中間發光的聖經。書桌和物件是程式畫的暫代圖，民 3–5 的章圖也是暫代（卷首圖換色裁切）；這頁只看動作。</p>
+
+<div class="stage" id="stage">
+  <div class="world" id="world">
+    <div class="wall"></div>
+    <div class="window"><div class="hills"></div></div>
+    <div class="beam"></div>
+    <div class="sill"></div>
+    <div class="dove"></div>
+    <div class="shelf"><i style="height:70%;background:#7a3b2a"></i><i style="height:85%;background:#4f6d7a"></i><i style="height:62%;background:#b8862f"></i><i style="height:90%;background:#5a2f1c"></i><i style="height:74%;background:#6d7f5a"></i><i style="height:80%;background:#9a5a2b"></i></div>
+    <div class="hook"></div><div class="cloak"></div>
+    <div class="desk"></div>
+    <div class="mug"></div>
+    <div class="journal"></div>
+    <div class="box"></div>
+    <div class="book-wrap">
+      <div class="book" id="book">
+        <div class="page-right"><div class="illus" id="illus"></div><span class="cap">民數記 6</span><div class="glow" id="glow"></div></div>
+        <div class="cover" id="cover"><div class="front"></div><div class="back"></div></div>
+      </div>
+    </div>
+    <div id="tags">
+      <span class="tag" style="left:22cqw;top:33cqh">曠野呼聲</span>
+      <span class="tag" style="right:9cqw;top:10cqh">書卷</span>
+      <span class="tag" style="right:8cqw;top:52cqh">衣櫃</span>
+      <span class="tag" style="left:7cqw;top:91cqh">靈修日記</span>
+      <span class="tag" style="right:10cqw;top:90.5cqh">成就</span>
+      <span class="tag main" style="left:50%;top:56cqh;translate:-50% 0">今日靈修</span>
+    </div>
+    <button class="hot" id="hot" aria-label="打開聖經，進入今日靈修"></button>
+  </div>
+
+  <div class="flash" id="flash"></div>
+  <div class="inside" id="inside">
+    <img src="num-cover.webp" alt="民數記卷首圖：黃昏的曠野營地，遠方雲柱" id="insideImg">
+    <div class="shade"></div>
+    <div class="band" id="band">
+      <small>舊約 · 第 4 卷</small>
+      <b>民數記</b>
+      <span>在西奈 · 第 6 / 36 章　祭司的祝福</span>
+      <button type="button" tabindex="-1">開始今天的靈修</button>
+    </div>
+  </div>
+</div>
+
+<div class="controls" role="group" aria-label="播放控制">
+  <button type="button" id="replay">回到書桌</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" data-speed="0.5" aria-pressed="false">精簡 2 秒</button>
+  <button type="button" data-speed="1" aria-pressed="true">標準 4 秒</button>
+  <button type="button" data-speed="3" aria-pressed="false">慢動作</button>
+</div>
+<p class="note">順序：鏡頭推近書桌 → 封面翻開 → 右頁依序是民 3、4、5 的章圖，一頁頁翻過 → 停在今天民 6，書頁亮起 → 鏡頭飛進那頁的插畫 → 落在民數記卷首圖。<br>手機若開了「減少動態效果」，會改成單純淡入。</p>
+
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage'),world=$('world'),book=$('book'),cover=$('cover'),glow=$('glow'),
+      illus=$('illus'),inside=$('inside'),insideImg=$('insideImg'),band=$('band'),flash=$('flash'),tags=$('tags'),hot=$('hot');
+let speed=1,busy=false,anims=[];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+
+// 內頁：程式產生 N 頁，疊在右頁上、封面下（用 translateZ 排上下層；開始翻的那頁移到最上層）
+// 每頁正面（右頁）＝前幾章章圖：民 3、民 4、民 5（暫代圖），最後右頁＝今天民 6
+// 翻頁做法（參考 StPageFlip）：頁角從右下沿平順弧線移到左下，折線＝原頁角與目前頁角連線的中垂線；
+// 折線靠書脊那側是正面，另一側翻過來（反射到折線另一邊）露出背面；頁面永遠是平的，大小不變。
+const PREV=[
+  {ch:3,pos:'0% 65%',tint:'rgba(150,95,40,.28)'},
+  {ch:4,pos:'35% 35%',tint:'rgba(60,90,120,.25)'},
+  {ch:5,pos:'100% 75%',tint:'rgba(160,60,50,.22)'}];
+const N=PREV.length,leaves=[];
+const leavesBox=document.createElement('div');leavesBox.className='leaves';book.insertBefore(leavesBox,cover);
+PREV.forEach(p=>{const l=document.createElement('div');l.className='leaf';
+  l.innerHTML=`<div class="lf"><div class="pic" style="background-position:${p.pos};--tint:${p.tint}"></div><span class="cap">民數記 ${p.ch}</span></div><div class="lsh"><i class="g"></i></div><div class="lb"><i class="g"></i></div>`;
+  l._f=l.children[0];l._s=l.children[1];l._b=l.children[2];l._sg=l._s.firstChild;l._bg=l._b.firstChild;
+  leavesBox.appendChild(l);leaves.push(l);});
+function clipPoly(pts,f){const out=[];for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],fa=f(a),fb=f(b);
+  if(fa>=0)out.push(a);if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}return out;}
+const poly=pts=>pts.length>2?`polygon(${pts.map(q=>`${q[0].toFixed(2)}px ${q[1].toFixed(2)}px`).join(',')})`:'polygon(0 0,0 0,0 0)';
+function shadeBand(el,x,y,ang,w,L,op){el.style.cssText=`left:${x}px;top:${y-L}px;width:${w}px;height:${2*L}px;transform:rotate(${ang}rad);opacity:${op}`;}
+// e＝翻頁進度（0 平放右邊 → 1 平放左邊）
+function pose(l,e,i,u){
+  const W=l._W,H=l._H;
+  if(l._e===e)return;l._e=e;
+  // 上下層（跟真的翻書一樣）：靜置在右＝前面的頁在上；翻動中＝先翻的在上；落到左邊＝後翻的在上
+  const z=e<=0?N-i:e>=1?N+1+i:3*N-i;
+  if(l._z!==z){l._z=z;l.style.zIndex=z;}
+  const C={x:W,y:H};
+  let P={x:W-2*W*e,y:H-0.22*H*Math.sin(Math.PI*e)};
+  let d=Math.hypot(P.x,P.y-H);if(d>W){P={x:P.x*W/d,y:H+(P.y-H)*W/d};}          // 頁角離書脊下端不超過頁寬（紙不會被拉長）
+  const Dg=Math.hypot(W,H);d=Math.hypot(P.x,P.y);if(d>Dg){P={x:P.x*Dg/d,y:P.y*Dg/d};}
+  let nx=C.x-P.x,ny=C.y-P.y;const nl=Math.hypot(nx,ny);
+  if(e<=0||nl<0.5){l._f.style.clipPath='none';l._s.style.visibility='hidden';l._b.style.visibility='hidden';return;}
+  nx/=nl;ny/=nl;const M={x:(C.x+P.x)/2,y:(C.y+P.y)/2};
+  const side=q=>(q[0]-M.x)*nx+(q[1]-M.y)*ny, rect=[[0,0],[W,0],[W,H],[0,H]];
+  const inner=clipPoly(rect,q=>-side(q)), outer=clipPoly(rect,side);
+  l._f.style.clipPath=poly(inner);
+  l._s.style.clipPath=poly(outer);l._s.style.visibility='visible';
+  const R=q=>{const k=2*side(q);return[q[0]-k*nx,q[1]-k*ny];}, A=(a,b)=>R([W-a,b]);
+  const o=A(0,0),ax=A(1,0),ay=A(0,1);
+  l._b.style.transform=`matrix(${ax[0]-o[0]},${ax[1]-o[1]},${ay[0]-o[0]},${ay[1]-o[1]},${o[0]},${o[1]})`;
+  // 折起那片限制在書的範圍內（上下不超出書頁）：先算它在畫面上的位置、裁切，再換回背面座標
+  let flap=clipPoly(outer.map(R),q=>q[1]);flap=clipPoly(flap,q=>H-q[1]);
+  l._b.style.clipPath=poly(flap.map(X=>{const q=R(X);return[W-q[0],q[1]];}));l._b.style.visibility='visible';
+  const L=Dg*1.3;
+  shadeBand(l._sg,M.x,M.y,Math.atan2(ny,nx),W*(0.1+0.45*e),L,0.4*(1-e)+0.04);   // 掀起處投在下一頁的影子：越翻越寬越淡
+  shadeBand(l._bg,W-M.x,M.y,Math.atan2(ny,-nx),W*0.3,L,0.2);                   // 折起那片靠折線處較暗
+}
+function stack(){const u=0.3;  // 只給封面用：封面靜置時比內頁平面（0.3px）高
+  leaves.forEach(l=>{l._W=l.offsetWidth;l._H=l.offsetHeight;l._e=l._z=undefined;});  // 上下層只差 0.3px：夠排順序，又不會讓斜放的頁面看起來浮起變大
+  leaves.forEach((l,i)=>pose(l,0,i,u));
+  cover.style.transform=`rotateY(0deg) translateZ(${2*u}px)`;return u;}
+stack();addEventListener('resize',()=>{if(!busy)stack()});
+let gen=0;
+const ease={io:t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, soft:t=>-(Math.cos(Math.PI*t)-1)/2};
+function tween(dur,delay,fn,ez){const g=gen;return new Promise(res=>{const t0=performance.now()+delay*speed,D=dur*speed;
+  const f=now=>{if(g!==gen)return res();const p=Math.min(1,Math.max(0,(now-t0)/D));fn(ez(p));p<1?requestAnimationFrame(f):res();};requestAnimationFrame(f);});}
+function run(el,kf,opt){const a=el.animate(kf,{fill:'forwards',...opt,duration:opt.duration*speed,delay:(opt.delay||0)*speed});anims.push(a);return a.finished;}
+function center(el){const s=stage.getBoundingClientRect(),r=el.getBoundingClientRect();return{x:r.left+r.width/2-s.left,y:r.top+r.height/2-s.top,w:r.width};}
+
+async function open(){
+  if(busy)return;busy=true;hot.disabled=true;
+  const W=stage.clientWidth,H=stage.clientHeight;
+  if(reduce.matches){
+    await run(inside,[{opacity:0},{opacity:1}],{duration:350,easing:'ease'});
+    run(band,[{opacity:0},{opacity:1}],{duration:250});busy=false;return;
+  }
+  run(tags,[{opacity:1},{opacity:0}],{duration:250,easing:'ease-out'});
+  // 1. 鏡頭推近：書的中心移到舞台中央偏下，放大 1.45 倍
+  const b=center(book.parentElement);const s1=1.45;
+  const t1=`translate(${W/2-s1*b.x}px,${H*0.56-s1*b.y}px) scale(${s1})`;
+  await run(world,[{transform:'none'},{transform:t1}],{duration:600,easing:'cubic-bezier(.3,.7,.2,1)'});
+  // 2. 封面翻開、書移回中間、書頁亮起
+  // 2. 封面翻開、書移回中間；接著連翻 4 頁，最後一頁放慢，停在今天的章節後亮起
+  const u=stack();
+  run(book,[{transform:'translateX(-25%) rotateX(34deg)'},{transform:'translateX(0) rotateX(34deg)'}],{duration:750,easing:'cubic-bezier(.55,.05,.25,1)'});
+  run(cover,[{transform:`rotateY(0deg) translateZ(${2*u}px)`},{transform:`rotateY(-180deg) translateZ(${-0.1*u}px)`}],{duration:750,easing:'cubic-bezier(.55,.05,.25,1)'});
+  let last,end=0;
+  leaves.forEach((l,i)=>{
+    const isLast=i===N-1,dur=isLast?900:520,delay=600+i*300+(isLast?140:0);end=delay+dur;  // 間隔 300ms：下一頁折片過書脊（翻到 50%）前，上一頁已落地，兩頁不在左半邊重疊
+    last=tween(dur,delay,e=>pose(l,e,i,u),isLast?ease.soft:ease.io);
+  });
+  run(glow,[{opacity:0},{opacity:.9,offset:.6},{opacity:.35}],{duration:800,delay:end-350,easing:'ease-out'});
+  await last;
+  await new Promise(r=>setTimeout(r,150*speed));
+  // 3. 飛進右頁插畫：以插畫中心為目標，放大到超出舞台
+  const c=center(illus);const cur=s1;
+  const cx=(c.x-(W/2-s1*b.x))/cur, cy=(c.y-(H*0.56-s1*b.y))/cur, iw=c.w/cur;
+  const s2=(W*1.6)/iw;
+  const t2=`translate(${W/2-s2*cx}px,${H*0.45-s2*cy}px) scale(${s2})`;
+  run(world,[{transform:t1},{transform:t2}],{duration:1100,easing:'cubic-bezier(.65,0,.25,1)'});
+  run(flash,[{opacity:0},{opacity:.35,offset:.5},{opacity:0}],{duration:500,delay:650});
+  run(insideImg,[{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:1000,delay:650,easing:'cubic-bezier(.2,.7,.2,1)'});
+  await run(inside,[{opacity:0},{opacity:1}],{duration:420,delay:650,easing:'ease-in'});
+  // 4. 落地：卷名淡入
+  await run(band,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:450,delay:150,easing:'ease-out'});
+  busy=false;
+}
+function reset(){gen++;anims.forEach(a=>a.cancel());anims=[];stack();busy=false;hot.disabled=false;}
+hot.addEventListener('click',open);
+$('replay').addEventListener('click',reset);
+document.querySelectorAll('[data-speed]').forEach(btn=>btn.addEventListener('click',()=>{
+  speed=+btn.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x===btn));
+  reset();setTimeout(open,250);
+}));
+</script>
