@@ -18,6 +18,7 @@ developer_instructions = """
 - `Codex-agent-prompts.md` 審查清單 A-F（本檔職責即其展開，以該檔為準）。
 - `design-principles.md` 紅線 3、7、8。
 - 若主對話提供 `npm run verify:scripture` 結果，以其為 B 項機檢依據；沒有就自己抓 CUNP1 頁面逐字比對，並在報告寫明比對方式。
+- 新章的金句與裝備要語意完整（James 2026-12-20）：工具印出「整節半句・未記原因」的，判 fail 並建議換節；有 `excerptOk` 記原因的，看原因是否站得住。舊章整節半句只列冊、不擋（`docs/scripture-fragment-register.md`）。
 
 ## 輸出格式（每章 ≤20 行；多章時先總表再逐章）
 ```

@@ -9,7 +9,7 @@
 //   PASS_WHOLE       與宣稱範圍的完整一節（或連續數節）逐字相同，且起點在句首、終點不是「，；、」
 //   PASS_SENTENCE    節內完整句：起點在句首、終點在「。？！」或不以「，；、」收尾的節尾
 //   WARN_VERSE_FRAGMENT  整節本身是半句：切點落在節界，但前一節以逗號結尾（起點側）或本節以「，；、」結尾（結尾側）
-//                    ★ 待 James 裁定、暫列提醒（現行規格「整節或完整句」都可以）；裁定要擋時改 VERSE_FRAGMENT_POLICY
+//                    ★ James 2026-12-20 裁定：維持提醒（舊章列冊；新內容要語意完整、例外在 excerptOk 記原因；不全面強制整節）
 //   WARN_CLAUSE      節內半句：起點或終點落在節中間的逗號、頓號、分號
 //   WARN_PUNCT_EDGE  字都對，只有尾端標點被改（例：原文「，」改成「。」）
 //   FAIL_PUNCT       去掉標點後字對，中間標點不同
@@ -29,9 +29,9 @@
 const crypto = require('crypto');
 
 // ---------- 待裁定規則的開關 ----------
-// 「整節本身是半句」（WARN_VERSE_FRAGMENT）：James 尚未裁定（2026-12-20）。現行規格寫「整節或完整句」都可以，
-// 為了不擋每週內容產線，暫列提醒（'note'）：新章也不讓結束碼變 1。
-// 裁定要擋時，只改這一行成 'block'：新章會擋（可用 excerptOk 豁免），舊章已在基線內、只提醒。
+// 「整節本身是半句」（WARN_VERSE_FRAGMENT）：James 2026-12-20 裁定維持提醒（'note'），不全面強制改成整節；
+// 舊章列冊（docs/scripture-fragment-register.md），新內容要語意完整、必要例外在 excerptOk 記原因（由主編審查把關）。
+// 日後若要改成擋，只改這一行成 'block'：新章會擋（可用 excerptOk 豁免），舊章已在基線內、只提醒。
 const VERSE_FRAGMENT_POLICY = 'note';
 const FRAG_END = '，；、';   // 本節以這些字結尾＝句子還沒完
 
@@ -376,7 +376,7 @@ function checkCharacters(characters, pages, onlyIds) {
 
 // ---------- 處置分級 ----------
 // pass   通過
-// note   提醒，不擋（尾標點改動、兩件裝備同節、整節半句〔待裁定〕、已明文豁免的半句）
+// note   提醒，不擋（尾標點改動、兩件裝備同節、整節半句、已明文豁免的半句）
 // block  擋（結束碼 1），除非在舊章基線內
 // 金句與裝備的節內半句（WARN_CLAUSE）要擋，除非內容物件明文豁免：
 //   excerptOk: { verse: 'James 2026-12-xx 同意', base: '…', bonus: '…' }（verseExcerptOk 字串等同 excerptOk.verse）
