@@ -12,6 +12,8 @@ const ROOT = path.join(__dirname, '..');
 const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js'];
 // 書桌主畫面樣品（2026-12-11 James 同意上預覽站給目標朋友試走；靜態頁＋圖，不含金鑰、不連 Firebase）
 PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'hub/book-cover.webp', 'hub/book-page-r.webp', 'hub/book-page-l.webp');
+// 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開這四個檔；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/
+PUBLIC_ALLOW.push('ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/scenes.js', 'ui/reader/verses.js');
 // A1 圖片目錄：public/img/ 只允許圖片檔（封面／人物立繪），由 deploy.sh 從根目錄 img/ 同步
 const PUBLIC_IMG_DIR = 'img/';
 const IMG_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
@@ -40,6 +42,15 @@ test('public/ 只含白名單檔案（img/ 下只准圖片）', () => {
   const rest = files.filter(f => !f.startsWith(PUBLIC_IMG_DIR));
   assert.deepEqual(rest.sort(), [...PUBLIC_ALLOW].sort());
   for (const f of imgs) assert.match(f, IMG_EXT, `public/${f} 不是圖片檔，不該公開`);
+});
+
+test('deploy.sh 只同步新閱讀頁四個檔，不同步 ui/reader/dev/', () => {
+  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
+  const fn = sh.slice(sh.indexOf('sync_public() {'), sh.indexOf('\n}\n', sh.indexOf('sync_public() {')));
+  assert.match(fn, /cp -f ui\/reader\/reader\.js ui\/reader\/reader\.css ui\/reader\/scenes\.js ui\/reader\/verses\.js public\/ui\/reader\//);
+  assert.doesNotMatch(fn.replace(/^\s*#.*$/gm, ''), /ui\/reader\/dev|(^|\s)ui\/reader\/?(\*|\s|$)|rsync[^\n]*ui\//m);
+  // 圖檔 img/reader/*.webp 由既有 img/ rsync 涵蓋
+  assert.match(fn, /rsync -a --delete --exclude art img\/ public\/img\//);
 });
 
 test('admin/ 只含白名單檔案', () => {

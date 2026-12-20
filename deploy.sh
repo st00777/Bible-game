@@ -14,6 +14,9 @@ sync_public() {
   mkdir -p public
   node scripts/sync-shared.js
   cp -f index.html bible-game-v2.html app.js schedule.js content.js core.js public/
+  # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步這四個檔；ui/reader/dev/（測試頁與 fixture）永不公開
+  mkdir -p public/ui/reader
+  cp -f ui/reader/reader.js ui/reader/reader.css ui/reader/scenes.js ui/reader/verses.js public/ui/reader/
   # A1 圖片（封面／人物立繪）正本在根目錄 img/a1/，跟著同步；rsync --delete 讓刪圖也同步、不留孤兒
   mkdir -p img/a1 public/img
   rsync -a --delete --exclude art img/ public/img/
@@ -22,7 +25,7 @@ sync_public() {
   mkdir -p public/hub
   { printf '<!doctype html>\n<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'; cat art/hub/flythrough-desk.html; } > public/hub/index.html
   cp -f art/hub/desk-v2.webp art/hub/num-cover.webp art/hub/book-cover.webp art/hub/book-page-r.webp art/hub/book-page-l.webp public/hub/
-  echo "▶ 已同步 public/（index.html + bible-game-v2.html + schedule.js + content.js + core.js + shared/ + img/）"
+  echo "▶ 已同步 public/（index.html + bible-game-v2.html + schedule.js + content.js + core.js + shared/ + img/ + ui/reader/）"
 }
 
 # AI fallback 文案守門（issue #7）：單一正本在 content.js 的 AI_FALLBACK_TEXT，

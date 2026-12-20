@@ -18,6 +18,83 @@ const auth = firebase.auth();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 let currentUser = null;
 
+// ==== READER ADAPTER START ====
+// 新閱讀頁轉接器（reader-num-spec §4/§5.1/§7.5）：模組只拿凍結 ctx、只經 actions 呼叫正式函式
+var READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝回退
+var _rd = { t: 0, L: {} }, _rdE = i => document.getElementById(i), _rdJ = o => JSON.parse(JSON.stringify(o));
+function _rdZ(o) { if (o && typeof o == 'object') Object.values(Object.freeze(o)).forEach(_rdZ); return o; }
+const _rdLd = f => _rd.L[f] || (_rd.L[f] = new Promise((y, n) => {
+  const c = f.endsWith('.css'), e = document.createElement(c ? 'link' : 'script');
+  if (c) e.rel = 'stylesheet';
+  e[c ? 'href' : 'src'] = 'ui/reader/' + f; e.onload = y;
+  e.onerror = () => { e.remove(); delete _rd.L[f]; n(); }; document.head.append(e);
+}));
+const _rdH = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 4).map(x => (x + 256).toString(16).slice(1)).join('');
+const _rdFs = () => ['sm', 'lg'].find(s => document.documentElement.classList.contains('fs-' + s)) || 'md';
+async function _rdCtx(ch) {
+  const d = getChapter(ch), k = chapterKey(ch), b = bookOfChapter(ch), g = d.guide, h = new Date().getHours(), sd = findScheduleDate(ch), day = sd ? getScheduleChapters(sd).map(chapterKey) : [], r = [], u = {};
+  let sc = null;
+  try {   // 指紋或經文任一不合＝文字版（scene:null, verses:{}）
+    const V = READER_VERSES, S = READER_SCENES[k], R = S.relation;
+    JSON.stringify(READER_SCENES, (n, v) => (n == 'ref' && r.push(v), v));
+    if (V.v === 1 && V.src == await _rdH(r.sort().join('')) && S.src == await _rdH([d.verse, d.verseRef, g.intro, g.focus, g.hard].join('\u0001'))) {
+      for (const x of R ? [R.lead, ...R.rules] : []) { const n = x.ref.split(' ')[1], t = V.verses[k][n]; if (!t.trim()) throw 0; u[n] = t; }
+      sc = _rdJ(S);
+    }
+  } catch (e) {}
+  return _rdZ({ key: k, label: chapterLabel(ch), full: chapterFull(ch), bookKey: b.key, bookName: b.name, verse: d.verse, verseRef: d.verseRef, readTime: d.readTime,
+    guide: _rdJ({ intro: g.intro, focus: g.focus, outline: g.outline, hard: g.hard }), bookIntro: BOOK_INTRO[b.key] ? {} : null,
+    bibleLink: BIBLE_LINKS[ch] || `https://www.bible.com/zh-TW/bible/46/ACT.${ch}.CUNP`, readDone: chapterReadDone, done: isChapterDone(ch), doneDate: state.completed[k] || null,
+    merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {}, fontSize: _rdFs(),
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, isGuest: !currentUser, isNight: h > 21 || h < 5 });
+}
+function _rdMount(c) {
+  const go = i => { readerUnmount(); _rdE(i).scrollIntoView({ block: 'start', behavior: c.reducedMotion ? 'auto' : 'smooth' }); },
+    W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
+  try { _rd.k(); } catch (e) {}
+  try {
+    _rd.k = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
+      markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
+      openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
+      track: (n, p) => {   // 只放行 §5.2 事件；參數只留數字或列舉
+        const f = W[n], v = (p || {})[f], o = { chapter: c.key };
+        if (f == null) return;
+        if (f == 'reason' ? v == 'load' || v == 'timeout' : Number.isFinite(v)) o[f] = v;
+        track(n, o);
+      } })).unmount;
+  } catch (e) { readerUnmount(); return _rdBtn(1); }
+  _rd.f = c.fontSize; _rdE('reader-entry').hidden = true;
+  return document.body.classList.add('reader-open') || 1;
+}
+async function _rdOpen() {
+  const t = ++_rd.t, ch = selectedChapter, host = _rdE('reader-host');
+  let c;
+  try { await Promise.all(['reader.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  if (t != _rd.t || !_rdMount(c)) return;
+  _rdBtn(0);
+  track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
+  host.style.scrollMarginTop = _rdE('focus-bar').offsetHeight + 16 + 'px';   // 焦點列 sticky，別蓋住頁首
+  host.scrollIntoView({ block: 'start', behavior: c.reducedMotion ? 'auto' : 'smooth' });
+  (_rd.m = _rd.m || new MutationObserver(() => {   // 字級改了：重建 ctx 再 mount
+    const t2 = _rd.t;
+    if (_rd.k && _rd.f != _rdFs()) _rdCtx(selectedChapter).then(c2 => t2 == _rd.t && _rdMount(c2));
+  })).observe(document.documentElement, { attributeFilter: ['class'] });
+}
+function _rdBtn(x) {
+  _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
+}
+// 選章、離開焦點模式、帳號變動、switchToOwner 都先收掉；可重複呼叫
+function readerUnmount() {
+  const k = _rd.k, en = _rdE('reader-entry');
+  _rd.t++; _rd.k = null;
+  try { k && k(); } catch (e) {}
+  _rdE('reader-host')?.replaceChildren();
+  document.body.classList.remove('reader-open');
+  if (en) en.hidden = !_rd.c;
+}
+function readerSync(ch) { _rd.c = READER_CHAPTERS.includes(chapterKey(ch)); readerUnmount(); if (_rd.c) _rdBtn(0); }
+// ==== READER ADAPTER END ====
+
 // ══ B1 事件流 timeline（W22, users/{uid}/events 雙寫 GA4+Firestore）═══
 // 設計方案 2026-04-28 通過、CLAUDE.md「事件流設計方案」章節。
 // fire-and-forget；訪客（未登入）不寫；sessionId 用 crypto.randomUUID，
@@ -102,6 +179,7 @@ function stashCurrentState(owner) {
 }
 // 換成 owner 自己的那份（stash 裡有就拿出來，沒有就是全新），並標上歸屬
 function switchToOwner(owner) {
+  readerUnmount();   // 新閱讀頁：換本機進度歸屬先收掉（READER ADAPTER）
   const s = _readStash();
   const saved = s[owner];
   delete s[owner];
@@ -884,7 +962,7 @@ async function checkAchievements() {
 
 function renderAchievementCard(a, isReview) {
   const tierLabel = { bronze:'🥉 銅級', silver:'🥈 銀級', gold:'🥇 金級' }[a.tier];
-  const reviewTag = isReview ? '<div style="font-size:11px;color:var(--text-soft);margin-bottom:8px;letter-spacing:0.1em;">✨ 回顧解鎖時刻</div>' : '';
+  const reviewTag = isReview ? '<div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-bottom:8px;letter-spacing:0.1em;">✨ 回顧解鎖時刻</div>' : '';
   document.getElementById('ach-unlock-content').innerHTML = `
     ${reviewTag}
     <div class="ach-unlock-emoji">${a.emoji}</div>
@@ -951,7 +1029,7 @@ function renderBadgesPage() {
   let html = '';
   for (const tier of tiers) {
     const items = ACHIEVEMENTS.filter(a => a.tier === tier && (!a.retired || unlockedAchievements[a.key]));
-    html += `<div style="font-size:13px;font-weight:700;color:var(--text-soft);margin:12px 0 8px;">${tierNames[tier]}</div>`;
+    html += `<div style="font-size:calc(13px * var(--fs-k));font-weight:700;color:var(--text-soft);margin:12px 0 8px;">${tierNames[tier]}</div>`;
     html += '<div class="ach-grid">';
     for (const a of items) {
       const unlocked = !!unlockedAchievements[a.key];
@@ -977,7 +1055,7 @@ function renderBadgesPage() {
   // Summary
   const total = ACHIEVEMENTS.filter(a => !a.retired || unlockedAchievements[a.key]).length;
   const done = ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length;
-  html = `<div style="text-align:center;font-size:13px;color:var(--text-soft);margin-bottom:6px;">已解鎖 ${done} / ${total}</div>` + html;
+  html = `<div style="text-align:center;font-size:calc(13px * var(--fs-k));color:var(--text-soft);margin-bottom:6px;">已解鎖 ${done} / ${total}</div>` + html;
   el.innerHTML = html;
 }
 
@@ -1145,6 +1223,7 @@ function renderBookDetail(bookKey) {
 
 let _appOpenFired = false;
 auth.onAuthStateChanged(async user => {
+  readerUnmount();   // 新閱讀頁：帳號變動先收掉（READER ADAPTER）
   const prevUser = currentUser;
   currentUser = user;
   updateAuthUI();
@@ -1477,6 +1556,7 @@ function enterFocusMode(ch) {
   window.scrollTo({ top: 0 });
 }
 function exitFocusMode(opts) {
+  readerUnmount();   // 新閱讀頁：離開焦點模式先收掉（READER ADAPTER）
   if (!document.body.classList.contains('focus-mode')) return;
   track('focus_exit', { chapter: selectedChapter, dwellSec: _focusEnterAt ? Math.round((Date.now() - _focusEnterAt) / 1000) : 0, completed: _focusRewarded });
   _focusEnterAt = null;
@@ -2092,6 +2172,7 @@ function selectChapter(ch) {
     completeBtn.classList.remove('done');
   }
   renderRewardRecovery(ch);   // 領裝備漏領補救：已完成但未領 → 補發鈕 + 安撫文案
+  readerSync(ch);   // 新閱讀頁：先收掉舊的，試讀章才顯示入口（READER ADAPTER）
 }
 
 // 一般章四格渲染（自 selectChapter 抽出，互動章重看回退到舊紀錄時也用）
@@ -2314,7 +2395,7 @@ function selectChoice(btn, choice) {
     const hint = document.createElement('div');
     hint.className = 'confirm-hint';
     hint.textContent = '👆 再點一次確認';
-    hint.style.cssText = 'font-size:12px;color:var(--green-dark);font-weight:700;margin-top:6px;padding:4px 8px;background:rgba(76,175,80,.1);border-radius:8px;display:inline-block;';
+    hint.style.cssText = 'font-size:calc(12px * var(--fs-k));color:var(--green-ink);font-weight:700;margin-top:6px;padding:4px 8px;background:rgba(76,175,80,.1);border-radius:8px;display:inline-block;';
     btn.appendChild(hint);
     return;
   }
@@ -2624,14 +2705,14 @@ function renderRewardRecovery(ch) {
   if (claimed) {
     // C：已領 → 安撫文案（背包有才宣稱已收入背包）
     box.innerHTML = owned
-      ? '<div style="font-size:12px;color:var(--green-dark);font-weight:700;">本章裝備已收入背包 ✅</div>'
-      : '<div style="font-size:12px;color:var(--text-soft);">本章已完成</div>';
+      ? '<div style="font-size:calc(12px * var(--fs-k));color:var(--green-ink);font-weight:700;">本章裝備已收入背包 ✅</div>'
+      : '<div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);">本章已完成</div>';
     return;
   }
   // 未領 → B：補發鈕（純展示動畫）+ C：依背包有無給文案
   const note = owned ? '裝備已在背包，可補看領取動畫' : '可補看領取動畫';
   box.innerHTML = `<button class="green-btn" onclick="replayReward()">✅ 領取裝備</button>
-    <div style="font-size:12px;color:var(--text-soft);margin-top:6px;">${note}</div>`;
+    <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:6px;">${note}</div>`;
 }
 
 // 領裝備漏領補救（B 核心）：補放領取動畫。★ 純展示——不 push 裝備、不加 xp、不動 completed/streak。
@@ -2689,14 +2770,14 @@ function showReward(item, bonus, hasBonus, newTitles) {
     reveal.innerHTML = `<div class="item-row">
       <div class="item-box base"><div class="item-box-lbl">✨ 基本裝備</div><span class="item-box-emoji">${item.emoji}</span><div class="item-box-name">${item.name}</div></div>
       <div class="item-box bonus"><div class="item-box-lbl">⭐ 默想裝備</div><span class="item-box-emoji" style="animation:bounce .6s ease infinite alternate;">${bonus.emoji}</span><div class="item-box-name">${bonus.name}</div></div>
-    </div><div style="font-size:11px;color:var(--text-soft);text-align:center;font-style:italic;">${bonus.desc}</div>`;
+    </div><div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);text-align:center;font-style:italic;">${bonus.desc}</div>`;
   } else {
     reveal.innerHTML = `<div style="text-align:center;padding:14px 0;">
-      <div style="font-size:10px;font-weight:700;color:var(--green-dark);letter-spacing:.1em;margin-bottom:8px;">✨ 今日裝備</div>
+      <div style="font-size:calc(10px * var(--fs-k));font-weight:700;color:var(--green-ink);letter-spacing:.1em;margin-bottom:8px;">✨ 今日裝備</div>
       <div style="font-size:36px;margin-bottom:6px;">${item.emoji}</div>
-      <div style="font-size:13px;font-weight:700;">${item.name}</div>
-      <div style="font-size:11px;color:var(--text-soft);margin-top:4px;">${item.desc}</div>
-      <div style="margin-top:10px;padding:8px 12px;background:rgba(156,123,181,.1);border-radius:8px;font-size:12px;color:var(--purple);">💡 填寫默想可獲得默想裝備 ⭐</div>
+      <div style="font-size:calc(13px * var(--fs-k));font-weight:700;">${item.name}</div>
+      <div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-top:4px;">${item.desc}</div>
+      <div style="margin-top:10px;padding:8px 12px;background:rgba(156,123,181,.1);border-radius:8px;font-size:calc(12px * var(--fs-k));color:var(--purple-ink);">💡 填寫默想可獲得默想裝備 ⭐</div>
     </div>`;
   }
   reveal.innerHTML += '<button type="button" class="sky-btn r-tryon" onclick="tryOnReward()">👗 試穿新裝備</button><div class="r-tryon-sub">新裝備已收進背包，沒換裝也留著</div>';
@@ -2884,7 +2965,7 @@ function renderEquipGrid(slot) {
   }).join('');
 
   if (collected.length === 0) {
-    grid.innerHTML += `<div style="grid-column:2/-1;display:flex;align-items:center;padding:8px 4px;font-size:12px;color:var(--text-soft);">${slot==='title' ? '走完一卷書就有第一個稱號 🔒' : '完成靈修來收集裝備 🔒'}</div>`;
+    grid.innerHTML += `<div style="grid-column:2/-1;display:flex;align-items:center;padding:8px 4px;font-size:calc(12px * var(--fs-k));color:var(--text-soft);">${slot==='title' ? '走完一卷書就有第一個稱號 🔒' : '完成靈修來收集裝備 🔒'}</div>`;
   }
 }
 
@@ -2945,14 +3026,14 @@ function openDevMode() {
   overlay.innerHTML = `
     <div style="background:#FFFDF8;border-radius:20px;padding:28px 22px;max-width:320px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(61,43,31,.3);">
       <div style="font-size:32px;margin-bottom:10px;">🛠️</div>
-      <div style="font-size:18px;font-weight:900;color:#3D2B1F;margin-bottom:6px;">開發者模式</div>
-      <div style="font-size:13px;color:#7A6050;margin-bottom:18px;">請輸入密碼以解鎖所有裝備</div>
+      <div style="font-size:calc(18px * var(--fs-k));font-weight:900;color:#3D2B1F;margin-bottom:6px;">開發者模式</div>
+      <div style="font-size:calc(13px * var(--fs-k));color:#7A6050;margin-bottom:18px;">請輸入密碼以解鎖所有裝備</div>
       <input id="dev-pwd-input" type="password" placeholder="輸入密碼"
-        style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:11px;padding:12px 14px;font-size:15px;font-family:'Noto Sans TC',sans-serif;color:#3D2B1F;margin-bottom:14px;outline:none;text-align:center;letter-spacing:2px;">
+        style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:11px;padding:12px 14px;font-size:calc(15px * var(--fs-k));font-family:'Noto Sans TC',sans-serif;color:#3D2B1F;margin-bottom:14px;outline:none;text-align:center;letter-spacing:2px;">
       <button id="dev-pwd-ok"
-        style="width:100%;background:linear-gradient(135deg,#7BC67E,#4CAF50);border:none;border-radius:13px;padding:13px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px;">確認</button>
+        style="width:100%;background:var(--green-btn);border:none;border-radius:13px;padding:13px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:calc(15px * var(--fs-k));font-weight:700;cursor:pointer;margin-bottom:8px;">確認</button>
       <button id="dev-pwd-cancel"
-        style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:13px;padding:11px;color:#7A6050;font-family:'Noto Sans TC',sans-serif;font-size:14px;cursor:pointer;">取消</button>
+        style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:13px;padding:11px;color:#7A6050;font-family:'Noto Sans TC',sans-serif;font-size:calc(14px * var(--fs-k));cursor:pointer;">取消</button>
     </div>`;
   document.body.appendChild(overlay);
   const input = overlay.querySelector('#dev-pwd-input');
@@ -3244,7 +3325,7 @@ function showFeedbackThanks() {
   document.getElementById('fb-thanks').style.display = 'block';
   const v = FEEDBACK_VERSES[Math.floor(Math.random() * FEEDBACK_VERSES.length)];
   document.getElementById('fb-verse').innerHTML =
-    `<div>${v.t}</div><div style="font-size:12px;color:var(--text-soft);margin-top:6px;text-align:right;font-family:'Noto Sans TC',sans-serif;">${v.r}</div>`;
+    `<div>${v.t}</div><div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:6px;text-align:right;font-family:'Noto Sans TC',sans-serif;">${v.r}</div>`;
 }
 
 function goToLoginFromFeedback() {
@@ -3313,7 +3394,7 @@ function renderDiaryList(entries) {
     groups[bookName].push(e);
   });
 
-  let html = `<div style="font-size:12px;color:var(--text-soft);margin-bottom:10px;">共 ${entries.length} 篇</div>`;
+  let html = `<div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-bottom:10px;">共 ${entries.length} 篇</div>`;
   for (const [book, items] of Object.entries(groups)) {
     html += `<div class="diary-book-group"><div class="diary-book-title">${book}</div>`;
     items.forEach(e => {
@@ -3360,8 +3441,8 @@ function showDiaryDetail(key) {
   const timeLabel = { morning:'🌅 清晨', afternoon:'☀️ 下午', evening:'🌆 傍晚', night:'🌙 深夜' }[entry.timeOfDay] || '';
 
   let html = `<div style="text-align:center;margin-bottom:14px;">
-    <div style="font-size:18px;font-weight:900;">${chLabel}</div>
-    <div style="font-size:12px;color:var(--text-soft);margin-top:4px;">${entry.date || ''} ${timeLabel}</div>
+    <div style="font-size:calc(18px * var(--fs-k));font-weight:900;">${chLabel}</div>
+    <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:4px;">${entry.date || ''} ${timeLabel}</div>
   </div>`;
 
   if (choiceText) {
@@ -3387,7 +3468,7 @@ function showDiaryDetail(key) {
   if (title) {
     html += `<div class="diary-detail-section">
       <div class="diary-detail-label">💭 默想主題：${title}</div>
-      <div style="font-size:12px;color:var(--text-soft);line-height:1.7;margin-bottom:8px;">${prompt.replace(/\\n/g, '<br>')}</div>
+      <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.7;margin-bottom:8px;">${prompt.replace(/\\n/g, '<br>')}</div>
     </div>`;
   }
   if (entry.reflectionText) {
@@ -3458,7 +3539,7 @@ function renderMyMessagesList(entries) {
   }
 
 
-  let html = `<div style="font-size:12px;color:var(--text-soft);margin-bottom:10px;">共 ${entries.length} 則</div>`;
+  let html = `<div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-bottom:10px;">共 ${entries.length} 則</div>`;
   entries.forEach(d => {
     const status = normalizeFeedbackStatus(d);
     const badge = renderMyMsgBadge(status);
@@ -3549,7 +3630,7 @@ async function openMyMessageThread(docId) {
       document.getElementById('thread-body').innerHTML = '<div class="diary-empty">⚠️ 需建立 Firestore 索引<br><br>請聯絡管理員（看 console 取得建立連結）</div>';
       console.error('Firestore index needed:', e.message);
     } else {
-      document.getElementById('thread-body').innerHTML = '<div class="diary-empty">載入失敗，請重試<br><br><button class="sky-btn" onclick="retryOpenThread()" style="width:auto;margin:10px 0 0;padding:6px 14px;font-size:13px;">重試</button></div>';
+      document.getElementById('thread-body').innerHTML = '<div class="diary-empty">載入失敗，請重試<br><br><button class="sky-btn" onclick="retryOpenThread()" style="width:auto;margin:10px 0 0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">重試</button></div>';
     }
   }
 }
@@ -3799,7 +3880,7 @@ function showConfirm(icon, title, msg, okLabel, cancelLabel) {
 function showToast(msg) {
   const t = document.createElement('div');
   t.textContent = msg;
-  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#4CAF50;color:white;padding:10px 22px;border-radius:20px;font-size:14px;font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;white-space:nowrap;';
+  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;white-space:nowrap;';
   document.body.appendChild(t);
   // 退場淡出 200ms 再移除，避免瞬間消失
   setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';},1800);
@@ -3877,7 +3958,7 @@ function showVersionNotice() {
   document.getElementById('ver-num').textContent = `v${GAME_VERSION}`;
   const notesEl = document.getElementById('ver-notes');
   notesEl.innerHTML = (VERSION_NOTES || []).map(n =>
-    `<div style="font-size:13px;line-height:1.7;padding:4px 0;border-bottom:1px solid rgba(61,43,31,.07);display:flex;gap:8px;"><span>${n}</span></div>`
+    `<div style="font-size:calc(13px * var(--fs-k));line-height:1.7;padding:4px 0;border-bottom:1px solid rgba(61,43,31,.07);display:flex;gap:8px;"><span>${n}</span></div>`
   ).join('');
   openOverlay('version-overlay');
 }
@@ -3909,11 +3990,11 @@ function showNtFinale(personal) {
   if (personal) {
     el.style.display = '';
     el.innerHTML = `<div style="background:rgba(255,255,255,.78);border-radius:13px;padding:14px;margin-bottom:12px;border:1.5px solid var(--sand-dark);">
-      <div style="font-size:13px;font-weight:700;color:var(--warm);margin-bottom:8px;">—— 你的足跡 ——</div>
-      <div style="font-size:15px;padding:3px 0;">你完成了 <b>${personal.n}</b> 章${personal.refl ? `・寫下 <b>${personal.refl}</b> 篇默想` : ''}</div>
-      <div style="font-size:15px;padding:3px 0;">最長連續 <b>${personal.best}</b> 天</div>
-      ${personal.first ? `<div style="font-size:15px;padding:3px 0;">你的旅程始於 ${personal.first}</div>` : ''}
-      ${personal.mock ? '<div style="font-size:11px;color:var(--text-soft);margin-top:4px;">（預覽示意數字）</div>' : ''}
+      <div style="font-size:calc(13px * var(--fs-k));font-weight:700;color:var(--warm-ink);margin-bottom:8px;">—— 你的足跡 ——</div>
+      <div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">你完成了 <b>${personal.n}</b> 章${personal.refl ? `・寫下 <b>${personal.refl}</b> 篇默想` : ''}</div>
+      <div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">最長連續 <b>${personal.best}</b> 天</div>
+      ${personal.first ? `<div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">你的旅程始於 ${personal.first}</div>` : ''}
+      ${personal.mock ? '<div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-top:4px;">（預覽示意數字）</div>' : ''}
     </div>`;
   } else {
     el.style.display = 'none';
