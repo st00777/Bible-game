@@ -4,7 +4,8 @@
 > 上位文件：`docs/integration/codex-integration-contract.md`（PR #234，下稱「契約」）。**本規格把契約落成第一輪的精確做法**；兩者衝突時，第一輪以本規格為準，但契約第 2 節 K01–K35「核心機制保留清單」與第 4.4–4.6 節「儲存、網路、經文」禁令**一律不得放寬**。
 > 決策依據：ADR 0007 第二輪第 7、8 項（叩叩可在獨立分支對正式專案開 PR、CC 單一整合者、限民數記新閱讀頁；插畫清單放內容檔、不動玩家資料格式；保留 Bible.com）；ADR 0007 第三輪（本日真人驗收結果）。
 > 程式出處：正式專案 `dev` **2a0e58f** 的檔案與行號（與契約引用的 a59b087 相比，下列行號都已重新核過）。
-> 本文件**不改程式、不部署**。新版閱讀頁**不得**部署到正式站；預覽部署規則見第 10.4 節。
+> 本文件**不改程式、不部署**。新版閱讀頁**不得**部署到正式站；預覽部署規則見第 10.4–10.6 節。
+> **第二版（2026-12-20 夜，依 James 第四輪決定修訂）**：預覽一律隔離、不連正式 Firebase（§1、§10.4–10.6、§11、§14）；經文小檔改由轉接器載入後經 `ctx.verses` 傳給模組（§5.1、§7.5）；民 26 分地用途進手機第一屏（§6.5）；民 6 第二輪暫列候選、第一輪完成後才開始（§2.2、§14）。對照表見 ADR 0007「第四輪」。
 
 ---
 
@@ -15,7 +16,7 @@
 3. **民 26 依您的試讀回饋加強**：您說「人口名單和分地用途的關係仍不夠明確」。這一輪規定民 26 **先講用途、再給名單**：頁面最上方先用第 53 節原文說「這份名單是拿來分地的」，名單每一列旁邊標出它對應的是哪一句分地規則，最後把 54、55、56 三節並排，各自只講經文明說的那一件事。驗收方法：同一個問題（「這份名單跟分地有什麼關係？」）再找人試一次。
 4. **資料安全**：新閱讀頁只「看」不「記」。它唯一能做的事是按正式版既有的按鈕（領閱讀勳章、開曠野呼聲、開字級、開書卷介紹）。不存任何東西到雲端、不連網、不碰玩家紀錄；本機只准存「上次讀到哪」這種位置資訊。
 5. **回退**：一行設定就能讓三章入口全部消失；因為模組不寫資料，回退不必處理任何玩家資料。
-6. **要您決定的一件事**（第 14 節 Q1）：試讀用的預覽網址跟現在的 dev 預覽站一樣，背後連的是正式的帳號與資料庫。新閱讀頁本身不寫資料，但試讀者若用自己的帳號登入、把那章做完，那筆完成紀錄就是真的（跟在正式站做完一樣）。CC 建議：試讀一律用訪客模式或測試帳號。
+6. **試讀環境完全隔離（James 2026-12-20 定案）**：試讀網址**不連正式 Firebase**——不能登入、不寫雲端、AI 默想回覆用固定範例、不送分析數據，瀏覽器層也鎖死不准連外（第 10.4–10.6 節）。試讀者怎麼按都寫不進任何人的正式紀錄。叩叩先在完全沒有 Firebase 的本機測試頁開發。
 
 ---
 
@@ -27,7 +28,7 @@
 |---|---|---|
 | 章節 | `NUM9`、`NUM20`、`NUM26` | 民數記其餘 33 章、其他書卷 |
 | 模組 | 契約 M1（文字閱讀頁）＋M2（插畫與觀察點，靜態） | M3 外連返回接續（可另案平行）、M4 字型、M5 動態（含民 9 的拖動雲彩）、M6 翻頁轉場、M7 章際回望、M8 換皮 |
-| 部署 | 叩叩本機測試頁；CC 整合後部署 `reader` 預覽頻道（第 10.4 節） | 正式站、dev 預覽站 |
+| 部署 | 叩叩本機測試頁（無 Firebase）；CC 整合後部署**隔離預覽**（第 10.4–10.6 節） | 正式站、dev 預覽站、任何會連正式 Firebase／AI 端點／GA4 的環境 |
 | 資料 | 只讀 `content.js` 現行欄位＋新檔 `ui/reader/scenes.js` | `content.js` 新欄位、玩家資料任何欄位 |
 
 ### 2.2 為什麼是這三章（維持 James 提的 9、20、26，理由與替代方案）
@@ -41,7 +42,7 @@
 **考慮過的替代方案（不建議換）**
 
 - 以 NUM21 取代 NUM9：NUM21 和 NUM20 同一天，兩章都進試讀會讓「合併日一章新、一章舊」這個混用情境消失，而混用正是第一輪最該驗的。不換。
-- 以 NUM6（祭司祝福）取代 NUM9：NUM6 金句跨 24–26 三節，最能驗「多節金句不得被砍成一節」（契約 K18），但它已在 12 月中上線過、目前排程不會再出現在首頁；NUM9 12/22 才出現，試讀者可以在首頁自然遇到。**建議把 NUM6 列為第二輪第一章**，專門驗多節金句。
+- 以 NUM6（祭司祝福）取代 NUM9：NUM6 金句跨 24–26 三節，最能驗「多節金句不得被砍成一節」（契約 K18），但它已在 12 月中上線過、目前排程不會再出現在首頁；NUM9 12/22 才出現，試讀者可以在首頁自然遇到。**NUM6 暫列第二輪候選**（James 2026-12-20：第一輪完成後才開始），專門驗多節金句；第一輪「完成」＝第 13 節交件流程第 5 步全部通過、11.5 真人與真機清單回收、James 看過結果。在那之前不開 NUM6 的任何分支或插畫。
 - 以 NUM13 或 NUM14（探子、百姓哭號）取代 NUM20：同樣是雷區，但不是合併日。NUM20 一章同時驗兩件事，較省。
 
 ### 2.3 開關
@@ -70,6 +71,8 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | `bible-game-v2.html` 入口容器與掛載點 | ⛔ 同上 | ✅ 寫 | 只加兩個空 `<div>`（第 4.2 節） |
 | `deploy.sh`、`test/hosting-allowlist.test.js` | ⛔ 同上 | ✅ 寫 | 公開白名單（契約 K35） |
 | `docs/metric-changelog.md` | ⛔ 同上 | ✅ 寫 | 五個新事件上線前登記 |
+| `scripts/build-reader-verses.js`、產物 `ui/reader/verses.js` | ⛔（只能用產物做 fixture） | ✅ 寫 | 經文小檔（7.5）；`verses.js` 加進公開白名單 |
+| `scripts/build-isolated-preview.sh`、`isolated/firebase-shim.js`、`test/isolated-preview.test.js` | ⛔ | ✅ 寫 | 隔離預覽（10.5、10.6）；`isolated/` **永遠不進**公開白名單與 `public/` |
 | 其他一切 | ⛔ | 照原流程 | 見 3.2 |
 
 ### 3.2 叩叩的 PR 不得碰的檔（碰到就退件）
@@ -89,7 +92,7 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | 時機 | 接到哪裡 | 做什麼 |
 |---|---|---|
 | 選章後 | `selectChapter()`（`app.js:2011`）函式最末 | 若 `READER_CHAPTERS` 含 `chapterKey(ch)`：顯示入口鈕；否則隱藏入口鈕。同時呼叫 `readerUnmount()`（換章一定先收掉舊的） |
-| 按入口鈕 | 入口鈕 `click` | 第一次才動態載入 `ui/reader/reader.css`＋`reader.js`＋`scenes.js`（`<link>`／`<script>`，失敗可重試）；建立 `ctx` 快照（第 5.1 節）；`try { handle = JourneyReader.mount(host, ctx, actions) } catch { readerUnmount(); 顯示失敗訊息 }`；`body` 加 class `reader-open`；`track('reader_open', …)` |
+| 按入口鈕 | 入口鈕 `click` | 第一次才動態載入 `ui/reader/reader.css`＋`reader.js`＋`scenes.js`＋`verses.js`（`<link>`／`<script>`，失敗可重試；`verses.js` 的載入與驗證見 7.5）；建立 `ctx` 快照（第 5.1 節，含 `ctx.verses`）；`try { handle = JourneyReader.mount(host, ctx, actions) } catch { readerUnmount(); 顯示失敗訊息 }`；`body` 加 class `reader-open`；把 `#reader-host` 頂端捲到視窗頂端（`scrollIntoView({block:'start'})`，`reducedMotion` 時不平滑）——**這一刻的畫面就是 6.5 說的「手機第一屏」**；`track('reader_open', …)` |
 | 離開焦點模式 | `exitFocusMode()`（`app.js:1479`）開頭 | `readerUnmount()` |
 | 帳號變動 | `auth.onAuthStateChanged`（`app.js:1147`）回呼開頭、`switchToOwner()`（`app.js:104`）開頭 | `readerUnmount()` |
 | 收起／往下 | `actions.close()`／`actions.proceed()` | `readerUnmount()`；`body` 移除 `reader-open`；`proceed` 另捲到 `#scenario-lbl`（`bible-game-v2.html:1249`） |
@@ -149,12 +152,13 @@ body.reader-open #verse-card { display: none; }
 | `done`、`doneDate` | boolean、string 或 `null` | `isChapterDone()`、`state.completed[key]` | 只顯示「已於 YYYY/M/D 完成」，不顯示其他 |
 | `merged` | `null` 或 `{ siblings: string[] }` | `getScheduleChapters(findScheduleDate(ch))` 長度 ≥2 時 | NUM20 會是 `{ siblings: ['NUM21'] }`；只用來顯示「今天另有民數記 21 章」一行，不做任何導頁 |
 | `scene` | object 或 `null` | `READER_SCENES[key]`（第 7 節），驗證不過＝`null` | `null`＝文字版 |
+| `verses` | `{ [ref]: string }`（`Object.freeze`） | 轉接器從 `READER_VERSES` 挑出**本章 `scene` 用得到的節**（7.5） | 例 `{ '26:53': '你要按著人名的數目將地分給這些人為業。' }`；`scene` 為 `null` 時是 `{}`。模組顯示經文引語**只能**從這裡取 |
 | `fontSize` | `'sm'|'md'|'lg'` | `<html>` 的 `fs-*` class | 模組不另存 |
 | `reducedMotion` | boolean | `matchMedia('(prefers-reduced-motion: reduce)')` | |
 | `isGuest` | boolean | `!currentUser`（正式程式的訪客判斷，見 `app.js:35`） | 只影響文案 |
 | `isNight` | boolean | 本機時間 22:00–05:00 | 夜間文案更短（紅線 5） |
 
-**模組拿不到**：`state`、uid、裝備、默想、心情、選擇紀錄、AI 回覆、其他章完成紀錄、任何 Firebase 物件。
+**模組拿不到**：`state`、uid、裝備、默想、心情、選擇紀錄、AI 回覆、其他章完成紀錄、任何 Firebase 物件。**模組也不直接讀** `READER_SCENES`、`READER_VERSES` 這兩個全域——一律經轉接器放進 `ctx`（第二版修訂，讓「模組只看 `ctx`」沒有例外）。
 
 **`actions`**（全部由轉接器實作）
 
@@ -236,7 +240,23 @@ body.reader-open #verse-card { display: none; }
 
 **James 2026-12-20 試讀結果**：偏好 B（圖文），理解稍有改善，但「人口名單與分地用途的關係仍不夠明確」。叩叩第四階段 B 版把「誰在名冊上？」放第一屏、「這份名單怎麼用？」放第二屏，名單和用途中間隔了一整段長條圖。
 
-**本輪要求：先講用途，再給名單；用途只用經文明說的話。**
+**本輪要求：先講用途，再給名單；用途只用經文明說的話。分地用途必須出現在手機第一屏**（James 2026-12-20：不能放在大插畫和長導言之後）。
+
+**NUM26 版面順序（覆蓋 6.1 的共通順序，只適用 NUM26）**：①頁首列 → ②5a 用途先行卡 → ③5b 名單圖（含第 54 節那一行）→ ④金句 → ⑤插畫（縮成橫幅，高度 ≤ 視窗高 25%；載不到整塊不出現）→ ⑥導言 → ⑦5c 三節並排 → ⑧5d 另列與交界 → 其後照 6.1 第 6–14 列。
+
+**「手機第一屏」的定義與驗收**（硬性，不過就退件）：
+
+| 項 | 規格 |
+|---|---|
+| 第一屏 | 按入口鈕、轉接器把 `#reader-host` 捲到視窗頂端後（4.1），**不再捲動**時看得到的範圍；正式版若有固定頁首，扣掉它的高度 |
+| 量測視窗 | 390×844（主）與 360×740（小螢幕），直式；三種字級 `sm`／`md`／`lg` 各量一次 |
+| 必須完整落在第一屏內 | 5a 的標題「這份名單是拿來做什麼的？」＋26:53 整節原文（不截斷、不收合、不靠水平捲動）＋那一句導讀 |
+| 390×844 的 `sm`、`md` 另外要看得到 | 5b 頂端「依第 54 節：人多的多分、人少的少分」那一行 |
+| 不得出現在 5a 之前 | 插畫、導言、任何超過一行的說明 |
+| 證據 | 2 種視窗 × 3 種字級共 6 張截圖（截圖底邊就是第一屏底邊），附在 PR；`test/reader-contract.test.js` 另以靜態方式檢查 NUM26 渲染順序（5a 節點在插畫、導言節點之前） |
+
+- 金句（K18）仍完整顯示，只是排在名單之後；這不違反「金句完整」，只改順序。
+- 若 360×740 `lg` 放不下 5a 全部：先縮 5a 導讀句，不得把 26:53 改成節選或收合。
 
 | 順序 | 區塊 | 內容（新文字要過主編；引語必須逐字等於 CUNP1） |
 |---|---|---|
@@ -282,7 +302,7 @@ const READER_SCENES = {
 if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 ```
 
-- **經文原文不存在 scenes.js**：`lead`、`rules` 只存節號；畫面上的原文由模組從**一份隨版本產生的經文小檔**讀出——`ui/reader/verses.json`，由 CC 用 `npm run verify:scripture` 同一套 CUNP1 快取產生並驗證（叩叩不手打經文）。這是為了「經文只有一個正本」（契約 K17、4.6）；在 CC 補上產生腳本前，叩叩的測試頁可用 fixture，但 PR 裡**不得**含手打經文。
+- **經文原文不存在 scenes.js**：`lead`、`rules` 只存節號；畫面上的原文由轉接器從**一份隨版本產生的經文小檔** `ui/reader/verses.js` 挑出，放進 `ctx.verses` 交給模組（第 7.5 節；第一版寫的 `verses.json` 作廢，原因見 7.5）。叩叩不手打經文；在 CC 補上產生腳本前，叩叩的測試頁用 fixture，但 PR 裡**不得**含手打經文。
 - 觀察點 `text` 裡若要放「」引語，只能放原文，且必須落在該點 `ref` 宣稱的節範圍內、不跨章（標準 3.0 §9.3）；能不用引語就不用。
 - 不得有 7.4 列的欄位。
 
@@ -304,6 +324,23 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 ### 7.4 禁止欄位
 
 `pin`、`treasure`、`meaning`、`echo`、`voices`、`kind`、`wholeVerse`、`suppressedQuotes`，以及任何「玩家留下的東西」（留景、足跡、別針、留頁）。
+
+### 7.5 經文小檔 `ui/reader/verses.js`：誰產生、誰載入、怎麼交給模組（第二版新增）
+
+**問題**：第一版寫「模組從 `verses.json` 讀出」，但第 10.1 節禁止模組 `fetch`；讀 JSON 檔不用 `fetch` 就做不到。第二版把這條路徑定死如下，模組全程不碰網路。
+
+| 步驟 | 誰 | 做法 |
+|---|---|---|
+| 1 產生 | CC | `scripts/build-reader-verses.js` 讀 `READER_SCENES` 裡所有 `lead.ref`、`rules[].ref`（以及將來觀察點若用到的節），從 CUNP1 快取（`~/bible-work/.cunp1-cache`，與 `npm run verify:scripture` 同一套、須含識別區塊「CUNP1\|新標點和合本(神)」）取原文，正規化只用 verify:scripture 白名單（去空白、裏→裡、去「」『』）以外**不做任何改字**，輸出 `ui/reader/verses.js` |
+| 2 檔案格式 | — | `globalThis.READER_VERSES = Object.freeze({ v: 1, src: '<scenes.js 內所有 ref 排序後串接的 SHA-256 前 8 碼>', verses: { 'NUM26': { '26:53': '…', '26:54': '…' } } });`＋`if (typeof module !== 'undefined') module.exports = …`。是 `.js` 不是 `.json`：用 `<script>` 載入，不需要任何人 `fetch`，本機 `file://` 測試頁也能用 |
+| 3 載入 | 轉接器 | 與 `scenes.js` 同一步用 `<script>` 載入（4.1）；載入失敗＝同 `scenes.js` 失敗處理（入口顯示失敗訊息、正式經文卡照常） |
+| 4 驗證 | 轉接器（執行期） | `READER_VERSES.v===1`；`src` 與當下 `READER_SCENES` 重算相符；本章 `scene` 要用的每個 ref 都有非空字串。任一不過 → 本章 `ctx.scene = null`、`ctx.verses = {}`（退回文字版，不擋啟動） |
+| 5 傳遞 | 轉接器 | 只把**本章**用得到的節複製進新物件、`Object.freeze` 後放 `ctx.verses`；模組拿不到別章的經文，也拿不到 `READER_VERSES` 本體 |
+| 6 顯示 | 模組 | 只從 `ctx.verses[ref]` 取字；取不到就只顯示節號（不顯示任何替代文字），並在測試頁標紅 |
+| 7 檢查 | 測試 | `test/reader-contract.test.js`：`verses.js` 每節逐字等於 CUNP1 快取解析結果；`src` 相符；`ui/reader/reader.js` 不得出現 `READER_VERSES`、`READER_SCENES` 字樣（模組只看 `ctx`）；CI 環境沒有快取時，這一項標「略過」並在 PR 說明寫出來，不得當作通過 |
+
+- 叩叩測試頁的 fixture：`ui/reader/dev/fixtures/*.json` 的 `verses` 欄位由叩叩的 Node 小腳本從 CC 產出的 `verses.js` 複製，不手打；CC 產出前，fixture 用「（經文待產生：26:53）」這類佔位字，畫面上一眼看得出不是經文。
+- 這仍符合「經文只有一個正本」（契約 K17、4.6）：正本是 CUNP1 快取，`verses.js` 是可重產、可驗證的衍生檔。
 
 ---
 
@@ -353,7 +390,7 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 | K08／K09 | 累積天數、出席燈 | 模組不顯示天數、不寫「連續」「再 N 天」 | 靜態檢查＋截圖 |
 | K11–K14 | 暫存補送、默想先存手機、帳號歸屬、跨裝置合併 | 模組完全不碰；帳號變動時被收掉 | 靜態檢查（不得出現 `_pending_v1`、`bible_state`）；11.4 切帳號情境 |
 | K16 | 本機儲存邊界 | 只准 `jr1:` 前綴（本輪預期 0 個鍵；若要記「收起時捲到哪」可用 `jr1:pos`，只存數字） | 靜態檢查＋測試後列出 localStorage／sessionStorage 全部鍵 |
-| K17／K18 | 經文唯一來源、金句完整 | 只顯示 `ctx.verse`；引語只從 `verses.json` 讀 | 自動比對 DOM 金句＝`content.js` 原字串 |
+| K17／K18 | 經文唯一來源、金句完整 | 只顯示 `ctx.verse`；引語只從 `ctx.verses` 取（7.5） | 自動比對 DOM 金句＝`content.js` 原字串 |
 | K19 | 日記語意 | 不顯示過去選擇、回應、默想 | 靜態檢查＋目視 |
 | K20 | 難處說明 | ≤1 次點擊、收合列看得到第一條開頭 | 截圖三種字級 |
 | K22–K26 | 情境題、默想、心情、AI、曠野呼聲 | 往下之後全部照舊；曠野呼聲頁首 1 步 | playtest 17 步跑兩次（11.3） |
@@ -371,7 +408,7 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 
 | 能 | 不能 |
 |---|---|
-| 讀 `ctx`、`READER_SCENES`、`verses.json` | 讀寫任何正式本機鍵（契約 4.4 清單）、`localStorage.clear()`、`sessionStorage.clear()`、讀寫實驗站鍵（`wilderness.*`、`sinai.*`） |
+| 讀 `ctx`（含 `ctx.scene`、`ctx.verses`；兩個全域由轉接器讀，模組不讀） | 讀寫任何正式本機鍵（契約 4.4 清單）、`localStorage.clear()`、`sessionStorage.clear()`、讀寫實驗站鍵（`wilderness.*`、`sinai.*`） |
 | 呼叫 `actions` 七個動作 | `fetch`、`XMLHttpRequest`、`WebSocket`、`sendBeacon`、`EventSource`、`import()` 外部網址、第三方網域資源 |
 | 用 `jr1:` 前綴存純位置數字（非必要） | 存任何經文、章節文字、玩家文字、選擇、心情、完成狀態 |
 | 載入同網域的 `ui/reader/*`、`img/reader/*` | 碰 `firebase`、`db`、`auth`、`gtag`；自建帳本、模擬登入、模擬 AI |
@@ -384,13 +421,59 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 
 同一章，用新閱讀頁完成與用舊畫面完成，雲端與本機寫入要逐欄相同（扣掉 `reader_*` 事件）。這是本輪最重要的資料安全驗收，方法見 11.4。
 
-### 10.4 預覽部署與真實資料（事實＋建議）
+### 10.4 預覽一律隔離（James 2026-12-20 定案）
 
-- 叩叩的開發與自測：只用本機測試頁（11.2），**不連 Firebase**。
-- CC 整合後部署到 Firebase 預覽頻道 `reader`（`bash deploy.sh channel reader`）。這個頻道和現行 dev 預覽站一樣，**背後是正式 Firebase 專案**：試讀者若以自己的 Google／LINE 帳號登入並完成章節，會寫進自己的正式紀錄（和在正式站完成同一章效果相同；模組本身不寫）。
-- CC 建議：試讀一律用**訪客模式**或**測試帳號**；試讀說明頁第一行寫明。CC 自己的自動測玩只用訪客模式或專用測試帳號。
-- 這是否仍屬 ADR 0007 第二輪第 7 項「獨立預覽且不接正式玩家資料＝🟢」，請 James 確認（第 14 節 Q1）。確認前，CC **不部署** `reader` 頻道。
-- 正式站（GitHub Pages）只發 `main`；`integration/reader` 不合進 `dev`／`main` 之前，正式站一個位元組都不會變。
+**James 原意**：不同意新版整合預覽連接正式 Firebase。訪客模式或正式資料庫中的測試帳號，不等於完整資料隔離；請用隔離測試環境、獨立測試專案或假資料驗證；不允許試讀者誤寫正式紀錄。預覽站不得呼叫正式資料庫、正式 AI 回覆端點，或把測試事件送進正式分析數據。叩叩可先在無 Firebase 的本機測試環境開發。
+
+第一版「部署到 `reader` 預覽頻道（背後是正式 Firebase）、試讀用訪客或測試帳號」**作廢**。三個環境各自的規則：
+
+| 環境 | 用途 | 連正式 Firebase？ | 規則 |
+|---|---|---|---|
+| 叩叩本機測試頁（11.2） | 模組開發與自測 | **不連**（頁面根本不載 Firebase SDK） | 照 11.2 |
+| CC 本機整合測試（10.6） | 轉接器＋整個遊戲的資料不變量 | **不連**：Firebase 換成本機「寫入記錄器」 | 照 10.6 |
+| 隔離預覽（10.5） | 給 James 與自願者手機試讀 | **不連**：同上，外加瀏覽器層鎖死 | 照 10.5；隔離檢查（10.5 末）全過才可發網址 |
+
+- `integration/reader` **不部署**到現行 dev 預覽頻道（`dev`）或任何會載入正式 `firebaseConfig` 的網址；正式站（GitHub Pages）只發 `main`，`integration/reader` 不合進 `dev`／`main` 之前，正式站一個位元組都不會變。
+- 現行 dev 預覽站維持原狀（它本來就連正式 Firebase，是既有內容審稿流程），與本規格無關；新閱讀頁永遠不出現在那裡。
+- 「獨立測試專案」（另開一個 Firebase 專案、有真的登入與資料庫）**本輪不用**：假資料已足以驗本輪要驗的事（模組不寫資料，要證明的是「兩條路徑寫入相同」與「畫面與操作」）。若之後要驗登入、跨裝置合併這類非得有真後端的事，再另案提出——開新專案屬 🔴（新增雲端資源），要 James 單獨同意。
+
+### 10.5 隔離預覽建置（CC 寫建置腳本；叩叩不碰）
+
+**做法**：CC 寫 `scripts/build-isolated-preview.sh`，從 `integration/reader` 產生一份**另外的**靜態網站到版控外的暫存資料夾（不進 `public/`、不改 `deploy.sh` 的正式同步流程），內容與 `integration/reader` 相同，只做下列替換：
+
+| # | 替換 | 目的 |
+|---|---|---|
+| 1 | 移除三支 Firebase SDK `<script>`（`bible-game-v2.html:1634–1636`），改載 `isolated/firebase-shim.js`：一個假的 `firebase` 物件，`auth()` 永遠是訪客、`firestore()` 的所有寫入只記到記憶體（10.6 的寫入記錄器），不發任何網路請求 | 不呼叫正式資料庫、不能登入 |
+| 2 | 刪掉 `firebaseConfig` 整段（正式專案 ID、API 金鑰字串不得留在產物裡） | 程式就算想連也沒有地址 |
+| 3 | `AI_FUNCTION_URL`、`LINE_FUNCTION_URL`（`app.js:274–275`）在產物裡換成空字串；AI 默想回覆改走正式程式既有的失敗退路文字，前面加一行「（預覽版：默想不會送出，這是固定範例回覆）」 | 不呼叫正式 AI 端點 |
+| 4 | 移除 GA4 `gtag` 載入（`bible-game-v2.html:9–18`）；`track()` 改成只記到寫入記錄器 | 不把測試事件送進正式分析數據（GA4 與 Firestore 事件流都不送） |
+| 5 | `<head>` 加 `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'">` | **瀏覽器層的保險**：就算程式漏改，任何連往外部網域的請求（資料庫、AI、GA4、Google 字型）都會被瀏覽器擋下 |
+| 6 | 頁面頂端固定一條橫幅：「預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。」 | 試讀者知道這不是正式遊戲 |
+| 7 | 字型改用系統字型（拿掉 `fonts.googleapis.com`） | 配合第 5 項；版面差異列入「沒驗到的」 |
+
+**部署位置**：Firebase Hosting 預覽頻道 `reader-iso`（網址形如 `bible-game-bcb84--reader-iso-xxxx.web.app`），只放靜態檔。
+
+- 為什麼不用實驗站（`st00777.github.io/bible-game-lab`）：它和正式站 `st00777.github.io/Bible-game` **同一個網域來源**，瀏覽器的本機儲存是共用的——試讀頁會讀到、甚至覆寫試讀者手機上正式遊戲的訪客紀錄（`bible_state` 等）。預覽頻道是獨立網域來源，本機儲存與正式站完全分開。
+- 靜態託管不碰資料庫、函式、分析；產物裡沒有正式設定、瀏覽器又鎖死只准連自己，所以這個網址**不會碰到任何正式資料**。部署指令只用 `firebase hosting:channel:deploy reader-iso`（不用 `firebase deploy`），屬三級授權 🟢（預覽部署），事後回報。
+
+**隔離檢查（每次部署前都跑，全過才發網址；任一不過就不部署）**
+
+| # | 檢查 | 通過標準 |
+|---|---|---|
+| I1 | 靜態掃描產物全部檔案 | 0 處出現：`bible-game-bcb84`（正式專案 ID）、正式 API 金鑰字串、`firestore.googleapis.com`、`identitytoolkit`、`securetoken`、`a.run.app`、`cloudfunctions.net`、`googletagmanager`、`google-analytics`、`G-HZ3EGYB8BB`、`gstatic.com/firebasejs`、`access.line.me` |
+| I2 | CSP 標頭存在且內容與第 5 項逐字相同 | 是 |
+| I3 | 本機開產物，跑 `bible-playtest` 17 步（含寫默想、AI 回覆、完成、領裝備、開曠野呼聲），同時記網路請求 | 除了頁面自己的網域，**0 個請求**；瀏覽器主控台的 CSP 阻擋訊息也是 0（有阻擋＝程式還有地方想連外，要修到 0，不能靠 CSP 擋著了事） |
+| I4 | 部署後用手機視窗再跑一次 I3 | 同上 |
+| I5 | 曠野呼聲（紅線 2） | 隔離版按得開、能寫，但送出只進記錄器；畫面明說「預覽版不會真的送出」 |
+
+I1–I5 的結果（含網路請求清單截圖）附在整合 PR，並寫進交給 James 的試讀說明。
+
+### 10.6 CC 本機整合測試：寫入記錄器（取代第一版「兩個測試帳號」）
+
+- `isolated/firebase-shim.js` 把遊戲對 Firestore 的每一次 `set`／`update`／`add`／`delete`（路徑、欄位、型別、是否 merge）與每一次 `track()` 依序記下來；`window.__writeLog` 可匯出 JSON。本機儲存另外列出全部鍵。
+- 11.4「兩條路徑寫入相同」改用它：同一章各開一個乾淨瀏覽器設定檔，一次用新閱讀頁、一次用舊畫面完成（含寫默想），比對兩份寫入紀錄——路徑與欄位集合、型別相同；扣掉 `reader_*` 事件後事件序列相同；本機鍵只差 `jr1:*`。時間戳、亂數 ID 這類本來就會不同的值只比型別。
+- 記錄器只驗「遊戲程式送出了什麼」，驗不到正式安全規則與伺服器端行為；本輪模組不寫資料、安全規則不變，所以足夠。這條限制寫進 15 節。
+- 這一步**不需要安裝任何東西**。Firebase 官方本機模擬器（需另裝 Java）本輪不用；若之後要用，安裝屬 🔴，先問 James。
 
 ---
 
@@ -403,7 +486,9 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
    - `ui/reader/*.js` 不得出現：`fetch(`、`XMLHttpRequest`、`WebSocket`、`sendBeacon`、`EventSource`、`import(`、`firebase`、`gtag(`、`.clear(`、`bible_state`、`_pending_v1`、`ach_unlocked`、`local_stats`、`wilderness`、`sinai`；`localStorage`／`sessionStorage` 的鍵字面值只能以 `jr1:` 開頭。
    - `ui/reader/*.css`：每條規則選擇器以 `.jr-root` 開頭；無 `!important`；無 `vw` 字級。
    - `READER_SCENES`：鍵都在 `READER_CHAPTERS`、都存在於 `content.js`；每筆 `v===1`；`src` 與 7.2 重算相符；`spots` 1–4 個、`x`/`y` 在 (0,100)、`ref` 都是本章（`民 9:`／`民 20:`／`民 26:` 開頭）；無 7.4 禁止欄位；NUM26 `roster` 加總＝`total.n`＝601730。
-   - `verses.json`：每節都能在 CUNP1 快取找到逐字相同的原文（CC 補產生腳本後啟用）。
+   - `verses.js`：照 7.5 第 7 步（逐字對 CUNP1 快取、`src` 相符、模組檔不得出現 `READER_VERSES`／`READER_SCENES`）。
+   - NUM26 渲染順序：5a 節點在插畫與導言節點之前（6.5）。
+   - 隔離建置（CC 的腳本，不在叩叩 PR）：10.5 的 I1、I2 做成 `test/isolated-preview.test.js`，對建置產物跑。
    - 圖檔：`img/reader/*.webp` 每張 ≤250 KB。
    - 契約 4.10：三個模組檔 gzip 後合計 ≤40 KB。
 3. `npm run verify:scripture` 照常通過（模組不改 `content.js`，應與 dev 相同）。
@@ -415,9 +500,9 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 - 測試頁要能切：三種字級、日／夜、`reducedMotion`、`scene:null`（文字版）、`merged`、`done`、`readDone`、圖片 404、圖片延遲 6 秒、`hard` 空、`outline` 空。
 - 叩叩交件附 390×844 截圖：三章 ×（`sm`／`md`／`lg`）×（插畫／文字版）×（日／夜），外加 NUM26 最大字級全頁、NUM20 `merged`、圖片失敗。
 
-### 11.3 CC 整合後（`integration/reader` 分支，預覽頻道）
+### 11.3 CC 整合後（`integration/reader` 分支，本機與隔離預覽）
 
-1. `bible-playtest` 自動 17 步跑兩次：一次完全不按入口（證明舊路徑沒壞）、一次三章都用新閱讀頁。
+1. `bible-playtest` 自動 17 步跑兩次，**都在隔離產物上跑**（本機，再到 `reader-iso` 頻道）：一次完全不按入口（證明舊路徑沒壞）、一次三章都用新閱讀頁；兩次都同時做 10.5 的 I3 網路檢查。不在任何連正式 Firebase 的網址上跑；正式後端那一側的回歸，只靠下面第 2 點（`READER_CHAPTERS = []` 時與 `dev` 相同）證明，不在正式後端上做任何試讀。
 2. 回歸截圖：`READER_CHAPTERS = []` 時，三章與非試讀章的焦點模式和 `dev` 逐像素比對無差。
 3. 非試讀章（例 NUM10、NUM21）不出現入口。
 
@@ -425,7 +510,7 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 
 | 情境 | 做法 | 通過標準 |
 |---|---|---|
-| 兩條路徑寫入相同 | 兩個測試帳號（或兩個訪客瀏覽器設定檔），同一章分別用新頁、舊頁完成（含寫默想） | `chapters/{key}` 欄位集合與型別相同；主文件欄位相同；`stats` 增量相同；事件序列扣掉 `reader_*` 相同；本機鍵集合只差 `jr1:*` |
+| 兩條路徑寫入相同 | 隔離產物＋寫入記錄器（10.6），兩個乾淨瀏覽器設定檔，同一章分別用新頁、舊頁完成（含寫默想） | `chapters/{key}` 欄位集合與型別相同；主文件欄位相同；`stats` 增量相同；事件序列扣掉 `reader_*` 相同；本機鍵集合只差 `jr1:*` |
 | 默想不被清掉 | 默想框先打字 → 回頁首開新閱讀頁 → 收起 | 打的字還在 |
 | 換章、離開、切帳號 | 開著新閱讀頁時分別換章、按「← 返回」、登出再登入 | 模組被收掉、無殘留計時器（DevTools Performance 無持續 rAF）、無錯誤 |
 | 合併日 | 見 6.4 | 各自裝備、出席一天 |
@@ -461,18 +546,21 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 3. 一個 PR 只放本輪 M1＋M2；不得混內容批次或品質修復。
 4. PR 說明必附：`CONTRACT-CHECK`（本規格第 4–11 節逐條「做到／沒做到＋原因」）、截圖（11.2）、`npm test` 摘要、每個新檔原始與 gzip 大小、對比表、「沒驗到的」清單。
 5. CC 審查（含 `code-reviewer` 紅線審）→ 跑主編審新文字（7.3）→ 寫轉接器 → 跑 11.3、11.4 → 合進 `integration/reader`。叩叩再做一次 PR 對帳（`docs/agents/external-advisor.md` 時機 1）。
-6. 預覽部署照 10.4；正式站另案、🟡。
+6. 預覽部署只用 10.5 隔離產物、隔離檢查全過才部署；正式站另案、🟡；上正式站前要另寫「正式後端上線計畫」（包含真後端下的兩條路徑比對要怎麼做而不碰真實玩家資料），先給 James。
 
 ---
 
-## 14. 要 James 決定的事
+## 14. James 的決定（2026-12-20 夜，第四輪）
 
-| # | 題目 | CC 建議 |
-|---|---|---|
-| Q1 | `reader` 預覽頻道背後是正式 Firebase；新閱讀頁不寫資料，但試讀者若用自己帳號完成章節，紀錄是真的。這樣還算「不接正式玩家資料、🟢 直接做」嗎？ | 算 🟢，但條件是試讀說明寫明「請用訪客模式或測試帳號」，CC 自測只用訪客／測試帳號；若您認為不算，CC 改成每次部署前問您 |
-| Q2 | 第二輪是否以 NUM6（祭司祝福，三節金句）為第一章？ | 是，專驗多節金句不被截斷 |
+| # | 題目 | 決定 | 落點 |
+|---|---|---|---|
+| Q1 | 試讀預覽可否連正式 Firebase、試讀用訪客或測試帳號？ | **不同意**。用隔離環境、獨立測試專案或假資料；不准試讀者誤寫正式紀錄；預覽不得呼叫正式資料庫、AI 端點、正式分析 | 10.4–10.6、11.3、11.4；本輪採假資料＋瀏覽器鎖死，獨立測試專案另案 🔴 |
+| Q2 | 第二輪是否以 NUM6 為第一章？ | **暫列候選，第一輪完成後才開始** | 2.2 |
+| — | 補充 1 | NUM26 分地用途要真正出現在手機第一屏 | 6.5（定義與 6 張截圖驗收） |
+| — | 補充 2 | 明確定義經文小檔由轉接器載入並傳給模組，避免與「模組禁止 fetch」衝突 | 5.1 `ctx.verses`、7.5 |
+| — | 補充 3 | 新版整合仍不得直接上正式站 | 10.4、13 第 6 步 |
 
-（插畫、觀察點文字的審稿照既有規則：主編審＋您每週 ≤10 分鐘審圖，不另問。）
+目前沒有待 James 決定的題目。（插畫、觀察點文字的審稿照既有規則：主編審＋James 每週 ≤10 分鐘審圖，不另問。）
 
 ---
 
@@ -482,4 +570,6 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 - 叩叩三張插畫重壓到 250 KB 以下後的畫質未看。
 - 觀察點與 NUM26 relation 的新文字都還沒寫、沒審；本文件只寫格式與規則，引用的經文節號已對 CUNP1 快取（`~/bible-work/.cunp1-cache/NUM/9、20、26.html`，皆含識別區塊）核過。
 - 「先講用途」是否真的讓 NUM26 更好懂，要第 11.5 節真人重測才知道。
-- `ui/reader/verses.json` 產生腳本尚未寫（CC 待辦，第 7.1 節）。
+- `scripts/build-reader-verses.js`（7.5）、`scripts/build-isolated-preview.sh`＋`isolated/firebase-shim.js`（10.5、10.6）尚未寫（CC 待辦，叩叩交件前後皆可平行做）。
+- 隔離版拿掉了 Google 字型（10.5 第 7 項），字形與正式站略有差異；寫入記錄器驗不到正式安全規則與伺服器端行為（10.6）。
+- NUM26 新版面順序（6.5）能不能在 360×740 `lg` 放下 5a 全部，要實作後量；放不下時的處理已寫，但未試。
