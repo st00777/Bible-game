@@ -55,6 +55,209 @@
     };
   }
 
+  // 民 9 雲彩對照（叩叩 2026-12-20-num9-cloud，M5 動態）：只佔原插畫的位置，圖層切換與動畫都留在這次 mount。
+  // 回傳 cleanup，由 unmount 直接呼叫（停動畫、清逾時計時器、卸圖）。
+  function mountCloud(figure, ctx, actions, signal) {
+    const options = { signal };
+    const { spots, art, alt } = ctx.scene;
+    const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const visual = [
+      ['雲柱', '住營不起行', '雲彩停在帳幕上，營裡的帳棚留在原處。'],
+      ['火柱', '照樣住營', '夜色裡，同一片雲形狀如火，仍停在帳幕上。'],
+      ['雲彩收上去', '收營起行', '雲彩和帳幕之間出現空隙，一行人開始動身。'],
+    ];
+    const paths = [
+      'M2 16a5 5 0 0 1 4-5 6 6 0 0 1 12 0 4 4 0 0 1 0 8H6a4 4 0 0 1-4-3Z',
+      'M20 15a9 9 0 1 1-11-12 9 9 0 0 0 11 12Z M17 3v6m-3-3h6',
+      'M3 19a4 4 0 0 1 3-7 6 6 0 0 1 2-4 M16 8a6 6 0 0 1 2 4 4 4 0 0 1 3 7 M12 17V3 M7 8l5-5 5 5',
+    ];
+    const SVG = 'http://www.w3.org/2000/svg';   // SVG 命名空間字串，不是網路位址
+    function icon(i) {
+      const svg = document.createElementNS(SVG, 'svg');
+      const path = document.createElementNS(SVG, 'path');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      path.setAttribute('d', paths[i]);
+      svg.append(path);
+      return svg;
+    }
+    let current = 0, still = ctx.reducedMotion || media.matches, ready = false, failed = false;
+    let motions = [];
+    const seen = new Set([0]);   // 預設景不算；玩家第一次切到某景才記 reader_spot（沿用第一輪「看了第幾個觀察點」口徑）
+    const swap = button('still', 'swap');
+    const intro = el('div', 'question',
+      el('div', 'label', el('h3', 'ask', '什麼時候該出發？'), swap),
+      el('p', 'key', '圖中有圍幕圍起來的那一座是帳幕，上方是遮蓋帳幕的雲彩，夜間形狀如火。百姓照耶和華的吩咐，看雲彩安營、起行。出埃及記稱它日間雲柱、夜間火柱。'));
+    const rail = el('div', 'choices');
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', '切換同一座營地的景象');
+    const words = el('div', 'explain');
+    words.setAttribute('role', 'status');
+    words.setAttribute('aria-atomic', 'true');
+    const images = new Set();
+    function image(layer, name) {
+      const img = el('img', name);
+      img.alt = '';
+      img.decoding = 'async';
+      img.dataset.file = 'img/reader/' + art + '-' + layer + '.webp';
+      images.add(img);
+      return img;
+    }
+    function tableau() {
+      const sky = el('div', 'sky', image('camp', 'land'), el('div', 'twilight'), el('div', 'stars'), el('div', 'hearth'));
+      const pillar = el('div', 'pillar', image('pillar', 'white-cloud'), image('pillar', 'bright-cloud'), el('div', 'flame'));
+      const group = el('div', 'travellers');
+      for (const kind of [2, 1, 0]) {
+        const walker = el('div', 'person', el('div', 'cel', image('journey', 'cycle')));
+        walker.dataset.kind = kind;
+        group.append(walker);
+      }
+      const name = el('span', 'callout');
+      const tent = el('span', 'tent', '帳幕');
+      const frame = el('div', 'illustration', sky, pillar, group, name, tent);
+      frame.setAttribute('role', 'img');
+      return { frame, name, group };
+    }
+    const view = tableau();
+    function paint(target, i) {
+      target.frame.dataset.view = i;
+      target.frame.setAttribute('aria-label', alt + visual[i][2]);
+      target.name.textContent = visual[i][0];
+    }
+    function stop() {
+      for (const item of motions) item.cancel();
+      motions = [];
+    }
+    // 每一圈 12 幀，腳掌每圈前進 54/104 個人物框寬。先有雲底的間隙，才出現腳步。
+    function walk() {
+      for (const person of view.group.children) {
+        const index = Number(person.dataset.kind);
+        const timing = { duration: 880 + index * 30, iterations: 2, delay: 540 + index * 60 };
+        const gait = person.querySelector('img').animate(
+          [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }],
+          { ...timing, easing: 'steps(12, end)' });
+        const stride = person.animate([
+          { transform: 'translate(-103.85%, 15.15%)', opacity: 0 },
+          { opacity: 1, offset: .17 },
+          { transform: 'translate(0, 0)', opacity: 1 },
+        ], { duration: timing.duration * 2, delay: timing.delay, fill: 'backwards', easing: 'linear' });
+        motions.push(gait, stride);
+      }
+    }
+    // 「讀這一節」：spots[i].cite 的單節原文由轉接器從 verses.js 給（ctx.verses），模組不存經文
+    function source(i) {
+      const ref = spots[i].cite.ref;
+      const text = ctx.verses[ref.replace(/^民 /, '')];
+      const note = el('details', 'passage', el('summary', 'summary', '讀這一節 · ' + ref));
+      if (typeof text === 'string' && text.trim()) note.append(el('blockquote', 'passage-text', text));
+      return note;
+    }
+    function describe(i) {
+      const point = spots[i];
+      return [el('div', 'label', el('strong', 'result', visual[i][1]), el('span', 'ref', point.ref)),
+        el('p', 'explanation', point.text), source(i)];
+    }
+    const controls = spots.map((point, i) => {
+      const btn = button('view', 'choice', icon(i), el('span', 'condition', point.title));
+      btn.dataset.view = i;
+      rail.append(btn);
+      return btn;
+    });
+    function select(i, motion) {
+      stop();
+      current = i;
+      const animate = motion && ready && !still && !ctx.reducedMotion && !media.matches && !document.hidden;
+      view.frame.classList.toggle('jr-moving', animate);
+      paint(view, i);
+      controls.forEach((btn, j) => btn.setAttribute('aria-pressed', String(i === j)));
+      words.replaceChildren(...describe(i));
+      if (animate && i === 2 && typeof view.group.animate === 'function') walk();
+    }
+    figure.className = 'jr-cloud';
+    const stage = el('div', 'stage', view.frame, rail, words);
+    const plates = el('div', 'plates');
+
+    function mode() {
+      stop();
+      figure.classList.toggle('jr-static', still);
+      stage.hidden = still;
+      plates.hidden = !still;
+      if (still && !plates.childElementCount) {
+        for (const [i, point] of spots.entries()) {
+          const stillView = tableau();
+          paint(stillView, i);
+          const heading = el('h4', 'still-title', icon(i), point.title, ' · ', visual[i][1]);
+          const detail = el('div', 'still-detail', heading, el('p', 'explanation', point.text), source(i));
+          plates.append(el('div', 'plate', stillView.frame, detail));
+          for (const img of stillView.frame.querySelectorAll('img')) {
+            img.addEventListener('error', () => fallback('load'), options);
+            img.src = img.dataset.file;
+          }
+        }
+      }
+      swap.textContent = still ? '逐景切換' : '靜態並讀';
+      select(current, false);
+    }
+    function reduceChanged() {
+      if (failed) return;
+      if (media.matches) still = true;
+      mode();
+    }
+    let deadline;
+    function cleanup() {
+      stop();
+      clearTimeout(deadline);
+      for (const img of images) img.removeAttribute('src');
+    }
+    function fallback(reason) {
+      if (failed || signal.aborted) return;
+      failed = true;
+      cleanup();
+      swap.remove();
+      figure.replaceChildren(intro, ...spots.map((spot, i) =>
+        el('div', 'plain', el('strong', 'result', spot.title + ' · ' + visual[i][1]),
+          el('p', 'explanation', spot.text), el('span', 'ref', spot.ref))));
+      actions.track('reader_art_fail', { chapter: ctx.key, reason });
+    }
+    figure.append(intro, stage, plates);
+    const limit = performance.now() + 4000;
+    deadline = setTimeout(() => fallback('timeout'), 4000);
+    const initial = [...images];
+    let pending = initial.length;
+    for (const img of initial) {
+      img.addEventListener('error', () => fallback('load'), options);
+      img.addEventListener('load', () => {
+        if (failed || --pending) return;
+        if (performance.now() >= limit) return fallback('timeout');
+        clearTimeout(deadline);
+        ready = true;
+        figure.classList.add('jr-ready');
+      }, options);
+      img.src = img.dataset.file;
+    }
+    mode();
+    figure.addEventListener('click', event => {
+      if (failed) return;
+      const target = event.target.closest('button');
+      if (target === swap) {
+        still = !still;
+        mode();
+        const top = figure.getBoundingClientRect().top;
+        if (top < -32) figure.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else if (target?.dataset.act === 'view') {
+        const next = Number(target.dataset.view);
+        if (next !== current) select(next, event.detail > 0);
+        if (!seen.has(next)) { seen.add(next); actions.track('reader_spot', { chapter: ctx.key, idx: next }); }
+      }
+    }, options);
+    media.addEventListener('change', reduceChanged, options);
+    // 切到背景就停（帶 signal，unmount 時一併移除）
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { stop(); view.frame.classList.remove('jr-moving'); }
+    }, options);
+    return cleanup;
+  }
+
   function guidePanels({ outline, hard }) {
     const panels = el('div', 'panels');
     if (outline?.length) {
@@ -107,6 +310,8 @@
     const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
     const figure = el('figure', 'figure');
     const diagram = key === 'NUM26' && scene?.relation && relation(scene.relation, ctx.verses);
+    // 民 9：雲彩對照取代單張插畫＋數字觀察點（James 12/20 第二輪試讀選新版）
+    const study = key === 'NUM9' && !!scene?.layers;
     if (diagram) {
       // §6.5：先讓人看見分地用途，圖與導言都不能擠走第一屏。
       figure.classList.add('jr-banner');
@@ -121,8 +326,18 @@
     const list = el('section', 'spots', el('h3', 'heading', ctx.isNight ? '觀察點' : '畫裡的觀察點'),
       el('span', 'optional', '可自由選讀'));
     const points = [];
-    let timer, image;
-    if (scene) {
+    let timer, image, cloudCleanup;
+    if (study) {
+      // 自由略過：頁首「直讀金句」跳過整個圖區
+      const direct = button('direct', 'direct', '直讀金句 ↓');
+      header.querySelector('.jr-title').append(direct);
+      verse.tabIndex = -1;
+      direct.addEventListener('click', () => {
+        verse.focus({ preventScroll: true });
+        verse.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }, options);
+      cloudCleanup = mountCloud(figure, ctx, actions, events.signal);
+    } else if (scene) {
       image = el('img', 'art');
       image.alt = scene.alt;
       image.style.visibility = 'hidden';
@@ -255,6 +470,7 @@
         if (events.signal.aborted) return;
         events.abort();
         clearTimeout(timer);
+        cloudCleanup?.();
         image?.removeAttribute('src');
         root.remove();
       },

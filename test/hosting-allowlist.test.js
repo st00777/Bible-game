@@ -12,8 +12,8 @@ const ROOT = path.join(__dirname, '..');
 const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js'];
 // 書桌主畫面樣品（2026-12-11 James 同意上預覽站給目標朋友試走；靜態頁＋圖，不含金鑰、不連 Firebase）
 PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'hub/book-cover.webp', 'hub/book-page-r.webp', 'hub/book-page-l.webp');
-// 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開這四個檔；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/
-PUBLIC_ALLOW.push('ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/scenes.js', 'ui/reader/verses.js');
+// 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開轉接器會載入的五個檔（第二輪加 cloud.css）；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/
+PUBLIC_ALLOW.push('ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js');
 // A1 圖片目錄：public/img/ 只允許圖片檔（封面／人物立繪），由 deploy.sh 從根目錄 img/ 同步
 const PUBLIC_IMG_DIR = 'img/';
 const IMG_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
@@ -44,10 +44,10 @@ test('public/ 只含白名單檔案（img/ 下只准圖片）', () => {
   for (const f of imgs) assert.match(f, IMG_EXT, `public/${f} 不是圖片檔，不該公開`);
 });
 
-test('deploy.sh 只同步新閱讀頁四個檔，不同步 ui/reader/dev/', () => {
+test('deploy.sh 只同步新閱讀頁五個檔，不同步 ui/reader/dev/', () => {
   const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
   const fn = sh.slice(sh.indexOf('sync_public() {'), sh.indexOf('\n}\n', sh.indexOf('sync_public() {')));
-  assert.match(fn, /cp -f ui\/reader\/reader\.js ui\/reader\/reader\.css ui\/reader\/scenes\.js ui\/reader\/verses\.js public\/ui\/reader\//);
+  assert.match(fn, /cp -f ui\/reader\/reader\.js ui\/reader\/reader\.css ui\/reader\/cloud\.css ui\/reader\/scenes\.js ui\/reader\/verses\.js public\/ui\/reader\//);
   assert.doesNotMatch(fn.replace(/^\s*#.*$/gm, ''), /ui\/reader\/dev|(^|\s)ui\/reader\/?(\*|\s|$)|rsync[^\n]*ui\//m);
   // 圖檔 img/reader/*.webp 由既有 img/ rsync 涵蓋
   assert.match(fn, /rsync -a --delete --exclude art img\/ public\/img\//);
@@ -60,4 +60,19 @@ test('admin/ 只含白名單檔案', () => {
 test('.gitignore 仍排除服務帳號金鑰', () => {
   const gi = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   for (const k of ['ga4-key.json', 'token.json']) assert.ok(gi.includes(k), `.gitignore 缺 ${k}`);
+});
+
+// 2026-12-21 回退演練發現：第二輪新增 cloud.css 時轉接器有載、deploy.sh 沒同步——用 deploy.sh 部署的站，新閱讀頁會整個打不開。
+// 守門：轉接器載入清單裡的每個檔，都必須在 deploy.sh 的同步行與公開白名單裡。
+test('轉接器會載入的閱讀模組檔，全部都在 deploy.sh 同步清單與公開白名單', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const m = app.match(/Promise\.all\(\[([^\]]+)\]\.map\(_rdLd\)\)/);
+  if (!m) return; // 沒有轉接器（例如 dev 分支）就不檢查
+  const loads = m[1].split(',').map(x => x.trim().replace(/^'|'$/g, ''));
+  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
+  const line = sh.split('\n').find(l => /cp -f ui\/reader\//.test(l)) || '';
+  for (const f of loads) {
+    assert.ok(line.includes('ui/reader/' + f), 'deploy.sh 沒同步 ui/reader/' + f);
+    assert.ok(PUBLIC_ALLOW.includes('ui/reader/' + f), '公開白名單缺 ui/reader/' + f);
+  }
 });
