@@ -22,12 +22,12 @@
 |---|---|---|
 | Firestore 安全規則 `firestore.rules` | 不變 | 整合分支（合 dev 後）對 dev：差異 0 |
 | 雲端函式 `functions/`、`firebase.json`、索引 | 不變 | 同上，差異 0 |
-| 玩家資料欄位、`SYNC_FIELDS`、章節紀錄結構 | 不變 | 規格 §10.2；`test/sync-fields.test.js`；演練 D4 兩條路徑結果相同 |
+| 玩家資料欄位、`SYNC_FIELDS`、章節紀錄結構 | 不變 | 規格 §10.2；`test/sync-fields.test.js`；第一、二輪寫入記錄器比對兩條路徑相同（B1）。演練 D4 只證明回退後已完成紀錄保留，不是兩條路徑比對 |
 | 靜態檔 | 多 5 個模組檔＋5 張圖 | `deploy.sh` 同步清單（12/21 補 cloud.css）、公開白名單測試 |
 | 事件 | **多 5 個名稱**：`reader_open`、`reader_spot`、`reader_proceed`、`reader_close`、`reader_art_fail` | 轉接器白名單；參數只有 `chapter`、`mode`、`illustrated`、`idx`、`dwellSec`、`reason`，不含任何文字（規格 §5.2） |
 
 **事件會寫到哪裡**：走正式 `track()` → GA4（只在正式站網域）＋ `writeEventToFirestore()` → 登入玩家的 `users/{uid}/events`（訪客不寫）。
-**規則會不會擋**：`users/{userId}/{document=**}` 只要求「登入且是本人」，沒有欄位或事件名稱檢查（`firestore.rules` 第 19–20 行），所以新事件和現有約 35 種事件走同一條規則、會被接受。**這是讀規則得到的結論，沒有在真後端跑過**（沒有模擬器：要裝 Java，屬 🔴；也不開測試專案）。
+**規則會不會擋**：`users/{userId}/{document=**}` 只要求「登入且是本人」，沒有欄位或事件名稱檢查（`firestore.rules` 第 19–20 行），所以新事件和現有事件（契約 K32 記約 35 種）走同一條規則、會被接受。**這是讀規則得到的結論，沒有在真後端跑過**（沒有模擬器：要裝 Java，屬 🔴；也不開測試專案）。
 
 ---
 
@@ -67,7 +67,7 @@
 
 | # | 驗證 | 做法 | 碰到誰的資料 | 授權 |
 |---|---|---|---|---|
-| V1 | 事件寫入正常 | GA4 即時報表看 `reader_*` 有計數；Firestore 只**數**最近 24 小時 `reader_*` 事件筆數、列出事件文件的**欄位名稱集合**（不讀任何值），確認只有 `type`、`ts`、`sessionId`、`chapter` 與白名單參數 | 所有登入玩家的事件文件——只數、只看欄位名 | 屬既有數據工作（`npm run analyze` 類），CC 做完回報；若 James 認為讀事件文件也要先問，就先問 |
+| V1 | 事件寫入正常 | GA4 即時報表看 `reader_*` 有計數；Firestore 只**數**最近 24 小時 `reader_*` 事件筆數、列出事件文件的**欄位名稱集合**（不讀任何值），確認只有 `type`、`ts`、`sessionId`、`chapter`、`metadata`，且 `metadata` 裡只有白名單參數名（`writeEventToFirestore` 把 chapter 以外的參數整包放進 `metadata`） | 所有登入玩家的事件文件——只數、只看欄位名 | 屬既有數據工作（`npm run analyze` 類），CC 做完回報；若 James 認為讀事件文件也要先問，就先問 |
 | V2 | 兩條路徑在真後端相同 | **James 用自己的帳號，照正常玩法**：一天用新閱讀頁完成一章、另一天用原畫面完成一章（或同一合併日各走一條）。CC 用唯讀腳本只比對這兩筆 `chapters/{key}` 的**欄位名稱與型別**，不讀默想內容、不讀選項、不改任何值 | 只有 James 本人的兩筆章節紀錄，而且是他正常玩出來的 | **要 James 同意**（第 6 節 Q2）。不做也可以：就只靠 B1 記錄器結果＋規則未變，正式後端這一側沒有實測 |
 | V3 | 不影響可靠性修復（R1–R4） | 上線後第一次例行對帳（stats 筆數＝紀錄筆數），新路徑完成者不另外處理 | 沿用既有對帳 | 既有流程 |
 
