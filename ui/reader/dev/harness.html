@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'none'">
+  <base href="../../../">
+  <title>民數記閱讀模組・本機測試</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ui/reader/reader.css">
+  <style>
+    body { margin:0; background:#d7ccb6; color:#302f28; font:16px/1.6 system-ui; }
+    body.dark { background:#101e26; color:#fbf4e4 }
+    body.sm { --fs-body:14px; --fs-k:1 }
+    body.md { --fs-body:16px; --fs-k:1 }
+    body.lg { --fs-body:19px; --fs-k:1.1875 }
+    main { max-width:42rem; margin:auto; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) }
+    form, footer { padding:16px; }
+    form { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+    form label, form button, form select { display:inline-flex; align-items:center; min-height:44px; font:inherit; gap:6px; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere }
+    #host:empty::before { content:"閱讀頁已收起"; display:block; text-align:center; }
+    body.preview form, body.preview footer { display:none }
+    body.preview .jr-root { margin:0 auto; }
+  </style>
+</head>
+<body class="md">
+<main>
+  <form>
+    <strong>本機試讀・僅記錄按鈕動作，外連已攔截</strong>
+    <label>章節<select id="chapter"><option>NUM9</option><option>NUM20</option><option>NUM26</option></select></label>
+    <label>字級<select id="size"><option>sm</option><option selected>md</option><option>lg</option></select></label>
+    <label>插畫<select id="art"><option value="ok">正常</option><option value="text">純文字</option><option value="404">404</option><option value="slow">延遲 6 秒</option></select></label>
+    <label><input type="checkbox" id="night">夜間</label>
+    <label><input type="checkbox" id="reduce">減少動態</label>
+    <label><input type="checkbox" id="merged">合併日</label>
+    <label><input type="checkbox" id="done">已完成</label>
+    <label><input type="checkbox" id="read">已讀</label>
+    <label><input type="checkbox" id="noHard">無難處</label>
+    <label><input type="checkbox" id="noOutline">無大綱</label>
+    <label><input type="checkbox" id="noFocus">無焦點</label>
+    <label><input type="checkbox" id="noBook">無書卷介紹</label>
+    <label><input type="checkbox" id="noVerses">缺引文</label>
+    <button type="button" id="again">重新掛載</button>
+  </form>
+  <div id="host"></div>
+  <footer>模擬動作紀錄（重新掛載即清空）<pre id="log" role="status"></pre></footer>
+</main>
+<script src="ui/reader/scenes.js"></script>
+<script src="ui/reader/reader.js"></script>
+<script>
+(async () => {
+  'use strict';
+  const get = id => document.getElementById(id);
+  const host = get('host');
+  const query = new URLSearchParams(location.search);
+  const controls = document.querySelector('form');
+  for (const input of controls.elements) {
+    if (!query.has(input.id)) continue;
+    if (input.type === 'checkbox') input.checked = query.get(input.id) === '1';
+    else if ([...input.options || []].some(o => o.value === query.get(input.id))) input.value = query.get(input.id);
+  }
+  const data = {};
+  await Promise.all([...Object.keys(READER_SCENES), 'verses'].map(async key => {
+    const result = await fetch('ui/reader/dev/fixtures/' + key + '.json');
+    if (!result.ok) throw Error(key);
+    data[key] = await result.json();
+  }));
+  const resetMerged = () => { get('merged').checked = !!data[get('chapter').value].merged; };
+  if (!query.has('merged')) resetMerged();
+  const log = (...args) => { get('log').textContent += JSON.stringify(args) + '\n'; };
+  let handle, delay;
+  function stop() {
+    clearTimeout(delay);
+    handle?.unmount();
+    handle = null;
+  }
+  const actions = {
+    track: log,
+    markRead: source => log('markRead', source),
+    openFeedback: () => log('openFeedback'),
+    openBookIntro: () => log('openBookIntro'),
+    openFontSize: () => log('openFontSize'),
+    close() { log('close'); stop(); },
+    proceed() { log('proceed'); stop(); },
+  };
+  // 本機截斷外連的預設導覽，仍驗證同一次點擊交給 markRead 的來源。
+  host.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }, true);
+  host.addEventListener('auxclick', e => e.preventDefault(), true);
+  // 只延後交付本機圖片的 load，無需外部慢速服務。卸載時取消。
+  host.addEventListener('load', e => {
+    if (get('art').value !== 'slow' || !e.isTrusted || e.target.tagName !== 'IMG') return;
+    e.stopImmediatePropagation();
+    const image = e.target;
+    image.style.visibility = 'hidden';
+    delay = setTimeout(() => {
+      image.style.visibility = '';
+      image.dispatchEvent(new Event('load'));
+    }, 6000);
+  }, true);
+  function render() {
+    stop();
+    get('log').textContent = '';
+    const key = get('chapter').value;
+    const ctx = structuredClone(data[key]);
+    const art = get('art').value;
+    ctx.fontSize = get('size').value;
+    ctx.isNight = get('night').checked;
+    ctx.reducedMotion = get('reduce').checked;
+    ctx.merged = get('merged').checked ? { siblings: ['NUM21'] } : null;
+    ctx.done = get('done').checked;
+    ctx.doneDate = ctx.done ? '2027-01-01' : null;
+    ctx.readDone = get('read').checked;
+    if (get('noHard').checked) ctx.guide.hard = [];
+    if (get('noOutline').checked) ctx.guide.outline = [];
+    if (get('noFocus').checked) delete ctx.guide.focus;
+    if (get('noBook').checked) ctx.bookIntro = null;
+    if (art !== 'text') ctx.scene = structuredClone(READER_SCENES[key]);
+    if (art === '404') ctx.scene.art = 'missing';
+    host.dataset.jrVerses = JSON.stringify(get('noVerses').checked ? {} : data.verses);
+    document.body.className = ctx.fontSize + (ctx.isNight ? ' dark' : '') + (query.has('preview') ? ' preview' : '');
+    handle = JourneyReader.mount(host, Object.freeze(ctx), actions);
+  }
+  controls.addEventListener('change', e => {
+    if (e.target.id === 'chapter') resetMerged();
+    render();
+    e.target.focus({ preventScroll: true });
+  });
+  get('again').addEventListener('click', render);
+  render();
+})().catch(error => { document.getElementById('log').textContent = '無法載入本機測試資料 ' + error.message; });
+</script>
+</body>
+</html>
