@@ -21,7 +21,12 @@ test('轉接器區塊存在、只有一份，且不呼叫 selectChapter／不碰
   // 上限 6 KB（reader-num-spec §3 表；James 2026-12-20 同意由 3 KB 調整）
   assert.ok(Buffer.byteLength(m[0]) <= 6144, '轉接器區塊 ' + Buffer.byteLength(m[0]) + ' bytes 超過 6 KB');
   const block = m[1];
-  assert.match(block, /var READER_CHAPTERS = \['NUM9', 'NUM20', 'NUM26'\];/);
+  // 試讀章清單只能是 NUM9／NUM20／NUM26 的子集（不准擴章）；空陣列或拿掉某章＝回退，必須仍能通過測試（2026-12-21 回退演練發現原本寫死三章、回退一行會讓測試失敗）
+  const list = block.match(/var READER_CHAPTERS = \[([^\]]*)\];/);
+  assert.ok(list, '找不到 READER_CHAPTERS 宣告');
+  const keys = list[1].split(',').map(x => x.trim()).filter(Boolean).map(x => x.replace(/^'|'$/g, ''));
+  assert.ok(keys.every(k => ['NUM9', 'NUM20', 'NUM26'].includes(k)), 'READER_CHAPTERS 只能是 NUM9／NUM20／NUM26 的子集：' + keys.join(','));
+  assert.equal(new Set(keys).size, keys.length, 'READER_CHAPTERS 不得重複');
   assert.doesNotMatch(block, /selectChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(/);
   // markAsRead 只被呼叫、不被改寫
   assert.doesNotMatch(block, /markAsRead\s*=|function markAsRead/);
