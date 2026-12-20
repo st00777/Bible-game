@@ -94,7 +94,7 @@ test('cases.json：合成頁案例全部符合期望（8 級判定、句首、�
     verdicts.add(r.verdict);
     assert.equal(r.verdict, c.expect, `${c.id}：${r.detail}`);
   }
-  for (const v of ['PASS_WHOLE', 'PASS_SENTENCE', 'WARN_CLAUSE', 'WARN_PUNCT_EDGE', 'FAIL_PUNCT', 'FAIL_REF', 'FAIL_SPLICE', 'FAIL_TEXT', 'ERR_ID'])
+  for (const v of ['PASS_WHOLE', 'PASS_SENTENCE', 'WARN_VERSE_FRAGMENT', 'WARN_CLAUSE', 'WARN_PUNCT_EDGE', 'FAIL_PUNCT', 'FAIL_REF', 'FAIL_SPLICE', 'FAIL_TEXT', 'ERR_ID'])
     assert.ok(verdicts.has(v), `合成案例要涵蓋 ${v}`);
 });
 
@@ -146,7 +146,27 @@ test('checkChapter：互動題引語要落在自己的 ref；配對題可分 lRe
   assert.equal(cls.filter(c => c === 'pass').length, rows.length - 3, '片語（WARN_CLAUSE）在互動題算通過');
 });
 
-test('classify：金句／裝備半句擋，excerptOk 明文豁免改提醒；尾標點與同節只提醒', () => {
+test('classify：整節半句（待裁定）暫列提醒、政策改 block 才擋；互動與人物冊算通過', () => {
+  const frag = { key: 'TST3', field: 'base', verdict: 'WARN_VERSE_FRAGMENT', quote: 'x' };
+  assert.equal(S.VERSE_FRAGMENT_POLICY, 'note', '裁定前預設只提醒');
+  assert.equal(S.classify(frag, ch3()), 'note');
+  assert.equal(S.classify({ ...frag, field: 'interact' }, null), 'pass');
+  assert.equal(S.classify(frag, ch3(), { verseFragment: 'block' }), 'block');
+  assert.equal(S.classify(frag, ch3({ excerptOk: { base: 'James' } }), { verseFragment: 'block' }), 'note', '改擋後一樣可豁免');
+});
+
+test('基線：整節半句也收進基線；只提醒時不報已解決，政策改擋後基線內只提醒、新的擋', () => {
+  const chapterOf = () => ch3();
+  const frag = { key: 'TST3', field: 'base', verdict: 'WARN_VERSE_FRAGMENT', quote: '「舊半句」' };
+  const entries = S.makeBaseline([frag], chapterOf);
+  assert.equal(entries.length, 1);
+  let r = S.applyBaseline([frag], entries, chapterOf, new Set(['TST3']));
+  assert.equal(r.note.length, 1); assert.equal(r.resolved.length, 0); assert.equal(r.noteKnown.length, 1);
+  r = S.applyBaseline([frag, { ...frag, key: 'TST3', field: 'bonus' }], entries, chapterOf, new Set(['TST3']), { verseFragment: 'block' });
+  assert.equal(r.known.length, 1); assert.equal(r.block.length, 1);
+});
+
+test('classify：金句／裝備節內半句擋，excerptOk 明文豁免改提醒；尾標點與同節只提醒', () => {
   const half = { key: 'TST3', field: 'base', verdict: 'WARN_CLAUSE', quote: 'x' };
   assert.equal(S.classify(half, ch3()), 'block');
   assert.equal(S.classify(half, ch3({ excerptOk: { base: 'James 2026-12-xx' } })), 'note');
@@ -234,9 +254,16 @@ test('命令列：一般模式通過 exit 0、新問題 exit 1、基線內只提
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /全部通過/);
 
-  const bad = fakeContent([ch3({ baseItem: { desc: '「這一節從句子中間開始。」' } })]);
+  // 整節半句（待 James 裁定）：新章也只提醒，結束碼 0
+  const frag = fakeContent([ch3({ baseItem: { desc: '「這一節從句子中間開始。」' } })]);
+  r = run(['TST3', ...common(frag), '--baseline', emptyBase]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /WARN_VERSE_FRAGMENT/);
+
+  // 節內半句：新章照擋
+  const bad = fakeContent([ch3({ baseItem: { desc: '「說了第八節的話。」' } })]);
   r = run(['TST3', ...common(bad), '--baseline', emptyBase]);
-  assert.equal(r.status, 1, '整節但句子從中間開始，新章要擋');
+  assert.equal(r.status, 1, '節內半句，新章要擋');
   assert.match(r.stdout + r.stderr, /WARN_CLAUSE/);
 
   // 全量模式產基線 → 再跑就只提醒

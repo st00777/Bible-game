@@ -31,7 +31,11 @@
 //
 // 判定等級與處置（詳見 docs/content-format.md「經文驗證」）：
 //   PASS_WHOLE／PASS_SENTENCE             通過
-//   WARN_CLAUSE（半句、或整節但句子從中間開始） 金句與裝備擋（可在章物件用 excerptOk 明文豁免）；互動題與人物冊的片語算通過
+//   WARN_CLAUSE（節內半句：起點或終點落在節中間的逗號、頓號、分號） 金句與裝備擋（可在章物件用 excerptOk 明文豁免）；
+//                                         互動題與人物冊的片語算通過
+//   WARN_VERSE_FRAGMENT（整節本身是半句：前一節以逗號結尾，或本節以「，；、」結尾）
+//                                         ★ 待 James 裁定、暫列提醒：新章也不讓結束碼變 1。裁定要擋時只改
+//                                         scripts/scripture-strict.js 的 VERSE_FRAGMENT_POLICY 一行（舊章已收進基線）
 //   WARN_PUNCT_EDGE（只改尾端標點）、WARN_SAME_VERSE（兩件裝備同節） 提醒
 //   FAIL_PUNCT／FAIL_REF／FAIL_SPLICE／FAIL_TEXT／FAIL_LOC／FAIL_STRUCT／ERR_*  擋
 // 正規化白名單只有：W1 去空白、W2 裏→裡、W3 去「」『』。着／著、什麼／甚麼、臺／台等一律照最嚴判錯。
@@ -227,7 +231,14 @@ async function main() {
     for (const r of rows) if (['verse', 'base', 'bonus'].includes(r.field)) main3[r.verdict] = (main3[r.verdict] || 0) + 1;
     console.log('金句＋裝備：' + Object.entries(main3).sort((a, b) => b[1] - a[1]).map(([v, n]) => `${v} ${n}`).join('、'));
     console.log('其他：' + Object.entries(tally).filter(([t]) => !/^(verse|base|bonus):/.test(t)).map(([t, n]) => `${t} ${n}`).join('、'));
-    if (res.note.length) { console.log(`\n⚠ 提醒 ${res.note.length} 筆（不擋）`); res.note.forEach(r => console.log(line('note', r))); }
+    const frag = res.note.filter(r => r.verdict === 'WARN_VERSE_FRAGMENT');
+    const fragNew = frag.filter(r => !res.noteKnown.includes(r));
+    const others = res.note.filter(r => r.verdict !== 'WARN_VERSE_FRAGMENT');
+    if (others.length) { console.log(`\n⚠ 提醒 ${others.length} 筆（不擋）`); others.forEach(r => console.log(line('note', r))); }
+    if (frag.length) {
+      console.log(`\n⚠ 整節半句（WARN_VERSE_FRAGMENT，待 James 裁定、暫列提醒）${frag.length} 筆，其中基線外 ${fragNew.length} 筆${fragNew.length ? '：' : ''}`);
+      fragNew.forEach(r => console.log(line('note', r)));
+    }
     if (res.known.length) console.log(`\n· 已知舊章問題（基線內）${res.known.length} 筆：只提醒，修的時候照 CUNP1 改（明細加 --json 看）`);
   }
   if (res.resolved.length) {

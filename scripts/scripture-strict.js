@@ -6,9 +6,11 @@
 // 正規化只用明文白名單。
 //
 // 判定等級（由好到壞）：
-//   PASS_WHOLE       與宣稱範圍的完整一節（或連續數節）逐字相同，且起點在句首
-//   PASS_SENTENCE    節內完整句：起點在句首、終點在「。？！」或節尾
-//   WARN_CLAUSE      字都對，但起點或終點停在句中（半句；整節但前一節以逗號結尾也算）
+//   PASS_WHOLE       與宣稱範圍的完整一節（或連續數節）逐字相同，且起點在句首、終點不是「，；、」
+//   PASS_SENTENCE    節內完整句：起點在句首、終點在「。？！」或不以「，；、」收尾的節尾
+//   WARN_VERSE_FRAGMENT  整節本身是半句：切點落在節界，但前一節以逗號結尾（起點側）或本節以「，；、」結尾（結尾側）
+//                    ★ 待 James 裁定、暫列提醒（現行規格「整節或完整句」都可以）；裁定要擋時改 VERSE_FRAGMENT_POLICY
+//   WARN_CLAUSE      節內半句：起點或終點落在節中間的逗號、頓號、分號
 //   WARN_PUNCT_EDGE  字都對，只有尾端標點被改（例：原文「，」改成「。」）
 //   FAIL_PUNCT       去掉標點後字對，中間標點不同
 //   FAIL_REF         字對，但不在宣稱的節範圍（節號錯、跨節只標單節、合併節只標一半、範圍比引文寬…）
@@ -16,7 +18,7 @@
 //   FAIL_TEXT        字詞不同（錯字、漏字、多字、改字、他本用字、異體字）
 //   ERR_ID／ERR_REF／ERR_NOPAGE  頁面缺版本識別區塊／出處無法解析／沒有章頁
 // 「句首」＝本章第一個字，或前一個字（跳過括號）是「。；：？！」。節首本身不算句首：
-//   前一節若以「，」結尾，這一節是從句子中間開始（2026-12-20 民 27 試產稿兩件裝備的漏洞）。
+//   前一節若以「，」結尾，這一節是從句子中間開始（2026-12-20 民 27 試產稿兩件裝備的漏洞）→ WARN_VERSE_FRAGMENT。
 //
 // 正規化白名單（只有這三條；其他任何差異都報）：
 //   W1 去所有空白（含全形空白、換行）   W2 裏→裡   W3 去「」『』
@@ -25,6 +27,13 @@
 
 'use strict';
 const crypto = require('crypto');
+
+// ---------- 待裁定規則的開關 ----------
+// 「整節本身是半句」（WARN_VERSE_FRAGMENT）：James 尚未裁定（2026-12-20）。現行規格寫「整節或完整句」都可以，
+// 為了不擋每週內容產線，暫列提醒（'note'）：新章也不讓結束碼變 1。
+// 裁定要擋時，只改這一行成 'block'：新章會擋（可用 excerptOk 豁免），舊章已在基線內、只提醒。
+const VERSE_FRAGMENT_POLICY = 'note';
+const FRAG_END = '，；、';   // 本節以這些字結尾＝句子還沒完
 
 // ---------- 版本識別 ----------
 // 頁面內嵌 catalog 區塊的字面字串。title 不算、HTTP 200 不算、只看到「CUNP1」加「新標點和合本」兩個詞也不算。
@@ -134,8 +143,9 @@ function spanInfo(ix, a, b) {
   const nums = []; for (let ui = ix.owner[a]; ui <= ix.owner[b - 1]; ui++) nums.push(...ix.units[ui].nums);
   const wholeStart = ix.starts.has(a), wholeEnd = ix.ends.has(b);
   const sentStart = startsSentence(ix.S, a);
-  const sentEnd = wholeEnd || SENT_END.includes(ix.S[b - 1]) || SENT_END.includes(ix.S[b] || '');   // 後者＝句子完整、只是沒抄句末標點
-  return { first: nums[0], last: nums[nums.length - 1], nums, wholeStart, wholeEnd, sentStart, sentEnd, prev: ix.S[a - 1] || '' };
+  // 句尾：「。？！」、或句子完整只是沒抄句末標點、或節尾且本節不以「，；、」結尾
+  const sentEnd = SENT_END.includes(ix.S[b - 1]) || SENT_END.includes(ix.S[b] || '') || (wholeEnd && !FRAG_END.includes(ix.S[b - 1]));
+  return { first: nums[0], last: nums[nums.length - 1], nums, wholeStart, wholeEnd, sentStart, sentEnd, prev: ix.S[a - 1] || '', last1: ix.S[b - 1] || '' };
 }
 function allIdx(hay, needle) { const r = []; let i = -1; while ((i = hay.indexOf(needle, i + 1)) !== -1) r.push(i); return r; }
 
@@ -203,21 +213,27 @@ function judge(pages, code, ch, quote, ref, opts = {}) {
     const src = ix.S.slice(h.a, h.b), info = h.info;
     if (!inside.length) return { verdict: 'FAIL_REF', detail: `文字在 ${where(info)}，不在宣稱範圍`, found: info, src };
     if (tooWide(info)) return { verdict: 'FAIL_REF', detail: `出處範圍比引文寬：引文只在 ${where(info)}`, found: info, src };
-    const startNote = info.sentStart ? '' : `起點在句中（前一字「${info.prev}」）`;
+    // 兩側各自分三種：句首／句尾（好）、落在節界但句子沒完（整節半句）、落在節中間（節內半句）
+    const startSide = info.sentStart ? 'ok' : info.wholeStart ? 'verse' : 'mid';
+    const startNote = { ok: '', verse: `前一節以「${info.prev}」結尾，句子從中間開始`, mid: `起點在句中（前一字「${info.prev}」）` }[startSide];
     if (mode === 'edge') {
       const fixedEnd = (q.match(/[，。；：、！？]+$/) || [''])[0];
       const edgeNote = `尾端標點：遊戲「${fixedEnd}」原文「${ix.S[h.b] || ''}」`;
-      // 起點也在句中＝半句，不能只當成標點提醒放過
-      if (!info.sentStart) return { verdict: 'WARN_CLAUSE', detail: `${startNote}；${edgeNote}`, found: info, src: ix.S.slice(h.a, h.b + 1) };
-      return { verdict: 'WARN_PUNCT_EDGE', detail: `${edgeNote}；起點在句首`, found: info, src: ix.S.slice(h.a, h.b + 1) };
+      const src2 = ix.S.slice(h.a, h.b + 1);
+      // 起點也有問題就不能只當成標點提醒：節界 → 整節半句；節中間 → 節內半句
+      if (startSide === 'verse') return { verdict: 'WARN_VERSE_FRAGMENT', detail: `${startNote}；${edgeNote}`, found: info, src: src2 };
+      if (startSide === 'mid') return { verdict: 'WARN_CLAUSE', detail: `${startNote}；${edgeNote}`, found: info, src: src2 };
+      return { verdict: 'WARN_PUNCT_EDGE', detail: `${edgeNote}；起點在句首`, found: info, src: src2 };
     }
-    if (info.wholeStart && info.wholeEnd) {
-      if (!info.sentStart) return { verdict: 'WARN_CLAUSE', detail: `整節，但${startNote}，句子從中間開始`, found: info, src };
-      return { verdict: 'PASS_WHOLE', detail: info.nums.length > 1 ? `完整 ${info.nums.length} 節` : '整節', found: info, src };
+    const endSide = info.sentEnd ? 'ok' : info.wholeEnd ? 'verse' : 'mid';
+    const endNote = { ok: '', verse: `本節以「${info.last1}」結尾，句子還沒完`, mid: `終點在句中（原文下一字「${ix.S[h.b] || ''}」）` }[endSide];
+    if (startSide === 'ok' && endSide === 'ok') {
+      if (info.wholeStart && info.wholeEnd) return { verdict: 'PASS_WHOLE', detail: info.nums.length > 1 ? `完整 ${info.nums.length} 節` : '整節', found: info, src };
+      return { verdict: 'PASS_SENTENCE', detail: `${where(info)} 節內完整句`, found: info, src };
     }
-    if (info.sentStart && info.sentEnd) return { verdict: 'PASS_SENTENCE', detail: `${where(info)} 節內完整句`, found: info, src };
-    const endNote = info.sentEnd ? '' : `終點在句中（原文下一字「${ix.S[h.b] || ''}」）`;
-    return { verdict: 'WARN_CLAUSE', detail: [startNote, endNote].filter(Boolean).join('、'), found: info, src };
+    const notes = [startNote, endNote].filter(Boolean).join('、');
+    if (startSide === 'mid' || endSide === 'mid') return { verdict: 'WARN_CLAUSE', detail: notes, found: info, src };
+    return { verdict: 'WARN_VERSE_FRAGMENT', detail: `${info.wholeStart && info.wholeEnd ? '整節，但' : ''}${notes}`, found: info, src };
   }
   // 3. 去標點
   const qp = q.replace(PUNCT, '');
@@ -247,7 +263,7 @@ function missingVerses(page, segs) {
 }
 
 // 判定好壞排序（多章出處時取最好的那個）
-const RANK = ['PASS_WHOLE', 'PASS_SENTENCE', 'WARN_CLAUSE', 'WARN_PUNCT_EDGE', 'FAIL_PUNCT', 'FAIL_REF', 'FAIL_SPLICE', 'FAIL_TEXT', 'ERR_REF', 'ERR_ID', 'ERR_NOPAGE'];
+const RANK = ['PASS_WHOLE', 'PASS_SENTENCE', 'WARN_VERSE_FRAGMENT', 'WARN_CLAUSE', 'WARN_PUNCT_EDGE', 'FAIL_PUNCT', 'FAIL_REF', 'FAIL_SPLICE', 'FAIL_TEXT', 'ERR_REF', 'ERR_ID', 'ERR_NOPAGE'];
 const rank = v => { const i = RANK.indexOf(v); return i < 0 ? RANK.length : i; };
 
 // 出處可能跨數章（人物冊 ref「彼前 1:1、5:1」）：逐章判、取最好的
@@ -360,15 +376,20 @@ function checkCharacters(characters, pages, onlyIds) {
 
 // ---------- 處置分級 ----------
 // pass   通過
-// note   提醒，不擋（尾標點改動、兩件裝備同節、已明文豁免的半句）
+// note   提醒，不擋（尾標點改動、兩件裝備同節、整節半句〔待裁定〕、已明文豁免的半句）
 // block  擋（結束碼 1），除非在舊章基線內
-// 金句與裝備的半句（WARN_CLAUSE）要擋，除非內容物件明文豁免：
+// 金句與裝備的節內半句（WARN_CLAUSE）要擋，除非內容物件明文豁免：
 //   excerptOk: { verse: 'James 2026-12-xx 同意', base: '…', bonus: '…' }（verseExcerptOk 字串等同 excerptOk.verse）
-// 互動題、人物冊的「」可以是片語，所以半句算通過。
-function classify(row, chapter) {
+// 整節半句（WARN_VERSE_FRAGMENT）照 VERSE_FRAGMENT_POLICY；設成 'block' 時與 WARN_CLAUSE 同規則（可豁免）。
+// 互動題、人物冊的「」可以是片語，所以兩種半句都算通過。
+// opts.verseFragment 可臨時覆寫政策（測試用）。
+function classify(row, chapter, opts = {}) {
   const v = row.verdict;
   if (/^PASS/.test(v)) return 'pass';
-  if (v === 'WARN_CLAUSE') {
+  const fragPolicy = opts.verseFragment || VERSE_FRAGMENT_POLICY;
+  if (v === 'WARN_VERSE_FRAGMENT' && fragPolicy !== 'block')
+    return row.field === 'interact' || row.field === 'character' ? 'pass' : 'note';
+  if (v === 'WARN_CLAUSE' || v === 'WARN_VERSE_FRAGMENT') {
     if (row.field === 'interact' || row.field === 'character') return 'pass';
     const ok = chapter && ((chapter.excerptOk || {})[row.field] || (row.field === 'verse' && chapter.verseExcerptOk));
     return ok ? 'note' : 'block';
@@ -385,8 +406,9 @@ const baselinable = row => !['ERR_ID', 'ERR_NOPAGE'].includes(row.verdict);
 const fingerprint = row => crypto.createHash('sha256').update(W(row.quote || '')).digest('hex').slice(0, 16);
 const bkey = (key, field, fp) => `${key}|${field}|${fp}`;
 
+// 整節半句即使目前只提醒也收進基線：裁定改成擋時，舊章不會一夕全紅，只改一個設定就能生效。
 function makeBaseline(rows, chapterOf) {
-  const entries = rows.filter(r => classify(r, chapterOf(r.key)) === 'block' && baselinable(r))
+  const entries = rows.filter(r => baselinable(r) && classify(r, chapterOf(r.key), { verseFragment: 'block' }) === 'block')
     .map(r => ({ key: r.key, field: r.field, fp: fingerprint(r), verdict: r.verdict, quote: r.quote }));
   const seen = new Set();
   return entries.filter(e => { const k = bkey(e.key, e.field, e.fp); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -394,14 +416,15 @@ function makeBaseline(rows, chapterOf) {
 
 // 把 rows 分成 block（新問題）／known（基線內）／note（提醒）／pass，並找出已解決的基線項
 // checkedKeys：這次有檢查到的章 key（只對這些章報「已解決」）
-function applyBaseline(rows, entries, chapterOf, checkedKeys) {
+function applyBaseline(rows, entries, chapterOf, checkedKeys, opts = {}) {
   const base = new Map((entries || []).map(e => [bkey(e.key, e.field, e.fp), e]));
-  const out = { pass: [], note: [], known: [], block: [], resolved: [] };
+  const out = { pass: [], note: [], known: [], block: [], resolved: [], noteKnown: [] };
   const hit = new Set();
   for (const r of rows) {
-    const cls = classify(r, chapterOf(r.key));
-    if (cls !== 'block') { out[cls].push(r); continue; }
+    const cls = classify(r, chapterOf(r.key), opts);
     const k = bkey(r.key, r.field, fingerprint(r));
+    if (cls === 'note' && base.has(k)) { hit.add(k); out.noteKnown.push(r); }   // 只提醒的基線項（整節半句）仍算「還在」，不報已解決
+    if (cls !== 'block') { out[cls].push(r); continue; }
     if (baselinable(r) && base.has(k)) { hit.add(k); out.known.push(r); } else out.block.push(r);
   }
   for (const [k, e] of base) if (!hit.has(k) && checkedKeys.has(e.key)) out.resolved.push(e);
@@ -409,7 +432,7 @@ function applyBaseline(rows, entries, chapterOf, checkedKeys) {
 }
 
 module.exports = {
-  ID_BLOCK, SOURCE_BASE, CODES, NAME2CODE, KEY_PREFIX,
+  ID_BLOCK, SOURCE_BASE, VERSE_FRAGMENT_POLICY, CODES, NAME2CODE, KEY_PREFIX,
   parseKey, parseRef, parseChapter, bodyHash, W, stripEdge, judge, judgeAcross,
   checkChapter, checkCharacters, structErrors, locate, classify, baselinable,
   fingerprint, makeBaseline, applyBaseline,

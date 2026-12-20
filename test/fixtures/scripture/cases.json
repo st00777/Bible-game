@@ -1,5 +1,5 @@
 {
- "about": "可重現驗證案例（2026-12-20 自第三階段原型 cases.json 移入）。引文凍結自正式庫 a59b087；TST 為合成頁（test/fixtures/scripture/TST/，非真實經文）。非 fixture 案例需要真實 CUNP1 快取（CUNP1_CACHE 或 .cache/cunp1-html/），沒有就 skip。原型的 4 筆 compat 案例（重現舊工具誤判）已移除：舊工具已退役。fixture:merged-ok 因句首修正改了期望（見該筆 reason）。",
+ "about": "可重現驗證案例（2026-12-20 自第三階段原型 cases.json 移入）。引文凍結自正式庫 a59b087；TST 為合成頁（test/fixtures/scripture/TST/，非真實經文）。非 fixture 案例需要真實 CUNP1 快取（CUNP1_CACHE 或 .cache/cunp1-html/），沒有就 skip。原型的 4 筆 compat 案例（重現舊工具誤判）已移除：舊工具已退役。fixture:merged-ok 與 TIT2:verse 因句首／句尾修正改了期望（見該筆 reason）。整節半句（前一節以逗號結尾／本節以「，；、」結尾）列 WARN_VERSE_FRAGMENT，待 James 裁定。",
  "generated": "2026-12-20",
  "cases": [
   {
@@ -478,9 +478,9 @@
    "ch": 2,
    "quote": "「因為神救眾人的恩典已經顯明出來，教訓我們除去不敬虔的心和世俗的情慾，在今世自守、公義、敬虔度日，」",
    "ref": "提多書 2:11-12",
-   "expect": "PASS_WHOLE",
+   "expect": "WARN_VERSE_FRAGMENT",
    "category": "跨節引用（標示正確）",
-   "reason": "2:11-12 兩整節（第12節以逗號結尾、句子延續到 13 節）"
+   "reason": "2:11-12 兩整節（第12節以逗號結尾、句子延續到 13 節）｜2026-12-20 第二輪改期望：結尾側檢查後，整節但本節以逗號結尾，屬整節半句（待 James 裁定、暫列提醒）"
   },
   {
    "id": "ROM14:verse",
@@ -758,9 +758,9 @@
    "ch": 2,
    "quote": "「第三四節合併成一段。」",
    "ref": "2:3-4",
-   "expect": "WARN_CLAUSE",
+   "expect": "WARN_VERSE_FRAGMENT",
    "category": "合併節",
-   "reason": "2026-12-20 句首修正後改期望：合併節範圍標對了，但前一節（第 2 節）以逗號結尾，整節是從句子中間開始。合併節標完整範圍的正向案例改由 fixture:merged-after-period（TST/3）負責",
+   "reason": "2026-12-20 句首修正後改期望：合併節範圍標對了，但前一節（第 2 節）以逗號結尾，屬整節半句（待 James 裁定、暫列提醒）。合併節標完整範圍的正向案例改由 fixture:merged-after-period（TST/3）負責",
    "fixture": true
   },
   {
@@ -797,9 +797,9 @@
    "ch": 27,
    "quote": "「可以在他們面前出入，也可以引導他們，免得耶和華的會眾如同沒有牧人的羊群一般。」",
    "ref": null,
-   "expect": "WARN_CLAUSE",
+   "expect": "WARN_VERSE_FRAGMENT",
    "category": "句首漏洞",
-   "reason": "第三階段民 27 試產稿基本裝備：27:17 整節，但 27:16 以逗號結尾，主詞「一個人」在前一節。原型誤判 PASS_WHOLE"
+   "reason": "第三階段民 27 試產稿基本裝備：27:17 整節，但 27:16 以逗號結尾，主詞「一個人」在前一節。原型誤判 PASS_WHOLE。2026-12-20 第二輪：整節半句改列獨立等級（待 James 裁定、暫列提醒）"
   },
   {
    "id": "NUM27:pilot-bonus-23",
@@ -809,9 +809,9 @@
    "ch": 27,
    "quote": "「按手在他頭上，囑咐他，是照耶和華藉摩西所說的話。」",
    "ref": null,
-   "expect": "WARN_CLAUSE",
+   "expect": "WARN_VERSE_FRAGMENT",
    "category": "句首漏洞",
-   "reason": "試產稿加碼裝備：27:23 整節，但 27:22 以逗號結尾，主詞摩西在前一節；單獨讀像是對玩家的命令。原型誤判 PASS_WHOLE"
+   "reason": "試產稿加碼裝備：27:23 整節，但 27:22 以逗號結尾，主詞摩西在前一節；單獨讀像是對玩家的命令。原型誤判 PASS_WHOLE。2026-12-20 第二輪：整節半句改列獨立等級（待 James 裁定、暫列提醒）"
   },
   {
    "id": "fixture:mid-sentence-whole",
@@ -821,9 +821,9 @@
    "ch": 3,
    "quote": "「這一節從句子中間開始。」",
    "ref": null,
-   "expect": "WARN_CLAUSE",
+   "expect": "WARN_VERSE_FRAGMENT",
    "category": "句首漏洞",
-   "reason": "整節但前一節以逗號結尾",
+   "reason": "整節但前一節以逗號結尾（起點側整節半句）",
    "fixture": true
   },
   {
@@ -1032,6 +1032,19 @@
    "expect": "FAIL_TEXT",
    "category": "白名單",
    "reason": "多字／異體字不在白名單",
+   "fixture": true
+  },
+  {
+   "id": "fixture:verse-ends-comma",
+   "key": "TST3",
+   "field": "base",
+   "code": "TST",
+   "ch": 3,
+   "quote": "「這一節的句子還沒完，」",
+   "ref": null,
+   "expect": "WARN_VERSE_FRAGMENT",
+   "category": "句首漏洞",
+   "reason": "整節，起點在句首，但本節以逗號結尾（結尾側整節半句）",
    "fixture": true
   }
  ]
