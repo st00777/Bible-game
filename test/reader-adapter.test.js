@@ -18,6 +18,8 @@ const m = app.match(/\/\/ ==== READER ADAPTER START ====\n([\s\S]*?)\/\/ ==== RE
 test('轉接器區塊存在、只有一份，且不呼叫 selectChapter／不碰存檔與 Firebase', () => {
   assert.ok(m, '找不到 READER ADAPTER 區塊');
   assert.equal(app.split('READER ADAPTER START').length, 2);
+  // 上限 6 KB（reader-num-spec §3 表；James 2026-12-20 同意由 3 KB 調整）
+  assert.ok(Buffer.byteLength(m[0]) <= 6144, '轉接器區塊 ' + Buffer.byteLength(m[0]) + ' bytes 超過 6 KB');
   const block = m[1];
   assert.match(block, /var READER_CHAPTERS = \['NUM9', 'NUM20', 'NUM26'\];/);
   assert.doesNotMatch(block, /selectChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(/);
@@ -36,6 +38,18 @@ test('HTML 只加兩個空容器（在經文卡正上方）與一條 CSS', () =>
   assert.match(html, /<div id="reader-entry" hidden><\/div>[^\n]*\n\s*<div id="reader-host"><\/div>[^\n]*\n\s*<!-- Verse \+ Reading Steps card -->\n\s*<div class="verse-card" id="verse-card">/);
   assert.match(html, /body\.reader-open #verse-card \{ display: none; \}/);
   assert.equal(html.split('reader-open').length, 2);
+});
+
+test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、唯一計時器在 unmount 清掉；轉接器字級監看隨 readerUnmount 停止', () => {
+  const js = fs.readFileSync(path.join(root, 'ui/reader/reader.js'), 'utf8');
+  // 不准出現收不乾淨的背景工作（真瀏覽器實測紀錄見 docs/integration/reader-round1-acceptance-2026-12-20.md）
+  assert.doesNotMatch(js, /setInterval|requestAnimationFrame|IntersectionObserver|ResizeObserver|MutationObserver|new Image\b|\bwindow\.addEventListener|\bdocument\.addEventListener/);
+  const adds = [...js.matchAll(/addEventListener\(/g)].length;
+  assert.equal([...js.matchAll(/addEventListener\([\s\S]*?, options\);/g)].length, adds, '每個 addEventListener 都要帶 options（signal）');
+  assert.match(js, /const options = \{ signal: events\.signal \};/);
+  assert.equal([...js.matchAll(/setTimeout\(/g)].length, 1);
+  assert.match(js, /unmount\(\) \{[\s\S]*?events\.abort\(\);[\s\S]*?clearTimeout\(timer\);/);
+  assert.match(m[1], /function readerUnmount\(\) \{[\s\S]*?_rd\.m\?\.disconnect\(\);/);
 });
 
 // ── 執行期：在 vm 裡跑轉接器的 _rdCtx 與 actions ──

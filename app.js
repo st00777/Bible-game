@@ -86,7 +86,7 @@ function _rdBtn(x) {
 // 選章、離開焦點模式、帳號變動、switchToOwner 都先收掉；可重複呼叫
 function readerUnmount() {
   const k = _rd.k, en = _rdE('reader-entry');
-  _rd.t++; _rd.k = null;
+  _rd.t++; _rd.k = null; _rd.m?.disconnect();   // 字級監看也一起停
   try { k && k(); } catch (e) {}
   _rdE('reader-host')?.replaceChildren();
   document.body.classList.remove('reader-open');

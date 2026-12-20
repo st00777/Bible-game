@@ -67,7 +67,7 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | `ui/reader/dev/harness.html`、`ui/reader/dev/fixtures/*.json` | ✅ 新增 | 審查 | 本機測試頁，**不進公開白名單、不部署** |
 | `test/reader-contract.test.js` | ✅ 新增（項目照第 11.1 節） | 審查 | 契約靜態檢查 |
 | `CONTRACT-CHECK.md`（放 PR 說明，不進 repo） | ✅ | 審查 | 第 4–11 節逐條勾選 |
-| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤3 KB |
+| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤6 KB（原 3 KB；指紋驗證與 ctx 凍結需要空間，James 2026-12-20 同意調整） |
 | `bible-game-v2.html` 入口容器與掛載點 | ⛔ 同上 | ✅ 寫 | 只加兩個空 `<div>`（第 4.2 節） |
 | `deploy.sh`、`test/hosting-allowlist.test.js` | ⛔ 同上 | ✅ 寫 | 公開白名單（契約 K35） |
 | `docs/metric-changelog.md` | ⛔ 同上 | ✅ 寫 | 五個新事件上線前登記 |

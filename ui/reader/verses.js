@@ -3,7 +3,7 @@
 // src＝ui/reader/scenes.js 所有 ref 排序串接的 SHA-256 前 8 碼；scenes 改了節號就要重產。
 globalThis.READER_VERSES = Object.freeze({
   "v": 1,
-  "src": "6b68f616",
+  "src": "526d018c",
   "verses": {
     "NUM26": {
       "26:53": "你要按著人名的數目將地分給這些人為業。",
