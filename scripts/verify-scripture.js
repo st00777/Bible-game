@@ -33,8 +33,8 @@
 //   PASS_WHOLE／PASS_SENTENCE             通過
 //   WARN_CLAUSE（節內半句：起點或終點落在節中間的逗號、頓號、分號） 金句與裝備擋（可在章物件用 excerptOk 明文豁免）；
 //                                         互動題與人物冊的片語算通過
-//   WARN_VERSE_FRAGMENT（整節本身是半句：前一節以逗號結尾，或本節以「，；、」結尾）提醒不擋；James 2026-12-20：舊章列冊、新內容要語意完整、例外記原因
-//                                         ★ James 2026-12-20 裁定維持提醒：新章也不讓結束碼變 1。日後要擋只改
+//   WARN_VERSE_FRAGMENT（整節本身是半句：前一節以逗號結尾，或本節以「，；、」結尾）
+//                                         ★ James 2026-12-20 裁定維持提醒（舊章列冊、新內容要語意完整、例外記原因）。日後要擋只改
 //                                         scripts/scripture-strict.js 的 VERSE_FRAGMENT_POLICY 一行（舊章已收進基線）
 //   WARN_PUNCT_EDGE（只改尾端標點）、WARN_SAME_VERSE（兩件裝備同節） 提醒
 //   FAIL_PUNCT／FAIL_REF／FAIL_SPLICE／FAIL_TEXT／FAIL_LOC／FAIL_STRUCT／ERR_*  擋
