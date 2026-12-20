@@ -20,6 +20,8 @@
     form label, form button, form select { display:inline-flex; align-items:center; min-height:44px; font:inherit; gap:6px; }
     pre { white-space:pre-wrap; overflow-wrap:anywhere }
     #host:empty::before { content:"閱讀頁已收起"; display:block; text-align:center; }
+    #host .jr-missing .jr-ref, #host .jr-pending .jr-source { color:#a51a1a; font-weight:bold; }
+    .dark #host .jr-missing .jr-ref, .dark #host .jr-pending .jr-source { color:#ffada7; }
     body.preview form, body.preview footer { display:none }
     body.preview .jr-root { margin:0 auto; }
   </style>
@@ -61,7 +63,7 @@
     else if ([...input.options || []].some(o => o.value === query.get(input.id))) input.value = query.get(input.id);
   }
   const data = {};
-  await Promise.all([...Object.keys(READER_SCENES), 'verses'].map(async key => {
+  await Promise.all(Object.keys(READER_SCENES).map(async key => {
     const result = await fetch('ui/reader/dev/fixtures/' + key + '.json');
     if (!result.ok) throw Error(key);
     data[key] = await result.json();
@@ -117,9 +119,12 @@
     if (get('noBook').checked) ctx.bookIntro = null;
     if (art !== 'text') ctx.scene = structuredClone(READER_SCENES[key]);
     if (art === '404') ctx.scene.art = 'missing';
-    host.dataset.jrVerses = JSON.stringify(get('noVerses').checked ? {} : data.verses);
+    ctx.verses = Object.freeze(!ctx.scene || get('noVerses').checked ? {} : ctx.verses);
     document.body.className = ctx.fontSize + (ctx.isNight ? ' dark' : '') + (query.has('preview') ? ' preview' : '');
     handle = JourneyReader.mount(host, Object.freeze(ctx), actions);
+    for (const source of host.querySelectorAll('.jr-source')) {
+      if (source.textContent.startsWith('（經文待產生')) source.parentElement.classList.add('jr-pending');
+    }
   }
   controls.addEventListener('change', e => {
     if (e.target.id === 'chapter') resetMerged();

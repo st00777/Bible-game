@@ -45,6 +45,12 @@
   "doneDate": null,
   "merged": null,
   "scene": null,
+  "verses": {
+    "26:53": "（經文待產生：26:53）",
+    "26:54": "（經文待產生：26:54）",
+    "26:55": "（經文待產生：26:55）",
+    "26:56": "（經文待產生：26:56）"
+  },
   "fontSize": "md",
   "reducedMotion": false,
   "isGuest": true,

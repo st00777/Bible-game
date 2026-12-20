@@ -21,22 +21,21 @@
     return node;
   }
 
-  // CC 轉接器把同版 verses.json 掛在 host，模組不自行連線，也不拼湊缺節。
-  function relation(host, data) {
+  function relation(data, verses) {
     const { lead, rules, roster, total, after } = data;
-    let verses;
-    try { verses = JSON.parse(host.dataset.jrVerses); } catch { return null; }
-    if (![lead, ...rules].every(({ ref }) => typeof verses?.[ref] === 'string' && verses[ref].trim())) return null;
-
     function citation({ ref, note }) {
-      return el('div', 'citation', el('strong', 'ref', ref),
-        el('blockquote', 'source', verses[ref]), el('p', 'note', note));
+      const text = verses?.[ref.replace(/^民 /, '')];
+      const group = el('div', 'citation', el('strong', 'ref', ref));
+      if (typeof text === 'string' && text.trim()) group.append(el('blockquote', 'source', text));
+      else group.classList.add('jr-missing');
+      group.append(el('p', 'note', note));
+      return group;
     }
     const number = n => n.toLocaleString('en-US');
     const max = Math.max(...roster.map(row => row[1]));
     const chart = el('ol', 'chart');
     chart.setAttribute('aria-label', '十二支派人數，按經文順序');
-    const bridge = el('h4', 'bridge', '依第 54 節：人多的多分、人少的少分');
+    const bridge = el('h4', 'bridge', '依第 54 節：', el('span', 'rule', '人多的多分、人少的少分'));
     bridge.id = 'jr-roster-rule';
     for (const [name, n, verse] of roster) {
       const bar = el('span', 'bar');
@@ -46,12 +45,14 @@
       row.setAttribute('aria-describedby', bridge.id);
       chart.append(row);
     }
-    return el('section', 'relation',
-      el('h3', 'heading', lead.title), citation(lead), bridge,
-      el('p', 'legend', '長條表示各支派被數的人數'), chart,
-      el('p', 'total', '共 ' + number(total.n) + ' 人', el('span', 'ref', total.ref)),
-      ...rules.map(citation),
-      ...after.map(({ ref, note }) => el('p', 'aside', el('strong', 'ref', ref), note)));
+    return {
+      purpose: el('section', 'purpose', el('h3', 'heading', lead.title), citation(lead)),
+      roster: el('section', 'roster', bridge, el('p', 'legend', '長條表示各支派被數的人數'), chart,
+        el('p', 'total', '共 ' + number(total.n) + ' 人', el('span', 'ref', total.ref))),
+      rules: el('section', 'rules', ...rules.map(citation)),
+      after: el('section', 'after',
+        ...after.map(({ ref, note }) => el('p', 'aside', el('strong', 'ref', ref), note))),
+    };
   }
 
   function guidePanels({ outline, hard }) {
@@ -102,14 +103,21 @@
       el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
       el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級'),
         button('feedback', 'tool', '💬 曠野呼聲')));
-    const body = el('div', 'body',
-      el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef)));
+    const body = el('div', 'body');
+    const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
+    const figure = el('figure', 'figure');
+    const diagram = key === 'NUM26' && scene?.relation && relation(scene.relation, ctx.verses);
+    if (diagram) {
+      // §6.5：先讓人看見分地用途，圖與導言都不能擠走第一屏。
+      figure.classList.add('jr-banner');
+      body.append(diagram.purpose, diagram.roster, verse, figure);
+    } else {
+      body.append(verse);
+    }
     if (guide.intro) body.append(el('p', 'intro', guide.intro));
-    const diagram = scene?.relation && relation(host, scene.relation);
-    if (diagram) body.append(diagram);
+    if (diagram) body.append(diagram.rules, diagram.after);
     if (guide.focus) body.append(el('section', 'focus', el('h3', 'heading', '今天看這裡'), el('p', 'text', guide.focus)));
 
-    const figure = el('figure', 'figure');
     const list = el('section', 'spots', el('h3', 'heading', ctx.isNight ? '觀察點' : '畫裡的觀察點'),
       el('span', 'optional', '可自由選讀'));
     const points = [];
@@ -158,7 +166,7 @@
     body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
     if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
     root.append(header);
-    if (scene) root.append(figure);
+    if (scene && !diagram) root.append(figure);
     root.append(body);
 
     function finish(next) {
@@ -230,7 +238,6 @@
           image.removeAttribute('src');
           figure.remove();
           list.remove();
-          diagram?.remove();
           actions.track('reader_art_fail', { chapter: key, reason });
         } else {
           image.style.visibility = '';

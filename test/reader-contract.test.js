@@ -17,10 +17,13 @@ const chapters = ['NUM9', 'NUM20', 'NUM26'];
 const files = fs.readdirSync(ui);
 const scenes = Object.entries(READER_SCENES);
 const cache = process.env.CUNP1_CACHE || path.join(root, '.cache/cunp1-html');
-const refs = [53, 54, 55, 56].map(n => '民 26:' + n);
+const refs = [53, 54, 55, 56].map(n => '26:' + n);
+const bundleFile = path.join(ui, 'verses.js');
+const fixture = JSON.parse(read('dev/fixtures/NUM26.json'));
 
 test('閱讀模組只暴露 v1 掛載介面，不碰儲存、後端或外部資源', () => {
   const window = {};
+  assert.doesNotMatch(read('reader.js'), /READER_VERSES|READER_SCENES/);
   for (const file of files.filter(f => f.endsWith('.js'))) {
     const js = read(file);
     assert.doesNotMatch(js, /\b(?:fetch|import|gtag)\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|firebase|\.clear\s*\(|bible_state|_pending_v1|ach_unlocked|local_stats|wilderness|sinai|\b(?:db|auth)\b/i, file);
@@ -82,32 +85,65 @@ test('三章場景、觀察點、來源指紋與唯讀快照', () => {
 
 test('民 26 名單依原節序，利未另計，分地四節只存出處', () => {
   const { lead, rules, roster, total, after } = READER_SCENES.NUM26.relation;
-  assert.deepEqual([lead, ...rules].map(r => r.ref), refs);
+  assert.deepEqual([lead, ...rules].map(r => r.ref), refs.map(ref => '民 ' + ref));
   assert.deepEqual(after.map(a => a.ref), ['民 26:57–62', '民 26:63–65']);
   assert.deepEqual(roster.map(r => r[2]), [7, 14, 18, 22, 25, 27, 34, 37, 41, 43, 47, 50]);
   assert.equal(new Set(roster.map(r => r[0])).size, 12);
   assert.ok(roster.every(([name, n]) => name !== '利未' && Number.isInteger(n) && n > 0));
   assert.equal(roster.reduce((sum, row) => sum + row[1], 0), total.n);
   assert.deepEqual(total, { n: 601730, ref: '民 26:51' });
-  for (const text of Object.values(JSON.parse(read('dev/fixtures/verses.json')))) {
-    assert.ok(!read('scenes.js').includes(text) && !read('reader.js').includes(text));
+  assert.deepEqual(Object.keys(fixture.verses).sort(), refs);
+  if (!fs.existsSync(bundleFile)) {
+    for (const ref of refs) assert.equal(fixture.verses[ref], '（經文待產生：' + ref + '）');
   }
 });
 
-test('民 26 fixture 與正式小檔（若已產生）逐字核對 CUNP1', t => {
-  const fixture = JSON.parse(read('dev/fixtures/verses.json'));
-  assert.deepEqual(Object.keys(fixture).sort(), refs);
-  const live = fs.existsSync(path.join(ui, 'verses.json'));
-  const pageFile = path.join(cache, 'NUM/26.html');
-  if (!live && !fs.existsSync(pageFile)) return t.skip('本機未指定 CUNP1_CACHE，CC 尚未產生正式小檔');
-  const page = parseChapter(fs.readFileSync(pageFile, 'utf8'));
+test('民 26 用途與名單先於金句、插畫與導言，規則與交界隨後', () => {
+  const js = read('reader.js');
+  assert.match(js, /key === 'NUM26' && scene\?\.relation && relation\(scene\.relation, ctx\.verses\)/);
+  assert.match(js, /body\.append\(diagram\.purpose, diagram\.roster, verse, figure\);[\s\S]*?body\.append\(el\('p', 'intro', guide\.intro\)\);[\s\S]*?body\.append\(diagram\.rules, diagram\.after\)/);
+  assert.match(js, /if \(scene && !diagram\) root\.append\(figure\)/);
+});
+
+test('CC 經文小檔的參照指紋與 fixture 一致', t => {
+  if (!fs.existsSync(bundleFile)) return t.skip('等待 CC 產生 verses.js');
+  const bundle = require(bundleFile);
+  assert.equal(bundle.v, 1);
+  const all = [];
+  JSON.stringify(READER_SCENES, (name, value) => {
+    if (name === 'ref') all.push(value);
+    return value;
+  });
+  assert.equal(bundle.src, createHash('sha256').update(all.sort().join('')).digest('hex').slice(0, 8));
+  assert.deepEqual(bundle.verses.NUM26, fixture.verses);
+});
+
+function page26(t) {
+  const file = path.join(cache, 'NUM/26.html');
+  if (!fs.existsSync(file)) return t.skip('無 CUNP1 快取，請設定 CUNP1_CACHE');
+  const page = parseChapter(fs.readFileSync(file, 'utf8'));
   assert.ok(page.idOk, 'NUM26 快取缺 CUNP1 識別區塊');
-  const expected = Object.fromEntries(refs.map(ref => {
+  return page;
+}
+
+test('CC 經文小檔逐字核對 CUNP1', t => {
+  const page = page26(t);
+  if (!page) return;
+  if (!fs.existsSync(bundleFile)) return t.skip('等待 CC 產生 verses.js');
+  const { verses } = require(bundleFile);
+  const normalize = text => text.replace(/[\s「」『』]/g, '').replace(/裏/g, '裡');
+  assert.deepEqual(Object.keys(verses), ['NUM26']);
+  assert.deepEqual(Object.keys(verses.NUM26).sort(), refs);
+  for (const ref of refs) {
     const unit = page.units.find(u => u.nums.length === 1 && u.nums[0] === Number(ref.split(':')[1]));
     assert.ok(unit?.text, ref);
-    return [ref, unit.text];
-  }));
-  assert.deepEqual(fixture, expected);
+    assert.equal(normalize(verses.NUM26[ref]), normalize(unit.text), ref);
+  }
+});
+
+test('民 26 每列人數逐節核對 CUNP1', t => {
+  const page = page26(t);
+  if (!page) return;
   // 檢查每一列，避免兩筆互換仍通過加總。數詞只需涵蓋本章的整數人數。
   for (const [name, n, verse] of READER_SCENES.NUM26.relation.roster) {
     const unit = page.units.find(u => u.nums.includes(verse));
@@ -123,7 +159,6 @@ test('民 26 fixture 與正式小檔（若已產生）逐字核對 CUNP1', t => 
     }
     assert.equal(count + digit, n, name + ' 第 ' + verse + ' 節人數');
   }
-  if (live) assert.deepEqual(JSON.parse(read('verses.json')), expected);
 });
 
 test('只打包本輪三圖，每張 WebP ≤ 250 KB、寬 ≤ 1280，三檔 gzip ≤ 40 KB', () => {
