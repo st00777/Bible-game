@@ -2314,7 +2314,7 @@ function selectChoice(btn, choice) {
     const hint = document.createElement('div');
     hint.className = 'confirm-hint';
     hint.textContent = '👆 再點一次確認';
-    hint.style.cssText = 'font-size:calc(12px * var(--fs-k));color:var(--green-dark);font-weight:700;margin-top:6px;padding:4px 8px;background:rgba(76,175,80,.1);border-radius:8px;display:inline-block;';
+    hint.style.cssText = 'font-size:calc(12px * var(--fs-k));color:var(--green-ink);font-weight:700;margin-top:6px;padding:4px 8px;background:rgba(76,175,80,.1);border-radius:8px;display:inline-block;';
     btn.appendChild(hint);
     return;
   }
@@ -2624,7 +2624,7 @@ function renderRewardRecovery(ch) {
   if (claimed) {
     // C：已領 → 安撫文案（背包有才宣稱已收入背包）
     box.innerHTML = owned
-      ? '<div style="font-size:calc(12px * var(--fs-k));color:var(--green-dark);font-weight:700;">本章裝備已收入背包 ✅</div>'
+      ? '<div style="font-size:calc(12px * var(--fs-k));color:var(--green-ink);font-weight:700;">本章裝備已收入背包 ✅</div>'
       : '<div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);">本章已完成</div>';
     return;
   }
@@ -2692,11 +2692,11 @@ function showReward(item, bonus, hasBonus, newTitles) {
     </div><div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);text-align:center;font-style:italic;">${bonus.desc}</div>`;
   } else {
     reveal.innerHTML = `<div style="text-align:center;padding:14px 0;">
-      <div style="font-size:calc(10px * var(--fs-k));font-weight:700;color:var(--green-dark);letter-spacing:.1em;margin-bottom:8px;">✨ 今日裝備</div>
+      <div style="font-size:calc(10px * var(--fs-k));font-weight:700;color:var(--green-ink);letter-spacing:.1em;margin-bottom:8px;">✨ 今日裝備</div>
       <div style="font-size:36px;margin-bottom:6px;">${item.emoji}</div>
       <div style="font-size:calc(13px * var(--fs-k));font-weight:700;">${item.name}</div>
       <div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-top:4px;">${item.desc}</div>
-      <div style="margin-top:10px;padding:8px 12px;background:rgba(156,123,181,.1);border-radius:8px;font-size:calc(12px * var(--fs-k));color:var(--purple);">💡 填寫默想可獲得默想裝備 ⭐</div>
+      <div style="margin-top:10px;padding:8px 12px;background:rgba(156,123,181,.1);border-radius:8px;font-size:calc(12px * var(--fs-k));color:var(--purple-ink);">💡 填寫默想可獲得默想裝備 ⭐</div>
     </div>`;
   }
   reveal.innerHTML += '<button type="button" class="sky-btn r-tryon" onclick="tryOnReward()">👗 試穿新裝備</button><div class="r-tryon-sub">新裝備已收進背包，沒換裝也留著</div>';
@@ -2950,7 +2950,7 @@ function openDevMode() {
       <input id="dev-pwd-input" type="password" placeholder="輸入密碼"
         style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:11px;padding:12px 14px;font-size:calc(15px * var(--fs-k));font-family:'Noto Sans TC',sans-serif;color:#3D2B1F;margin-bottom:14px;outline:none;text-align:center;letter-spacing:2px;">
       <button id="dev-pwd-ok"
-        style="width:100%;background:linear-gradient(135deg,#7BC67E,#4CAF50);border:none;border-radius:13px;padding:13px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:calc(15px * var(--fs-k));font-weight:700;cursor:pointer;margin-bottom:8px;">確認</button>
+        style="width:100%;background:var(--green-btn);border:none;border-radius:13px;padding:13px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:calc(15px * var(--fs-k));font-weight:700;cursor:pointer;margin-bottom:8px;">確認</button>
       <button id="dev-pwd-cancel"
         style="width:100%;background:#E8F4FD;border:2px solid #B8D9F0;border-radius:13px;padding:11px;color:#7A6050;font-family:'Noto Sans TC',sans-serif;font-size:calc(14px * var(--fs-k));cursor:pointer;">取消</button>
     </div>`;
@@ -3799,7 +3799,7 @@ function showConfirm(icon, title, msg, okLabel, cancelLabel) {
 function showToast(msg) {
   const t = document.createElement('div');
   t.textContent = msg;
-  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#4CAF50;color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;white-space:nowrap;';
+  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;white-space:nowrap;';
   document.body.appendChild(t);
   // 退場淡出 200ms 再移除，避免瞬間消失
   setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';},1800);
@@ -3909,7 +3909,7 @@ function showNtFinale(personal) {
   if (personal) {
     el.style.display = '';
     el.innerHTML = `<div style="background:rgba(255,255,255,.78);border-radius:13px;padding:14px;margin-bottom:12px;border:1.5px solid var(--sand-dark);">
-      <div style="font-size:calc(13px * var(--fs-k));font-weight:700;color:var(--warm);margin-bottom:8px;">—— 你的足跡 ——</div>
+      <div style="font-size:calc(13px * var(--fs-k));font-weight:700;color:var(--warm-ink);margin-bottom:8px;">—— 你的足跡 ——</div>
       <div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">你完成了 <b>${personal.n}</b> 章${personal.refl ? `・寫下 <b>${personal.refl}</b> 篇默想` : ''}</div>
       <div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">最長連續 <b>${personal.best}</b> 天</div>
       ${personal.first ? `<div style="font-size:calc(15px * var(--fs-k));padding:3px 0;">你的旅程始於 ${personal.first}</div>` : ''}
