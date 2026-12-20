@@ -71,7 +71,7 @@ description: 為 Bible-game（靈修冒險）生成新章節的完整靈修內�
 請以【生成專員】身份，按照以下步驟生成內容：
 
 #### 步驟 1｜確認和合本原文
-先確認本章節的和合本內容，特別記下適合引用的金句。原文用 `node scripts/verify-scripture.js --dump GEN 25` 抓正本 CUNP1 純文字（不要用 Bible.com 或其他來源）。
+先確認本章節的和合本內容，特別記下適合引用的金句。原文用 `node scripts/verify-scripture.js --dump GEN 25` 抓正本 CUNP1 逐節純文字（「章:節 經文」，不含小標題與側欄；不要用 Bible.com 或其他來源）。
 
 #### 步驟 2｜撰寫 guide 導讀
 - `readTime`：預估閱讀完整章節的分鐘數（3-6）
@@ -155,23 +155,20 @@ description: 為 Bible-game（靈修冒險）生成新章節的完整靈修內�
 - [ ] `baseItem` 和 `bonusItem` 是否有 `emoji` / `name` / `desc` / `slot`
 
 #### B. 和合本核對（**腳本自動比對，不再手工對照**）
-物件貼進 `content.js` 後，跑兩支腳本（都只讀 content.js，不進遊戲 runtime）：
+物件貼進 `content.js` 後跑護欄（只讀 content.js，不進遊戲 runtime；判定等級與白名單正本＝`docs/content-format.md`「經文驗證」）：
 
 ```
-npm run verify:scripture GEN25 GEN26        # 正本 CUNP1 逐字護欄（硬性，失敗不得進 dev）
-npm run verify:cuv -- GEN 25-26             # 逐節四類報告（一致／標點差異／疑似版本差異／文字差異）
+npm run verify:scripture GEN25 GEN26        # 正本 CUNP1 逐節嚴格護欄（硬性，失敗不得進 dev）
 ```
 
-- [ ] `verify:scripture` 全部通過（`verse` / `baseItem.desc` / `bonusItem.desc` 三處都回對 CUNP1）
-- [ ] `verify:cuv` 文字差異＝0（exit 0）。四類判讀：
-  - ✔ 一致：不用看
-  - ⚠ 標點差異：文字對、只有標點不同，單獨列出不算錯；引號層級（『』/「」）與節選頭尾標點不比
-  - ❓ 疑似版本差異：舊和合本對不上、但正本 CUNP1 一致（麼→嗎、作→做、那裡→哪裡、流便→呂便這類新標點改字），不改
-  - ✖ 文字差異：兩個來源都對不上、或 `verseRef` 標的節與引文實際落點不符 → 回生成專員改稿，**腳本不會自動改 content.js**
-- [ ] 比對前腳本已套正規化（裏→裡、着→著）；代名詞「他」照原文，不改成「祂」
-- [ ] **截斷經文等同引用錯誤**，整節太長要換節而非截半
-- [ ] 兩個裝備不能拆同一節經文
-- 抓回的章節快取在 `.cache/`（已 gitignore），同一章不重打 API；`--refresh` 重抓、`--quiet` 只列非一致項
+- [ ] `verify:scripture` exit 0：金句、兩件裝備、互動題「」、unlock 是本章的人物冊「」都過；✖ 一律回生成專員改稿，**腳本不會自動改 content.js**
+- [ ] 金句與裝備是**整節或節內完整句**：起點或終點落在節中間的逗號＝節內半句（`WARN_CLAUSE`，擋）。真的要用半句，章物件寫 `excerptOk` 並註明 James 同意
+- [ ] ⚠ 整節本身是半句（前一節以逗號結尾，或本節以「，；、」結尾）＝`WARN_VERSE_FRAGMENT`：**待 James 裁定、暫列提醒**，不擋；能換成從句首開始、到句尾結束的節就換
+- [ ] `verseRef` 剛好標到引文涵蓋的節：不跨章、不比引文寬，合併節標完整（例 `1:20-21`）
+- [ ] 正規化只有裏→裡、去空白、去「」『』；着／著、什麼／甚麼、臺／台**都算錯**（照 CUNP1 原字）；代名詞「他」照原文，不改成「祂」
+- [ ] ⚠ 提醒項（尾端標點改動、兩件裝備同節）交主編判斷；兩個裝備原則上不拆同一節
+- 章頁快取在 `.cache/cunp1-html/`（已 gitignore，章頁有版權不得進版控）；`--offline` 不連網、`--refresh` 重抓；新章頁加 `--update-manifest` 把指紋寫進 `scripts/cunp1-sha256.json`
+- `verify:cuv` 已退役（舊和合本來源違反唯一來源規則），不要再用
 
 #### C. 情境題品質
 - [ ] `q` 是否連結玩家真實生命，而非純知識測驗
@@ -252,7 +249,7 @@ npm run verify:cuv -- GEN 25-26             # 逐節四類報告（一致／標�
 **完成後的輸出位置**：
 1. 把生成的 JavaScript 物件貼到 `content.js` 的 `CHAPTERS` 陣列內
 2. 在 `schedule.js` 的 `SCHEDULE` 加排程日期 → 章節 key 對應（2026-11-21 起進度檔獨立；數字 key 型別不改、已過日期不改寫）
-3. 跑 `npm test`、`npm run verify:scripture <keys>`、`npm run verify:cuv -- <BOOK> <from>-<to>` 三道都過
+3. 跑 `npm test`、`npm run verify:scripture <keys>` 兩道都過
 4. 部署到 dev preview 讓使用者驗證
 5. 沒問題後 commit + push
 

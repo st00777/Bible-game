@@ -92,7 +92,8 @@ token.json
 # 敏感文件不進 repo（2026-08-23 PM 拍板）：玩家行為描述在小社群等同指名，檔案留本機、由 npm 腳本與人工維護
 data-insights.md
 
-# 和合本逐節比對腳本（scripts/verify-cuv.js）的 bible-api.com 章節快取，本機用、不入庫
+# 本機快取，不入庫。.cache/cunp1-html/＝verify-scripture.js 的 CUNP1 原始章頁（有版權，絕不進版控）；
+# .cache/bible-api/、.cache/hkbs-cunp1/ 是已退役 verify-cuv.js 的舊快取，可刪
 .cache/
 
 # 設計稿中間產物（可由 originals 重生）與部署複本
