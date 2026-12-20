@@ -148,7 +148,7 @@ test('checkChapter：互動題引語要落在自己的 ref；配對題可分 lRe
 
 test('classify：整節半句（待裁定）暫列提醒、政策改 block 才擋；互動與人物冊算通過', () => {
   const frag = { key: 'TST3', field: 'base', verdict: 'WARN_VERSE_FRAGMENT', quote: 'x' };
-  assert.equal(S.VERSE_FRAGMENT_POLICY, 'note', '裁定前預設只提醒');
+  assert.equal(S.VERSE_FRAGMENT_POLICY, 'note', 'James 2026-12-20 裁定：維持提醒');
   assert.equal(S.classify(frag, ch3()), 'note');
   assert.equal(S.classify({ ...frag, field: 'interact' }, null), 'pass');
   assert.equal(S.classify(frag, ch3(), { verseFragment: 'block' }), 'block');
@@ -254,11 +254,16 @@ test('命令列：一般模式通過 exit 0、新問題 exit 1、基線內只提
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /全部通過/);
 
-  // 整節半句（待 James 裁定）：新章也只提醒，結束碼 0
+  // 整節半句（James 2026-12-20 裁定維持提醒）：新章也只提醒，結束碼 0
   const frag = fakeContent([ch3({ baseItem: { desc: '「這一節從句子中間開始。」' } })]);
   r = run(['TST3', ...common(frag), '--baseline', emptyBase]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /WARN_VERSE_FRAGMENT/);
+  assert.match(r.stdout, /未記原因/, '新章整節半句沒記原因要標出來');
+  const fragOk = fakeContent([ch3({ baseItem: { desc: '「這一節從句子中間開始。」' }, excerptOk: { base: '完整句跨三節太長' } })]);
+  r = run(['TST3', ...common(fragOk), '--baseline', emptyBase]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /已記原因/);
 
   // 節內半句：新章照擋
   const bad = fakeContent([ch3({ baseItem: { desc: '「說了第八節的話。」' } })]);

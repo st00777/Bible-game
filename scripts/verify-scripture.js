@@ -33,8 +33,8 @@
 //   PASS_WHOLE／PASS_SENTENCE             通過
 //   WARN_CLAUSE（節內半句：起點或終點落在節中間的逗號、頓號、分號） 金句與裝備擋（可在章物件用 excerptOk 明文豁免）；
 //                                         互動題與人物冊的片語算通過
-//   WARN_VERSE_FRAGMENT（整節本身是半句：前一節以逗號結尾，或本節以「，；、」結尾）
-//                                         ★ 待 James 裁定、暫列提醒：新章也不讓結束碼變 1。裁定要擋時只改
+//   WARN_VERSE_FRAGMENT（整節本身是半句：前一節以逗號結尾，或本節以「，；、」結尾）提醒不擋；James 2026-12-20：舊章列冊、新內容要語意完整、例外記原因
+//                                         ★ James 2026-12-20 裁定維持提醒：新章也不讓結束碼變 1。日後要擋只改
 //                                         scripts/scripture-strict.js 的 VERSE_FRAGMENT_POLICY 一行（舊章已收進基線）
 //   WARN_PUNCT_EDGE（只改尾端標點）、WARN_SAME_VERSE（兩件裝備同節） 提醒
 //   FAIL_PUNCT／FAIL_REF／FAIL_SPLICE／FAIL_TEXT／FAIL_LOC／FAIL_STRUCT／ERR_*  擋
@@ -213,13 +213,17 @@ async function main() {
   }
 
   // 5. 輸出
+  // 整節半句（James 2026-12-20）：舊章列冊提醒；新內容要語意完整，例外在 excerptOk 記原因（工具不擋）
+  const hasReason = r => { const c = chapterOf(r.key); return !!(c && ((c.excerptOk || {})[r.field] || (r.field === 'verse' && c.verseExcerptOk))); };
+  const fragTag = r => r.verdict !== 'WARN_VERSE_FRAGMENT' || !['verse', 'base', 'bonus'].includes(r.field) ? ''
+    : res.noteKnown.includes(r) ? '　〔舊章列冊〕' : hasReason(r) ? '　〔已記原因〕' : '　〔未記原因：新內容要語意完整，換節或在 excerptOk 寫原因〕';
   if (!opt.all) {
     for (const k of keys) {
       const l = locs.get(k);
       console.log(`▶ ${k}${l && l.code ? `（CUNP1/${l.code}/${l.ch}）` : ''}`);
       for (const r of rows.filter(r => r.key === k)) {
         const cls = res.known.includes(r) ? 'known' : res.block.includes(r) ? 'block' : S.classify(r, chapterOf(r.key));
-        console.log(line(cls, r));
+        console.log(line(cls, r) + fragTag(r));
       }
     }
     if (charRows.length) { console.log('▶ 人物冊'); for (const r of charRows) console.log(line(res.known.includes(r) ? 'known' : res.block.includes(r) ? 'block' : S.classify(r, null), r)); }
@@ -236,8 +240,9 @@ async function main() {
     const others = res.note.filter(r => r.verdict !== 'WARN_VERSE_FRAGMENT');
     if (others.length) { console.log(`\n⚠ 提醒 ${others.length} 筆（不擋）`); others.forEach(r => console.log(line('note', r))); }
     if (frag.length) {
-      console.log(`\n⚠ 整節半句（WARN_VERSE_FRAGMENT，待 James 裁定、暫列提醒）${frag.length} 筆，其中基線外 ${fragNew.length} 筆${fragNew.length ? '：' : ''}`);
-      fragNew.forEach(r => console.log(line('note', r)));
+      const fragNoReason = fragNew.filter(r => !hasReason(r));
+      console.log(`\n⚠ 整節半句（WARN_VERSE_FRAGMENT，提醒不擋）${frag.length} 筆，其中舊章列冊 ${frag.length - fragNew.length} 筆、基線外 ${fragNew.length} 筆（未記原因 ${fragNoReason.length}）${fragNew.length ? '：' : ''}`);
+      fragNew.forEach(r => console.log(line('note', r) + fragTag(r)));
     }
     if (res.known.length) console.log(`\n· 已知舊章問題（基線內）${res.known.length} 筆：只提醒，修的時候照 CUNP1 改（明細加 --json 看）`);
   }
