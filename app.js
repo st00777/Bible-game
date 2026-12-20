@@ -38,7 +38,7 @@ async function _rdCtx(ch) {
     const V = READER_VERSES, S = READER_SCENES[k], R = S.relation;
     JSON.stringify(READER_SCENES, (n, v) => (n == 'ref' && r.push(v), v));
     if (V.v === 1 && V.src == await _rdH(r.sort().join('')) && S.src == await _rdH([d.verse, d.verseRef, g.intro, g.focus, g.hard].join('\u0001'))) {
-      for (const x of R ? [R.lead, ...R.rules] : []) { const n = x.ref.split(' ')[1], t = V.verses[k][n]; if (!t.trim()) throw 0; u[n] = t; }
+      for (const x of [...(R ? [R.lead, ...R.rules] : []), ...S.spots.flatMap(p => p.cite || [])]) { const n = x.ref.split(' ')[1], t = V.verses[k][n]; if (!t.trim()) throw 0; u[n] = t; }
       sc = _rdJ(S);
     }
   } catch (e) {}
@@ -69,7 +69,7 @@ function _rdMount(c) {
 async function _rdOpen() {
   const t = ++_rd.t, ch = selectedChapter, host = _rdE('reader-host');
   let c;
-  try { await Promise.all(['reader.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
   if (t != _rd.t || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });

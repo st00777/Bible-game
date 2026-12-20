@@ -40,15 +40,28 @@ test('HTML 只加兩個空容器（在經文卡正上方）與一條 CSS', () =>
   assert.equal(html.split('reader-open').length, 2);
 });
 
-test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、唯一計時器在 unmount 清掉；轉接器字級監看隨 readerUnmount 停止', () => {
+test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、計時器與動畫在 unmount 清掉；轉接器字級監看隨 readerUnmount 停止', () => {
   const js = fs.readFileSync(path.join(root, 'ui/reader/reader.js'), 'utf8');
-  // 不准出現收不乾淨的背景工作（真瀏覽器實測紀錄見 docs/integration/reader-round1-acceptance-2026-12-20.md）
-  assert.doesNotMatch(js, /setInterval|requestAnimationFrame|IntersectionObserver|ResizeObserver|MutationObserver|new Image\b|\bwindow\.addEventListener|\bdocument\.addEventListener/);
+  // 不准出現收不乾淨的背景工作（真瀏覽器實測紀錄見 docs/integration/reader-round1-acceptance-2026-12-20.md、round2）
+  assert.doesNotMatch(js, /setInterval|requestAnimationFrame|IntersectionObserver|ResizeObserver|MutationObserver|new Image\b|\bwindow\.addEventListener/);
+  // document 上只准一個「切到背景就停動畫」的監聽（民 9 雲彩，第二輪），且同樣帶 signal
+  assert.equal([...js.matchAll(/\bdocument\.addEventListener\(/g)].length, 1);
+  assert.match(js, /document\.addEventListener\('visibilitychange', [\s\S]*?, options\);/);
   const adds = [...js.matchAll(/addEventListener\(/g)].length;
   assert.equal([...js.matchAll(/addEventListener\([\s\S]*?, options\);/g)].length, adds, '每個 addEventListener 都要帶 options（signal）');
   assert.match(js, /const options = \{ signal: events\.signal \};/);
-  assert.equal([...js.matchAll(/setTimeout\(/g)].length, 1);
-  assert.match(js, /unmount\(\) \{[\s\S]*?events\.abort\(\);[\s\S]*?clearTimeout\(timer\);/);
+  assert.match(js, /mountCloud\(figure, ctx, actions, signal\) \{\n    const options = \{ signal \};/);
+  assert.match(js, /cloudCleanup = mountCloud\(figure, ctx, actions, events\.signal\);/);
+  // 兩個計時器：插畫逾時 timer（unmount 清）、雲彩逾時 deadline（cleanup 清，unmount 呼叫 cleanup）
+  assert.equal([...js.matchAll(/setTimeout\(/g)].length, 2);
+  assert.match(js, /deadline = setTimeout\(/);
+  assert.match(js, /function cleanup\(\) \{\n      stop\(\);\n      clearTimeout\(deadline\);/);
+  assert.match(js, /unmount\(\) \{[\s\S]*?events\.abort\(\);[\s\S]*?clearTimeout\(timer\);\n\s*cloudCleanup\?\.\(\);/);
+  // Web Animations：每個 .animate( 的結果都收進 motions，stop() 全部 cancel
+  const anims = [...js.matchAll(/\.animate\(/g)].length;
+  assert.equal(anims, 2);
+  assert.match(js, /motions\.push\(gait, stride\);/);
+  assert.match(js, /function stop\(\) \{\n      for \(const item of motions\) item\.cancel\(\);/);
   assert.match(m[1], /function readerUnmount\(\) \{[\s\S]*?_rd\.m\?\.disconnect\(\);/);
 });
 
@@ -90,7 +103,7 @@ test('執行期指紋與測試期一致：三章都拿到插畫版，ctx 全凍�
     assert.equal(c.verse, s.getChapter(key).verse);
     assert.equal(c.bookKey, 'NUM');
     assert.deepEqual(JSON.parse(JSON.stringify(c.merged)), key === 'NUM20' ? { siblings: ['NUM21'] } : null);
-    assert.deepEqual(Object.keys(c.verses).sort(), key === 'NUM26' ? ['26:53', '26:54', '26:55', '26:56'] : []);
+    assert.deepEqual(Object.keys(c.verses).sort(), { NUM26: ['26:53', '26:54', '26:55', '26:56'], NUM9: ['9:16', '9:17', '9:22'] }[key] || []);
     assert.equal(c.done, key === 'NUM9');
     assert.equal(c.doneDate, key === 'NUM9' ? '2026-12-22' : null);
     for (const banned of ['state', 'uid', 'reflection', 'choices']) assert.ok(!(banned in c), banned);

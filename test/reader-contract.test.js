@@ -25,18 +25,19 @@ test('閱讀模組只暴露 v1 掛載介面，不碰儲存、後端或外部資�
   const window = {};
   assert.doesNotMatch(read('reader.js'), /READER_VERSES|READER_SCENES/);
   for (const file of files.filter(f => f.endsWith('.js'))) {
-    const js = read(file);
+    // SVG 命名空間只是識別字串、不會發請求；只豁免這一個完整字串
+    const js = read(file).replace(/'http:\/\/www\.w3\.org\/2000\/svg'/g, "''");
     assert.doesNotMatch(js, /\b(?:fetch|import|gtag)\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|firebase|\.clear\s*\(|bible_state|_pending_v1|ach_unlocked|local_stats|wilderness|sinai|\b(?:db|auth)\b/i, file);
     // 第一輪零本機鍵，比允許 jr1: 位置鍵更嚴。
     assert.doesNotMatch(js, /localStorage|sessionStorage|indexedDB|\.cookie\b|https?:\/\/|innerHTML|\bonclick\b/i, file);
-    vm.runInNewContext(js, { window }, { filename: file });
+    vm.runInNewContext(read(file), { window }, { filename: file });
   }
   assert.deepEqual(Object.keys(window), ['JourneyReader']);
   assert.deepEqual(Object.keys(window.JourneyReader).sort(), ['mount', 'version']);
   assert.equal(window.JourneyReader.version, '1');
   assert.equal(typeof window.JourneyReader.mount, 'function');
   const calls = [...read('reader.js').matchAll(/actions\.track\(['"]([^'"]+)/g)].map(m => m[1]);
-  assert.deepEqual(calls.sort(), ['reader_art_fail', 'reader_close', 'reader_proceed', 'reader_spot']);
+  assert.deepEqual([...new Set(calls)].sort(), ['reader_art_fail', 'reader_close', 'reader_proceed', 'reader_spot']);
 });
 
 test('CSS 限定 .jr-root，字級不跟視窗縮放', () => {
@@ -74,6 +75,15 @@ test('三章場景、觀察點、來源指紋與唯讀快照', () => {
       assert.ok(ref.split(':')[1].split(/[、–]/).every(n => +n >= 1 && +n <= max));
     }
     assert.equal(!!scene.relation, key === 'NUM26');
+    assert.equal(!!scene.layers, key === 'NUM9');
+    // 民 9「讀這一節」：每景一個本章單節出處，且落在該景 ref 範圍內
+    for (const { cite, ref } of scene.spots) {
+      if (key !== 'NUM9') { assert.equal(cite, undefined); continue; }
+      const n = +cite.ref.match(/^民 9:(\d+)$/)?.[1];
+      assert.ok(n, cite.ref);
+      const nums = ref.split(':')[1].split('、').flatMap(p => { const [a, b = a] = p.split('–').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+      assert.ok(nums.includes(n), cite.ref + ' 不在 ' + ref + ' 範圍內');
+    }
     const fixture = JSON.parse(read('dev/fixtures/' + key + '.json'));
     for (const [field, value] of Object.entries({ key, verse, verseRef, guide, readTime, bibleLink: BIBLE_LINKS[key] })) {
       assert.deepEqual(fixture[field], JSON.parse(JSON.stringify(value)), key + ' 請重新產生 fixture ' + field);
@@ -116,13 +126,14 @@ test('CC 經文小檔的參照指紋與 fixture 一致', t => {
   });
   assert.equal(bundle.src, createHash('sha256').update(all.sort().join('')).digest('hex').slice(0, 8));
   assert.deepEqual(bundle.verses.NUM26, fixture.verses);
+  assert.deepEqual(Object.keys(bundle.verses.NUM9).sort(), READER_SCENES.NUM9.spots.map(s => s.cite.ref.slice(2)).sort());
 });
 
-function page26(t) {
-  const file = path.join(cache, 'NUM/26.html');
+function page26(t, ch = 26) {
+  const file = path.join(cache, 'NUM/' + ch + '.html');
   if (!fs.existsSync(file)) return t.skip('無 CUNP1 快取，請設定 CUNP1_CACHE');
   const page = parseChapter(fs.readFileSync(file, 'utf8'));
-  assert.ok(page.idOk, 'NUM26 快取缺 CUNP1 識別區塊');
+  assert.ok(page.idOk, 'NUM' + ch + ' 快取缺 CUNP1 識別區塊');
   return page;
 }
 
@@ -132,12 +143,15 @@ test('CC 經文小檔逐字核對 CUNP1', t => {
   if (!fs.existsSync(bundleFile)) return t.skip('等待 CC 產生 verses.js');
   const { verses } = require(bundleFile);
   const normalize = text => text.replace(/[\s「」『』]/g, '').replace(/裏/g, '裡');
-  assert.deepEqual(Object.keys(verses), ['NUM26']);
+  assert.deepEqual(Object.keys(verses).sort(), ['NUM26', 'NUM9']);
   assert.deepEqual(Object.keys(verses.NUM26).sort(), refs);
-  for (const ref of refs) {
-    const unit = page.units.find(u => u.nums.length === 1 && u.nums[0] === Number(ref.split(':')[1]));
-    assert.ok(unit?.text, ref);
-    assert.equal(normalize(verses.NUM26[ref]), normalize(unit.text), ref);
+  const page9 = page26(t, 9);
+  for (const [key, pg] of [['NUM26', page], ['NUM9', page9]]) {
+    for (const ref of Object.keys(verses[key])) {
+      const unit = pg.units.find(u => u.nums.length === 1 && u.nums[0] === Number(ref.split(':')[1]));
+      assert.ok(unit?.text, ref);
+      assert.equal(normalize(verses[key][ref]), normalize(unit.text), ref);
+    }
   }
 });
 
@@ -161,19 +175,22 @@ test('民 26 每列人數逐節核對 CUNP1', t => {
   }
 });
 
-test('只打包本輪三圖，每張 WebP ≤ 250 KB、寬 ≤ 1280，三檔 gzip ≤ 40 KB', () => {
+test('只打包本輪場景圖（民 9 為三圖層），每張 WebP ≤ 250 KB、寬 ≤ 1280，民 9 三層合計 ≤ 250 KB，模組 gzip ≤ 40 KB', () => {
   const dir = path.join(root, 'img/reader');
-  assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith('.webp')).sort(), scenes.map(([, s]) => s.art + '.webp').sort());
-  for (const [, scene] of scenes) {
-    const img = fs.readFileSync(path.join(dir, scene.art + '.webp'));
-    assert.ok(img.length <= 250000, scene.art);
+  const names = scenes.flatMap(([, s]) => s.layers ? s.layers.map(l => s.art + '-' + l) : [s.art]);
+  assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith('.webp')).sort(), names.map(n => n + '.webp').sort());
+  const layered = READER_SCENES.NUM9.layers.reduce((sum, l) => sum + fs.statSync(path.join(dir, 'num9-cloud-' + l + '.webp')).size, 0);
+  assert.ok(layered <= 250000, '民 9 三層 ' + layered + ' bytes');
+  for (const art of names) {
+    const img = fs.readFileSync(path.join(dir, art + '.webp'));
+    assert.ok(img.length <= 250000, art);
     assert.equal(img.toString('ascii', 8, 12), 'WEBP');
     const type = img.toString('ascii', 12, 16);
     assert.ok(['VP8 ', 'VP8L', 'VP8X'].includes(type));
     const width = type === 'VP8 ' ? img.readUInt16LE(26) & 0x3fff
       : type === 'VP8L' ? (img.readUInt16LE(21) & 0x3fff) + 1 : img.readUIntLE(24, 3) + 1;
-    assert.ok(width > 0 && width <= 1280, scene.art);
+    assert.ok(width > 0 && width <= 1280, art);
   }
-  const gzip = ['reader.js', 'reader.css', 'scenes.js'].reduce((sum, file) => sum + gzipSync(read(file)).length, 0);
+  const gzip = ['reader.js', 'reader.css', 'cloud.css', 'scenes.js'].reduce((sum, file) => sum + gzipSync(read(file)).length, 0);
   assert.ok(gzip <= 40000, gzip + ' bytes');
 });
