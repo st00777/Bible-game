@@ -1,0 +1,27 @@
+{
+ "players": 77,
+ "stats_eq_chapters": 77,
+ "completed_eq_chapterDocs": 63,
+ "has_reflection_without_chapterDoc": 9,
+ "orphan_refl_chapters": 17,
+ "reflDocs_gt_chapterHasReflection": 9,
+ "completed_gt_chapterDocs": 13,
+ "profileDays_ne_statsDays": 14,
+ "completed_lt_chapterDocs": 1,
+ "diff_hist": {
+  "0": 77
+ },
+ "completed_minus_chapterDocs_hist": {
+  "0": 63,
+  "+3以上": 6,
+  "+1~2": 7,
+  "-3以下": 1
+ },
+ "totals": {
+  "chapterDocs": 1697,
+  "completedKeys": 1724,
+  "statsDays": 1697,
+  "reflDocs": 1422,
+  "chaptersWithReflFlag": 1528
+ }
+}

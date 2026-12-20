@@ -101,6 +101,8 @@ feedback/{docId}/messages/{msgId}        ← v2 多輪對話子集合（2026-05-
   authorType:  'human' | 'ai'             // 預留給 Claude Cowork 自動回覆
 ```
 
+> **提案中、未啟用（2026-12-20）**：`chapters/{chapterKey}` 擬新增 `contentRev`（作答當時的內容版本）與 `reflectionContentRev`，讓日記顯示玩家當時看到的那一版題目。**目前沒有任何程式寫入這兩個欄位**；啟用屬正式玩家資料格式變更，須 James 另行同意。設計與隔離測試見 [`docs/content-versioning-design.md`](content-versioning-design.md)。上面的 schema 描述仍是現況。
+
 **時段定義**：
 - `morning`：05:00–11:59
 - `afternoon`：12:00–17:59

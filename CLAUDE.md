@@ -29,6 +29,7 @@
   2. 錯誤路徑的 title 前半段與正確路徑相同，靠 title 分不出來。
 - **錯誤路徑三條**：`/CUNP/`、`/CUNPSS/`、`/CUNP_1/` —— 皆回 HTTP 200，但內容為和合本2010（和修版 RCUV），不是新標點和合本。**HTTP 200 不足以判斷來源正確**（靜默失敗：無 404、無錯誤訊息，看起來一切正常）。可辨識差異例：彼後 1:11 和修版作「永遠的國度」、新標點作「永遠的國」。
 - **判準一句話：URL 只證明指令打對了，識別區塊才證明拿到的是那個版本。**
+- **驗證工具與白名單正本**（2026-12-20）：`npm run verify:scripture`（逐節嚴格判定；`--all` 全量，套舊章基線 `scripts/scripture-baseline.json`）。正規化只允許去空白、裏→裡、去「」『』；判定等級見 `docs/content-format.md`「經文驗證」。`verify-cuv.js` 已退役。
 
 ---
 
@@ -177,5 +178,5 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 - **Triage labels**：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`，見 `docs/agents/triage-labels.md`。
 - **Domain docs**：根目錄 `CONTEXT.md` ＋ `docs/adr/`，見 `docs/agents/domain.md`。
 - **Skills 指令速查**：mattpocock-skills 中文速查在 `docs/agents/skills-guide.md`。
-- **外部顧問小居（ChatGPT／Codex，唯讀）**：PR 合 dev 前對帳、規格反方、內容審；何時送什麼見 `docs/agents/external-advisor.md`，怎麼叫見 `~/.claude/docs/codex-second-opinion.md`。
+- **外部顧問（唯讀）**：綽號 CC＝Claude Code、小居＝ChatGPT、小點＝ChatGPT dots、叩叩＝Codex（James 2026-12-19；舊紀錄「小居」常指 Codex）。叩叩做 PR 合 dev 前對帳、規格反方、內容審；何時送什麼見 `docs/agents/external-advisor.md`，怎麼叫見 `~/.claude/docs/codex-second-opinion.md`。
 - 專案 subagent：`pm-critic`（冷評估）、`content-editor`（內容終審）、`code-reviewer`（紅線審查）、`data-analyst`（數據）、`art-director`（視覺）。

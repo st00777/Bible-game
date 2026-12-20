@@ -1,0 +1,1161 @@
+{
+ "about": "已知舊章經文問題基線。verify-scripture.js --all 時，基線內的只列提醒、基線外的新問題擋下；改好的會報「已解決、可從基線刪除」。指紋＝白名單正規化後引文的 sha256 前 16 碼。只能刪、不能為了放行新問題而加。",
+ "generated": "2026-12-20",
+ "entries": [
+  {
+   "key": "10",
+   "field": "base",
+   "fp": "74550c8026f55cdb",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「你的禱告和你的賙濟達到神面前」"
+  },
+  {
+   "key": "10",
+   "field": "bonus",
+   "fp": "c13f445d1a0d43a3",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「看見天開了，有一物降下，好像一塊大布，繫著四角，縋在地上，」"
+  },
+  {
+   "key": "11",
+   "field": "bonus",
+   "fp": "6227b009a35d14bb",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「門徒稱為基督徒，是從安提阿起首」"
+  },
+  {
+   "key": "13",
+   "field": "verse",
+   "fp": "a4504def130652da",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「聖靈說：要為我分派巴拿巴和掃羅，去做我召他們所做的工。」"
+  },
+  {
+   "key": "15",
+   "field": "bonus",
+   "fp": "ddae49697aacf596",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「因為聖靈和我們定意不將別的重擔放在你們身上」"
+  },
+  {
+   "key": "16",
+   "field": "base",
+   "fp": "0348fcf7ba049e46",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「禱告唱詩讚美神，眾囚犯也側耳而聽」"
+  },
+  {
+   "key": "16",
+   "field": "verse",
+   "fp": "fd7908d15edc4b10",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「約在半夜，保羅和西拉禱告唱詩讚美神，眾囚犯也側耳而聽。」"
+  },
+  {
+   "key": "17",
+   "field": "verse",
+   "fp": "e0c0c8db36a246d0",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「雅典人哪，我看你們凡事很敬畏鬼神。我遊行的時候，觀看你們所敬拜的，遇見一座壇，上面寫著『未識之神』。」"
+  },
+  {
+   "key": "18",
+   "field": "bonus",
+   "fp": "577e0cb3afe4d067",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「有我與你同在，必沒有人下手害你，因為在這城裡我有許多的百姓。」"
+  },
+  {
+   "key": "23",
+   "field": "base",
+   "fp": "0a7a8d596791acc4",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「當夜，主站在保羅旁邊說：放心吧！」"
+  },
+  {
+   "key": "28",
+   "field": "base",
+   "fp": "191e19ea5f008b6d",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「我原為以色列人所指望的，被這鍊子捆鎖」"
+  },
+  {
+   "key": "28",
+   "field": "bonus",
+   "fp": "6bdd92b04766d358",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「放膽傳講神國的道，將主耶穌基督的事教導人，並沒有人禁止」"
+  },
+  {
+   "key": "28",
+   "field": "verse",
+   "fp": "fc7d63ab39b2b64d",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「放膽傳講神國的道，將主耶穌基督的事教導人，並沒有人禁止。」"
+  },
+  {
+   "key": "CHAR:paul.final",
+   "field": "character",
+   "fp": "bfe14971ffeb0ba2",
+   "verdict": "FAIL_REF",
+   "quote": "我現在被澆奠，我離世的時候到了"
+  },
+  {
+   "key": "CHAR:paul.prison",
+   "field": "character",
+   "fp": "1c78d6961fc8e70e",
+   "verdict": "FAIL_REF",
+   "quote": "極美的香氣，為神所收納、所喜悅的祭物"
+  },
+  {
+   "key": "CHAR:paul.prison",
+   "field": "character",
+   "fp": "d699315d1cb1eda7",
+   "verdict": "FAIL_REF",
+   "quote": "辯明證實福音的時候"
+  },
+  {
+   "key": "COL1",
+   "field": "base",
+   "fp": "022a5c08c923d218",
+   "verdict": "FAIL_TEXT",
+   "quote": "「照他榮耀的權能，得以在各樣的力上加力，好叫你們凡事歡歡喜喜的忍耐寬容；」"
+  },
+  {
+   "key": "COL1",
+   "field": "verse",
+   "fp": "58c5a94f4f0b69b6",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「就是基督在你們心裡成了有榮耀的盼望。」"
+  },
+  {
+   "key": "COL2",
+   "field": "bonus",
+   "fp": "9f9b1eda636883bb",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「在他裡面生根建造，信心堅固，正如你們所領的教訓，感謝的心也更增長了。」"
+  },
+  {
+   "key": "COL2",
+   "field": "verse",
+   "fp": "31794bc737899331",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「你們要謹慎，恐怕有人用他的理學，和虛空的妄言，不照著基督，乃照人間的遺傳，和世上的小學，就把你們擄去。」"
+  },
+  {
+   "key": "COL3",
+   "field": "base",
+   "fp": "9b7967028d441827",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「所以你們既是神的選民，聖潔蒙愛的人，就要存憐憫、恩慈、謙虛、溫柔、忍耐的心。」"
+  },
+  {
+   "key": "COL3",
+   "field": "verse",
+   "fp": "af39887efd4db21c",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「在這一切之外，要存著愛心；愛心就是聯絡全德的。」"
+  },
+  {
+   "key": "COL4",
+   "field": "base",
+   "fp": "f386564e444f8979",
+   "verdict": "FAIL_TEXT",
+   "quote": "「你們要恆切禱告，在此儆醒感恩。」"
+  },
+  {
+   "key": "COR1_10",
+   "field": "base",
+   "fp": "8e7bdf92bf64ff90",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「也都喝了一樣的靈水。所喝的，是出於隨著他們的靈磐石；那磐石就是基督。」"
+  },
+  {
+   "key": "COR1_13",
+   "field": "bonus",
+   "fp": "51f056b7819611a7",
+   "verdict": "FAIL_TEXT",
+   "quote": "「我們如今彷彿對着鏡子觀看，模糊不清，到那時就要面對面了。」"
+  },
+  {
+   "key": "COR1_14",
+   "field": "verse",
+   "fp": "2151d1d1c52f2fd4",
+   "verdict": "FAIL_TEXT",
+   "quote": "「凡事都要規規矩矩地按着次序行。」"
+  },
+  {
+   "key": "COR1_15",
+   "field": "bonus",
+   "fp": "14524c63f873448e",
+   "verdict": "FAIL_TEXT",
+   "quote": "「死啊！你得勝的權勢在哪裏？死啊！你的毒鈎在哪裏？」"
+  },
+  {
+   "key": "COR1_1",
+   "field": "base",
+   "fp": "d6669b1a5796c4f4",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「奉神旨意，蒙召作耶穌基督使徒的保羅，同兄弟所提尼，」"
+  },
+  {
+   "key": "COR1_1",
+   "field": "verse",
+   "fp": "5fe64ad43ad43d3b",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「因為十字架的道理，在那滅亡的人為愚拙，在我們得救的人，卻為神的大能。」"
+  },
+  {
+   "key": "COR1_2",
+   "field": "base",
+   "fp": "e7b2b9295eae575d",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「我在你們那裡，又軟弱，又懼怕，又甚戰兢」"
+  },
+  {
+   "key": "COR1_2",
+   "field": "bonus",
+   "fp": "6296d3181e22f028",
+   "verdict": "FAIL_TEXT",
+   "quote": "「只有神藉着聖靈向我們顯明了。」"
+  },
+  {
+   "key": "COR1_3",
+   "field": "bonus",
+   "fp": "82862dbccb5ced5b",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「因為那已經立好的根基，就是耶穌基督，此外沒有人能立別的根基。」"
+  },
+  {
+   "key": "COR1_5",
+   "field": "bonus",
+   "fp": "4a71dccd13ddeac1",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「你們既是無酵的麵，應當把舊酵除淨，好使你們成為新團；因為我們逾越節的羔羊基督，已經被殺獻祭了。」"
+  },
+  {
+   "key": "COR1_5",
+   "field": "verse",
+   "fp": "4a71dccd13ddeac1",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「你們既是無酵的麵，應當把舊酵除淨，好使你們成為新團；因為我們逾越節的羔羊基督，已經被殺獻祭了。」"
+  },
+  {
+   "key": "COR1_9",
+   "field": "bonus",
+   "fp": "6f249196271f4555",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「他們不過是要得能壞的冠冕，我們卻是要得不能壞的冠冕。」"
+  },
+  {
+   "key": "COR2_10",
+   "field": "bonus",
+   "fp": "589132ec811d5207",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「將各樣的計謀，各樣攔阻人認識神的那些自高之事，一概攻破了。」"
+  },
+  {
+   "key": "COR2_13",
+   "field": "base",
+   "fp": "490ceee8a14b4e05",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「願主耶穌基督的恩惠、神的慈愛、聖靈的感動，常與你們眾人同在！」"
+  },
+  {
+   "key": "COR2_13",
+   "field": "verse",
+   "fp": "490ceee8a14b4e05",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「願主耶穌基督的恩惠、神的慈愛、聖靈的感動，常與你們眾人同在！」"
+  },
+  {
+   "key": "COR2_1",
+   "field": "bonus",
+   "fp": "f1af176c1446957a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「弟兄們，我們不要你們不曉得，我們從前在亞細亞遭遇苦難，被壓太重，力不能勝，甚至連活命的指望都絕了；」"
+  },
+  {
+   "key": "COR2_2",
+   "field": "base",
+   "fp": "7c3a8e3628090cf6",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「倒不如赦免他，安慰他，免得他憂愁太過，甚至沉淪了。」"
+  },
+  {
+   "key": "COR2_2",
+   "field": "verse",
+   "fp": "7c3a8e3628090cf6",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「倒不如赦免他，安慰他，免得他憂愁太過，甚至沉淪了。」"
+  },
+  {
+   "key": "COR2_3",
+   "field": "base",
+   "fp": "67b58b37a7e0e581",
+   "verdict": "FAIL_TEXT",
+   "quote": "「你們明顯是基督的信，藉着我們修成的。不是用墨寫的，乃是用永生神的靈寫的。」"
+  },
+  {
+   "key": "COR2_3",
+   "field": "bonus",
+   "fp": "319d4dea402a195b",
+   "verdict": "FAIL_TEXT",
+   "quote": "「我們眾人既然敞着臉得以看見主的榮光，好像從鏡子裏返照，就變成主的形狀，榮上加榮，如同從主的靈變成的。」"
+  },
+  {
+   "key": "COR2_5",
+   "field": "bonus",
+   "fp": "5507fc8568c77994",
+   "verdict": "FAIL_TEXT",
+   "quote": "「一切都是出於神；他藉着基督使我們與他和好，又將勸人與他和好的職分賜給我們。」"
+  },
+  {
+   "key": "COR2_7",
+   "field": "base",
+   "fp": "c8db62f8d400fabf",
+   "verdict": "FAIL_TEXT",
+   "quote": "「因為依着神的意思憂愁，就生出沒有後悔的懊悔來，以致得救。」"
+  },
+  {
+   "key": "COR2_7",
+   "field": "bonus",
+   "fp": "0c212b19a4e74669",
+   "verdict": "FAIL_TEXT",
+   "quote": "「但那安慰喪氣之人的神藉着提多來安慰了我們。」"
+  },
+  {
+   "key": "COR2_7",
+   "field": "verse",
+   "fp": "05f90b63f8675cda",
+   "verdict": "FAIL_TEXT",
+   "quote": "「因為依着神的意思憂愁，就生出沒有後悔的懊悔來，以致得救；但世俗的憂愁是叫人死。」"
+  },
+  {
+   "key": "COR2_8",
+   "field": "bonus",
+   "fp": "b06373424842dbc5",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「我可以證明，他們是按著力量，而且也過了力量，自己甘心樂意地捐助，」"
+  },
+  {
+   "key": "EPH2",
+   "field": "base",
+   "fp": "c74bcc05ec45c929",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「你們得救是本乎恩，也因著信；這並不是出於自己，乃是神所賜的；」"
+  },
+  {
+   "key": "EPH2",
+   "field": "bonus",
+   "fp": "7832dd383a656817",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「這樣，你們不再作外人和客旅，是與聖徒同國，是神家裡的人了；」"
+  },
+  {
+   "key": "EPH3",
+   "field": "bonus",
+   "fp": "d4140e2296d5b656",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「使基督因你們的信，住在你們心裡，叫你們的愛心有根有基，」"
+  },
+  {
+   "key": "EPH4",
+   "field": "bonus",
+   "fp": "49d6749573efb3b0",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「凡事謙虛、溫柔、忍耐，用愛心互相寬容，」"
+  },
+  {
+   "key": "EPH4",
+   "field": "verse",
+   "fp": "3d64a1f0bf408e23",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「生氣卻不要犯罪；不可含怒到日落，」"
+  },
+  {
+   "key": "EPH6",
+   "field": "bonus",
+   "fp": "3ff8875cc4728334",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「靠著聖靈，隨時多方禱告祈求；並要在此警醒不倦，為眾聖徒祈求，」"
+  },
+  {
+   "key": "EXO10",
+   "field": "base",
+   "fp": "510ba1bd36f8a1fa",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「並要叫你將我向埃及人所做的事，和在他們中間所行的神蹟，傳於你兒子和你孫子的耳中，好叫你們知道我是耶和華。」"
+  },
+  {
+   "key": "EXO1",
+   "field": "base",
+   "fp": "88bbb9a2feb08a68",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「有希伯來的兩個收生婆，一名施弗拉，一名普阿；」"
+  },
+  {
+   "key": "EXO21",
+   "field": "bonus",
+   "fp": "b5eaee893de26778",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「若再能起來扶杖而出，那打他的可算無罪；但要將他耽誤的工夫用錢賠補，並要將他全然醫好。」"
+  },
+  {
+   "key": "EXO22",
+   "field": "verse",
+   "fp": "48c13148c60cfb21",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「他們向我一哀求，我總要聽他們的哀聲」"
+  },
+  {
+   "key": "EXO23",
+   "field": "bonus",
+   "fp": "77f13df6fa54c28d",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「只是第七年要叫地歇息，不耕不種，使你民中的窮人有吃的；他們所剩下的，野獸可以吃。」"
+  },
+  {
+   "key": "EXO29",
+   "field": "bonus",
+   "fp": "d7e9b941373550fa",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「都放在亞倫的手上和他兒子的手上，作為搖祭，在耶和華面前搖一搖。」"
+  },
+  {
+   "key": "EXO31",
+   "field": "base",
+   "fp": "368f6c88a036d53c",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「我也以我的靈充滿了他，使他有智慧，有聰明，有知識，能做各樣的工」"
+  },
+  {
+   "key": "EXO31",
+   "field": "bonus",
+   "fp": "b4d0966ea02ca62a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又能刻寶石，可以鑲嵌，能雕刻木頭，能做各樣的工。」"
+  },
+  {
+   "key": "EXO35",
+   "field": "bonus",
+   "fp": "27b7d81c7043b609",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「精工做的禮服和祭司亞倫並他兒子在聖所用以供祭司職分的聖衣。」"
+  },
+  {
+   "key": "EXO37",
+   "field": "bonus",
+   "fp": "6242fc5a71411789",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又包上精金，四圍鑲上金牙邊。」"
+  },
+  {
+   "key": "EXO3",
+   "field": "base",
+   "fp": "a94a6f11552a2572",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「到了神的山，就是何烈山。」"
+  },
+  {
+   "key": "EXO4",
+   "field": "bonus",
+   "fp": "f8aaac3bf6b78d24",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「百姓就信了。以色列人聽見耶和華眷顧他們，鑒察他們的困苦，就低頭下拜。」"
+  },
+  {
+   "key": "EXO7",
+   "field": "base",
+   "fp": "490ad3976531e252",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「明日早晨，他出來往水邊去，你要往河邊迎接他，手裡要拿著那變過蛇的杖，」"
+  },
+  {
+   "key": "EXO9",
+   "field": "base",
+   "fp": "ce63bcccf3e2bf37",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「我一出城，就要向耶和華舉手禱告；」"
+  },
+  {
+   "key": "GAL2",
+   "field": "base",
+   "fp": "c8d54dea6cc85ac3",
+   "verdict": "FAIL_TEXT",
+   "quote": "「我因律法，就向律法死了，叫我可以向神活着。」"
+  },
+  {
+   "key": "GAL2",
+   "field": "verse",
+   "fp": "c707ab43343f1303",
+   "verdict": "FAIL_TEXT",
+   "quote": "「我不廢掉神的恩；義若是藉着律法得的，基督就是徒然死了。」"
+  },
+  {
+   "key": "GAL4",
+   "field": "base",
+   "fp": "dfe6e1d88742e6a7",
+   "verdict": "FAIL_TEXT",
+   "quote": "「可見，從此以後，你不是奴僕，乃是兒子了；既是兒子，就靠着神為後嗣。」"
+  },
+  {
+   "key": "GEN16",
+   "field": "base",
+   "fp": "8adcbd1e25c7599d",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「耶和華的使者在曠野書珥路上的水泉旁遇見她」"
+  },
+  {
+   "key": "GEN19",
+   "field": "verse",
+   "fp": "07797375d64edb66",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「但羅得遲延不走。二人因為耶和華憐恤羅得，就拉著他的手和他妻子的手，並他兩個女兒的手，把他們領出來，安置在城外；」"
+  },
+  {
+   "key": "GEN21",
+   "field": "base",
+   "fp": "94ff7074cff1b95f",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「撒拉說：神使我喜笑，凡聽見的必與我一同喜笑；」"
+  },
+  {
+   "key": "GEN27",
+   "field": "base",
+   "fp": "73ba00992124cd94",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「也做了美味，拿來給他父親，說：『請父親起來，吃你兒子的野味，好給我祝福。』」"
+  },
+  {
+   "key": "GEN28",
+   "field": "base",
+   "fp": "f63d6030cff0357b",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「到了一個地方，因為太陽落了，就在那裏住宿，便拾起那地方的一塊石頭枕在頭下，在那裏躺臥睡了，」"
+  },
+  {
+   "key": "GEN28",
+   "field": "bonus",
+   "fp": "a8d3eb05df438f42",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「夢見一個梯子立在地上，梯子的頭頂著天，有神的使者在梯子上，上去下來。」"
+  },
+  {
+   "key": "GEN30",
+   "field": "base",
+   "fp": "efe5fb2227f8cbc4",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「雅各拿楊樹、杏樹、楓樹的嫩枝，將皮剝成白紋，使枝子露出白的來」"
+  },
+  {
+   "key": "GEN30",
+   "field": "verse",
+   "fp": "d3ed1631843214d6",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「拉班對他說：『我若在你眼前蒙恩，請你仍與我同住，因為我已算定，耶和華賜福與我是為你的緣故』」"
+  },
+  {
+   "key": "GEN32",
+   "field": "verse",
+   "fp": "09e05c00567067e6",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「雅各就甚懼怕，而且愁煩，便把那與他同在的人口和羊群、牛群、駱駝分做兩隊，」"
+  },
+  {
+   "key": "GEN33",
+   "field": "base",
+   "fp": "402d53d56e5a52d5",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「在那裏築了一座壇，起名叫伊利‧伊羅伊‧以色列。」"
+  },
+  {
+   "key": "GEN41",
+   "field": "verse",
+   "fp": "e5ccf249d2221f43",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「過了兩年，法老做夢，夢見自己站在河邊，」"
+  },
+  {
+   "key": "GEN45",
+   "field": "base",
+   "fp": "7672aeb5435533c3",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又給他們各人一套衣服，惟獨給便雅憫三百銀子，五套衣服；」"
+  },
+  {
+   "key": "GEN47",
+   "field": "bonus",
+   "fp": "f1ed3b00d684237c",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「於是以色列在床頭上敬拜神。」"
+  },
+  {
+   "key": "GEN5",
+   "field": "bonus",
+   "fp": "e6fc02cb49bcaa15",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「給他起名叫挪亞，說：「這個兒子必為我們的操作和手中的勞苦安慰我們；這操作勞苦是因為耶和華咒詛地。」」"
+  },
+  {
+   "key": "HEB10",
+   "field": "base",
+   "fp": "aae4ac50fc239251",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「是藉著他給我們開了一條又新又活的路，從幔子經過，這幔子就是他的身體。」"
+  },
+  {
+   "key": "HEB10",
+   "field": "verse",
+   "fp": "32c50cc658fb7652",
+   "verdict": "FAIL_TEXT",
+   "quote": "「也要堅守我們所承認的指望，不至搖動，因為那應許我們的是信實的。」"
+  },
+  {
+   "key": "HEB12",
+   "field": "base",
+   "fp": "b4b3c15e289e6815",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「我們既有這許多的見證人，如同雲彩圍著我們，就當放下各樣的重擔，脫去容易纏累我們的罪，存心忍耐，奔那擺在我們前頭的路程，」"
+  },
+  {
+   "key": "HEB12",
+   "field": "verse",
+   "fp": "3c7bc7e6359aae25",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「仰望為我們信心創始成終的耶穌。他因那擺在前面的喜樂，就輕看羞辱，忍受了十字架的苦難，便坐在神寶座的右邊。」"
+  },
+  {
+   "key": "HEB1",
+   "field": "base",
+   "fp": "e3da57fbe440c3af",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「神既在古時藉著眾先知多次多方地曉諭列祖，」"
+  },
+  {
+   "key": "HEB1",
+   "field": "verse",
+   "fp": "6c8f04c1c5862dce",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「就在這末世藉著他兒子曉諭我們；又早已立他為承受萬有的，也曾藉著他創造諸世界。」"
+  },
+  {
+   "key": "HEB5",
+   "field": "bonus",
+   "fp": "e52e3e15bd3c024a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「他既得以完全，就為凡順從他的人成了永遠得救的根源，」"
+  },
+  {
+   "key": "HEB9",
+   "field": "base",
+   "fp": "c11be80243349b32",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「何況基督藉著永遠的靈，將自己無瑕無疵獻給神，他的血豈不更能洗淨你們的心，除去你們的死行，使你們事奉那永生神嗎？」"
+  },
+  {
+   "key": "JUD1",
+   "field": "verse",
+   "fp": "6b148d863871c188",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「保守自己常在神的愛中，仰望我們主耶穌基督的憐憫，直到永生。」"
+  },
+  {
+   "key": "LEV14",
+   "field": "verse",
+   "fp": "ef50449ee53d5cb5",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「祭司要出到營外察看，若見他的大痲瘋痊癒了，」"
+  },
+  {
+   "key": "LEV15",
+   "field": "interact",
+   "fp": "139d3e0734b7b6f8",
+   "verdict": "FAIL_REF",
+   "quote": "帶到會幕門口給祭司"
+  },
+  {
+   "key": "LEV15",
+   "field": "interact",
+   "fp": "194eb848453af900",
+   "verdict": "FAIL_REF",
+   "quote": "計算七天，然後才為潔淨"
+  },
+  {
+   "key": "LEV15",
+   "field": "interact",
+   "fp": "ce0d53d3cf9f64d5",
+   "verdict": "FAIL_REF",
+   "quote": "在耶和華面前為她贖罪"
+  },
+  {
+   "key": "LEV23",
+   "field": "verse",
+   "fp": "d4f13a54fc407ea0",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「好叫你們世世代代知道，我領以色列人出埃及地的時候曾使他們住在棚裡。我是耶和華－你們的神。」"
+  },
+  {
+   "key": "LEV8",
+   "field": "base",
+   "fp": "15adb4c636a64134",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「給亞倫穿上內袍，束上腰帶，穿上外袍，又加上以弗得，用其上巧工織的帶子把以弗得繫在他身上，」"
+  },
+  {
+   "key": "NUM15",
+   "field": "verse",
+   "fp": "120de80c0c601aa6",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「你們佩帶這繸子，好叫你們看見就記念遵行耶和華一切的命令，不隨從自己的心意、眼目行邪淫，像你們素常一樣；」"
+  },
+  {
+   "key": "NUM20",
+   "field": "base",
+   "fp": "0c81b41c7ffe3ba9",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「我們哀求耶和華的時候，他聽了我們的聲音，差遣使者把我們從埃及領出來。」"
+  },
+  {
+   "key": "NUM25",
+   "field": "base",
+   "fp": "6b8b7442ca5a7104",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「摩西和以色列全會眾正在會幕門前哭泣的時候」"
+  },
+  {
+   "key": "NUM6",
+   "field": "bonus",
+   "fp": "0fa4d1c5e20d23ea",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「並一筐子無酵調油的細麵餅，與抹油的無酵薄餅，並同獻的素祭和奠祭。」"
+  },
+  {
+   "key": "PE1_1",
+   "field": "base",
+   "fp": "caafefc52ab3d9be",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「願頌讚歸與我們主耶穌基督的父神！他曾照自己的大憐憫，藉耶穌基督從死裡復活，重生了我們，叫我們有活潑的盼望，」"
+  },
+  {
+   "key": "PE1_1",
+   "field": "bonus",
+   "fp": "59cfddabd46da693",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「你們雖然沒有見過他，卻是愛他；如今雖不得看見，卻因信他就有說不出來、滿有榮光的大喜樂；」"
+  },
+  {
+   "key": "PE1_1",
+   "field": "verse",
+   "fp": "91333d3da17afc18",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「叫你們的信心既被試驗，就比那被火試驗仍然能壞的金子更顯寶貴，可以在耶穌基督顯現的時候得著稱讚、榮耀、尊貴。」"
+  },
+  {
+   "key": "PE1_3",
+   "field": "verse",
+   "fp": "9c79ea044aba60c8",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「只要心裡尊主基督為聖。有人問你們心中盼望的緣由，就要常作準備，以溫柔、敬畏的心回答各人；」"
+  },
+  {
+   "key": "PHM1",
+   "field": "bonus",
+   "fp": "6bc43529e498230f",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「他若虧負你，或欠你甚麼，都歸在我的帳上；」"
+  },
+  {
+   "key": "PHM1",
+   "field": "verse",
+   "fp": "012888fbc52c6693",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「不再是奴僕，乃是高過奴僕，是親愛的兄弟。」"
+  },
+  {
+   "key": "PHP2",
+   "field": "bonus",
+   "fp": "45f2421c26f2726b",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「因為你們立志行事，都是神在你們心裡運行，為要成就他的美意。」"
+  },
+  {
+   "key": "PHP3",
+   "field": "verse",
+   "fp": "c06c2dcb2c2cac74",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「向著標竿直跑，要得神在基督耶穌裡從上面召我來得的獎賞。」"
+  },
+  {
+   "key": "PHP4",
+   "field": "base",
+   "fp": "ecf25b4b9c92e318",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「神所賜出人意外的平安，必在基督耶穌裡保守你們的心懷意念。」"
+  },
+  {
+   "key": "REV10",
+   "field": "base",
+   "fp": "5c83cc5baa337cf0",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「指著那創造天和天上之物，地和地上之物，海和海中之物，直活到永永遠遠的，起誓說：「不再有時日了。」」"
+  },
+  {
+   "key": "REV11",
+   "field": "base",
+   "fp": "b30778e173a4ac0d",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「說：昔在、今在的主神－全能者啊，我們感謝你！因你執掌大權作王了。」"
+  },
+  {
+   "key": "REV15",
+   "field": "verse",
+   "fp": "bf251a382c13e624",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「唱神僕人摩西的歌和羔羊的歌，說：主神－全能者啊，你的作為大哉！奇哉！萬世之王啊，你的道途義哉！誠哉！」"
+  },
+  {
+   "key": "REV1",
+   "field": "base",
+   "fp": "07afe7620515bbbc",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又是那存活的；我曾死過，現在又活了，直活到永永遠遠；並且拿著死亡和陰間的鑰匙。」"
+  },
+  {
+   "key": "REV5",
+   "field": "bonus",
+   "fp": "39b97bec10aba364",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「大聲說：曾被殺的羔羊是配得權柄、豐富、智慧、能力、尊貴、榮耀、頌讚的。」"
+  },
+  {
+   "key": "REV6",
+   "field": "base",
+   "fp": "52c9301fe4ce4437",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「大聲喊著說：「聖潔真實的主啊，你不審判住在地上的人，給我們伸流血的冤，要等到幾時呢？」」"
+  },
+  {
+   "key": "REV6",
+   "field": "bonus",
+   "fp": "b0598168a6bb7f2a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「揭開第五印的時候，我看見在祭壇底下，有為神的道、並為作見證被殺之人的靈魂，」"
+  },
+  {
+   "key": "REV9",
+   "field": "bonus",
+   "fp": "56cf1a40640fbe0f",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「並且吩咐牠們說，不可傷害地上的草和各樣青物，並一切樹木，惟獨要傷害額上沒有神印記的人。」"
+  },
+  {
+   "key": "ROM10",
+   "field": "bonus",
+   "fp": "086c303dc707acd1",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「信道是從聽道來的，聽道是從基督的話來的」"
+  },
+  {
+   "key": "ROM11",
+   "field": "base",
+   "fp": "35da6f79190c58ea",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「你這野橄欖得接在其中，一同得著橄欖根的肥汁」"
+  },
+  {
+   "key": "ROM11",
+   "field": "verse",
+   "fp": "ede2b76e404a9767",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「你就不可向舊枝子誇口；若是誇口，當知道不是你托著根，乃是根托著你。」"
+  },
+  {
+   "key": "ROM12",
+   "field": "base",
+   "fp": "0569f111d12d3e87",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「將身體獻上，當作活祭，是聖潔的，是神所喜悅的。」"
+  },
+  {
+   "key": "ROM12",
+   "field": "verse",
+   "fp": "47664096644f67b4",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「所以弟兄們，我以神的慈悲勸你們，將身體獻上，當作活祭，是聖潔的，是神所喜悅的；你們如此事奉乃是理所當然的。」"
+  },
+  {
+   "key": "ROM13",
+   "field": "base",
+   "fp": "67ec12af17229d9f",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「愛人如己」"
+  },
+  {
+   "key": "ROM13",
+   "field": "bonus",
+   "fp": "9ab1398eafa5150c",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「惟有彼此相愛，要常以為虧欠」"
+  },
+  {
+   "key": "ROM15",
+   "field": "base",
+   "fp": "6859cac79bd811d4",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「我們堅固的人，應該擔代不堅固人的軟弱」"
+  },
+  {
+   "key": "ROM15",
+   "field": "bonus",
+   "fp": "1d88a69afbad4e76",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「如同基督接納你們一樣」"
+  },
+  {
+   "key": "ROM16",
+   "field": "base",
+   "fp": "5543e8da1685764d",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「問百基拉和亞居拉安，他們在基督耶穌裡與我同工」"
+  },
+  {
+   "key": "ROM1",
+   "field": "base",
+   "fp": "e7dc143adf7f008b",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「我不以福音為恥，這福音本是神的大能」"
+  },
+  {
+   "key": "ROM1",
+   "field": "bonus",
+   "fp": "abfe495a50f7bfa0",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「先是猶太人，後是希臘人」"
+  },
+  {
+   "key": "ROM3",
+   "field": "base",
+   "fp": "b2f3fe896d25c358",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「世人都犯了罪，虧缺了神的榮耀」"
+  },
+  {
+   "key": "ROM5",
+   "field": "bonus",
+   "fp": "279bd0c5410e4f0a",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「患難生忍耐，忍耐生老練，老練生盼望」"
+  },
+  {
+   "key": "ROM7",
+   "field": "base",
+   "fp": "b8292cb4309d76b5",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「我所願意的善，我反不做」"
+  },
+  {
+   "key": "ROM7",
+   "field": "bonus",
+   "fp": "471cabb1482c6c07",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「感謝神！靠著我們的主耶穌基督就能脫離了」"
+  },
+  {
+   "key": "ROM8",
+   "field": "bonus",
+   "fp": "d43d6a43a17500b3",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「靠著愛我們的主，在這一切的事上已經得勝有餘了。」"
+  },
+  {
+   "key": "ROM9",
+   "field": "bonus",
+   "fp": "47e7f5364f71119a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又要將他豐盛的榮耀彰顯在那蒙憐憫、早預備得榮耀的器皿上。」"
+  },
+  {
+   "key": "ROM9",
+   "field": "verse",
+   "fp": "72ee66315ef336ce",
+   "verdict": "FAIL_TEXT",
+   "quote": "「窰匠難道沒有權柄從一團泥裏拿一塊做成貴重的器皿，又拿一塊做成卑賤的器皿嗎？」"
+  },
+  {
+   "key": "TH1_1",
+   "field": "base",
+   "fp": "1350730ae7f318f7",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「你們是怎樣離棄偶像，歸向神，要服事那又真又活的神，」"
+  },
+  {
+   "key": "TH1_1",
+   "field": "bonus",
+   "fp": "ccad0b69e6f6abca",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「因盼望我們主耶穌基督所存的忍耐。」"
+  },
+  {
+   "key": "TH1_1",
+   "field": "verse",
+   "fp": "dc8d5876775c71b4",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「並且你們在大難之中，蒙了聖靈所賜的喜樂，領受真道，就效法我們，也效法了主。」"
+  },
+  {
+   "key": "TH1_3",
+   "field": "base",
+   "fp": "a76504fd55b2a4b5",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「所以弟兄們，我們在一切困苦患難之中，因著你們的信心就得了安慰。」"
+  },
+  {
+   "key": "TH1_3",
+   "field": "bonus",
+   "fp": "2965f6ce45e13715",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「又願主叫你們彼此相愛的心，並愛眾人的心，都能增長、充足。」"
+  },
+  {
+   "key": "TH1_4",
+   "field": "base",
+   "fp": "cd4e32cdae4c0900",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「又要立志作安靜人，辦自己的事，親手做工，正如我們從前所吩咐你們的，」"
+  },
+  {
+   "key": "TH1_4",
+   "field": "verse",
+   "fp": "1cf7147093723665",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「叫你們可以向外人行事端正，自己也就沒有甚麼缺乏了。」"
+  },
+  {
+   "key": "TH2_1",
+   "field": "base",
+   "fp": "34b6a59c46dade4b",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「這正是神公義判斷的明證，叫你們可算配得神的國，你們就是為這國受苦。」"
+  },
+  {
+   "key": "TH2_1",
+   "field": "bonus",
+   "fp": "6aaa751a284d7d4e",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「又用大能成就你們一切所羨慕的良善，和一切因信心所做的工夫。」"
+  },
+  {
+   "key": "TH2_2",
+   "field": "bonus",
+   "fp": "b02a55a1070a720e",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「安慰你們的心，並且在一切善行善言上堅固你們。」"
+  },
+  {
+   "key": "TH2_2",
+   "field": "verse",
+   "fp": "1d8008a3a9f9660c",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「我勸你們：無論有靈、有言語、有冒我名的書信，說主的日子現在到了，不要輕易動心，也不要驚慌。」"
+  },
+  {
+   "key": "TIM1_2",
+   "field": "bonus",
+   "fp": "26ce1a156af0cc86",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「因為只有一位神，在神和人中間，只有一位中保，乃是降世為人的基督耶穌；」"
+  },
+  {
+   "key": "TIM1_3",
+   "field": "base",
+   "fp": "ade738168e5e3bd7",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「不因酒滋事，不打人，只要溫和，不爭競，不貪財；」"
+  },
+  {
+   "key": "TIM1_4",
+   "field": "base",
+   "fp": "a976e933719f39e9",
+   "verdict": "FAIL_TEXT",
+   "quote": "「只是要棄絕那世俗的言語和老婦荒渺的話，在敬虔上操練自己。」"
+  },
+  {
+   "key": "TIM1_4",
+   "field": "bonus",
+   "fp": "ff581ce2880b342e",
+   "verdict": "FAIL_TEXT",
+   "quote": "「這些事你要殷勤去作，並要在此專心，使眾人看出你的長進來。」"
+  },
+  {
+   "key": "TIM1_5",
+   "field": "base",
+   "fp": "1cc0e8fa28e8fdcc",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「不可嚴責老年人，只要勸他如同父親；勸少年人如同弟兄；」"
+  },
+  {
+   "key": "TIM1_5",
+   "field": "verse",
+   "fp": "15ca8742b65577a7",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「勸老年婦女如同母親，勸少年婦女如同姊妹；總要清清潔潔的。」"
+  },
+  {
+   "key": "TIM1_6",
+   "field": "base",
+   "fp": "215dc72c0f43b165",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「然而，敬虔加上知足的心便是大利了；」"
+  },
+  {
+   "key": "TIM1_6",
+   "field": "bonus",
+   "fp": "3ff317e62d91f989",
+   "verdict": "FAIL_PUNCT",
+   "quote": "「但你這屬神的人，要逃避這些事，追求公義、敬虔、信心、愛心、忍耐、溫柔。」"
+  },
+  {
+   "key": "TIM2_1",
+   "field": "bonus",
+   "fp": "bf8c60f0f6ce1987",
+   "verdict": "WARN_CLAUSE",
+   "quote": "「這信是先在你外祖母羅以和你母親友妮基心裡的，我深信也在你的心裡。」"
+  },
+  {
+   "key": "TIM2_3",
+   "field": "verse",
+   "fp": "a7eb49a9843941c8",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「並且知道你是從小明白聖經，這聖經能使你因信基督耶穌，有得救的智慧。」"
+  },
+  {
+   "key": "TIT1",
+   "field": "bonus",
+   "fp": "c8b341ab3a0dd79a",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「盼望那無謊言的神在萬古之先所應許的永生，」"
+  },
+  {
+   "key": "TIT2",
+   "field": "bonus",
+   "fp": "9ea7b6cb933bab86",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「等候所盼望的福，並等候至大的神和我們救主耶穌基督的榮耀顯現。」"
+  },
+  {
+   "key": "TIT2",
+   "field": "verse",
+   "fp": "9bd7405f635a0f77",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「因為神救眾人的恩典已經顯明出來，教訓我們除去不敬虔的心和世俗的情慾，在今世自守、公義、敬虔度日，」"
+  },
+  {
+   "key": "TIT3",
+   "field": "verse",
+   "fp": "df67c6952bb37767",
+   "verdict": "WARN_VERSE_FRAGMENT",
+   "quote": "「他便救了我們；並不是因我們自己所行的義，乃是照他的憐憫，藉著重生的洗和聖靈的更新。」"
+  }
+ ]
+}
