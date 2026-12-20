@@ -98,7 +98,7 @@ write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);
 for (const f of ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js',
-  'ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/scenes.js', 'ui/reader/verses.js']) copy(f);
+  'ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js']) copy(f);
 // 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）
 (function walk(rel) {
   for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {

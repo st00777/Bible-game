@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 新閱讀頁經文小檔產生器（規格 docs/integration/reader-num-spec.md §7.5）
 //
-// 做什麼：讀 ui/reader/scenes.js 裡 relation.lead／relation.rules 用到的節號，
+// 做什麼：讀 ui/reader/scenes.js 裡 relation.lead／relation.rules 與觀察點 cite（民 9「讀這一節」）用到的節號，
 //   從 CUNP1 章頁快取取原文，寫成 ui/reader/verses.js（給轉接器用 <script> 載入，不需要 fetch）。
 // 經文正本＝CUNP1 快取（與 npm run verify:scripture 同一套）；verses.js 是可重產的衍生檔，不手改。
 // 快取頁必須含識別區塊「CUNP1|新標點和合本(神)」，否則中止（URL 對不代表版本對）。
@@ -47,10 +47,12 @@ function page(code, ch) {
 
 const out = {};
 for (const [key, scene] of Object.entries(READER_SCENES)) {
-  if (!scene.relation) continue;
+  const cites = [...(scene.relation ? [scene.relation.lead, ...scene.relation.rules] : []),
+    ...scene.spots.flatMap(s => s.cite || [])];
+  if (!cites.length) continue;
   const parsed = S.parseKey(key);
   if (!parsed || !parsed.code) die(`無法解析章節 key ${key}`);
-  for (const { ref } of [scene.relation.lead, ...scene.relation.rules]) {
+  for (const { ref } of cites) {
     // ref 形如「民 26:53」：只收本章單一節（引語卡一張一節），跨節或別章一律中止
     const m = String(ref).match(/^\S+ (\d+):(\d+)$/);
     if (!m || +m[1] !== parsed.ch) die(`${key} 的引語出處「${ref}」不是本章單一節`);
@@ -60,7 +62,7 @@ for (const [key, scene] of Object.entries(READER_SCENES)) {
     (out[key] = out[key] || {})[m[1] + ':' + n] = normalize(unit.text);
   }
 }
-if (!Object.keys(out).length) die('scenes.js 沒有任何 relation 引語，不產生空檔');
+if (!Object.keys(out).length) die('scenes.js 沒有任何 relation／cite 引語，不產生空檔');
 
 const bundle = { v: 1, src: scenesRefSrc(READER_SCENES), verses: out };
 const body = `// 自動產生，請勿手改：npm run build:reader-verses（scripts/build-reader-verses.js）
