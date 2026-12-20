@@ -67,7 +67,8 @@ test('.gitignore 仍排除服務帳號金鑰', () => {
 test('轉接器會載入的閱讀模組檔，全部都在 deploy.sh 同步清單與公開白名單', () => {
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   const m = app.match(/Promise\.all\(\[([^\]]+)\]\.map\(_rdLd\)\)/);
-  if (!m) return; // 沒有轉接器（例如 dev 分支）就不檢查
+  if (!app.includes('READER ADAPTER START')) return; // 沒有轉接器（例如 dev 分支）就不檢查
+  assert.ok(m, '轉接器載入清單的寫法變了，這條守門抓不到——請一起更新本測試的比對方式');
   const loads = m[1].split(',').map(x => x.trim().replace(/^'|'$/g, ''));
   const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
   const line = sh.split('\n').find(l => /cp -f ui\/reader\//.test(l)) || '';
