@@ -1,0 +1,128 @@
+// 新閱讀頁轉接器守門（reader-num-spec §4、§5.1、§7.2、§7.5）
+// 1) 靜態：轉接器只在 START/END 區塊內，四個收掉時機都接上，不呼叫 selectChapter、不改存檔函式。
+// 2) 執行：把區塊抽出來放進 vm，餵正式 content.js／core.js／scenes.js／verses.js，
+//    確認執行期算出的指紋與測試期相同（三章 scene 都不是 null）、ctx 全凍結、經文只給本章用得到的節、
+//    指紋不合時退回文字版、事件白名單會濾掉文字參數。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { loadContent } = require('../scripts/validate-content');
+
+const root = path.resolve(__dirname, '..');
+const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'bible-game-v2.html'), 'utf8');
+const m = app.match(/\/\/ ==== READER ADAPTER START ====\n([\s\S]*?)\/\/ ==== READER ADAPTER END ====\n/);
+
+test('轉接器區塊存在、只有一份，且不呼叫 selectChapter／不碰存檔與 Firebase', () => {
+  assert.ok(m, '找不到 READER ADAPTER 區塊');
+  assert.equal(app.split('READER ADAPTER START').length, 2);
+  const block = m[1];
+  assert.match(block, /var READER_CHAPTERS = \['NUM9', 'NUM20', 'NUM26'\];/);
+  assert.doesNotMatch(block, /selectChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(/);
+  // markAsRead 只被呼叫、不被改寫
+  assert.doesNotMatch(block, /markAsRead\s*=|function markAsRead/);
+});
+
+test('四個收掉時機與選章同步都接上（各在函式第一行／最末）', () => {
+  assert.match(app, /function switchToOwner\(owner\) \{\n  readerUnmount\(\);/);
+  assert.match(app, /auth\.onAuthStateChanged\(async user => \{\n  readerUnmount\(\);/);
+  assert.match(app, /function exitFocusMode\(opts\) \{\n  readerUnmount\(\);/);
+  assert.match(app, /renderRewardRecovery\(ch\);[^\n]*\n  readerSync\(ch\);[^\n]*\n\}/);
+});
+
+test('HTML 只加兩個空容器（在經文卡正上方）與一條 CSS', () => {
+  assert.match(html, /<div id="reader-entry" hidden><\/div>[^\n]*\n\s*<div id="reader-host"><\/div>[^\n]*\n\s*<!-- Verse \+ Reading Steps card -->\n\s*<div class="verse-card" id="verse-card">/);
+  assert.match(html, /body\.reader-open #verse-card \{ display: none; \}/);
+  assert.equal(html.split('reader-open').length, 2);
+});
+
+// ── 執行期：在 vm 裡跑轉接器的 _rdCtx 與 actions ──
+function sandbox() {
+  const c = loadContent(path.join(root, 'content.js'));
+  const ctx = {
+    console, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
+    matchMedia: () => ({ matches: false }),
+    document: { documentElement: { classList: { contains: k => k === 'fs-md' } }, getElementById: () => null, body: { classList: { add() {}, remove() {}, contains: () => false } } },
+    state: { completed: { NUM9: '2026-12-22' } }, chapterReadDone: false, currentUser: null, tracked: [], read: [],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'core.js'), 'utf8'), ctx);
+  Object.assign(ctx, { CHAPTERS: c.CHAPTERS, BOOKS: c.BOOKS, SCHEDULE: c.SCHEDULE, BIBLE_LINKS: c.BIBLE_LINKS, BOOK_INTRO: c.BOOK_INTRO });
+  vm.runInContext(`
+    for (const f of ['getChapter','chapterKey','chapterLabel','chapterFull','bookOfChapter','findScheduleDate','getScheduleChapters','isChapterDoneIn'])
+      if (typeof globalThis[f] !== 'function' && typeof Core !== 'undefined') globalThis[f] = Core[f];
+    function isChapterDone(ch) { return isChapterDoneIn(ch, state.completed); }
+    function track(n, p) { tracked.push([n, p]); }
+    function markAsRead(s) { read.push(s); }
+  `, ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/scenes.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/verses.js'), 'utf8'), ctx);
+  vm.runInContext(m[1], ctx);
+  return ctx;
+}
+
+const deepFrozen = o => !o || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
+
+test('執行期指紋與測試期一致：三章都拿到插畫版，ctx 全凍結，經文只給本章', async () => {
+  const s = sandbox();
+  assert.equal(typeof s.getChapter, 'function', 'core.js 函式沒有掛到全域，請調整測試');
+  for (const key of ['NUM9', 'NUM20', 'NUM26']) {
+    const c = await vm.runInContext(`_rdCtx('${key}')`, s);
+    assert.ok(c.scene, key + ' 執行期 src 比對失敗，退回了文字版');
+    assert.ok(deepFrozen(c), key + ' ctx 沒有全部凍結');
+    assert.equal(c.key, key);
+    assert.equal(c.verse, s.getChapter(key).verse);
+    assert.equal(c.bookKey, 'NUM');
+    assert.deepEqual(JSON.parse(JSON.stringify(c.merged)), key === 'NUM20' ? { siblings: ['NUM21'] } : null);
+    assert.deepEqual(Object.keys(c.verses).sort(), key === 'NUM26' ? ['26:53', '26:54', '26:55', '26:56'] : []);
+    assert.equal(c.done, key === 'NUM9');
+    assert.equal(c.doneDate, key === 'NUM9' ? '2026-12-22' : null);
+    for (const banned of ['state', 'uid', 'reflection', 'choices']) assert.ok(!(banned in c), banned);
+  }
+});
+
+test('指紋或經文不合 → scene:null、verses:{}（不擋啟動）', async () => {
+  const s = sandbox();
+  vm.runInContext(`READER_SCENES.NUM26 = Object.assign({}, READER_SCENES.NUM26, { src: 'deadbeef' })`, s);
+  let c = await vm.runInContext(`_rdCtx('NUM26')`, s);
+  assert.equal(c.scene, null);
+  assert.deepEqual({ ...c.verses }, {});
+  const s2 = sandbox();
+  vm.runInContext(`READER_VERSES = { v: 1, src: READER_VERSES.src, verses: { NUM26: { '26:53': '' } } }`, s2);
+  c = await vm.runInContext(`_rdCtx('NUM26')`, s2);
+  assert.equal(c.scene, null);
+  assert.deepEqual({ ...c.verses }, {});
+  // NUM9 不需要經文，但 verses.js 的 src 不合也一律退回文字版（§7.5 第 4 步）
+  const s3 = sandbox();
+  vm.runInContext(`READER_VERSES = { v: 1, src: 'deadbeef', verses: READER_VERSES.verses }`, s3);
+  c = await vm.runInContext(`_rdCtx('NUM9')`, s3);
+  assert.equal(c.scene, null);
+});
+
+test('actions：markRead 只收兩種來源；track 只放行 §5.2 事件與數字／列舉參數', async () => {
+  const s = sandbox();
+  const c = await vm.runInContext(`_rdCtx('NUM26')`, s);
+  let acts;
+  s.JourneyReader = { mount: (h, ctx, a) => { acts = a; return { unmount() {} }; } };
+  s.document.getElementById = () => ({ hidden: false, replaceChildren() {}, scrollIntoView() {}, style: {} });
+  s.__c = c;
+  assert.equal(vm.runInContext(`_rdMount(__c)`, s), 1);
+  assert.ok(Object.isFrozen(acts));
+  assert.deepEqual(Object.keys(acts).sort(), ['close', 'markRead', 'openBookIntro', 'openFeedback', 'openFontSize', 'proceed', 'track']);
+  acts.markRead('bible_com'); acts.markRead('already'); acts.markRead('hack');
+  assert.deepEqual(s.read, ['bible_com', 'already']);
+  acts.track('reader_spot', { chapter: 'X', idx: 2, text: '玩家文字' });
+  acts.track('reader_close', { dwellSec: '12秒' });
+  acts.track('reader_art_fail', { reason: 'load' });
+  acts.track('reader_art_fail', { reason: '別的字' });
+  acts.track('reader_open', { chapter: 'NUM26' });
+  acts.track('read_chapter', {});
+  assert.deepEqual(JSON.parse(JSON.stringify(s.tracked)), [
+    ['reader_spot', { chapter: 'NUM26', idx: 2 }],
+    ['reader_close', { chapter: 'NUM26' }],
+    ['reader_art_fail', { chapter: 'NUM26', reason: 'load' }],
+    ['reader_art_fail', { chapter: 'NUM26' }],
+  ]);
+});

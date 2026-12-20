@@ -744,6 +744,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   #book-detail-overlay .sheet{transform:none;transition:opacity .2s ease;}
   #book-detail-overlay .bd-section,.bd-cover,.bd-cover-emoji{animation:none;opacity:1;}
 }
+body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏正式經文卡，避免金句出現兩次（reader-num-spec §4.2） */
 </style>
 </head>
 <body>
@@ -1182,6 +1183,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
       <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
     </div>
 
+    <div id="reader-entry" hidden></div>   <!-- 新閱讀頁入口鈕容器：轉接器填入按鈕 -->
+    <div id="reader-host"></div>           <!-- 新閱讀頁掛載點：模組全部 DOM 都在 .jr-root 底下 -->
     <!-- Verse + Reading Steps card -->
     <div class="verse-card" id="verse-card">
       <div class="verse-lbl-row">
