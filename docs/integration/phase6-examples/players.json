@@ -255,25 +255,65 @@
         },
         "內容檔已查無的舊裝備": []
       },
-      "雲端 chapters/NUM20 寫入計畫": {
-        "op": "create",
-        "chapterData": {
-          "date": "2027-01-01",
-          "timeOfDay": "morning",
-          "choiceSelected": "B",
-          "hasReflection": true,
-          "hasRead": true,
-          "reflectionText": "（合成範例文字，非玩家默想）",
-          "aiResponse": "（合成範例）",
-          "aiIsFallback": true
+      "雲端": {
+        "chapters（讀回）": {
+          "NUM18": {
+            "date": "2026-12-30",
+            "timeOfDay": "morning",
+            "choiceSelected": "B",
+            "hasReflection": true,
+            "hasRead": true,
+            "reflectionText": "（合成範例文字，非玩家默想）",
+            "aiResponse": "（合成範例）",
+            "aiIsFallback": true,
+            "completedAt": "（伺服器時間戳記）"
+          },
+          "NUM19": {
+            "date": "2026-12-31",
+            "timeOfDay": "morning",
+            "choiceSelected": "B",
+            "hasReflection": true,
+            "hasRead": false,
+            "reflectionText": "（合成範例文字，非玩家默想）",
+            "aiResponse": "（合成範例）",
+            "aiIsFallback": true,
+            "completedAt": "（伺服器時間戳記）"
+          },
+          "NUM20": {
+            "date": "2027-01-01",
+            "timeOfDay": "morning",
+            "choiceSelected": "B",
+            "hasReflection": true,
+            "hasRead": true,
+            "reflectionText": "（合成範例文字，非玩家默想）",
+            "aiResponse": "（合成範例）",
+            "aiIsFallback": true,
+            "completedAt": "（伺服器時間戳記）"
+          },
+          "NUM21": {
+            "date": "2027-01-01",
+            "timeOfDay": "morning",
+            "choiceSelected": "B",
+            "hasReflection": false,
+            "hasRead": false,
+            "completedAt": "（伺服器時間戳記）"
+          }
         },
-        "statsInc": {
-          "totalDays": 1,
-          "reflectionCount": 1,
-          "readCount": 1,
-          "morningCount": 1
+        "stats/data": {
+          "totalDays": 4,
+          "reflectionCount": 3,
+          "readCount": 2,
+          "morningCount": 4
         },
-        "profileInc": 1
+        "achievements/data": {
+          "unlockedAt": {
+            "first_step": "2026-12-30T00:30:00.000Z",
+            "first_read": "2026-12-30T00:30:00.000Z",
+            "first_reflection": "2026-12-30T00:30:00.000Z",
+            "streak_3": "2027-01-01T00:30:00.000Z"
+          },
+          "progress": {}
+        }
       }
     },
     "D_完走一卷": {
@@ -456,6 +496,27 @@
         "內容檔已查無的舊裝備": [
           "ROM2|hat|誠實的鏡子|🪞"
         ]
+      },
+      "雲端": {
+        "chapters（讀回）": {
+          "ROM2": {
+            "date": "2026-04-19",
+            "timeOfDay": "night",
+            "choiceSelected": "A",
+            "hasReflection": true,
+            "hasRead": false,
+            "completedAt": "（伺服器時間戳記）"
+          }
+        },
+        "說明": "羅 2 是「有寫默想、但沒有存文字」的早期紀錄；徒 26、羅 11 刻意沒有章節紀錄。first_share 是已退役成就，已得的要保留顯示",
+        "achievements/data": {
+          "unlockedAt": {
+            "first_step": "2026-04-16T13:00:00.000Z",
+            "streak_3": "2026-04-28T13:00:00.000Z",
+            "first_share": "2026-04-19T13:00:00.000Z"
+          },
+          "progress": {}
+        }
       }
     },
     "F_訪客轉登入": {
@@ -533,7 +594,7 @@
       "轉入後的雲端": {
         "主文件 completed／items": "跟著本機寫上去",
         "chapters/{key}": "不存在（日記是空的）",
-        "stats/data": "不存在（默想次數、讀經次數從 0 起算）",
+        "stats/data": "不存在（重新整理後次數歸零；登入當下可能沿用訪客快取）",
         "訪客寫的默想原文": "從未保存"
       }
     }

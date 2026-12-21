@@ -64,15 +64,29 @@ function derive(s) {
 }
 const row = (說明, 身分, state, 其他) => ({ 說明, 身分, state, 推導結果: derive(state), ...(其他 || {}) });
 
+// 雲端資料：每章照 planChapterWrite() 建立，統計由各章累加；讀回時多一個 completedAt
+function cloud(list) {
+  const chapters = {}, stats = {};
+  list.forEach(e => {
+    const statsInc = { totalDays: 1, ...(e.hasReflection && { reflectionCount: 1 }), ...(e.hasRead && { readCount: 1 }), ...(e.timeOfDay === 'morning' && { morningCount: 1 }) };
+    const p = w.planChapterWrite(null, { opId: '合成', ...e, statsInc });
+    chapters[e.key] = { ...p.chapterData, completedAt: '（伺服器時間戳記）' };
+    Object.keys(p.statsInc).forEach(k => { stats[k] = (stats[k] || 0) + p.statsInc[k]; });
+  });
+  return { 'chapters（讀回）': chapters, 'stats/data': stats };
+}
+
 const P = {};
 P.A_剛建角色 = row('弟兄，還沒完成任何一章。初始裝備只進背包、沒有穿上；body 是臉孔圖示，不是裝備', '訪客或登入皆同', newPlayer('合成甲', 'm'));
 { const s = newPlayer('合成乙', 'f'); finish(s, 'NUM19', '2026-12-31'); P.B_第一天 = row('完成一章、沒寫默想：只有基本裝備，仍未滿 3 天', '登入', s); }
 { const s = newPlayer('合成丙', 'n');
   finish(s, 'NUM18', '2026-12-30', { reflect: true, read: true }); finish(s, 'NUM19', '2026-12-31', { reflect: true });
   finish(s, 'NUM20', '2027-01-01', { reflect: true, read: true }); finish(s, 'NUM21', '2027-01-01');
-  const entry = { key: 'NUM20', opId: '合成', date: '2027-01-01', timeOfDay: 'morning', choiceSelected: 'B', hasReflection: true, hasRead: true,
-    reflectionText: '（合成範例文字，非玩家默想）', aiResponse: '（合成範例）', aiIsFallback: true, statsInc: { totalDays: 1, reflectionCount: 1, readCount: 1, morningCount: 1 } };
-  P.C_合併日 = row('同一天完成兩章：章數 +2、累積天數 +1，兩章裝備各自入袋', '登入', s, { '雲端 chapters/NUM20 寫入計畫': w.planChapterWrite(null, entry) }); }
+  const refl = { hasReflection: true, reflectionText: '（合成範例文字，非玩家默想）', aiResponse: '（合成範例）', aiIsFallback: true }, at = { timeOfDay: 'morning', choiceSelected: 'B' };
+  P.C_合併日 = row('同一天完成兩章：章數 +2、累積天數 +1，兩章裝備各自入袋', '登入', s, { 雲端: { ...cloud([
+    { key: 'NUM18', date: '2026-12-30', ...at, ...refl, hasRead: true }, { key: 'NUM19', date: '2026-12-31', ...at, ...refl, hasRead: false },
+    { key: 'NUM20', date: '2027-01-01', ...at, ...refl, hasRead: true }, { key: 'NUM21', date: '2027-01-01', ...at, hasReflection: false, hasRead: false }]),
+    'achievements/data': { unlockedAt: { first_step: '2026-12-30T00:30:00.000Z', first_read: '2026-12-30T00:30:00.000Z', first_reflection: '2026-12-30T00:30:00.000Z', streak_3: '2027-01-01T00:30:00.000Z' }, progress: {} } } }); }
 { const s = newPlayer('合成丁', 'n');
   finish(s, 'PHM1', '2026-07-01'); P.D_完走一卷 = row('腓利門書只有一章：完成即完走，稱號入袋並自動掛上', '登入', s); }
 { const s = newPlayer('合成戊', 'n'); delete s.title; s.streak = 5;
@@ -81,9 +95,12 @@ P.A_剛建角色 = row('弟兄，還沒完成任何一章。初始裝備只進�
   const crown = ch => ['baseItem', 'bonusItem'].map(k => now(ch, k)).find(i => i.slot === 'hat' && i.emoji === '👑');
   s.items.push({ emoji: '🪞', name: '誠實的鏡子', desc: '（舊存檔的說明文字）', slot: 'hat', chapter: 'ROM2' }, now('ROM2', 'baseItem'), crown('ACT26'), crown('ROM11'));
   s.hat = '👑';
-  P.E_舊玩家 = row('2026-04 就在玩：沒有 title 欄位、舊計數器 streak 大於累積天數、背包有內容檔已換掉的舊裝備、兩頂同圖的帽子只存「👑」', '登入（舊存檔）', s); }
+  P.E_舊玩家 = row('2026-04 就在玩：沒有 title 欄位、舊計數器 streak 大於累積天數、背包有內容檔已換掉的舊裝備、兩頂同圖的帽子只存「👑」', '登入（舊存檔）', s, { 雲端: {
+    'chapters（讀回）': { ROM2: { date: '2026-04-19', timeOfDay: 'night', choiceSelected: 'A', hasReflection: true, hasRead: false, completedAt: '（伺服器時間戳記）' } },
+    '說明': '羅 2 是「有寫默想、但沒有存文字」的早期紀錄；徒 26、羅 11 刻意沒有章節紀錄。first_share 是已退役成就，已得的要保留顯示',
+    'achievements/data': { unlockedAt: { first_step: '2026-04-16T13:00:00.000Z', streak_3: '2026-04-28T13:00:00.000Z', first_share: '2026-04-19T13:00:00.000Z' }, progress: {} } } }); }
 { const s = newPlayer('合成己', 'n'); finish(s, 'NUM19', '2026-12-31', { reflect: true });
-  P.F_訪客轉登入 = row('訪客完成一章並寫默想，之後第一次登入新帳號', '訪客 → 新帳號', s, { 轉入後的雲端: { '主文件 completed／items': '跟著本機寫上去', 'chapters/{key}': '不存在（日記是空的）', 'stats/data': '不存在（默想次數、讀經次數從 0 起算）', 訪客寫的默想原文: '從未保存' } }); }
+  P.F_訪客轉登入 = row('訪客完成一章並寫默想，之後第一次登入新帳號', '訪客 → 新帳號', s, { 轉入後的雲端: { '主文件 completed／items': '跟著本機寫上去', 'chapters/{key}': '不存在（日記是空的）', 'stats/data': '不存在（重新整理後次數歸零；登入當下可能沿用訪客快取）', 訪客寫的默想原文: '從未保存' } }); }
 
 const json = JSON.stringify({ 說明: '全部為合成資料，由 build.js 呼叫正式 core.js 產生；不要手改', 內容版本: read('content.js').match(/GAME_VERSION = '([^']+)'/)[1], 玩家: P }, null, 2) + '\n';
 if (process.argv.includes('--check')) {

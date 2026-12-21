@@ -212,7 +212,7 @@
 |---|---|---|
 | 1 | 第五階段驗收寫入正式決策紀錄 | 本節；`docs/integration/codex-home-design-boundaries.md` 12/22 修訂、H1、H5 |
 | 2 | 唯讀盤點裝備、穿戴、成長、書卷紀錄與玩家類型，整理成叩叩可用的對照；需新欄位或改機制的只標記、不實作 | `docs/integration/phase6-data-contract.md`＋`phase6-examples/` |
-| 3 | 統一 K26 的規格與驗收文字；保留求助分類與隱私；要改已核准規格先列差異 | `docs/integration/codex-integration-contract.md` 6.3（四項差異待決） |
+| 3 | 統一 K26 的規格與驗收文字；保留求助分類與隱私；要改已核准規格先列差異 | `docs/integration/codex-integration-contract.md` 6.3（五項差異待決） |
 | 4 | 延續 PR #254 的兩階段上線策略，**不視為正式部署授權** | `reader-backend-safety-plan.md` 不變 |
 | 5 | 2017 年版權文件不重複研究；待確認問題與詢問信整理成可決策清單；**未經同意不得寄信** | PR #226 `docs/copyright/james-decisions-2026-12-22.md` |
 | 6 | 維持：12/26 可靠性對帳、閱讀頁上線前驗證、3.0 v2.2 影子試行、原有內容發布節奏、申命記跨書卷銜接驗證；**不得為第六階段降低任何品質與安全門檻** | 各原文件不變；換書日回落行為已證實，記在 `docs/backlog-2026-12-20.md` 第 1 項 |
@@ -222,5 +222,5 @@
 ### 本輪留給 James 的題目
 
 - 資料對照第 12 節三題（同圖不同件怎麼顯示、三天門檻、成就卡經文修復）。
-- 契約 6.3 的 A–D 四項差異。
+- 契約 6.3 的 A–E 五項差異。
 - 經文授權清單（PR #226）。
