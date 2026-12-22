@@ -109,14 +109,19 @@ function _worthKeeping(st) { return !!st && (!!st.setup || Object.keys(st.comple
 // 把目前這份（state＋成就）收到 stash[owner]。空間不夠時先騰出 bible_state 再試（內容已經在記憶體裡）
 function stashCurrentState(owner) {
   if (!_worthKeeping(state)) return true;
+  _growWithStored();   // 另一個分頁剛存下、這個分頁還不知道的進度也要一起收
   const s = _readStash();
   s[owner] = { state: JSON.parse(JSON.stringify(state)), ach: localStorage.getItem('ach_unlocked') };
   if (_writeStash(s)) return true;
   localStorage.removeItem('bible_state');
   if (_writeStash(s)) return true;
+  s[owner].ach = null;   // 成就雲端有，先捨成就保進度
+  if (_writeStash(s)) return true;
   try { localStorage.setItem('bible_state', JSON.stringify(state)); } catch (e) {}
   return false;
 }
+// 收不進去就不能換人（換了，還沒上雲端的進度就沒了）
+function _storageFull() { showToast('⚠️ 手機儲存空間不足，請先清出一些空間'); }
 // 換成 owner 自己的那份（stash 裡有就拿出來，沒有就是全新），並標上歸屬
 function switchToOwner(owner) {
   const s = _readStash();
@@ -154,6 +159,15 @@ const _wornDirty = new Set();      // 玩家在這支手機換過、還沒上雲
 let _syncJob = null;               // 進行中的同步（一個帳號同時只跑一個）
 const SYNC_RETRY_MS = 15000;
 let _retryTimer = null;
+// core.js 的聯集規則＋等級與經驗值成對取高（快取期間可能配到舊 core.js，那一版分開取大，升級後會多算）
+function _mergeProgress(local, cloud, fields) {
+  const m = mergeSyncState(local, cloud, fields), n = v => Number(v) || 0;
+  if (cloud && cloud.level !== undefined && fields.includes('xp')) {
+    const mine = n(local.level) > n(cloud.level) || (n(local.level) === n(cloud.level) && n(local.xp) > n(cloud.xp));
+    m.state.level = (mine ? local : cloud).level; m.state.xp = (mine ? local : cloud).xp;
+  }
+  return m;
+}
 const _withTimeout = (p, ms) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
 // 比對用：物件的鍵順序不算差異
 function _canon(v) {
@@ -164,7 +178,7 @@ function _canon(v) {
 const _sameValue = (a, b) => JSON.stringify(_canon(a)) === JSON.stringify(_canon(b));
 // cloud＝雲端目前的資料（沒有主文件是 null）→ 合併後的進度、要寫的欄位、需不需要寫
 function _planMainDoc(cloud) {
-  const m = cloud ? mergeSyncState(state, cloud, SYNC_FIELDS) : { state: Object.assign({}, state), changed: true };
+  const m = cloud ? _mergeProgress(state, cloud, SYNC_FIELDS) : { state: Object.assign({}, state), changed: true };
   _wornDirty.forEach(f => { if (state[f] !== undefined) m.state[f] = state[f]; });
   const doc = {};
   // 缺的欄位略過、不送 undefined：Firestore 遇到 undefined 會拒絕整筆寫入，早期訪客因此一直存不上雲端
@@ -193,11 +207,11 @@ async function _syncOnce(uid) {
   if (cloud === undefined) { _mainDirty = true; return { ok: false, status: 'error' }; }
   // 收下雲端的進度（就算寫入被拒也收）。同步途中手機可能又有新進度，所以拿「現在的」手機資料再取一次聯集
   const worn = [..._wornDirty].map(f => [f, state[f]]);
-  const m = mergeSyncState(state, plan.state, SYNC_FIELDS);
+  const m = _mergeProgress(state, plan.state, SYNC_FIELDS);
   SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) state[f] = m.state[f]; });
   worn.forEach(([f, v]) => { state[f] = v; if (ok && _sameValue(v, plan.state[f])) _wornDirty.delete(f); });
   if (localStorage.getItem(NO_MERGE_KEY) === uid) localStorage.removeItem(NO_MERGE_KEY);
-  localStorage.setItem('bible_state', JSON.stringify(state));
+  _persistLocal();
   _mainDirty = !ok;
   _lastSynced = ok && _wornDirty.size === 0 && !m.changed ? _syncShot() : '';
   return { ok, status: cloud ? 'loaded' : 'empty', cloud, pushedLocal: ok && plan.localAhead };
@@ -227,13 +241,14 @@ function saveToFirestore() {
 async function flushToFirestore() {
   if (!currentUser || !stateBelongsToCurrentUser() || !_worthKeeping(state)) return false;   // 還沒建角色也沒進度 → 不先寫一份空的
   clearTimeout(firestoreSaveTimer);
-  if (_lastSynced && _lastSynced === _syncShot()) return true;   // 和上次同步時一樣，沒有東西要送
+  if (!_syncJob && _lastSynced && _lastSynced === _syncShot()) return true;   // 和上次同步時一樣，沒有東西要送
   return (await _syncMainDoc(currentUser.uid)).ok;
 }
 
 // 載入雲端主文件（只在本機確定屬於 uid 時呼叫）：同步一次，再更新畫面。回傳 'loaded'／'empty'／'error'
 async function loadFromFirestore(uid, opts) {
   const seq = _authSeq;
+  _retryLeft = 3;
   const r = await _syncMainDoc(uid);
   if (seq !== _authSeq || currentUser?.uid !== uid) return 'error';   // 讀的途中換了帳號，不動畫面
   if (r.status === 'error') return 'error';
@@ -353,6 +368,8 @@ function handleLineLoginClick() {
   location.href = `https://access.line.me/oauth2/v2.1/authorize?${params}`;
 }
 
+let _lineLoginPending = false;   // 從 LINE 回來、還在換登入憑證：這段時間擋住畫面，不讓人先建角色或完成章節
+function _endLineLogin() { _lineLoginPending = false; _loginBusy(null); }
 async function handleLineCallback() {
   const params = new URLSearchParams(location.search);
   const code = params.get('code');
@@ -371,16 +388,17 @@ async function handleLineCallback() {
   // state 必驗（2026-08-31 安全審查）：沒有本機發出的 state 就一律拒絕，防止別人把自己的 code 連結丟給玩家（login CSRF）
   if (!savedState || state !== savedState) {
     showToast('LINE 登入驗證失敗，請再試一次');
+    _endLineLogin();
     return;
   }
 
   showToast('🔄 LINE 登入中...');
   try {
-    const res = await fetch(LINE_FUNCTION_URL, {
+    const res = await _withTimeout(fetch(LINE_FUNCTION_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, redirect_uri: LINE_REDIRECT_URI }),
-    });
+    }), 25000);
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       throw new Error(`Cloud Function ${res.status}: ${body}`);
@@ -390,7 +408,8 @@ async function handleLineCallback() {
     await auth.signInWithCustomToken(customToken);
 
     // Set display name and photo on the Firebase user
-    const user = auth.currentUser;
+    const user = auth.currentUser, lineUid = user && user.uid;
+    const still = () => !!lineUid && currentUser?.uid === lineUid;   // 途中登出或換了別的帳號 → LINE 的名字和照片不能寫到別人那裡
     if (user && (displayName || pictureUrl)) {
       await user.updateProfile({ displayName: displayName || '', photoURL: pictureUrl || '' });
     }
@@ -400,23 +419,24 @@ async function handleLineCallback() {
     updateAuthUI();
 
     // Save LINE profile info to Firestore
-    if (auth.currentUser) {
-      await updateLineProfile(displayName, pictureUrl);
-    }
+    await _ownerSettled;
+    if (still()) await updateLineProfile(displayName, pictureUrl);
 
-    if (!currentUser) return;   // 讀不到雲端、玩家選了先不登入
+    if (!still()) return;   // 讀不到雲端、玩家選了先不登入，或已換成別的帳號
     showToast('✅ LINE 登入成功');
     track('login', { method: 'line', trigger: 'welcome' });
   } catch (e) {
     console.error('LINE login error:', e);
     showToast('LINE 登入失敗，請再試一次');
+    if (!currentUser) _endLineLogin();
   }
 }
 
 async function updateLineProfile(lineDisplayName, linePictureUrl) {
   if (!currentUser) return;
+  const uid = currentUser.uid;
   await _ownerSettled;   // R3：等帳號歸屬處理完，totalDays 才不會算到別人的進度
-  if (!currentUser) return;
+  if (currentUser?.uid !== uid) return;
   const ref = db.collection('users').doc(currentUser.uid)
     .collection('profile').doc('data');
   try {
@@ -1212,13 +1232,15 @@ auth.onAuthStateChanged(async user => {
   currentUser = user;
   updateAuthUI();
   if (typeof state === 'undefined') return;
+  if (user) _lineLoginPending = false;   // 已經登入成功，接下來由歸屬判定接手畫面
   const seq = ++_authSeq;
+  if (_ownerDrifted()) { location.reload(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _loginBusy(null);
   if (!user) {
     // R3：登出（或本來就是訪客）。本機若是某個帳號的進度 → 收起來，換回訪客自己那份，回到歡迎畫面。
     const owner = getStateOwner();
     if (owner !== 'guest' && owner !== 'legacy') {
-      stashCurrentState(owner);
+      if (!stashCurrentState(owner)) { _storageFull(); showWelcomeScreen(); return; }
       switchToOwner('guest');
       // 真的登出、或開啟時就已是登出狀態（例：別的分頁登出）：都換成訪客那份的畫面，不留上一個人的畫面
       if (state.setup) { showMainAppScreen(); } else { showWelcomeScreen(); }
@@ -1253,8 +1275,11 @@ function _runSettle(user, seq) {
 // 登入時先擋住畫面，直到讀到這個帳號的雲端進度（2026-12-22）。
 // 還不知道進度是誰的時候讓玩家繼續玩，那段進度就可能丟掉或跑到別的帳號，所以這段時間不開放操作。
 // mode：'loading' 讀取中、'failed' 讀不到（兩個選擇）、null 關掉。failed 時回傳玩家的選擇：true＝再試一次
+let _busyAnswer = null;
 function _loginBusy(mode) {
   let el = document.getElementById('login-busy');
+  if (_busyAnswer) { _busyAnswer(false); _busyAnswer = null; }   // 等玩家選的時候被中斷（例如別的分頁登出）→ 結束等待，不能一直卡著
+  if (!mode && _lineLoginPending) return Promise.resolve(false);   // LINE 登入還在進行，先不放行
   if (!mode) { if (el) el.remove(); return Promise.resolve(false); }
   if (!el) {
     el = document.createElement('div');
@@ -1268,8 +1293,10 @@ function _loginBusy(mode) {
   el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">📶</div><b>暫時連不上雲端</b><br>要先讀到你的進度，才能完成登入。<br>這支手機上的進度都還在。
     <button class="green-btn" id="login-busy-retry" style="margin-top:16px;">再試一次</button><button class="sky-btn" id="login-busy-skip" style="margin-top:8px;">先不登入</button></div>`;
   return new Promise(resolve => {
-    document.getElementById('login-busy-retry').onclick = () => resolve(true);
-    document.getElementById('login-busy-skip').onclick = () => resolve(false);
+    const answer = v => { _busyAnswer = null; resolve(v); };
+    _busyAnswer = resolve;
+    document.getElementById('login-busy-retry').onclick = () => answer(true);
+    document.getElementById('login-busy-skip').onclick = () => answer(false);
   });
 }
 // 讀不到雲端時讓玩家選；選「先不登入」就登出，回到訪客。回傳要不要再試
@@ -1299,7 +1326,7 @@ async function _settleOwnerForUser(user, seq) {
   }
   if (action === 'switch') {
     // 本機是別的帳號的 → 收起來，換成這個帳號自己的（有收過就拿回來，沒有就全新）
-    stashCurrentState(owner);
+    if (!stashCurrentState(owner)) { _storageFull(); await auth.signOut(); return; }
     switchToOwner(user.uid);
     // 上一個帳號的畫面不能留給這個人看：先收起來，等載入結果再決定顯示哪個畫面
     document.getElementById('main-app').style.display = 'none';
@@ -1329,11 +1356,11 @@ async function _settleOwnerForUser(user, seq) {
   if (_ownerDrifted()) { location.reload(); return; }
   if (doc.exists && _hasProgress(doc.data())) {
     // 這個帳號已有雲端進度 → 用雲端（舊行為）；本機那份收起來（訪客的登出後還在；legacy 的只保留不再使用）
-    stashCurrentState(fromLabel);
+    if (!stashCurrentState(fromLabel)) { _storageFull(); await auth.signOut(); return; }
     switchToOwner(user.uid);
-    const m = mergeSyncState(state, doc.data(), SYNC_FIELDS);   // 剛讀到的先用，畫面立刻有東西；接著的同步再核對一次
+    const m = _mergeProgress(state, doc.data(), SYNC_FIELDS);   // 剛讀到的先用，畫面立刻有東西；接著的同步再核對一次
     SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) state[f] = m.state[f]; });
-    localStorage.setItem('bible_state', JSON.stringify(state));
+    _persistLocal();
     await loadFromFirestore(user.uid);
     if (!live()) return;
     if (state.setup) showMainAppScreen(); else showSetupScreen();
@@ -1341,13 +1368,14 @@ async function _settleOwnerForUser(user, seq) {
     // 新帳號、雲端沒進度 → 本機進度轉給這個帳號（舊行為）
     const given = [..._readXpGiven].filter(k => k.startsWith('guest|')).map(k => k.slice(6));
     setStateOwner(user.uid);
-    given.forEach(ch => _readXpGiven.add(`${user.uid}|${ch}`));   // 訪客時領過的閱讀勳章，轉成帳號後不再給一次
+    given.forEach(ch => { _readXpGiven.delete(`guest|${ch}`); _readXpGiven.add(`${user.uid}|${ch}`); });   // 訪客時領過的閱讀勳章，轉成帳號後不再給一次
     if (state.setup) { migrateRewardClaimed(); showMainAppScreen(); flushToFirestore(); }
     else showSetupScreen();
   }
 }
 
 // Handle LINE OAuth callback on page load
+if (new URLSearchParams(location.search).get('code') && localStorage.getItem('line_state')) { _lineLoginPending = true; _loginBusy('loading'); }
 window.addEventListener('load', () => { handleLineCallback(); });
 
 // ══ STATE ══════════════════════════════════════════════════
@@ -1381,13 +1409,30 @@ function _loadStateRaw() {
 const GROW_FIELDS = ['completed','items','rewardClaimed','level','xp','streak'];
 function _growWith(other) {
   if (!other) return;
-  const m = mergeSyncState(state, Object.fromEntries(GROW_FIELDS.map(f => [f, other[f]])), GROW_FIELDS).state;
+  const m = _mergeProgress(state, Object.fromEntries(GROW_FIELDS.map(f => [f, other[f]])), GROW_FIELDS).state;
   GROW_FIELDS.forEach(f => { if (m[f] !== undefined) state[f] = m[f]; });
+}
+function _growWithStored() {
+  if (_ownerDrifted()) return;
+  try { _growWith(JSON.parse(localStorage.getItem('bible_state') || 'null')); } catch (e) {}
+}
+// 存到手機。空間不足時不丟例外：進度還在記憶體，也照樣送雲端
+let _persistWarned = false;
+function _persistLocal(opts) {
+  if (_ownerDrifted()) return false;
+  if (!(opts && opts.replace)) _growWithStored();
+  try {
+    localStorage.setItem('bible_state', JSON.stringify(state));
+    if (_ownerVolatile) setStateOwner(_memOwner);   // 之前空間不足沒寫進去的歸屬，有空間就補上
+    return true;
+  } catch (e) {
+    if (!_persistWarned) { _persistWarned = true; _storageFull(); }
+    return false;
+  }
 }
 function saveState(opts) {
   if (_ownerDrifted()) { location.reload(); return; }   // 別的分頁換了帳號，這份是上一個人的 → 不能存
-  if (!(opts && opts.replace)) { try { _growWith(JSON.parse(localStorage.getItem('bible_state') || 'null')); } catch (e) {} }
-  localStorage.setItem('bible_state', JSON.stringify(state));
+  _persistLocal(opts);
   saveToFirestore();
 }
 
@@ -2128,7 +2173,9 @@ function renderChapterGrid() { renderCalendar(); }
 // 換章節時要歸零的「本章 session 狀態」集中在這一處（issue #6）：
 // 以前散在 selectChapter 開頭逐個手動清，漏一個就跨章節污染（sessionMood 踩過）。
 // 新增 session 變數時請在這裡加一行，不要回去 selectChapter 裡塞。
+let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
+  _chapterSession++;
   pendingChoice = null;
   choiceConfirmed = false;
   reflSubmitted = false;
@@ -2545,6 +2592,7 @@ async function submitReflection() {
   const text = document.getElementById('refl-text').value.trim();
   if (!text || reflSubmitted) return;
   reflSubmitted = true;
+  const sess = _chapterSession, seq = _authSeq, moved = () => sess !== _chapterSession || seq !== _authSeq;   // 等待途中換了章或換了帳號
   // 默想編輯時長（整數秒）：有抓到起點才帶 editDuration，沒抓到乾淨省略（不送 0/NaN）。
   // 🔴 design-principles 紅線1：只記秒數、永遠不記默想內容、不做情感分析。
   const _reflParams = { chapter: selectedChapter };
@@ -2571,6 +2619,7 @@ async function submitReflection() {
       _writeReflPending(uid, removeReflPending(_readReflPending(uid), item.key, item.id));
     } catch(e) {
       console.warn('Reflection save error:', e);
+      if (moved()) return false;
       if (!kept) {
         showToast('⚠️ 默想沒存成功，請再按一次「完成」重送');
         reflSubmitted = false;   // 允許重送
@@ -2578,6 +2627,7 @@ async function submitReflection() {
       }
       showToast('📱 默想先存在這支手機，連上網會自動補存');
     }
+    if (moved()) return false;   // 默想已存好；AI 回應與後續完成都不能再用到新的那一章／那個帳號
   }
 
   const aiDiv = document.getElementById('ai-resp');
@@ -2589,7 +2639,6 @@ async function submitReflection() {
   const data = getChapter(selectedChapter);
   // fallback 文案單一正本在 content.js（AI_FALLBACK_TEXT），這裡不再放字串（issue #7）
   const fallback = AI_FALLBACK_TEXT;
-  const aiSeq = _authSeq, aiCh = selectedChapter;
   try {
     const res = await fetch(AI_FUNCTION_URL, {
       method: 'POST',
@@ -2604,14 +2653,14 @@ async function submitReflection() {
       }),
     });
     const d = await res.json();
-    if (aiSeq !== _authSeq || aiCh !== selectedChapter) return true;   // 等回覆時換了章或換了帳號，不放進這一次
+    if (moved()) return false;   // 等回覆時換了章或換了帳號，不放進這一次
     lastAiResponse = d.aiResponse || fallback;
     lastAiIsFallback = d.isFallback === true || !d.aiResponse;
     aiText.textContent = lastAiResponse;
     // B1: ai_response_received（API 回應收到，含 server 端 fallback 旗標）
     track('ai_response_received', { chapter: selectedChapter, isFallback: lastAiIsFallback, withEquipment: aiEquipment().length > 0 });
   } catch(e) {
-    if (aiSeq !== _authSeq || aiCh !== selectedChapter) return true;
+    if (moved()) return false;
     lastAiResponse = fallback;
     lastAiIsFallback = true;
     aiText.textContent = fallback;
@@ -2628,11 +2677,12 @@ async function submitReflection() {
 async function completeDevotional() {
   if (isChapterDone(selectedChapter)) return;
 
+  const sess = _chapterSession;
   const reflText = document.getElementById('refl-text').value.trim();
 
   if (!reflText) {
     const goBack = await showConfirm('⭐','要先填寫默想嗎？','填寫默想可以獲得默想裝備 ⭐\n要回去填，還是直接完成？','回去填默想','直接完成');
-    if (goBack) return;
+    if (goBack || sess !== _chapterSession) return;
   }
 
   const btn = document.getElementById('complete-btn');
@@ -2641,6 +2691,7 @@ async function completeDevotional() {
 
   if (reflText && !reflSubmitted) {
     const ok = await submitReflection();
+    if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
     if (ok === false) {
       // 存檔失敗 → 不進入可完成路徑（不生綠鈕），讓玩家重送
       btn.disabled = false;
