@@ -584,3 +584,14 @@ test('個人資料讀取途中換帳號：表單不會在下一個人的畫面�
   x.w.eval(src); const p = x.w.eval('openProfileSheet()'); await x.logout(); await x.login('u2'); go(); await p;
   assert.ok(!x.calls.some(c => c[0] === 'open')); await x.w.eval('openProfileSheet()'); assert.ok(x.calls.some(c => c[0] === 'open'));
 });
+
+test('LINE 換憑證太久：別的登入已接手畫面就不打斷；沒有角色的人失敗後回到有登入按鈕的歡迎畫面', async () => {
+  const mk = () => { const x = world({ owner: 'guest', flags: { login_choice_made: '1', line_state: JSON.stringify({ v: 's', t: Date.now() }) } }); x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); return x; };
+  const x = mk(); const real = x.w.setTimeout; x.w.setTimeout = (f, ms) => real(f, ms === 25000 ? 40 : ms);
+  x.w.auth.signInWithCustomToken = () => new Promise(() => {}); x.w.eval('handleLineCallback()'); await tick(10);
+  x.net.up = false; let asked = 0; x.net.onAsk = () => { asked++; return new Promise(() => {}); }; x.w.authChange({ uid: 'google:B' }); await tick(80);
+  assert.equal(asked, 1); assert.ok(!x.calls.some(c => c[0] === 'busy' && c[1] === 'slow')); assert.ok(x.w.currentUser);
+  const y = mk(); y.w.fetch = async () => { throw new Error('down'); }; await y.w.eval('handleLineCallback()');
+  assert.equal(y.screen(), 'showWelcomeScreen'); assert.equal(y.store.has('login_choice_made'), false);
+  const z = mk(); z.w.useRealDialog(); z.w.eval("void _loginBusy('slow')"); z.w.document.getElementById('login-busy-reload').onclick(); assert.equal(z.store.has('login_choice_made'), false);
+});

@@ -369,7 +369,12 @@ function handleLineLoginClick() {
 }
 
 let _lineLoginPending = false;   // 從 LINE 回來、還在換登入憑證：這段時間擋住畫面，不讓人先建角色或完成章節
-function _endLineLogin() { _lineLoginPending = false; _loginBusy(null); }
+function _endLineLogin() {
+  _lineLoginPending = false; _loginBusy(null);
+  if (!currentUser && !state.setup) _backToWelcome();
+}
+// 還沒有角色的人登入沒成功 → 回到有登入按鈕的歡迎畫面，不能停在建立角色頁（那裡沒有登入入口）
+function _backToWelcome() { localStorage.removeItem('login_choice_made'); showWelcomeScreen(); }
 async function handleLineCallback() {
   const params = new URLSearchParams(location.search);
   const code = params.get('code');
@@ -405,7 +410,7 @@ async function handleLineCallback() {
     }), 25000);
 
     // 這一步取消不了：逾時就放開畫面的話，遲到的登入會切走玩家後來登入的帳號。所以太久時仍擋著，但給「重新整理」（會真的中斷這次登入）
-    const slow = setTimeout(() => _loginBusy('slow'), 25000);
+    const slow = setTimeout(() => { if (_lineLoginPending) _loginBusy('slow'); }, 25000);   // 期間已有別的登入接手畫面，就不要打斷它
     try { await auth.signInWithCustomToken(customToken); } finally { clearTimeout(slow); }
 
     // Set display name and photo on the Firebase user
@@ -1309,7 +1314,7 @@ function _loginBusy(mode) {
   if (mode === 'slow') {
     el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">📶</div><b>登入比平常久</b><br>可以再等一下，或重新整理後再登入一次。<br>這支手機上的進度都還在。
       <button class="green-btn" id="login-busy-reload" style="margin-top:16px;">重新整理</button></div>`;
-    document.getElementById('login-busy-reload').onclick = () => location.reload();
+    document.getElementById('login-busy-reload').onclick = () => { if (!state.setup) localStorage.removeItem('login_choice_made'); location.reload(); };
     return Promise.resolve(false);
   }
   el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">📶</div><b>暫時連不上雲端</b><br>要先讀到你的進度，才能完成登入。<br>這支手機上的進度都還在。
@@ -1327,7 +1332,7 @@ async function _askLoginRetry(live) {
   if (!live()) return false;
   if (again) { _loginBusy('loading'); return true; }
   await auth.signOut();
-  if (!state.setup) showWelcomeScreen();
+  if (!state.setup) _backToWelcome();
   return false;
 }
 // 雲端主文件裡有沒有進度（只存過字級之類的不算）
