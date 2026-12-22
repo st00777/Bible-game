@@ -25,4 +25,4 @@ if (require.main === module) {
   else console.log(`${r.days < MIN_DAYS ? '✖' : '✔'} 從 ${today} 起，內容連續到 ${r.last}（之後還有 ${r.days} 天）；${next(r.last)} 起沒有內容`);
   process.exitCode = r.days < MIN_DAYS ? 1 : 0;
 }
-module.exports = { runway };
+module.exports = { runway, MIN_DAYS };
