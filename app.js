@@ -44,7 +44,7 @@ async function _rdCtx(ch) {
   } catch (e) {}
   return _rdZ({ key: k, label: chapterLabel(ch), full: chapterFull(ch), bookKey: b.key, bookName: b.name, verse: d.verse, verseRef: d.verseRef, readTime: d.readTime,
     guide: _rdJ({ intro: g.intro, focus: g.focus, outline: g.outline, hard: g.hard }), bookIntro: BOOK_INTRO[b.key] ? {} : null,
-    bibleLink: BIBLE_LINKS[ch] || `https://www.bible.com/zh-TW/bible/46/ACT.${ch}.CUNP`, readDone: chapterReadDone, done: isChapterDone(ch), doneDate: state.completed[k] || null,
+    bibleLink: BIBLE_LINKS[ch] || `https://www.bible.com/zh-TW/bible/46/ACT.${ch}.CUNP`, readDone: chapterReadDone, xpReady: readXpAvailable(ch), done: isChapterDone(ch), doneDate: state.completed[k] || null,
     merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {}, fontSize: _rdFs(),
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
@@ -63,14 +63,16 @@ function _rdMount(c) {
         track(n, o);
       } })).unmount;
   } catch (e) { readerUnmount(); return _rdBtn(1); }
-  _rd.f = c.fontSize; _rdE('reader-entry').hidden = true;
+  _rd.f = c.fontSize; _rd.x = c.xpReady; _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
 }
+const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定（登入擋板、別的分頁換人）：不開
 async function _rdOpen() {
+  if (_rdNo()) return;
   const t = ++_rd.t, ch = selectedChapter, host = _rdE('reader-host');
   let c;
   try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
-  if (t != _rd.t || !_rdMount(c)) return;
+  if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
   host.style.scrollMarginTop = _rdE('focus-bar').offsetHeight + 16 + 'px';   // 焦點列 sticky，別蓋住頁首
@@ -91,6 +93,10 @@ function readerUnmount() {
   _rdE('reader-host')?.replaceChildren();
   document.body.classList.remove('reader-open');
   if (en) en.hidden = !_rd.c;
+}
+function readerRefresh() {   // 雲端合併進來、這章變成已完成：換掉過時的 +15 提示
+  const t = _rd.t;
+  if (_rd.k && _rd.x != readXpAvailable(selectedChapter)) _rdCtx(selectedChapter).then(c => t == _rd.t && !_rdNo() && _rdMount(c));
 }
 function readerSync(ch) { _rd.c = READER_CHAPTERS.includes(chapterKey(ch)); readerUnmount(); if (_rd.c) _rdBtn(0); }
 // ==== READER ADAPTER END ====
@@ -340,6 +346,7 @@ async function loadFromFirestore(uid, opts) {
   if (typeof renderAvatar === 'function') renderAvatar();
   if (typeof renderChapterGrid === 'function') renderChapterGrid();
   if (typeof renderCalendar === 'function') renderCalendar();
+  readerRefresh();   // 新閱讀頁（READER ADAPTER）
   if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
   return 'loaded';
 }
@@ -1563,7 +1570,7 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 // 避免舊分頁拿舊資料蓋掉雲端主文件。換了帳號歸屬 → 重新整理，交給登入流程處理。
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
-  if (e.key === 'bible_state_owner') { location.reload(); return; }
+  if (e.key === 'bible_state_owner') { readerUnmount(); location.reload(); return; }
   if (e.key !== 'bible_state' || !e.newValue) return;
   try {
     const mine = state;

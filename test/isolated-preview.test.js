@@ -235,6 +235,7 @@ test('shim 和真的 Firebase 一樣嚴格：任何一層 undefined 整筆拒絕
   await ref.set({ xp: 1, completed: { GEN1: '2026-12-01' } });
   assert.throws(() => ref.set({ title: undefined }, { merge: true }), /undefined/);
   assert.throws(() => ref.update({ a: { b: [1, undefined] } }), /undefined/);
+  for (const v of [Array(1), fb.firestore.FieldValue.arrayUnion({ b: undefined }), fb.firestore.FieldValue.arrayRemove(undefined)]) assert.throws(() => ref.set({ a: v }, { merge: true }), /undefined/);
   assert.throws(() => db.collection('feedback').add({ mood: undefined }), /undefined/);
   await assert.rejects(db.runTransaction(async tx => { await tx.get(ref); tx.set(ref, { xp: 2, title: undefined }, { merge: true }); }), /undefined/);
   assert.equal((await ref.get()).data().xp, 1, '被拒的寫入一個欄位都不能進去');

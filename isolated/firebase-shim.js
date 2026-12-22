@@ -101,7 +101,8 @@
   // 早期訪客存不上雲端那種錯（2026-12-23 修）在隔離預覽就測不出來。
   function noUndefined(v, at) {
     if (v === undefined) { var e = new Error('Unsupported field value: undefined (found in field ' + at + ')'); e.code = 'invalid-argument'; throw e; }
-    if (Array.isArray(v)) v.forEach(function (x, i) { noUndefined(x, at + '[' + i + ']'); });
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) noUndefined(v[i], at + '[' + i + ']'); }   // 用索引走，空洞陣列也擋得到
+    else if (v instanceof Sentinel && /^array/.test(v.kind)) noUndefined(v.arg, at);
     else if (isPlain(v)) Object.keys(v).forEach(function (k) { noUndefined(v[k], at ? at + '.' + k : k); });
     return v;
   }
