@@ -595,3 +595,23 @@ test('LINE 換憑證太久：別的登入已接手畫面就不打斷；沒有角
   assert.equal(y.screen(), 'showWelcomeScreen'); assert.equal(y.store.has('login_choice_made'), false);
   const z = mk(); z.w.useRealDialog(); z.w.eval("void _loginBusy('slow')"); z.w.document.getElementById('login-busy-reload').onclick(); assert.equal(z.store.has('login_choice_made'), false);
 });
+
+test('登入後連主畫面都打不開（內容檔沒載到）：給「重新整理」，不會永遠停在沒有按鈕的讀取中', async () => {
+  const x = world({ local: null, owner: 'guest', cloud: { u1: player(['GEN1']) } });
+  x.w.showMainAppScreen = () => { throw new Error('SCHEDULE is not defined'); };
+  await x.login('u1');
+  assert.deepEqual(x.calls.filter(c => c[0] === 'busy').pop(), ['busy', 'slow']);
+  assert.deepEqual(x.keys('u1'), ['GEN1'], '雲端進度不受影響');
+  const y = world({ local: null, owner: 'guest', cloud: { u1: player(['GEN1']) } }); await y.login('u1');
+  assert.deepEqual(y.calls.filter(c => c[0] === 'busy').pop(), ['busy', null], '對照：正常時會放行');
+});
+
+test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）；關掉就恢復', () => {
+  const x = world({ local: OLD_GUEST, owner: 'guest' }), page = { id: 'main-app' }, guard = { id: 'login-busy' };
+  x.w.document.body.children = [page, guard];
+  x.w.useRealDialog();
+  x.w.eval("void _loginBusy('loading')"); assert.equal(page.inert, true); assert.ok(!guard.inert);
+  x.w.eval("void _loginBusy('failed')"); assert.equal(page.inert, true);
+  x.w.eval('_lineLoginPending = true; void _loginBusy(null)'); assert.equal(page.inert, true, 'LINE 登入還在進行，不能放行');
+  x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
+});
