@@ -26,7 +26,7 @@ async function open(url) {
   const cmd = (method, params) => new Promise(r => { wait.set(++id, d => r(d.result)); ws.send(JSON.stringify({ id, method, params })); });
   // 存一張手機尺寸的截圖
   const shot = async (file, w = 390, h = 844) => { await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1.5, mobile: true }); await sleep(500); fs.writeFileSync(file, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
-  return { ev, shot, close: async () => { ws.close(); p.kill(); await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5 }); } };
+  return { ev, cmd, shot, close: async () => { ws.close(); p.kill(); await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5 }); } };
 }
 module.exports = { open, sleep };
 if (require.main === module) (async () => {

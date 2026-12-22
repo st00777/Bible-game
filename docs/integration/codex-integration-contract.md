@@ -132,6 +132,23 @@
 | K34 | 版號與公告 | `GAME_VERSION` 日期版號、`VERSION_NOTES` 只列玩家可見項、彈不彈與版號脫鉤 | CLAUDE.md「開發規範」 |
 | K35 | 公開檔案白名單 | Firebase 只上傳 `public/` 白名單；新檔要同時改 `deploy.sh sync_public` 與 `test/hosting-allowlist.test.js` | `deploy.sh:13–26`、`test/hosting-allowlist.test.js:11–17`【查過】 |
 
+### 2.8 交易存檔與帳號隔離（2026-12-23 新增，對應 PR #259）
+
+> 這次修復之後，主文件一律「讀雲端最新版 → 取聯集 → 寫回」，進度只增不減；登入時先擋住畫面、讀到雲端才放行。新畫面接錯的後果都能重現：`test/phase7-save-contract.test.js`（用 `app.js` 真的存檔函式跑）。相容層原型：`tools/phase7/view-model.js`。
+
+| # | 機制 | 規則 | 接錯會怎樣（實測） |
+|---|---|---|---|
+| K36 | 只有一個寫入口 | 新畫面不直接改 `state`、不碰 Firestore；要改東西只能呼叫轉接器動作，由正式函式改完再 `saveState()` | 見 K37–K40 |
+| K37 | 換裝要標記 | 動作＝改欄位＋`_wornDirty.add(欄位)`＋`saveState()`，和 `saveWardrobe()`（`app.js:3129`）相同；手持的欄位名是 `item` | 沒標記：下一次同步就被雲端舊的蓋回去 |
+| K38 | 卸下＝寫回沒穿時的值 | 帽、手持、稱號 `''`；衣服 `🧑`；背景 `🌿`。不可刪欄位 | 刪欄位：帽子自己又戴回來 |
+| K39 | 不新增欄位 | 只有 `SYNC_FIELDS` 15 個欄位會上雲端；要加欄位＝🔴 另案 | 自己加的 `equip` 只留在那支手機，換手機就不見 |
+| K40 | 不讀寫手機儲存 | `bible_state`、歸屬、收起來的進度、待送佇列都由正式程式管 | 自己寫進去的換裝，下次存檔就被蓋掉 |
+| K41 | 不留著舊的 `state` | 每次重畫都重新要一份唯讀資料。雲端合併進來、別的分頁更新、換帳號，都會換掉整份 `state` | 換帳號後，手上那份還是上一個人的 |
+| K42 | 帳號一變就收掉 | `switchToOwner`、`onAuthStateChanged`、離開焦點模式、換章都要先 `unmount()`；非同步回來先核對帳號與章節工作階段（`_authSeq`、`_chapterSession`），不同就丟掉 | 上一個人的內容留在畫面上；等 AI 時換章會算錯章 |
+| K43 | 登入擋板永遠在最上層 | `#login-busy` 出現時，新畫面不能被點到。**不可用原生 `<dialog>.showModal()`**，它在瀏覽器最上層，會蓋過擋板與求助表單 | 12/23 無畫面 Chrome 實測：擋板已出現，手指點到的仍是原生視窗 |
+| K44 | 完成＝領取同一刻，只走正式流程 | 新畫面呼叫 `completeDevotional()`／領獎按鈕，不自己算經驗值、裝備、稱號 | 會少掉重入保護、即時送雲端與章節紀錄補送 |
+| K45 | 不替系統保證已保存 | 不寫「已存到雲端」。訪客不得暗示默想已保存（K15）；登入者以正式提示為準。雙重儲存失敗見待辦第 2 項 | 斷網或空間不足時變成不實訊息 |
+
 ---
 
 ## 3. 可移植介面模組清單
@@ -347,7 +364,7 @@ window.JourneyReader = {
 | 禁止 | `*`、`html`、`body`、`:root`、裸元素選擇器（`button`、`p`、`h1`…）出現在選擇器開頭；`!important`；改寫正式 class（`.verse-card`、`.complete-btn` 等，M8 除外且須另案） |
 | CSS 變數 | 自訂變數一律 `--jr-*`，定義在 `.jr-root` 上；字級只用正式 `--fs-body`／P0 的 token |
 | 捲動鎖 | 用正式 `lockBodyScroll()`／`unlockBodyScroll()`（`app.js:3031`），不自己改 `body` 樣式 |
-| 彈出層 | 模組內的面板自己管理；若要用全畫面浮層，照正式慣例 `openOverlay()`／`closeOverlay()`（CLAUDE.md「程式碼風格」） |
+| 彈出層 | 模組內的面板自己管理，但不可用原生 `showModal()`（K43）；若要用全畫面浮層，照正式慣例 `openOverlay()`／`closeOverlay()`（CLAUDE.md「程式碼風格」） |
 | 事件綁定 | 用 `addEventListener` 與 `data-act` 委派（叩叩現行寫法即可），不用行內 `onclick` |
 
 ### 4.4 本機儲存

@@ -1,0 +1,311 @@
+{
+ "v": 1,
+ "plates": {
+  "rock": {
+   "file": "rock.webp",
+   "pose": "sit",
+   "foot": [
+    20,
+    84
+   ],
+   "height": 39,
+   "focus": 9,
+   "light": "dusk",
+   "edge": "ledge"
+  },
+  "bronze": {
+   "file": "bronze.webp",
+   "pose": "stand",
+   "foot": [
+    18,
+    94
+   ],
+   "height": 66,
+   "focus": 6,
+   "light": "sun",
+   "edge": "slope"
+  },
+  "cloud": {
+   "file": "cloud.webp",
+   "pose": "sit",
+   "foot": [
+    28,
+    87
+   ],
+   "height": 40,
+   "focus": 37,
+   "light": "dusk",
+   "edge": "ledge"
+  },
+  "census": {
+   "file": "census.webp",
+   "pose": "stand",
+   "foot": [
+    14,
+    99
+   ],
+   "height": 60,
+   "focus": 8,
+   "light": "sun",
+   "edge": "path"
+  },
+  "hero": {
+   "file": "hero.webp",
+   "pose": "sit",
+   "foot": [
+    78,
+    83
+   ],
+   "height": 43,
+   "focus": 70,
+   "light": "dusk",
+   "edge": "ledge"
+  },
+  "water": {
+   "file": "water.webp",
+   "pose": "sit",
+   "foot": [
+    18,
+    86
+   ],
+   "height": 39,
+   "focus": 6,
+   "light": "moon",
+   "edge": "ledge"
+  },
+  "blessing": {
+   "file": "blessing.webp",
+   "pose": "stand",
+   "foot": [
+    80,
+    111
+   ],
+   "height": 62,
+   "focus": 69,
+   "light": "sun",
+   "edge": "path"
+  },
+  "offer": {
+   "file": "offer.webp",
+   "pose": "stand",
+   "foot": [
+    13,
+    99
+   ],
+   "height": 57,
+   "focus": 5,
+   "light": "sun",
+   "edge": "path"
+  },
+  "valley": {
+   "file": "valley.webp",
+   "pose": "stand",
+   "foot": [
+    14,
+    91
+   ],
+   "height": 51,
+   "focus": 7,
+   "light": "sun",
+   "edge": "path"
+  },
+  "camp": {
+   "file": "camp.webp",
+   "pose": "stand",
+   "foot": [
+    23,
+    94
+   ],
+   "height": 50,
+   "focus": 15,
+   "light": "moon",
+   "edge": "path"
+  },
+  "march": {
+   "file": "march.webp",
+   "pose": "stand",
+   "foot": [
+    24,
+    89
+   ],
+   "height": 46,
+   "focus": 22,
+   "light": "sun",
+   "edge": "path"
+  },
+  "pit": {
+   "file": "pit.webp",
+   "pose": "stand",
+   "foot": [
+    20,
+    90
+   ],
+   "height": 51,
+   "focus": 14,
+   "light": "dusk",
+   "edge": "path"
+  },
+  "field": {
+   "file": "field.webp",
+   "pose": "stand",
+   "foot": [
+    19,
+    97
+   ],
+   "height": 54,
+   "focus": 12,
+   "light": "sun",
+   "edge": "path"
+  },
+  "letter": {
+   "file": "letter.webp",
+   "pose": "sit",
+   "foot": [
+    14,
+    96
+   ],
+   "height": 45,
+   "focus": 7,
+   "light": "ember",
+   "edge": "ledge"
+  },
+  "brook": {
+   "file": "brook.webp",
+   "pose": "sit",
+   "foot": [
+    24,
+    84
+   ],
+   "height": 36,
+   "focus": 23,
+   "light": "dawn",
+   "edge": "ledge"
+  },
+  "sea": {
+   "file": "sea.webp",
+   "pose": "stand",
+   "foot": [
+    27,
+    96
+   ],
+   "height": 58,
+   "focus": 23,
+   "light": "moon",
+   "edge": "path"
+  }
+ },
+ "chapters": {
+  "GEN37": {
+   "plate": "pit",
+   "title": "坑裡沒有水",
+   "alt": "乾坑與遠去的商隊",
+   "look": "先看坑口，再找往埃及去的商隊。約瑟被帶走時，那件彩衣留在誰手中？"
+  },
+  "NUM26": {
+   "plate": "census",
+   "title": "名單之後的土地",
+   "alt": "數點名單的人與遠處的田地",
+   "look": "手指停在一列記號上。把目光移向河的另一岸，人數與分地有什麼關係？"
+  },
+  "LEV19": {
+   "plate": "field",
+   "title": "留下田角",
+   "alt": "田邊未割盡的麥穗",
+   "look": "看已經收割的地，再找一找還站著的麥穗。這一角留給誰？"
+  },
+  "ROM12": {
+   "plate": "letter",
+   "title": "同一張桌子",
+   "alt": "同桌眾人聽讀書信的想像",
+   "look": "試著只看桌邊的手。有人展卷，有人分餅。保羅怎樣說明各人不同的恩賜？"
+  },
+  "EXO14": {
+   "plate": "sea",
+   "title": "海中有路",
+   "alt": "兩壁海水間的路與遠行的人",
+   "look": "先沿著兩側的海水往上看，再回到腳下。百姓踏上的是怎樣的路？"
+  },
+  "NUM9": {
+   "plate": "cloud",
+   "title": "雲彩停住的地方",
+   "alt": "雲彩停在帳幕上，旅人與營地一起等候。",
+   "look": "會幕上的雲彩停留多久，以色列人就安營多久。雲彩升起，他們才起行。"
+  },
+  "NUM20": {
+   "plate": "rock",
+   "title": "磐石旁的水",
+   "alt": "旅人在溪邊停留，遠處的人來到磐石旁取水。",
+   "look": "從旅人身邊的溪水往上看，水從哪裡流出來？讀這一章時，也留意摩西在磐石前做了什麼。"
+  },
+  "NUM21": {
+   "plate": "bronze",
+   "title": "路上的仰望",
+   "alt": "旅人望向山坡上的銅蛇。",
+   "look": "跟著旅人的目光看向山坡。遇上火蛇的人，為什麼要抬起頭來？"
+  },
+  "NUM22": {
+   "plate": "march",
+   "title": "路上的停步",
+   "alt": "旅人看向山間的小路。",
+   "look": "讀巴蘭的故事時，留意在同一條路上，誰先看見了使者。"
+  },
+  "NUM23": {
+   "plate": "hero",
+   "title": "從山上望去",
+   "alt": "旅人從高處望向帳棚。",
+   "look": "從高處望向營地。巴勒想聽的話，和巴蘭說出口的話一樣嗎？"
+  },
+  "NUM24": {
+   "plate": "cloud",
+   "title": "帳棚與園子",
+   "alt": "旅人安靜望著平原上的帳棚。",
+   "look": "留意巴蘭望見一座座帳棚時，用了哪些圖像來形容它們。"
+  },
+  "NUM25": {
+   "plate": "camp",
+   "title": "什亭的營地",
+   "alt": "旅人站在夜色裡，遠處是營地的燈光。",
+   "look": "這一章寫到背離與死亡。可以先慢慢讀，遇到難懂的地方，再打開導讀。"
+  },
+  "NUM27": {
+   "plate": "march",
+   "title": "有人帶領",
+   "alt": "旅人望著前面行進的人群。",
+   "look": "留意誰為家族的產業發聲，也看看摩西為這群百姓掛念什麼。"
+  }
+ },
+ "gear": {
+  "hand|✉️": "scroll",
+  "bg|⭐": "camp",
+  "body|🎨": "gold",
+  "hand|🪵": "staff",
+  "hand|📜": "scroll",
+  "hat|🧢": "turban",
+  "hand|🪧": "tablets",
+  "hat|🧣": "turban",
+  "hand|🕯️": "lamp",
+  "body|🟦": "blue",
+  "hat|🌾": "straw",
+  "hand|🤲": "barley",
+  "hat|🥣": "straw",
+  "bg|🕍": "camp",
+  "body|👚": "white",
+  "bg|🛣️": "march",
+  "hand|🌴": "barley",
+  "body|🧥": "gold",
+  "hat|🫒": "olive",
+  "bg|✨": "blessing",
+  "bg|🌫️": "cloud",
+  "bg|🏘️": "march",
+  "hat|🤲": "olive",
+  "body|🧣": "plum",
+  "body|🧵": "pine",
+  "bg|🏃": "camp",
+  "hand|🪴": "staff",
+  "bg|🏜️": "valley",
+  "body|👕": "blue",
+  "hand|⚔️": "sword",
+  "body|👘": "plum",
+  "body|🌿": "linen"
+ }
+}

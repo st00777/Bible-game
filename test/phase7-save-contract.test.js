@@ -1,0 +1,78 @@
+// 新版畫面 × 交易存檔：接錯會怎樣、怎麼接才對（第七階段，2026-12-23）。
+// 用 main-doc-sync.test.js 同一套假雲端跑 app.js 真的存檔函式；「接錯」的寫法取自實驗站第五、六階段的做法。
+// 每一條「接錯」都斷言壞掉的結果：將來 app.js 改成擋得住時這裡會失敗，提醒更新整合契約 2.8 節。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const file = path.join(__dirname, 'main-doc-sync.test.js');
+const src = fs.readFileSync(file, 'utf8');
+const head = src.slice(0, src.indexOf("\ntest('"));   // 只取前半的假環境，不重跑那邊的測試
+const { world, makeCloud, player, tick } = new Function('require', '__dirname', head + '\nreturn { world, makeCloud, player, tick };')(p => (p.startsWith('.') ? require(path.join(__dirname, p)) : require(p)), __dirname);
+const vm = require('../tools/phase7/view-model.js');
+const crown = { emoji: '👑', name: 'c', slot: 'hat', chapter: 'GEN1' };
+const withHat = hat => { const p = player(['GEN1'], { hat }); p.items.push(crown); return p; };
+const relogin = async (C, uid) => { const x = world({ shared: C }); await x.login(uid); return x.state(); };   // 換一支全新的手機登入
+// 正確寫法：意圖 → 改欄位＋標記「這支手機換過」→ saveState（和 saveWardrobe 相同）
+const apply = (x, { field, value }) => x.w.eval(`state[${JSON.stringify(field)}] = ${JSON.stringify(value)}; if (currentUser) _wornDirty.add(${JSON.stringify(field)}); saveState();`);
+
+test('換裝接錯：只改 state 沒有標記 → 下一次同步被雲端舊的蓋回去', async () => {
+  const x = world({ local: withHat(''), owner: 'u1', cloud: { u1: withHat('') } });
+  await x.login('u1');
+  x.w.eval("state.hat = '👑'; saveState();"); await x.w.eval('flushToFirestore()');
+  assert.equal(x.state().hat, ''); assert.equal(x.cloud.u1.hat, '');
+});
+
+test('換裝接對：照 wearIntent 標記後存檔 → 雲端與另一支手機都看得到', async () => {
+  const x = world({ local: withHat(''), owner: 'u1', cloud: { u1: withHat('') } });
+  await x.login('u1');
+  apply(x, vm.wearIntent(x.state(), 'hat', 'GEN1|hat|c|👑')); await x.w.eval('flushToFirestore()');
+  assert.equal(x.cloud.u1.hat, '👑'); assert.equal((await relogin(x.C, 'u1')).hat, '👑');
+});
+
+test('卸下接錯：刪掉欄位（B 版的做法）→ 帽子自己又戴回來', async () => {
+  const x = world({ local: withHat('👑'), owner: 'u1', cloud: { u1: withHat('👑') } });
+  await x.login('u1');
+  x.w.eval("delete state.hat; _wornDirty.add('hat'); saveState();"); await x.w.eval('flushToFirestore()');
+  assert.equal(x.cloud.u1.hat, '👑'); assert.equal((await relogin(x.C, 'u1')).hat, '👑');
+});
+
+test('卸下接對：寫回沒穿時的值 → 兩邊都脫下來', async () => {
+  const x = world({ local: withHat('👑'), owner: 'u1', cloud: { u1: withHat('👑') } });
+  await x.login('u1');
+  apply(x, vm.wearIntent(x.state(), 'hat', null)); await x.w.eval('flushToFirestore()');
+  assert.equal(x.cloud.u1.hat, ''); assert.equal((await relogin(x.C, 'u1')).hat, '');
+});
+
+test('自己加欄位（例如 equip）：不會上雲端，換手機就不見', async () => {
+  const x = world({ local: withHat(''), owner: 'u1', cloud: { u1: withHat('') } });
+  await x.login('u1');
+  x.w.eval("state.equip = { hat: 'GEN1|hat|c|👑' }; saveState();"); await x.w.eval('flushToFirestore()'); await x.finish('NUM5');
+  assert.equal(x.cloud.u1.equip, undefined); assert.equal((await relogin(x.C, 'u1')).equip, undefined);
+});
+
+test('抓著舊的 state 不放：換帳號後那份還是上一個人的', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']), u2: player(['NUM1'], { name: '乙' }) } });
+  await x.login('u1');
+  x.w.eval('globalThis.held = state');
+  await x.logout(); await x.login('u2');
+  assert.deepEqual(x.w.eval('Object.keys(held.completed)').join(), 'GEN1'); assert.deepEqual(x.mine(), ['NUM1']);   // 每次重畫都要重新取
+  assert.deepEqual(Object.keys(x.cloud.u2.completed), ['NUM1']);
+});
+
+test('自己讀寫手機儲存：下次存檔會併進來的只有會增加的欄位，換裝會被蓋掉', async () => {
+  const x = world({ local: withHat(''), owner: 'u1', cloud: { u1: withHat('') } });
+  await x.login('u1');
+  const mine = JSON.parse(x.store.get('bible_state')); mine.hat = '👑'; x.store.set('bible_state', JSON.stringify(mine));
+  x.w.eval('saveState()');
+  assert.equal(JSON.parse(x.store.get('bible_state')).hat, '');
+});
+
+test('新舊畫面同時開（同一帳號兩支手機）：各自完成、換裝，進度取聯集', async () => {
+  const C = makeCloud({ u1: withHat('') });
+  const oldUI = world({ local: withHat(''), owner: 'u1', shared: C }), newUI = world({ local: withHat(''), owner: 'u1', shared: C });
+  await oldUI.login('u1'); await newUI.login('u1');
+  await oldUI.finish('NUM4'); apply(newUI, vm.wearIntent(newUI.state(), 'hat', 'GEN1|hat|c|👑')); await newUI.finish('NUM5'); await oldUI.finish('NUM6'); await tick(10);
+  assert.deepEqual(newUI.keys('u1'), ['GEN1', 'NUM4', 'NUM5', 'NUM6']); assert.equal(C.docs.u1.hat, '👑');
+  const v = vm.journey(oldUI.state().completed);
+  assert.deepEqual(v, ['GEN1', 'NUM4', 'NUM5', 'NUM6']);
+});
