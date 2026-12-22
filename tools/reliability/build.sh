@@ -1,7 +1,7 @@
 #!/bin/bash
 # 用法：build.sh <輸出資料夾> <git 版本或 WORKTREE>
 set -e
-OUT=$1; REV=$2; S=/Users/aitest/bible-work/Bible-game; R=$(dirname "$0")
+OUT=$1; REV=$2; R=$(cd "$(dirname "$0")" && pwd); S=$(cd "$R/../.." && pwd)   # 取腳本所在的這份 repo（worktree 裡跑就建 worktree）
 rm -rf "$OUT"; mkdir -p "$OUT/shared"
 for f in app.js core.js content.js schedule.js shared/feedback-schema.js bible-game-v2.html; do
   if [ "$REV" = WORKTREE ]; then cp "$S/$f" "$OUT/$f"; else git -C "$S" show "$REV:$f" > "$OUT/$f"; fi

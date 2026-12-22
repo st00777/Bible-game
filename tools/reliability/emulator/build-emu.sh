@@ -3,7 +3,7 @@
 # 用目前工作樹做一份「真 Firebase 套件＋本機模擬器」測試副本：專案名改成 demo-reltest（demo- 開頭的專案只能連模擬器），
 # 並在初始化後改連 127.0.0.1 的 Firestore（經 netproxy.py 的 8081 轉到模擬器 8080）與 Auth（9099）模擬器。輸出裡若還留有正式專案名就中止。
 set -e
-OUT=$1; S=/Users/aitest/bible-work/Bible-game; R=$(dirname "$0")
+OUT=$1; R=$(cd "$(dirname "$0")" && pwd); S=$(cd "$R/../../.." && pwd)   # 取腳本所在的這份 repo
 rm -rf "$OUT"; mkdir -p "$OUT/shared"
 for f in app.js core.js content.js schedule.js shared/feedback-schema.js bible-game-v2.html; do cp "$S/$f" "$OUT/$f"; done
 cp -R "$S/img" "$OUT/"; cp "$R/emu-helper.js" "$OUT/"
