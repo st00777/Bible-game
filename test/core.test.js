@@ -176,22 +176,15 @@ test('totalDevotionDays：日期去重、合併日同日算 1、忽略非日期�
   assert.equal(core.totalDevotionDays({ ACT1: '2026-01-01', ROM1: '2026-01-05', ROM2: '2026-01-05', migrated: true, X: 'bad' }), 2);
 });
 
-test('equippedVerses：只回身上四件的 desc、去重、不含名稱', () => {
-  const items = [
-    { emoji: '🧥', name: 'a', desc: '「經文A」', slot: 'body' },
-    { emoji: '⚔️', name: 'b', desc: '「經文B」', slot: 'hand' },
-    { emoji: '👑', name: 'c', desc: '「經文C」', slot: 'hat' },     // 未穿
-    { emoji: '🌊', name: 'd', desc: '「經文B」', slot: 'bg' },      // 與 B 同句 → 去重
-    { emoji: '🕯️', name: 'e', slot: 'hand' },                       // 無 desc
-  ];
-  const out = core.equippedVerses({ hat: '', body: '🧥', item: '⚔️', bg: '🌊', items });
-  assert.deepEqual(out, ['「經文A」', '「經文B」']);
-  // 稱號以名稱比對：同 emoji 不同名不算穿上
-  const titled = [...items, { emoji: '📖', name: '門徒', desc: '「經文T」', slot: 'title' }];
-  assert.deepEqual(core.equippedVerses({ hat: '', body: '🧥', item: '', bg: '', title: '門徒', items: titled }), ['「經文A」', '「經文T」']);
-  assert.deepEqual(core.equippedVerses({ hat: '', body: '🧥', item: '', bg: '', title: '', items: titled }), ['「經文A」']);
-  assert.deepEqual(core.equippedVerses({ hat: '', body: '🧑', item: '', bg: '', items: [] }), []);
-  assert.deepEqual(core.equippedVerses({}), []);
+test('starterItems：發放的欄位與舊版相同（不把 ref 帶進玩家背包）；沒設定性別用 n', () => {
+  for (const g of ['m', 'f', 'n']) core.starterItems(g).forEach(i => {
+    assert.deepEqual(Object.keys(i).sort(), ['chapter', 'desc', 'emoji', 'name', 'slot']);
+    assert.equal(i.chapter, 'starter');
+  });
+  assert.deepEqual(core.starterItems(undefined), core.starterItems('n'));
+  // 背包識別（部位＋名稱＋圖示）不能改，否則舊玩家對不到自己的初始裝備
+  assert.deepEqual(['m', 'f', 'n'].flatMap(g => core.starterItems(g)).map(core.itemIdentity),
+    ['starter|body|先知的斗篷|🧥', 'starter|hand|屬靈的寶劍|⚔️', 'starter|body|服事的外袍|👘', 'starter|hand|代禱的燈台|🕯️', 'starter|body|旅人的外衣|🌿']);
 });
 
 test('escapeHtmlMyMsg', () => {

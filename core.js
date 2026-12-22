@@ -159,6 +159,28 @@
     return CHAPTERS[0].chapter;
   }
 
+  // ── 初始裝備（建角色時依性別入袋；2026-12-22 自 app.js 搬來，經文照 CUNP1 重引）──────
+  //    ref 只給經文驗證用，starterItems() 發放時拿掉——不多存欄位進玩家背包。
+  //    背包裡已經有的舊文字不改（那是玩家資料）；要用經文時從這裡查現在的文字（見 verifiedItemVerse）。
+  const STARTER_ITEMS = {
+    m: [
+      { emoji: '🧥', name: '先知的斗篷', desc: '「他拾起以利亞身上掉下來的外衣，回去站在約旦河邊。」', ref: '王下 2:13', slot: 'body' },
+      { emoji: '⚔️', name: '屬靈的寶劍', desc: '「聖靈的寶劍，就是神的道」', ref: '弗 6:17', slot: 'hand' },
+    ],
+    f: [
+      { emoji: '👘', name: '服事的外袍', desc: '「才德的婦人誰能得著呢？她的價值遠勝過珍珠。」', ref: '箴 31:10', slot: 'body' },
+      { emoji: '🕯️', name: '代禱的燈台', desc: '「或是一個婦人有十塊錢，若失落一塊，豈不點上燈，打掃屋子，細細地找，直到找著嗎？」', ref: '路 15:8', slot: 'hand' },
+    ],
+    n: [
+      { emoji: '🌿', name: '旅人的外衣', desc: '「卻從遠處望見，且歡喜迎接，又承認自己在世上是客旅，是寄居的。」', ref: '來 11:13', slot: 'body' },
+    ],
+  };
+  // 要放進背包的初始裝備（欄位與舊版相同：emoji／name／desc／slot／chapter）
+  function starterItems(gender) {
+    return (STARTER_ITEMS[gender] || STARTER_ITEMS.n)
+      .map(({ emoji, name, desc, slot }) => ({ emoji, name, desc, slot, chapter: 'starter' }));
+  }
+
   // ── 稱號（PR ③b 2026-08-29）：綁「完走卷數」的絕對累計里程碑，不綁比例（內容會一直加）、不綁等級。
   //    稱號是第五個裝備部位（slot:'title'），解鎖後入袋、衣櫃可換；desc 經文皆過 CUNP1 逐字核對。
   //    終點 66 卷＝整本聖經（教會一年約 24 卷，約 2.5–3 年）。
@@ -240,17 +262,38 @@
     return seen.size;
   }
 
-  // ── 身上裝備的經文（AI 看裝備，2026-08-27 PR ①）───────────────
-  // 回傳目前穿戴四件裝備的 desc 經文字串（去重、去空、最多 4 句），只給經文不給名稱／emoji。
-  // 穿戴狀態存的是 emoji（hat/body/item/bg），從背包 items 反查同 slot 同 emoji 的物件。
+  // ── 身上裝備的經文（AI 看裝備，2026-08-27 PR ①；2026-12-22 改為只給現行、有出處的經文）────
+  // 背包裡的 desc 是領取當時的副本：之後勘誤不會更新，改過名的舊裝備也還留著。
+  // 直接把背包的字送出去，AI 會把已勘誤的舊文字當成經文引用。所以這裡只認「來源」，文字一律從現行內容取：
+  //   章節裝備 → content.js 該章的基本／默想裝備；初始裝備 → STARTER_ITEMS；稱號 → TITLE_LADDER
+  // 部位、名稱、圖示都對得上才算同一件；查不到來源就回空字串（不送），絕不退回背包裡的舊字。
+  // 只讀不寫：不會改玩家背包。
+  function verifiedItemVerse(item) {
+    if (!item || typeof item !== 'object') return '';
+    let pool;
+    if (item.slot === 'title') pool = TITLE_LADDER.filter(t => item.chapter === 'title' && t.name === item.name);
+    else {
+      let source = [];
+      if (item.chapter === 'starter') source = [].concat(...Object.values(STARTER_ITEMS));
+      else if (item.chapter != null) {
+        const c = getChapter(item.chapter);
+        // 依性別給不同裝備的格式（resolveItem）目前沒有章節使用，仍一併查
+        if (c) source = [].concat(...[c.baseItem, c.bonusItem].filter(Boolean).map(d => d.default ? Object.values(d) : [d]));
+      }
+      pool = source.filter(i => i && i.slot === item.slot && i.name === item.name && i.emoji === item.emoji);
+    }
+    return pool.length && pool[0].desc ? String(pool[0].desc).trim() : '';
+  }
+  // 回傳目前穿戴裝備的經文字串（去重、去空、最多 4 句），只給經文不給名稱／emoji。
+  // 穿戴狀態存的是 emoji（hat/body/item/bg），從背包 items 反查同 slot 同 emoji 的物件；同圖多件時每件的經文都算。
   function equippedVerses({ hat, body, item, bg, title, items }) {
     const worn = { hat, body, hand: item, bg, title };
     const out = [];
     (items || []).forEach(it => {
-      if (!it || !it.desc) return;
+      if (!it) return;
       const wornVal = it.slot === 'title' ? it.name : it.emoji;   // 稱號以名稱比對（emoji 可能重複）
-      if (worn[it.slot] !== wornVal) return;
-      const d = String(it.desc).trim();
+      if (!wornVal || worn[it.slot] !== wornVal) return;
+      const d = verifiedItemVerse(it);
       if (d && !out.includes(d)) out.push(d);
     });
     return out.slice(0, 4);
@@ -493,8 +536,8 @@
     chapterLabel, chapterFull, bookOfChapter,
     getScheduleChapters, findScheduleDate, isMakeupChapterOn,
     isChapterDoneIn, bookProgress, pickDefaultChapterFrom, todayChapterFor,
-    TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
-    totalDevotionDays, bestStreak, equippedVerses,
+    STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
+    totalDevotionDays, bestStreak, verifiedItemVerse, equippedVerses,
     chapterType, reviewChapters, choiceEmoji,
     interactKind, seededShuffle, interactLayout, interactSummary,
     reflPendingKey, parseReflPending, addReflPending, removeReflPending,

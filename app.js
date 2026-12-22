@@ -787,63 +787,64 @@ async function loadStats() {
 // 累積靈修天數薄包裝（純邏輯在 core.js totalDevotionDays）
 function devotionDays() { return totalDevotionDays(state.completed); }
 
+// verse／verseRef 是經文：改字後跑 npm run verify:scripture -- --hardcoded --write-hardcoded（npm test 會擋沒驗過的字）
 const ACHIEVEMENTS = [
   // ── 恆心 ──
-  {key:'first_step',name:'踏上旅程',desc:'完成第1次靈修',emoji:'👣',tier:'bronze',verse:'「你們要行道，不要單單聽道。」',verseRef:'—— 雅各書 1:22',
+  {key:'first_step',name:'踏上旅程',desc:'完成第1次靈修',emoji:'👣',tier:'bronze',verse:'「只是你們要行道，不要單單聽道，自己欺哄自己。」',verseRef:'—— 雅各書 1:22',
    check:()=>completedCount()>=1,progress:()=>`${Math.min(completedCount(),1)}/1`},
-  {key:'streak_3',name:'三日起步',desc:'累積靈修3天',emoji:'🔥',tier:'bronze',verse:'「因為他的怒氣不過是轉眼之間，他的恩典乃是一生之久。」',verseRef:'—— 詩篇 30:5',
+  {key:'streak_3',name:'三日起步',desc:'累積靈修3天',emoji:'🔥',tier:'bronze',verse:'「因為，他的怒氣不過是轉眼之間；他的恩典乃是一生之久。」',verseRef:'—— 詩篇 30:5',
    check:()=>devotionDays()>=3,progress:()=>`${Math.min(devotionDays(),3)}/3`},
   {key:'total_10',name:'十日旅人',desc:'累計完成10天靈修',emoji:'🗺️',tier:'bronze',verse:'「你的話是我腳前的燈，是我路上的光。」',verseRef:'—— 詩篇 119:105',
    check:()=>completedCount()>=10,progress:()=>`${Math.min(completedCount(),10)}/10`},
-  {key:'streak_7',name:'一週堅持',desc:'累積靈修7天',emoji:'🌟',tier:'silver',verse:'「你們要在所信的道上恆心，根基穩固，堅定不移。」',verseRef:'—— 歌羅西書 1:23',
+  {key:'streak_7',name:'一週堅持',desc:'累積靈修7天',emoji:'🌟',tier:'silver',verse:'「只要你們在所信的道上恆心，根基穩固，堅定不移，不致被引動失去福音的盼望。」',verseRef:'—— 歌羅西書 1:23',
    check:()=>devotionDays()>=7,progress:()=>`${Math.min(devotionDays(),7)}/7`},
-  {key:'streak_14',name:'兩週同行',desc:'累積靈修14天',emoji:'🌈',tier:'silver',verse:'「我們行善不可喪志，若不灰心，到了時候就要收成。」',verseRef:'—— 加拉太書 6:9',
+  {key:'streak_14',name:'兩週同行',desc:'累積靈修14天',emoji:'🌈',tier:'silver',verse:'「我們行善，不可喪志；若不灰心，到了時候就要收成。」',verseRef:'—— 加拉太書 6:9',
    check:()=>devotionDays()>=14,progress:()=>`${Math.min(devotionDays(),14)}/14`},
-  {key:'total_30',name:'月行者',desc:'累計完成30天靈修',emoji:'⛰️',tier:'silver',verse:'「耶和華是我的牧者，我必不至缺乏。」',verseRef:'—— 詩篇 23:1',
+  {key:'total_30',name:'月行者',desc:'累計完成30天靈修',emoji:'⛰️',tier:'silver',verse:'「耶和華是我的牧者，我必不致缺乏。」',verseRef:'—— 詩篇 23:1',
    check:()=>completedCount()>=30,progress:()=>`${Math.min(completedCount(),30)}/30`},
-  {key:'streak_30',name:'三十日挑戰',desc:'累積靈修30天',emoji:'💎',tier:'gold',verse:'「忍耐也當成功，使你們成全完備，毫無缺欠。」',verseRef:'—— 雅各書 1:4',
+  {key:'streak_30',name:'三十日挑戰',desc:'累積靈修30天',emoji:'💎',tier:'gold',verse:'「但忍耐也當成功，使你們成全、完備，毫無缺欠。」',verseRef:'—— 雅各書 1:4',
    check:()=>devotionDays()>=30,progress:()=>`${Math.min(devotionDays(),30)}/30`},
   {key:'total_100',name:'百日門徒',desc:'累計完成100天靈修',emoji:'👑',tier:'gold',verse:'「那美好的仗我已經打過了，當跑的路我已經跑盡了，所信的道我已經守住了。」',verseRef:'—— 提摩太後書 4:7',
    check:()=>completedCount()>=100,progress:()=>`${Math.min(completedCount(),100)}/100`},
-  {key:'comeback',name:'重回羊圈',desc:'第1次補讀',emoji:'🐑',tier:'bronze',verse:'「一百隻羊裡失去一隻，豈不把這九十九隻撇在曠野，去找那失去的羊，直到找著呢？」',verseRef:'—— 路加福音 15:4',
+  {key:'comeback',name:'重回羊圈',desc:'第1次補讀',emoji:'🐑',tier:'bronze',verse:'「你們中間誰有一百隻羊失去一隻，不把這九十九隻撇在曠野、去找那失去的羊，直到找著呢？」',verseRef:'—— 路加福音 15:4',
    check:()=>(cachedStats.makeupCount||0)>=1},
   // ── 深度 ──
-  {key:'first_read',name:'認真讀經',desc:'第1次點閱讀完整章節',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生。」',verseRef:'—— 約翰福音 5:39',
+  {key:'first_read',name:'認真讀經',desc:'第1次點閱讀完整章節',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生；給我作見證的就是這經。」',verseRef:'—— 約翰福音 5:39',
    check:()=>(cachedStats.readCount||0)>=1},
-  {key:'first_reflection',name:'初次默想',desc:'第1次填寫默想',emoji:'💭',tier:'bronze',verse:'「惟喜愛耶和華的律法，晝夜思想，這人便為有福。」',verseRef:'—— 詩篇 1:2',
+  {key:'first_reflection',name:'初次默想',desc:'第1次填寫默想',emoji:'💭',tier:'bronze',verse:'「惟喜愛耶和華的律法，晝夜思想，這人便為有福！」',verseRef:'—— 詩篇 1:2',
    check:()=>(cachedStats.reflectionCount||0)>=1},
-  {key:'read_10',name:'讀經達人',desc:'累計閱讀完整章節10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的。」',verseRef:'—— 提摩太後書 3:16',
+  {key:'read_10',name:'讀經達人',desc:'累計閱讀完整章節10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的，叫屬神的人得以完全，預備行各樣的善事。」',verseRef:'—— 提摩太後書 3:16-17',
    check:()=>(cachedStats.readCount||0)>=10,progress:()=>`${Math.min(cachedStats.readCount||0,10)}/10`},
-  {key:'reflect_10',name:'默想成習',desc:'累計填寫默想10次',emoji:'🙏',tier:'silver',verse:'「你要默想這些事，專心做這些事，使眾人看出你的長進來。」',verseRef:'—— 提摩太前書 4:15',
+  {key:'reflect_10',name:'默想成習',desc:'累計填寫默想10次',emoji:'🙏',tier:'silver',verse:'「這些事你要殷勤去做，並要在此專心，使眾人看出你的長進來。」',verseRef:'—— 提摩太前書 4:15',
    check:()=>(cachedStats.reflectionCount||0)>=10,progress:()=>`${Math.min(cachedStats.reflectionCount||0,10)}/10`},
-  {key:'read_30',name:'聖經行者',desc:'累計閱讀完整章節30次',emoji:'🏅',tier:'gold',verse:'「少年人用什麼潔淨他的行為呢？是要遵行你的話。」',verseRef:'—— 詩篇 119:9',
+  {key:'read_30',name:'聖經行者',desc:'累計閱讀完整章節30次',emoji:'🏅',tier:'gold',verse:'「少年人用甚麼潔淨他的行為呢？是要遵行你的話！」',verseRef:'—— 詩篇 119:9',
    check:()=>(cachedStats.readCount||0)>=30,progress:()=>`${Math.min(cachedStats.readCount||0,30)}/30`},
-  {key:'reflect_30',name:'默想深耕',desc:'累計填寫默想30次',emoji:'🌾',tier:'gold',verse:'「耶和華啊，我仰望你；主啊，你是我的盼望。」',verseRef:'—— 詩篇 38:15',
+  {key:'reflect_30',name:'默想深耕',desc:'累計填寫默想30次',emoji:'🌾',tier:'gold',verse:'「耶和華啊，我仰望你！主－我的神啊，你必應允我！」',verseRef:'—— 詩篇 38:15',
    check:()=>(cachedStats.reflectionCount||0)>=30,progress:()=>`${Math.min(cachedStats.reflectionCount||0,30)}/30`},
   // ── 時段 ──
-  {key:'early_bird',name:'晨間靈修',desc:'累計5次清晨靈修',emoji:'🌅',tier:'silver',verse:'「我趁天未亮呼求，我仰望了你的言語。」',verseRef:'—— 詩篇 119:147',
+  {key:'early_bird',name:'晨間靈修',desc:'累計5次清晨靈修',emoji:'🌅',tier:'silver',verse:'「我趁天未亮呼求；我仰望了你的言語。」',verseRef:'—— 詩篇 119:147',
    check:()=>(cachedStats.morningCount||0)>=5,progress:()=>`${Math.min(cachedStats.morningCount||0,5)}/5`},
-  {key:'night_owl',name:'夜間守望',desc:'累計5次深夜靈修',emoji:'🌙',tier:'silver',verse:'「我夜間的歌曲，我心裡也要默想。」',verseRef:'—— 詩篇 77:6',
+  {key:'night_owl',name:'夜間守望',desc:'累計5次深夜靈修',emoji:'🌙',tier:'silver',verse:'「我想起我夜間的歌曲，捫心自問；我心裡也仔細省察。」',verseRef:'—— 詩篇 77:6',
    check:()=>(cachedStats.nightCount||0)>=5,progress:()=>`${Math.min(cachedStats.nightCount||0,5)}/5`},
   // ── 收集 ──
-  {key:'full_outfit',name:'全副武裝',desc:'同時裝備帽衣手背4部位',emoji:'🛡️',tier:'bronze',verse:'「所以要站穩了，用真理當作帶子束腰。」',verseRef:'—— 以弗所書 6:14',
+  {key:'full_outfit',name:'全副武裝',desc:'同時裝備帽衣手背4部位',emoji:'🛡️',tier:'bronze',verse:'「所以要站穩了，用真理當作帶子束腰，用公義當作護心鏡遮胸，又用平安的福音當作預備走路的鞋穿在腳上。」',verseRef:'—— 以弗所書 6:14-15',
    check:()=>!!(state.hat&&state.body&&state.item&&state.bg)},
-  {key:'wardrobe_20',name:'裝備收集家',desc:'收集20件裝備',emoji:'🎒',tier:'silver',verse:'「你開恩賜給他，超過他所求的。」',verseRef:'—— 詩篇 21:2',
+  {key:'wardrobe_20',name:'裝備收集家',desc:'收集20件裝備',emoji:'🎒',tier:'silver',verse:'「他心裡所願的，你已經賜給他；他嘴唇所求的，你未嘗不應允。」',verseRef:'—— 詩篇 21:2',
    check:()=>itemCount()>=20,progress:()=>`${Math.min(itemCount(),20)}/20`},
-  {key:'wardrobe_50',name:'聖經博物館',desc:'收集50件裝備',emoji:'🏛️',tier:'gold',verse:'「神的豐富何等深奧。」',verseRef:'—— 羅馬書 11:33',
+  {key:'wardrobe_50',name:'聖經博物館',desc:'收集50件裝備',emoji:'🏛️',tier:'gold',verse:'「深哉，神豐富的智慧和知識！他的判斷何其難測！他的蹤跡何其難尋！」',verseRef:'—— 羅馬書 11:33',
    check:()=>itemCount()>=50,progress:()=>`${Math.min(itemCount(),50)}/50`},
-  {key:'wardrobe_80',name:'全裝甲勇士',desc:'收集80件裝備',emoji:'⚔️',tier:'gold',verse:'「你們要穿戴神所賜的全副軍裝，就能抵擋魔鬼的詭計。」',verseRef:'—— 以弗所書 6:11',
+  {key:'wardrobe_80',name:'全裝甲勇士',desc:'收集80件裝備',emoji:'⚔️',tier:'gold',verse:'「要穿戴神所賜的全副軍裝，就能抵擋魔鬼的詭計。」',verseRef:'—— 以弗所書 6:11',
    check:()=>itemCount()>=80,progress:()=>`${Math.min(itemCount(),80)}/80`},
   // ── 社群 ──
   // 2026-08-27 PR ①：分享類成就下架（retired）——不再新發、已得者保留紀錄與展示
-  {key:'first_share',retired:true,name:'分享祝福',desc:'第1次分享給小組',emoji:'📤',tier:'bronze',verse:'「你們的光也當這樣照在人前，叫他們看見你們的好行為。」',verseRef:'—— 馬太福音 5:16'},   // retired：check 閉包已移除（renderBadges 對未解鎖 retired 一律過濾）
-  {key:'share_10',retired:true,name:'福音使者',desc:'累計分享10次',emoji:'📢',tier:'silver',verse:'「報福音傳喜信的人，他們的腳蹤何等佳美。」',verseRef:'—— 羅馬書 10:15'},   // retired：check/progress 閉包已移除（同上）
+  {key:'first_share',retired:true,name:'分享祝福',desc:'第1次分享給小組',emoji:'📤',tier:'bronze',verse:'「你們的光也當這樣照在人前，叫他們看見你們的好行為，便將榮耀歸給你們在天上的父。」',verseRef:'—— 馬太福音 5:16'},   // retired：check 閉包已移除（renderBadges 對未解鎖 retired 一律過濾）
+  {key:'share_10',retired:true,name:'福音使者',desc:'累計分享10次',emoji:'📢',tier:'silver',verse:'「報福音、傳喜信的人，他們的腳蹤何等佳美！」',verseRef:'—— 羅馬書 10:15'},   // retired：check/progress 閉包已移除（同上）
   {key:'first_feedback',name:'曠野之聲',desc:'第1次填寫回饋',emoji:'🏜️',tier:'bronze',verse:'「在曠野有人聲喊著說：預備主的道，修直他的路。」',verseRef:'—— 馬可福音 1:3',
    check:()=>!!localStorage.getItem('has_submitted_feedback')},
   // ── 書架 ──
-  {key:'library_1',name:'書架初亮',desc:'完走第1本書卷',emoji:'📕',tier:'silver',verse:'「都是照著山上指示你的樣式做。」',verseRef:'—— 出埃及記 25:40',
+  {key:'library_1',name:'書架初亮',desc:'完走第1本書卷',emoji:'📕',tier:'silver',verse:'「要謹慎做這些物件，都要照著在山上指示你的樣式。」',verseRef:'—— 出埃及記 25:40',
    check:()=>booksCompleted()>=1,progress:()=>`${Math.min(booksCompleted(),1)}/1`},
-  {key:'library_3',name:'三卷行者',desc:'完走3本書卷',emoji:'📚',tier:'gold',verse:'「少年人哪，我曾寫信給你們，因為你們剛強，神的道常存在你們心裡。」',verseRef:'—— 約翰一書 2:14',
+  {key:'library_3',name:'三卷行者',desc:'完走3本書卷',emoji:'📚',tier:'gold',verse:'「少年人哪，我曾寫信給你們；因為你們剛強，神的道常存在你們心裡；你們也勝了那惡者。」',verseRef:'—— 約翰一書 2:14',
    check:()=>booksCompleted()>=3,progress:()=>`${Math.min(booksCompleted(),3)}/3`},
 ];
 
@@ -1312,26 +1313,14 @@ function todayStr() { return dateStr(new Date()); }   // 格式化在 core.js da
 function isChapterDone(ch) { return isChapterDoneIn(ch, state.completed); }
 
 // ══ GENDER ITEMS ════════════════════════════════════════
-const GENDER_ITEMS = {
-  m: [
-    { emoji:'🧥', name:'先知的斗篷', desc:'「你受的膏油勝過同伴」——使命的外袍', slot:'body' },
-    { emoji:'⚔️', name:'屬靈的寶劍', desc:'「聖靈的寶劍，就是神的道」', slot:'hand' }
-  ],
-  f: [
-    { emoji:'👘', name:'服事的外袍', desc:'「才德的婦人，她的價值遠勝珍珠」', slot:'body' },
-    { emoji:'🕯️', name:'代禱的燈台', desc:'「她點上燈，打掃房屋，細心尋找」', slot:'hand' }
-  ],
-  n: [
-    { emoji:'🌿', name:'旅人的外衣', desc:'「我們在世上是客旅、是寄居的」', slot:'body' }
-  ]
-};
-
+// 初始裝備的正本在 core.js STARTER_ITEMS（經文驗證與 AI 默想查經文都讀那裡）
 function giveGenderItems(gender) {
-  const items = GENDER_ITEMS[gender] || GENDER_ITEMS['n'];
+  // 快取混搭（新 app.js 配到舊 core.js）時先不發，下次載入自動補；不能讓主畫面打不開
+  const items = typeof starterItems === 'function' ? starterItems(gender) : [];
   const seen = new Set(state.items.map(i=>i.emoji));
   items.forEach(item => {
     if (!seen.has(item.emoji)) {
-      state.items.push({...item, chapter:'starter'});
+      state.items.push(item);
       seen.add(item.emoji);
     }
   });
@@ -2982,9 +2971,9 @@ function unlockAllItems() {
     allItems.push({...resolveItem(ch.baseItem, g), chapter: ch.chapter});
     allItems.push({...resolveItem(ch.bonusItem, g), chapter: ch.chapter});
   });
-  allItems.push({emoji:'🩱', name:'腓立比的囚衣', desc:'「保羅和西拉在監獄裡讚美神」', slot:'body', chapter:16});
+  allItems.push({emoji:'🩱', name:'腓立比的囚衣', desc:'（開發者模式專用，不是經文）', slot:'body', chapter:16});
   // All gender items
-  Object.values(GENDER_ITEMS).flat().forEach(i => allItems.push({...i, chapter:'starter'}));
+  ['m','f','n'].forEach(x => allItems.push(...starterItems(x)));
 
   const seen = new Set(state.items.map(i=>i.emoji));
   allItems.forEach(i => { if (!seen.has(i.emoji)) { seen.add(i.emoji); state.items.push(i); } });
