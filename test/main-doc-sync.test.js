@@ -572,6 +572,7 @@ test('LINE 換憑證很慢：期間一直擋著，不會先放開、之後又把
   const real = x.w.setTimeout; x.w.setTimeout = (f, ms) => real(f, ms === 25000 ? 30 : ms);
   let go; const hold = new Promise(r => { go = r; }), sign = x.w.auth.signInWithCustomToken; x.w.auth.signInWithCustomToken = async t => { await hold; return sign(t); };
   const p = x.w.eval('handleLineCallback()'); await tick(80); assert.equal(x.w.eval('_lineLoginPending'), true, '還沒登入完就放開了');
+  x.w.document.getElementById('login-busy-reload').onclick(); assert.ok(x.calls.some(c => c[0] === 'reload'), '太久時要有出路');
   go(); await p; assert.equal(x.w.currentUser.uid, 'line:A'); assert.equal(x.w.eval('_lineLoginPending'), false);
 });
 

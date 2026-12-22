@@ -404,7 +404,9 @@ async function handleLineCallback() {
       return res.json();
     }), 25000);
 
-    await auth.signInWithCustomToken(customToken);   // 不另加逾時：取消不了，遲到的登入會切走玩家後來登入的帳號；套件自己有網路逾時
+    // 這一步取消不了：逾時就放開畫面的話，遲到的登入會切走玩家後來登入的帳號。所以太久時仍擋著，但給「重新整理」（會真的中斷這次登入）
+    const slow = setTimeout(() => _loginBusy('slow'), 25000);
+    try { await auth.signInWithCustomToken(customToken); } finally { clearTimeout(slow); }
 
     // Set display name and photo on the Firebase user
     const user = auth.currentUser, lineUid = user && user.uid;
@@ -1288,7 +1290,7 @@ function _runSettle(user, seq) {
 }
 // 登入時先擋住畫面，直到讀到這個帳號的雲端進度（2026-12-22）。
 // 還不知道進度是誰的時候讓玩家繼續玩，那段進度就可能丟掉或跑到別的帳號，所以這段時間不開放操作。
-// mode：'loading' 讀取中、'failed' 讀不到（兩個選擇）、null 關掉。failed 時回傳玩家的選擇：true＝再試一次
+// mode：'loading' 讀取中、'slow' 換 LINE 憑證太久（可重新整理）、'failed' 讀不到（兩個選擇）、null 關掉。failed 時回傳玩家的選擇：true＝再試一次
 let _busyAnswer = null;
 function _loginBusy(mode) {
   let el = document.getElementById('login-busy');
@@ -1304,6 +1306,12 @@ function _loginBusy(mode) {
   }
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
   if (mode === 'loading') { el.innerHTML = `<div style="${txt}"><div style="font-size:calc(34px * var(--fs-k));">☁️</div>正在讀取你的進度…</div>`; return Promise.resolve(false); }
+  if (mode === 'slow') {
+    el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">📶</div><b>登入比平常久</b><br>可以再等一下，或重新整理後再登入一次。<br>這支手機上的進度都還在。
+      <button class="green-btn" id="login-busy-reload" style="margin-top:16px;">重新整理</button></div>`;
+    document.getElementById('login-busy-reload').onclick = () => location.reload();
+    return Promise.resolve(false);
+  }
   el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">📶</div><b>暫時連不上雲端</b><br>要先讀到你的進度，才能完成登入。<br>這支手機上的進度都還在。
     <button class="green-btn" id="login-busy-retry" style="margin-top:16px;">再試一次</button><button class="sky-btn" id="login-busy-skip" style="margin-top:8px;">先不登入</button></div>`;
   return new Promise(resolve => {
