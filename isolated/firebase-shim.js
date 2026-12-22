@@ -199,7 +199,7 @@
   function Query(path, q) { this.path = path; this.id = path.split('/').pop(); this._q = q || { where: [], order: [], limit: null }; }
   function withQ(self, patch) { var q = self._q; return new Query(self.path, { where: q.where.concat(patch.where || []), order: q.order.concat(patch.order || []), limit: patch.limit != null ? patch.limit : q.limit }); }
   Query.prototype.doc = function (id) { return new DocRef(this.path + '/' + (id == null ? newId() : id)); };
-  Query.prototype.add = function (data) { var ref = this.doc(); return commit([{ kind: 'set', path: ref.path, data: data, merge: false, prefix: 'add:' }]).then(function () { return ref; }); };
+  Query.prototype.add = function (data) { noUndefined(data, ''); var ref = this.doc(); return commit([{ kind: 'set', path: ref.path, data: data, merge: false, prefix: 'add:' }]).then(function () { return ref; }); };
   Query.prototype.where = function (f, op, v) { if (!OPS[op]) throw new Error('[iso] 不支援的查詢運算子 ' + op); return withQ(this, { where: [[f, op, v]] }); };
   Query.prototype.orderBy = function (f, dir) { return withQ(this, { order: [[f, dir === 'desc' ? -1 : 1]] }); };
   Query.prototype.limit = function (n) { return withQ(this, { limit: n }); };
