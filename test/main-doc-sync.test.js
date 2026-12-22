@@ -595,3 +595,13 @@ test('LINE 換憑證太久：別的登入已接手畫面就不打斷；沒有角
   assert.equal(y.screen(), 'showWelcomeScreen'); assert.equal(y.store.has('login_choice_made'), false);
   const z = mk(); z.w.useRealDialog(); z.w.eval("void _loginBusy('slow')"); z.w.document.getElementById('login-busy-reload').onclick(); assert.equal(z.store.has('login_choice_made'), false);
 });
+
+test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）；關掉就恢復', () => {
+  const x = world({ local: OLD_GUEST, owner: 'guest' }), page = { id: 'main-app' }, guard = { id: 'login-busy' };
+  x.w.document.body.children = [page, guard];
+  x.w.useRealDialog();
+  x.w.eval("void _loginBusy('loading')"); assert.equal(page.inert, true); assert.ok(!guard.inert);
+  x.w.eval("void _loginBusy('failed')"); assert.equal(page.inert, true);
+  x.w.eval('_lineLoginPending = true; void _loginBusy(null)'); assert.equal(page.inert, true, 'LINE 登入還在進行，不能放行');
+  x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
+});
