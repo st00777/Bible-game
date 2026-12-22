@@ -565,3 +565,21 @@ test('登入流程裡出任何錯：都會落到主畫面或建立角色，不�
   let first = true; x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
   await x.login('u1'); assert.equal(x.screen(), 'showMainAppScreen');
 });
+
+test('LINE 換憑證很慢：期間一直擋著，不會先放開、之後又把玩家切回 LINE 帳號', async () => {
+  const x = world({ owner: 'guest', flags: { line_state: JSON.stringify({ v: 's', t: Date.now() }) } }); x.w.useRealDialog();
+  x.w.updateLineProfile = async () => {}; x.w.eval('_lineLoginPending = true'); x.w.location.search = '?code=c&state=s';
+  const real = x.w.setTimeout; x.w.setTimeout = (f, ms) => real(f, ms === 25000 ? 30 : ms);
+  let go; const hold = new Promise(r => { go = r; }), sign = x.w.auth.signInWithCustomToken; x.w.auth.signInWithCustomToken = async t => { await hold; return sign(t); };
+  const p = x.w.eval('handleLineCallback()'); await tick(80); assert.equal(x.w.eval('_lineLoginPending'), true, '還沒登入完就放開了');
+  go(); await p; assert.equal(x.w.currentUser.uid, 'line:A'); assert.equal(x.w.eval('_lineLoginPending'), false);
+});
+
+test('個人資料讀取途中換帳號：表單不會在下一個人的畫面上跳出來', async () => {
+  const src = between('async function openProfileSheet() {', 'async function saveProfileFromSheet');
+  const x = world({ local: player([]), owner: 'u1', cloud: { u1: player([]), u2: player([]) } }); await x.login('u1');
+  let go; const hold = new Promise(r => { go = r; }); x.w.profileCache = null; x.w.openOverlay = id => x.calls.push(['open', id]);
+  x.w.loadProfileData = async () => { await hold; x.w.profileCache = { groupName: 'x' }; };
+  x.w.eval(src); const p = x.w.eval('openProfileSheet()'); await x.logout(); await x.login('u2'); go(); await p;
+  assert.ok(!x.calls.some(c => c[0] === 'open')); await x.w.eval('openProfileSheet()'); assert.ok(x.calls.some(c => c[0] === 'open'));
+});

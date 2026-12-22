@@ -404,7 +404,7 @@ async function handleLineCallback() {
       return res.json();
     }), 25000);
 
-    await _withTimeout(auth.signInWithCustomToken(customToken), 25000);
+    await auth.signInWithCustomToken(customToken);   // 不另加逾時：取消不了，遲到的登入會切走玩家後來登入的帳號；套件自己有網路逾時
 
     // Set display name and photo on the Firebase user
     const user = auth.currentUser, lineUid = user && user.uid;
@@ -542,7 +542,9 @@ async function openProfileSheet() {
     showToast('請先登入才能儲存個人資料');
     return;
   }
+  const uid = currentUser.uid;
   if (!profileCache) await loadProfileData();   // 還沒讀到就開表單，會用空白蓋掉原本填的
+  if (currentUser?.uid !== uid) return;   // 讀的途中換了帳號，不能在別人的畫面上跳出來
   if (!profileCache) { showToast('暫時讀不到個人資料，請稍後再試'); return; }
   const p = profileCache;
   document.getElementById('profile-age').value = p.ageGroup || '';
