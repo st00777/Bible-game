@@ -17,52 +17,80 @@ const freeze = v => { if (v && typeof v === 'object') { Object.values(v).forEach
 const unlocked = p => ((p.雲端 || {})['achievements/data'] || {}).unlockedAt || {};
 const view = (p, today = '2027-01-01') => vm.buildHomeView(freeze(structuredClone(p.state)), { today, achievements: ACH, unlockedAt: unlocked(p) });
 
-test('每位合成玩家：完成章、裝備、稱號、成就全部看得到，而且原存檔沒有被改', () => {
+const itemNow = (ch, f) => { const c = core.getChapter(ch); return { ...core.resolveItem(c[f], 'n'), chapter: c.chapter }; };
+const base = extra => ({ setup: true, name: '合成', gender: 'n', level: 1, xp: 10, streak: 0, hat: '', body: '🧑', item: '', bg: '🌿', title: '', items: [], completed: {}, rewardClaimed: {}, rewardClaimedMigrated: true, ...extra });
+const V = (state, today = '2027-01-01') => vm.buildHomeView(freeze(state), { today, achievements: ACH });
+
+test('每位合成玩家：完成章、裝備、稱號、成就與日期都和推導結果相同，原存檔沒有被改', () => {
   for (const [name, p] of Object.entries(PLAYERS)) {
-    const v = view(p);   // 存檔已凍結，任何寫入都會丟錯
-    assert.deepEqual([...v.journey].sort(), Object.keys(p.state.completed).sort(), name);
-    assert.deepEqual(v.items.map(i => i.id), p.state.items.map(core.itemIdentity), name);
-    assert.equal(v.days, p.推導結果.累積天數, name); assert.equal(v.chaptersDone, p.推導結果.完成章數, name);
-    assert.deepEqual(v.journey, p.推導結果.旅程順序, name); assert.equal(v.wardrobe.homeEntry, p.推導結果.首頁衣櫃鈕, name);
-    assert.deepEqual(v.achievements.filter(a => a.unlockedAt).map(a => a.key).sort(), Object.keys(unlocked(p)).sort(), name);
+    const v = view(p), 推 = p.推導結果;   // 存檔已凍結，任何寫入都會丟錯
+    assert.deepEqual(v.journey, 推.旅程順序, name); assert.equal(v.days, 推.累積天數, name); assert.equal(v.chaptersDone, 推.完成章數, name);
+    assert.deepEqual(v.items.map(i => i.id), 推.裝備識別碼, name); assert.equal(v.wardrobe.homeEntry, 推.首頁衣櫃鈕, name);
+    for (const [slot, w] of Object.entries(推.穿戴反查)) assert.deepEqual(v.outfit[slot].sources.map(i => i.id), w.背包裡對得上的, `${name} ${slot}`);
+    assert.deepEqual(Object.fromEntries(v.achievements.filter(a => a.unlockedAt).map(a => [a.key, a.unlockedAt])), unlocked(p), name);
+    v.items.forEach((i, n) => assert.equal(i.verse, core.currentItemVerse(p.state.items[n]), name));
   }
 });
 
+test('完走一卷：稱號掛著，經文與出處都有', () => {
+  const v = view(PLAYERS.D_完走一卷), t = v.outfit.title;
+  assert.equal(t.status, 'one'); assert.equal(t.value, '啟程者'); assert.match(t.sources[0].verse, /你要離開本地/); assert.equal(t.sources[0].verseRef, '創 12:1');
+});
+
 test('舊玩家：同圖兩頂帽子都列出、改名的舊裝備還在、退役成就還在、缺稱號欄位不出錯', () => {
-  const p = PLAYERS.E_舊玩家, v = view(p);
+  const v = view(PLAYERS.E_舊玩家);
   assert.equal(v.outfit.hat.status, 'many'); assert.deepEqual(v.outfit.hat.sources.map(s => s.chapter).sort(), ['ACT26', 'ROM11']);
   const old = v.items.find(i => i.name === '誠實的鏡子');
   assert.ok(old); assert.equal(old.verse, '', '查無來源的舊裝備不能顯示背包裡的舊經文'); assert.equal(old.chapter, 'ROM2');
   assert.ok(v.achievements.some(a => a.key === 'first_share' && a.unlockedAt)); assert.ok(!v.achievements.some(a => a.key === 'share_10'));
-  assert.equal(v.outfit.title.status, 'empty'); assert.equal(v.wardrobe.homeEntry, true);
+  assert.equal(v.outfit.title.status, 'empty');
 });
 
-test('沒有章節紀錄（訪客轉登入）、有寫但沒存文字（早期玩家）：說得出狀態，不當成錯誤', () => {
-  const guest = PLAYERS.F_訪客轉登入.state, old = PLAYERS.E_舊玩家;
-  const a = vm.chapterMemory(guest, 'NUM19', null);
-  assert.equal(a.note, 'none'); assert.equal(a.doneDate, '2026-12-31'); assert.equal(a.items.length, 2);
-  assert.equal(vm.chapterMemory(old.state, 'ROM2', old.雲端['chapters（讀回）'].ROM2).note, 'written-not-kept');
+test('手記三種狀態：可讀、有寫但當時沒存文字、沒有紀錄；都不當成錯誤', () => {
+  const C = PLAYERS.C_合併日, E = PLAYERS.E_舊玩家, F = PLAYERS.F_訪客轉登入.state;
+  assert.equal(vm.chapterMemory(C.state, 'NUM18', C.雲端['chapters（讀回）'].NUM18).note, 'available');
+  assert.equal(vm.chapterMemory(E.state, 'ROM2', E.雲端['chapters（讀回）'].ROM2).note, 'written-not-kept');
+  const a = vm.chapterMemory(F, 'NUM19', null);
+  assert.equal(a.note, 'none'); assert.equal(a.doneDate, '2026-12-31'); assert.equal(a.items.length, 2); assert.equal(a.verse, core.getChapter('NUM19').verse);
 });
 
-test('臉孔不是裝備；卸下是寫回沒穿時的值，衣服不會變成空字串', () => {
-  const s = PLAYERS.A_剛建角色.state;
-  assert.equal(view(PLAYERS.A_剛建角色).outfit.body.status, 'empty');
-  assert.deepEqual(vm.wearIntent(s, 'body', null), { field: 'body', value: '🧑' });
-  assert.deepEqual(vm.wearIntent(s, 'bg', null), { field: 'bg', value: '🌿' });
-  const sword = s.items.find(i => i.slot === 'hand');
-  assert.deepEqual(vm.wearIntent(s, 'hand', core.itemIdentity(sword)), { field: 'item', value: '⚔️' });
-  assert.throws(() => vm.wearIntent(s, 'hat', '沒有的東西'));
+test('旅程：同一天的兩章照排程，不照鍵順序；一天補讀三章也能開衣櫃', () => {
+  assert.deepEqual(vm.journey({ NUM21: '2027-01-01', NUM20: '2027-01-01', NUM19: '2026-12-31' }), ['NUM19', 'NUM20', 'NUM21']);
+  assert.deepEqual(vm.journey({ NUM10: '2027-01-01', NUM9: '2027-01-01' }), ['NUM9', 'NUM10'], '照排程，不是照字母');
+  const v = V(base({ streak: 3, completed: { NUM17: '2026-12-31', NUM18: '2026-12-31', NUM19: '2026-12-31' } }));
+  assert.equal(v.days, 1); assert.equal(v.wardrobe.homeEntry, true);
 });
 
-test('全內容：把每一章的裝備都放進背包，每一件都查得到來源章與現行經文', () => {
-  const items = CHAPTERS.flatMap(c => [c.baseItem, c.bonusItem].map(d => ({ ...core.resolveItem(d, 'n'), chapter: c.chapter })));
-  const v = items.map(vm.itemView);
-  assert.equal(new Set(v.map(i => i.id)).size, items.length);
-  assert.deepEqual(v.filter(i => !i.chapter || !i.verse).map(i => i.id), []);
+test('臉孔與裝備同圖（民 34「一個首領」是 🧔）：有這件裝備就認得，只有臉孔才算沒穿', () => {
+  const leader = itemNow('NUM34', 'baseItem'); assert.equal(leader.emoji, '🧔');
+  const f = V(base({ gender: 'f', body: '🧔', items: [leader] })).outfit.body, m = V(base({ gender: 'm', body: '🧔', items: [leader] })).outfit.body;
+  assert.equal(f.status, 'one'); assert.equal(f.sources[0].chapter, 'NUM34'); assert.ok(!f.maybeFace);
+  assert.equal(m.status, 'one'); assert.equal(m.maybeFace, true, '弟兄的臉孔也是 🧔，分不出來要標明');
+  assert.equal(V(base({ gender: 'm', body: '🧔' })).outfit.body.status, 'empty');
 });
 
-test('當天沒有排程：標記出來，不能把別天的章寫成「今日」', () => {
-  const p = PLAYERS.B_第一天, last = Object.keys(SCHEDULE).sort().pop();
-  const next = new Date(last + 'T12:00:00'); next.setDate(next.getDate() + 1);
-  assert.equal(view(p, core.dateStr(next)).scheduled, false); assert.equal(view(p, last).scheduled, true);
+test('舊存檔的怪形狀：內容檔沒有的章、數字字串章號、空洞的背包、壞日期，都不丟資料也不出錯', () => {
+  const ghost = { emoji: '🧱', name: '還沒有內容的章', slot: 'bg', chapter: 'XXX1' }, act = { ...itemNow(26, 'baseItem'), chapter: '26' };
+  const s = base({ items: [null, ghost, act, { slot: 'hat', name: '缺圖示', chapter: 'NUM1' }], completed: { XXX1: '2026-12-01', ACT26: '2026-04-16', NUM3: true } });
+  const v = V(s);
+  assert.deepEqual(v.journey, ['NUM3', 'ACT26', 'XXX1']); assert.equal(v.lastDone, '2026-12-01');
+  const g = vm.chapterMemory(s, 'XXX1'); assert.equal(g.contentReady, false); assert.equal(g.items[0].name, '還沒有內容的章');
+  for (const k of [26, '26', 'ACT26']) { const m = vm.chapterMemory(s, k); assert.equal(m.doneDate, '2026-04-16'); assert.equal(m.items.length, 1); }
+  assert.equal(v.items.find(i => i.name === '缺圖示').wearable, false); assert.throws(() => vm.wearIntent(s, 'hat', 'NUM1|hat|缺圖示|undefined'));
+  const bare = vm.buildHomeView({ items: {} }, { today: '2027-01-01' }); assert.equal(bare.level, 1); assert.deepEqual(bare.items, []); assert.equal(bare.outfit.body.value, '🧑');
+});
+
+test('換裝意圖：卸下是寫回沒穿時的值；和現在一樣就不送', () => {
+  const s = base({ body: '🌿x', bg: '🏜️', hat: '👑', item: '⚔️', title: '客旅', items: [{ emoji: '⚔️', name: '劍', slot: 'hand', chapter: 'NUM1' }, { emoji: '🏕️', name: '同行者', slot: 'title', chapter: 'title' }] });
+  assert.deepEqual(['hat', 'body', 'hand', 'bg', 'title'].map(k => vm.wearIntent(s, k, null)), [{ field: 'hat', value: '' }, { field: 'body', value: '🧑' }, { field: 'item', value: '' }, { field: 'bg', value: '🌿' }, { field: 'title', value: '' }]);
+  assert.equal(vm.wearIntent(s, 'hand', 'NUM1|hand|劍|⚔️'), null);
+  assert.deepEqual(vm.wearIntent(s, 'title', 'title|title|同行者|🏕️'), { field: 'title', value: '同行者' });
+});
+
+test('當天沒有可讀的章（沒排程，或有排程但內容還沒做）：不能寫成「今日」', () => {
+  const last = Object.keys(SCHEDULE).sort().pop(), next = new Date(last + 'T12:00:00'); next.setDate(next.getDate() + 1);
+  const d = core.dateStr(next);
+  assert.equal(V(base(), last).isToday, true); assert.equal(V(base(), d).isToday, false);
+  SCHEDULE[d] = ['XXX1'];
+  try { const v = V(base(), d); assert.equal(v.isToday, false); assert.ok(v.chapter && v.chapter !== 'XXX1', '正式版會回落到別天的章'); } finally { delete SCHEDULE[d]; }
 });

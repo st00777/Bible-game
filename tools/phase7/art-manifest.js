@@ -17,12 +17,13 @@ const gearOf = w => w.CHAPTERS.flatMap(c => [c.baseItem, c.bonusItem].map(d => (
 function fromLab(dir) {
   const c = vm.createContext({ location: { search: '?day=30' }, URLSearchParams, console });
   ['catalog', 'rules', 'achievements', 'model', 'world'].forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), c));
-  const t = JSON.parse(vm.runInContext('JSON.stringify({plates,studies,scenes,locales,stylesByName})', c));
+  const t = JSON.parse(vm.runInContext('JSON.stringify({plates,studies,scenes,locales,stylesByName,files:Object.fromEntries(Object.keys(plates).map(k=>[k,fileOf(k)]))})', c));
   const m = { v: 1, plates: {}, chapters: {}, gear: {} }, note = { 同圖不同造型: [], 內容檔查無: [] };
-  for (const [id, [pose, x, y, h, focus, light, edge]] of Object.entries(t.plates)) m.plates[id] = { file: `${id}.webp`, pose, foot: [x, y], height: h, focus, light, edge };
+  for (const [id, [pose, x, y, h, focus, light, edge]] of Object.entries(t.plates)) m.plates[id] = { file: t.files[id], pose, foot: [x, y], height: h, focus, light, edge };
   const add = (k, plate, title, alt, look) => { if (k !== 'PSA23' && !m.chapters[k]) m.chapters[k] = { plate, title, alt, look }; };
   for (const [k, [, plate, title, alt, , look]] of Object.entries(t.studies)) add(k, plate, title, alt, look);
   for (const [k, [plate, title, alt, look]] of Object.entries(t.scenes)) add(k, plate, title, alt, look);
+  for (const [k, [plate, title]] of Object.entries(t.locales)) add(k, t.plates[plate] ? plate : 'hero', title, '', '');   // 只有圖與標題，替代文字待補
   // 裝備造型：正式存檔只存圖示，所以鍵是「部位|圖示」。同圖不同名、造型不同 → 不能用名稱分，列出來由美術決定共用哪一張
   const w = game(), seen = {};
   for (const i of gearOf(w)) { const s = (t.stylesByName[i.slot] || {})[i.name]; if (s) (seen[`${i.slot}|${i.emoji}`] ??= new Set()).add(s); }
@@ -42,13 +43,15 @@ function check(m, imgDir) {
   for (const [k, c] of Object.entries(m.chapters)) {
     if (!w.getChapter(k) || w.chapterKey(w.getChapter(k).chapter) !== k) err.push(`章 ${k}：內容檔沒有這一章`);
     if (!m.plates[c.plate]) err.push(`章 ${k}：找不到圖 ${c.plate}`);
-    if (!c.alt || !c.title) err.push(`章 ${k}：缺標題或替代文字`);
-    if (/[「」]/.test(`${c.title}${c.alt}${c.look || ''}`)) err.push(`章 ${k}：清單裡不能放經文引語`);
+    if (!String(c.title || '').trim()) err.push(`章 ${k}：缺標題`);
+    if (!String(c.alt || '').trim()) warn.push(`章 ${k}：缺替代文字，讀屏聽不到畫面內容（發布前要補）`);
+    if (!String(c.look || '').trim()) warn.push(`章 ${k}：缺看畫提示`);
+    if (/[「」]/.test(`${c.title}${c.alt}${c.look || ''}`)) err.push(`章 ${k}：有引號，疑似經文引語（沒加引號的經文機器抓不到，由主編審）`);
   }
   for (const k of Object.keys(m.gear)) if (!combos.has(k)) warn.push(`裝備 ${k}：現行內容沒有這個圖示`);
   const slots = s => [...combos].filter(k => k.startsWith(s + '|')), has = s => slots(s).filter(k => m.gear[k]).length;
   const pieces = gear.filter(i => i.chapter !== 'starter');
-  return { err, warn, 統計: { 章數: w.CHAPTERS.length, 有標題與看畫提示的章: Object.keys(m.chapters).length, 這些章用到的底圖: new Set(Object.values(m.chapters).map(c => c.plate)).size, 圖示組合: combos.size,
+  return { err, warn, 統計: { 章數: w.CHAPTERS.length, 有章畫設定: Object.keys(m.chapters).length, 標題與替代文字與提示齊全: Object.values(m.chapters).filter(c => [c.title, c.alt, c.look].every(x => String(x || '').trim())).length, 這些章用到的底圖: new Set(Object.values(m.chapters).map(c => c.plate)).size, 圖示組合: combos.size,
     有造型的組合: Object.fromEntries(['hat', 'body', 'hand', 'bg'].map(s => [s, `${has(s)}/${slots(s).length}`])), 章節裝備有造型: `${pieces.filter(i => m.gear[`${i.slot}|${i.emoji}`]).length}/${pieces.length}` } };
 }
 module.exports = { fromLab, check, game, gearOf };

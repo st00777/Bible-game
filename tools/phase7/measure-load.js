@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib');
 const { open, sleep } = require('../reliability/run-headless.js');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const sets = process.argv.slice(2).map(a => { const [, name, dir, page, ready] = a.match(/^([^=]+)=([^:]+):([^:]+):(.+)$/); return { name, dir: path.resolve(dir), page, ready, ms: [], kb: 0, files: 0 }; });
+const sets = process.argv.slice(2).map(a => { const [, name, dir, page, ready] = a.match(/^([^=]+)=([^:]+):([^:]+):(.+)$/); return { name, dir: path.resolve(dir), page, ready, ms: [], kb: [], files: 0, late: 0 }; });
 let cur, sent = 0, files = 0;
 // 限速在伺服器做：全頁共用一條 200 KB/s 的管子（壓縮後的實際傳輸量），每個請求先等 150 毫秒。
 // 不用 Chrome 內建限速：12/23 實測它照解壓後的大小算，會把有壓縮的檔案灌水約三倍。
@@ -27,11 +27,13 @@ const srv = http.createServer((q, s) => {
     cur = x; const b = await open(base + 'blank.html');
     await b.cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await b.cmd('Network.enable', {}); await b.cmd('Emulation.setCPUThrottlingRate', { rate: 4 });
-    if (x.page.includes('guest')) await b.ev(`localStorage.setItem('login_choice_made','1');localStorage.setItem('tut_done','1');localStorage.setItem('last_seen_version','x');localStorage.setItem('bible_state_owner','guest');localStorage.setItem('bible_state',${JSON.stringify(JSON.stringify({ setup: true, name: '合成', gender: 'n', level: 1, xp: 10, streak: 0, hat: '', body: '🧑', item: '', bg: '🌿', title: '', items: [], completed: {}, rewardClaimed: {}, rewardClaimedMigrated: true }))})`);
+    // 空白頁還沒載完就寫存檔會寫不進去（12/23 發生過一次，被當成遊戲卡住）→ 寫完要確認
+    for (let k = 0; x.page.includes('guest') && k < 40 && !(await b.ev(`!!localStorage.getItem('bible_state')`)); k++) await b.ev(`localStorage.setItem('login_choice_made','1');localStorage.setItem('tut_done','1');localStorage.setItem('last_seen_version','x');localStorage.setItem('bible_state_owner','guest');localStorage.setItem('bible_state',${JSON.stringify(JSON.stringify({ setup: true, name: '合成', gender: 'n', level: 1, xp: 10, streak: 0, hat: '', body: '🧑', item: '', bg: '🌿', title: '', items: [], completed: {}, rewardClaimed: {}, rewardClaimedMigrated: true }))})`);
     sent = files = 0; const t0 = Date.now(); await b.cmd('Page.navigate', { url: base + x.page });
     while (Date.now() - t0 < 60000 && (await b.ev(`(()=>{try{return !!(${x.ready})}catch{return false}})()`)) !== true) await sleep(50);
-    x.ms.push(Date.now() - t0); await sleep(2500); x.kb = Math.round(sent / 1024); x.files = files; await b.close();
+    const took = Date.now() - t0;
+    if (took >= 60000) console.log('  逾時時的畫面：', await b.ev(`JSON.stringify({存檔:!!localStorage.getItem('bible_state'),歡迎頁:getComputedStyle(document.getElementById('welcome-screen')||document.body).display,主畫面:document.getElementById('main-app')?.style.display,經文:document.querySelector('#verse-text')?.textContent.slice(0,8)})`)); if (took >= 60000) x.late++; else x.ms.push(took); await sleep(2500); x.kb.push(Math.round(sent / 1024)); x.files = files; await b.close();
   }
-  for (const x of sets) { const m = x.ms.slice().sort((a, b) => a - b); console.log(`${x.name}｜可以開始讀：中位數 ${m[2]} 毫秒（${m[0]}–${m[4]}）｜首次下載約 ${x.kb} KB、${x.files} 個檔`); }
-  srv.close(); process.exit(0);
+  for (const x of sets) { if (x.late) console.log(`✖ ${x.name}｜${x.late} 次 60 秒內沒有變成可讀，不列入統計`); if (!x.ms.length) continue; const m = x.ms.slice().sort((a, b) => a - b); console.log(`${x.name}｜可以開始讀：中位數 ${m[m.length >> 1]} 毫秒（${m[0]}–${m[m.length - 1]}，${m.length} 次）｜首次下載${[...new Set(x.kb)].join('／')} KB、${x.files} 個檔`); }
+  srv.close(); process.exit(sets.some(x => x.late) ? 1 : 0);
 })();

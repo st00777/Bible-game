@@ -2,7 +2,7 @@
  "v": 1,
  "plates": {
   "rock": {
-   "file": "rock.webp",
+   "file": "atelier/rock.webp",
    "pose": "sit",
    "foot": [
     20,
@@ -14,7 +14,7 @@
    "edge": "ledge"
   },
   "bronze": {
-   "file": "bronze.webp",
+   "file": "atelier/bronze.webp",
    "pose": "stand",
    "foot": [
     18,
@@ -26,7 +26,7 @@
    "edge": "slope"
   },
   "cloud": {
-   "file": "cloud.webp",
+   "file": "atelier/cloud.webp",
    "pose": "sit",
    "foot": [
     28,
@@ -38,7 +38,7 @@
    "edge": "ledge"
   },
   "census": {
-   "file": "census.webp",
+   "file": "atelier/census.webp",
    "pose": "stand",
    "foot": [
     14,
@@ -50,7 +50,7 @@
    "edge": "path"
   },
   "hero": {
-   "file": "hero.webp",
+   "file": "atelier/hero.webp",
    "pose": "sit",
    "foot": [
     78,
@@ -62,7 +62,7 @@
    "edge": "ledge"
   },
   "water": {
-   "file": "water.webp",
+   "file": "atelier/water.webp",
    "pose": "sit",
    "foot": [
     18,
@@ -74,7 +74,7 @@
    "edge": "ledge"
   },
   "blessing": {
-   "file": "blessing.webp",
+   "file": "atelier/blessing.webp",
    "pose": "stand",
    "foot": [
     80,
@@ -86,7 +86,7 @@
    "edge": "path"
   },
   "offer": {
-   "file": "offer.webp",
+   "file": "atelier/offer.webp",
    "pose": "stand",
    "foot": [
     13,
@@ -98,7 +98,7 @@
    "edge": "path"
   },
   "valley": {
-   "file": "valley.webp",
+   "file": "atelier/valley.webp",
    "pose": "stand",
    "foot": [
     14,
@@ -110,7 +110,7 @@
    "edge": "path"
   },
   "camp": {
-   "file": "camp.webp",
+   "file": "atelier/camp.webp",
    "pose": "stand",
    "foot": [
     23,
@@ -122,7 +122,7 @@
    "edge": "path"
   },
   "march": {
-   "file": "march.webp",
+   "file": "art/march.webp",
    "pose": "stand",
    "foot": [
     24,
@@ -134,7 +134,7 @@
    "edge": "path"
   },
   "pit": {
-   "file": "pit.webp",
+   "file": "atelier/pit.webp",
    "pose": "stand",
    "foot": [
     20,
@@ -146,7 +146,7 @@
    "edge": "path"
   },
   "field": {
-   "file": "field.webp",
+   "file": "atelier/field.webp",
    "pose": "stand",
    "foot": [
     19,
@@ -158,7 +158,7 @@
    "edge": "path"
   },
   "letter": {
-   "file": "letter.webp",
+   "file": "atelier/letter.webp",
    "pose": "sit",
    "foot": [
     14,
@@ -170,7 +170,7 @@
    "edge": "ledge"
   },
   "brook": {
-   "file": "brook.webp",
+   "file": "atelier/brook.webp",
    "pose": "sit",
    "foot": [
     24,
@@ -182,7 +182,7 @@
    "edge": "ledge"
   },
   "sea": {
-   "file": "sea.webp",
+   "file": "atelier/sea.webp",
    "pose": "stand",
    "foot": [
     27,
@@ -272,6 +272,42 @@
    "title": "有人帶領",
    "alt": "旅人望著前面行進的人群。",
    "look": "留意誰為家族的產業發聲，也看看摩西為這群百姓掛念什麼。"
+  },
+  "NUM5": {
+   "plate": "camp",
+   "title": "營裡的人",
+   "alt": "",
+   "look": ""
+  },
+  "NUM6": {
+   "plate": "blessing",
+   "title": "祭司的祝福",
+   "alt": "",
+   "look": ""
+  },
+  "NUM10": {
+   "plate": "march",
+   "title": "起行的日子",
+   "alt": "",
+   "look": ""
+  },
+  "NUM13": {
+   "plate": "valley",
+   "title": "谷中的果子",
+   "alt": "",
+   "look": ""
+  },
+  "NUM18": {
+   "plate": "offer",
+   "title": "各人所得的分",
+   "alt": "",
+   "look": ""
+  },
+  "NUM19": {
+   "plate": "water",
+   "title": "水與等候的日子",
+   "alt": "",
+   "look": ""
   }
  },
  "gear": {
