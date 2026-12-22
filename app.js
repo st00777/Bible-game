@@ -1297,7 +1297,7 @@ function _loginBusy(mode) {
     el = document.createElement('div');
     el.id = 'login-busy';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.style.cssText = 'position:fixed;inset:0;z-index:600;background:rgba(255,253,248,.96);display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;';
+    el.style.cssText = 'position:fixed;inset:0;z-index:600;background:#FFFDF8;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;';
     document.body.appendChild(el);
   }
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
