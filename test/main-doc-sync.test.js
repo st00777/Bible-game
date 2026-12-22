@@ -13,17 +13,19 @@ const between = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); ass
 const SRC = [
   between('const SYNC_FIELDS = [', 'function safeAvatarImg('),
   between('async function saveChapterRecord(', '// ── 章節完成紀錄暫存與補送'),
-  between('// 跑一次歸屬判定；', '// Handle LINE OAuth callback'),
+  between('function _runSettle(', '// Handle LINE OAuth callback'),
   between('function loadState() {', 'let state = loadState();'),
   between('function canResetProgress() {', '// ══ OVERLAY HELPERS'),
   between('const _readXpGiven = new Set();', 'function renderGuide(data) {'),
+  between("let wardSel = {", 'function openWardrobe('),
   between('function saveWardrobe() {', '// ══ DEV MODE'),
+  'function onStorageFromOtherTab() {' + between('    const mine = state;', "    if (typeof renderAvatar === 'function' && document.getElementById('main-app')") + '}',
   // 登入／登出處理：和 onAuthStateChanged 裡的順序相同（只取和進度有關的部分）
   `async function authChange(user) {
     currentUser = user;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
     await _runSettle(user, seq);
   }`,
-].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;');
+].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;');
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -79,12 +81,15 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
     _readChapterPending: () => [], _writeChapterPending: (uid, list) => { records.push(...list.map(e => ({ uid, ...clone(e) }))); return true; }, flushChapterPending: async () => true, flushReflPending: async () => {},
-    showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; }, wardSel: null,
+    showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
+    auth: { signOut: async () => { await w.authChange(null); } }, location: { reload() { calls.push(['reload']); } },
   };
   ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);
-  w.eval('const LS_KEYS = []; const location = { reload() {} };\n' + SRC + '\nlet state = loadState(); if (!state.rewardClaimed) state.rewardClaimed = {};');
+  // 讀不到雲端時的對話框：net.onAsk 決定玩家選什麼（true＝再試一次）；預設先不登入
+  w.askLogin = async mode => { calls.push(['busy', mode]); return mode === 'failed' ? !!(net.onAsk && await net.onAsk()) : false; };
+  w.eval('const LS_KEYS = [];\n' + SRC + '\n_loginBusy = askLogin;' + '\nlet state = loadState(); if (!state.rewardClaimed) state.rewardClaimed = {};');
   const x = {
     w, C, cloud: C.docs, net, store, calls, records, stats,
     login: async uid => { await w.authChange({ uid }); await tick(5); },
@@ -174,15 +179,16 @@ test('逾時的舊寫入之後才送達：不會清掉別支手機後來的進�
 });
 
 test('斷網時手機快取是殘缺的（只存過字級）：不能當成雲端', async () => {
-  for (const owner of ['u1', 'guest']) {
-    const x = world({ local: owner === 'u1' ? player(['GEN1']) : OLD_GUEST, owner, cloud: { u1: player(['GEN1', 'GEN2', 'GEN3']) } });
-    x.net.up = false; x.net.cache.u1 = { fontSize: 'lg' };
-    await x.login('u1'); await x.finish('NUM5');
-    assert.deepEqual(x.gear('u1'), ['GEN1', 'GEN2', 'GEN3']);
-    x.net.up = true; await x.w.eval('flushToFirestore()'); await x.w.eval('_ownerSettled'); await tick(30);
-    assert.deepEqual(x.keys('u1'), owner === 'u1' ? ['GEN1', 'GEN2', 'GEN3', 'NUM5'] : ['GEN1', 'GEN2', 'GEN3'], owner);
-    assert.equal(x.cloud.u1.name, '甲');
-  }
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1', 'GEN2', 'GEN3']) } });
+  x.net.up = false; x.net.cache.u1 = { fontSize: 'lg' };
+  await x.login('u1'); await x.finish('NUM5');
+  assert.deepEqual(x.gear('u1'), ['GEN1', 'GEN2', 'GEN3']);
+  x.net.up = true; await x.w.eval('flushToFirestore()');
+  assert.deepEqual(x.gear('u1'), ['GEN1', 'GEN2', 'GEN3', 'NUM5']); assert.equal(x.cloud.u1.name, '甲');
+  const g = world({ local: OLD_GUEST, owner: 'guest', cloud: { u1: player(['GEN1', 'GEN2', 'GEN3']) } });
+  g.net.up = false; g.net.cache.u1 = { fontSize: 'lg' };
+  await g.login('u1'); await g.finish('NUM5');
+  assert.equal(g.w.currentUser, null); assert.deepEqual(g.gear('u1'), ['GEN1', 'GEN2', 'GEN3']); assert.deepEqual(g.mine(), ['NUM5', 'ROM1']);
 });
 
 test('舊版重置過（手機空的＋記號）：更新後取聯集，雲端不被清空、重置後完成的章也在', async () => {
@@ -236,13 +242,48 @@ test('早期訪客首次寫入被拒、登出再登入同帳號：補得上，�
   assert.deepEqual(x.keys('u1'), ['ROM1']); assert.equal(x.screen(), 'showMainAppScreen');
 });
 
-test('首次登入讀不到雲端：下次存檔就重試，不必等 online 事件；完成紀錄也補得到', async () => {
+test('首次登入讀不到雲端：擋住畫面讓玩家選。再試一次→成功；先不登入→回到訪客，什麼都沒丟', async () => {
   const x = world({ local: OLD_GUEST, owner: 'guest' });
-  x.net.up = false; await x.login('u1');
-  x.add('NUM4'); const rec = x.w.saveChapterRecord('NUM4', 'A', false, true, ''); assert.equal(x.records.length, 0);
-  x.net.up = true; await x.w.eval('flushToFirestore()'); await x.w.eval('_ownerSettled'); await rec; await tick(20);
-  assert.deepEqual(x.keys('u1'), ['NUM4', 'ROM1']);
-  assert.deepEqual(x.records.map(r => [r.uid, r.key, r.statsInc.readCount]), [['u1', 'NUM4', 1]]);
+  x.net.up = false; let asked = 0; x.net.onAsk = async () => { asked++; x.net.up = asked >= 2; return true; };
+  await x.login('u1'); await tick(10);
+  assert.equal(asked, 2); assert.deepEqual(x.keys('u1'), ['ROM1']);
+  const y = world({ local: OLD_GUEST, owner: 'guest' });
+  y.net.up = false; await y.login('u1');
+  assert.equal(y.w.currentUser, null); assert.equal(y.store.get('bible_state_owner'), 'guest'); assert.deepEqual(y.mine(), ['ROM1']);
+  y.net.up = true; await y.login('u1'); await tick(10); assert.deepEqual(y.keys('u1'), ['ROM1']);
+  const z = world({ local: null, owner: 'guest', cloud: { u1: player(['GEN1']) } });   // 全新手機：讀到之前不讓他建立角色
+  z.net.up = false; await z.login('u1'); assert.ok(!z.calls.some(c => c[0] === 'showSetupScreen')); assert.equal(z.screen(), 'showWelcomeScreen');
+});
+
+test('手機上已有這個帳號自己的進度：斷網也能登入先玩，恢復後合併', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1', 'GEN2']) } });
+  await x.login('u1'); await x.logout(); x.net.up = false; await x.login('u1');
+  assert.equal(x.screen(), 'showMainAppScreen'); await x.finish('NUM5');
+  x.net.up = true; await x.w.eval('flushToFirestore()'); assert.deepEqual(x.keys('u1'), ['GEN1', 'GEN2', 'NUM5']);
+});
+
+test('寫入逾時、期間又完成一章：不必等玩家再操作，會自動再試補上；一直失敗時最多三次', async () => {
+  const x = world({ local: player([]), owner: 'u1', cloud: { u1: player([]) } }); await x.login('u1');
+  let go; x.net.hold = new Promise(r => { go = r; });
+  x.add('NUM4'); x.w.eval('saveState()'); const p = x.w.eval('flushToFirestore()'); await tick(20); x.add('NUM5'); const q = x.w.eval('flushToFirestore()');
+  assert.equal(await p, false); x.net.hold = null; go(); await q; await tick(350);
+  assert.deepEqual(x.keys('u1'), ['NUM4', 'NUM5']);
+  x.net.reject = true; x.add('NUM6'); x.w.eval('saveState()'); await x.w.eval('flushToFirestore()'); const n = x.net.writes; await tick(1100);
+  assert.equal(x.net.writes - n, 3);
+});
+
+test('沒有新進度就不重複讀寫', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } }); await x.login('u1');
+  x.net.up = false; assert.equal(await x.w.eval('flushToFirestore()'), true); assert.equal(x.net.writes, 0);
+});
+
+test('手機空間不足：收進度時先騰出空間，不會把還沒上雲端的進度弄丟', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
+  await x.login('u1'); x.net.reject = true; await x.finish('NUM4');
+  const set = x.w.localStorage.setItem, limit = x.store.get('bible_state').length + 400;
+  x.w.localStorage.setItem = (k, v) => { let n = String(v).length; x.store.forEach((val, key) => { if (key !== k) n += val.length; }); if (n > limit) throw new Error('quota'); set(k, v); };
+  await x.logout(); x.w.localStorage.setItem = set; x.net.reject = false; await x.login('u1');
+  assert.deepEqual(x.keys('u1'), ['GEN1', 'NUM4']);
 });
 
 // ---------- 帳號隔離 ----------
@@ -254,13 +295,45 @@ test('換帳號：只看到、只寫到自己的', async () => {
   assert.deepEqual([x.keys('u1'), x.keys('u2')], [['GEN1'], ['NUM8', 'NUM9']]);
 });
 
-test('登入甲時讀不到雲端、玩了兩章再換乙登入：不會進到乙的雲端；甲回來時拿得到', async () => {
-  const x = world({ local: OLD_GUEST, owner: 'guest' });
-  x.net.up = false; await x.login('u1'); await x.finish('NUM4'); await x.logout();
-  x.net.up = true; await x.login('u2'); await tick(10);
-  assert.equal(x.cloud.u2, undefined); assert.deepEqual(x.mine(), []);
-  await x.logout(); await x.login('u1'); await tick(10);
-  assert.deepEqual(x.keys('u1'), ['NUM4', 'ROM1']);
+test('兩個分頁共用手機儲存，另一頁先換了帳號：這一頁不存、不送、重新整理', async () => {
+  const C = makeCloud({ u1: player(['GEN1']), u2: player(['NUM5'], { name: '乙' }) });
+  const a = world({ local: player(['GEN1']), owner: 'u1', shared: C }), b = world({ shared: C, store: a.store });
+  await a.login('u1'); await b.login('u1');
+  await a.login('u2');
+  await b.login('u2'); b.w.eval('saveState()'); await b.w.eval('flushToFirestore()'); await tick(10);
+  assert.ok(b.calls.some(c => c[0] === 'reload'));
+  assert.deepEqual(a.keys('u2'), ['NUM5']); assert.deepEqual(a.keys('u1'), ['GEN1']); assert.deepEqual(Object.keys(JSON.parse(a.store.get('bible_state')).completed), ['NUM5']);
+});
+
+test('同帳號兩個分頁：拒絕寫入的那章不會被另一頁的存檔弄丟', async () => {
+  const C = makeCloud({ u1: player([]) });
+  const a = world({ local: player([]), owner: 'u1', shared: C }), b = world({ shared: C, store: a.store });
+  await a.login('u1'); await b.login('u1');
+  a.net.reject = true; await a.finish('NUM4'); a.w.eval('saveState()');
+  b.w.eval('state.xp += 15; saveState()');                 // b 還不知道 NUM4
+  assert.ok(JSON.parse(a.store.get('bible_state')).completed.NUM4, '手機儲存被另一頁蓋掉');
+  a.store.set('bible_state', JSON.stringify(player([]))); a.w.eval('onStorageFromOtherTab()');   // 舊版分頁直接蓋掉
+  a.net.reject = false; await a.w.eval('flushToFirestore()'); assert.deepEqual(a.keys('u1'), ['NUM4']); assert.deepEqual(a.gear('u1'), ['NUM4']);
+});
+
+test('全新手機：建立角色存檔後仍是訪客，不會變成「不知道是誰的」', async () => {
+  const x = world({}); assert.equal(x.store.get('bible_state_owner'), 'guest');
+  x.w.eval("state.setup = true; state.name = '新'; saveState()"); assert.equal(x.w.eval('getStateOwner()'), 'guest');
+  await x.login('u1'); await x.finish('NUM4'); assert.deepEqual(x.keys('u1'), ['NUM4']);
+});
+
+test('還沒建角色就登出：不留空殼，之後的訪客進度照樣能轉給這個帳號', async () => {
+  const x = world({ owner: 'guest' });
+  await x.login('u1'); await x.logout();
+  x.w.eval("state.setup = true; state.name = '訪'; saveState()"); x.add('NUM4'); await x.login('u1'); await tick(10);
+  assert.deepEqual(x.keys('u1'), ['NUM4']); assert.equal(x.screen(), 'showMainAppScreen');
+});
+
+test('歸屬寫不進手機（空間滿）：不會一直重新整理', async () => {
+  const x = world({ local: OLD_GUEST, owner: 'guest' }); const set = x.w.localStorage.setItem;
+  x.w.localStorage.setItem = (k, v) => { if (k === 'bible_state_owner') throw new Error('quota'); set(k, v); };
+  await x.login('u1'); x.w.eval('saveState()'); await tick(10);
+  assert.ok(!x.calls.some(c => c[0] === 'reload')); assert.deepEqual(x.keys('u1'), ['ROM1']);
 });
 
 test('甲的讀取晚回來：不動乙的畫面與資料，也不吞掉乙的存檔', async () => {
@@ -279,10 +352,19 @@ test('讀取途中登出：不把雲端資料倒進訪客，也不留下錯的�
 });
 
 // ---------- 穿戴 ----------
+test('衣櫃開著時雲端同步進來：只套用真的換過的那一件；換帳號後不會拿空值蓋掉', async () => {
+  const x = world({ local: player(['GEN1'], { bg: '🌞', hat: '' }), owner: 'u1', cloud: { u1: player(['GEN1'], { bg: '🌈', hat: '' }) } });
+  x.w.eval("wardOpened = { hat: '', body: state.body, hand: '', bg: '🌞', title: '' }; wardSel = { ...wardOpened, hat: '👑' }");
+  await x.login('u1'); x.w.eval('saveWardrobe()'); await x.w.eval('flushToFirestore()');
+  assert.deepEqual([x.cloud.u1.hat, x.cloud.u1.bg], ['👑', '🌈']);
+  const g = world({ local: OLD_GUEST, owner: 'guest', cloud: { u1: player(['GEN1'], { hat: '🎩' }) } });
+  g.w.eval("_wornDirty.add('hat')"); await g.login('u1'); await g.w.eval('flushToFirestore()'); assert.equal(g.cloud.u1.hat, '🎩');
+});
+
 test('穿戴：只有玩家真的換過的以手機為準，其餘以雲端為準；讀取途中換的也留得住', async () => {
   const x = world({ local: player(['GEN1'], { bg: '🌞', hat: '' }), owner: 'u1', cloud: { u1: player(['GEN1'], { bg: '🌈', hat: '' }) } });
   x.net.slow = 40; const p = x.login('u1'); await tick(5);
-  x.w.eval("wardSel = { hat: '👑', body: state.body, hand: state.item, bg: state.bg, title: '' }; saveWardrobe()");
+  x.w.eval("wardOpened = { hat: state.hat, body: state.body, hand: state.item, bg: state.bg, title: '' }; wardSel = { ...wardOpened, hat: '👑' }; saveWardrobe()");
   await p; await x.w.eval('flushToFirestore()');
   assert.deepEqual([x.cloud.u1.hat, x.cloud.u1.bg], ['👑', '🌈']); assert.deepEqual([x.state().hat, x.state().bg], ['👑', '🌈']);
   assert.equal(x.w.eval('_wornDirty.size'), 0);
@@ -327,4 +409,13 @@ test('閱讀次數：不加分的那次，完成時仍算進閱讀次數', async
   assert.equal(x.records[0].statsInc.readCount, 1); assert.equal(x.records[0].hasRead, true);
   const g = world({ local: OLD_GUEST, owner: 'guest' }); g.w.eval("markAsRead('already')"); await g.w.eval("saveChapterRecord('NUM4', 'A', false, sessionHasRead, '')");
   assert.equal(g.stats.readCount, 1);
+});
+
+test('AI 回覆不會帶進下一章或下一個帳號的完成紀錄', async () => {
+  const x = world({ local: player([]), owner: 'u1', cloud: { u1: player([]) } }); await x.login('u1');
+  x.w.lastAiResponse = 'reply-for-A'; x.add('NUM4');
+  await x.w.eval("saveChapterRecord('NUM4', 'A', false, false, '')");
+  assert.equal(x.records[0].hasReflection, false); assert.equal(x.records[0].aiResponse, undefined);
+  const reset = between('function resetSessionState() {', "  sessionChoice = null;"); assert.match(reset, /lastAiResponse = ''/);
+  const submit = between('async function submitReflection() {', '// ══ COMPLETE'); assert.equal((submit.match(/aiSeq !== _authSeq \|\| aiCh !== selectedChapter/g) || []).length, 2);
 });

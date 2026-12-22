@@ -455,6 +455,19 @@ const SCN = {
     const c = await openFrame('C'); await seedOldGuest(c); await login(c, 'B'); await sleep(2500);
     record(n, '早期訪客登入已有進度的乙：乙的雲端沒變、訪客那份還收著', JSON.stringify(size(cloudDoc('users/test-B'))) === b0 && E(c, "Object.keys(JSON.parse(localStorage.getItem('bible_state_stash_v1')).guest.state.completed).join()") === 'ROM1', local(c));
   },
+  async S18_loginUnreachable() {
+    const n = 'S18 登入時讀不到雲端';
+    const b = await openFrame('B'); await login(b, 'A'); await setup(b, '甲'); await complete(b, 'NUM8', ''); await settled(b, 'test-A'); await sleep(1700);
+    const c0 = JSON.stringify(cloudDoc('users/test-A').completed);
+    const a = await openFrame('A'); await seedOldGuest(a);
+    W(a).__fake.setMode('offline'); await login(a, 'A'); await sleep(400);
+    const busy = () => W(a).document.getElementById('login-busy');
+    record(n, '畫面擋住並說明，有兩個選擇', !!busy() && /暫時連不上雲端/.test(busy().textContent) && !!W(a).document.getElementById('login-busy-retry'), busy() && busy().textContent.replace(/\s+/g, ' '));
+    W(a).document.getElementById('login-busy-skip').click(); await sleep(900);
+    record(n, '選「先不登入」：回到訪客，進度都在，雲端沒動', !busy() && !E(a, 'currentUser') && L(a).completed.join() === 'ROM1' && screen(a) === 'main-app' && JSON.stringify(cloudDoc('users/test-A').completed) === c0, local(a));
+    await login(a, 'A'); await sleep(400); W(a).__fake.setMode('ok'); W(a).document.getElementById('login-busy-retry').click(); await sleep(2500);
+    record(n, '恢復連線後選「再試一次」：登入成功，用帳號的進度，訪客那份收著', !busy() && L(a).completed.join() === 'NUM8' && E(a, "Object.keys(JSON.parse(localStorage.getItem('bible_state_stash_v1')).guest.state.completed).join()") === 'ROM1', local(a));
+  },
   async S17_readBadge() {
     const n = 'S17 閱讀勳章甲＋乙';
     const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
@@ -463,8 +476,8 @@ const SCN = {
     record(n, '第一次領 +15', x1 - x0 === 15 && txt().includes('+15 XP'), x1 - x0);
     E(a, "selectChapter('NUM5'); selectChapter('NUM4'); markAsRead('already')");
     record(n, '重開同一章再按：不加分，但仍算有讀', xp() === x1 && E(a, 'sessionHasRead') === true && txt().includes('已經領過'), txt());
-    await complete(a, 'NUM4', ''); await settled(a, 'test-A'); await sleep(500);
-    // complete() 會重開章，這裡直接看雲端的閱讀次數口徑：重開後要再按一次才算
+    E(a, "sessionChoice='A'; choiceConfirmed=true; finalizeCompletion()"); await settled(a, 'test-A'); await sleep(1700);   // 不重開章，直接完成
+    record(n, '沒加分的那次閱讀，仍真的算進雲端閱讀次數', (cloudDoc('users/test-A/stats/data') || {}).readCount === 1 && cloudDoc('users/test-A/chapters/NUM4').hasRead === true, JSON.stringify(cloudDoc('users/test-A/stats/data')));
     const x2 = xp(); E(a, "document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); selectChapter('NUM4'); markAsRead('already')");
     record(n, '已完成的章：不加分，文字說明原因', xp() === x2 && txt().includes('已經完成'), txt());
     await logout(a); await login(a, 'B'); await sleep(800); await setup(a, '乙'); const y = xp(); E(a, "selectChapter('NUM4'); markAsRead('already')");
