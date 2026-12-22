@@ -14,6 +14,10 @@
 // 新增參數：
 //   --all                全量模式：content.js 全部章節＋全部人物冊。基線內的舊問題只列提醒，
 //                        基線外的新問題擋下；基線項目若已修好，報「已解決、可從基線刪除」
+//   --hardcoded          只驗寫死在程式檔的經文（成就卡、初始裝備、稱號、謝辭、終點儀式），並掃描沒登記的；--all 也會跑
+//                        登記與掃描規則在 scripts/scripture-hardcoded.js。這一批不套基線：有問題就擋
+//   --write-hardcoded    （限 --hardcoded／--all）全部通過時，把驗過的字的指紋寫進 scripts/scripture-hardcoded.json
+//                        npm test 會拿它比對：程式裡的經文改了字卻沒重新驗，測試就不過
 //   --cache <資料夾>     章頁快取位置（也可用環境變數 CUNP1_CACHE）。預設 .cache/cunp1-html/（已 gitignore）
 //                        結構：<快取>/<書卷代碼>/<章>.html，內容是 CUNP1 原始 HTML。章頁有版權，不得進版控。
 //   --offline            不連網；缺章頁直接判 ERR_NOPAGE
@@ -46,6 +50,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const S = require('./scripture-strict');
+const H = require('./scripture-hardcoded');
 
 const ROOT = path.join(__dirname, '..');
 const DEFAULT_CACHE = path.join(ROOT, '.cache', 'cunp1-html');
@@ -53,7 +58,7 @@ const DEFAULT_BASELINE = path.join(__dirname, 'scripture-baseline.json');
 const MANIFEST = path.join(__dirname, 'cunp1-sha256.json');
 
 // ---------- 參數 ----------
-const FLAGS = new Set(['all', 'offline', 'refresh', 'no-baseline', 'write-baseline', 'update-manifest', 'no-manifest', 'dump']);
+const FLAGS = new Set(['all', 'offline', 'refresh', 'no-baseline', 'write-baseline', 'update-manifest', 'no-manifest', 'dump', 'hardcoded', 'write-hardcoded']);
 function parseArgs(argv) {
   const opt = { keys: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -146,7 +151,50 @@ const FIELD_LABEL = { verse: '金句', base: '基本裝備', bonus: '加碼裝�
 const short = t => { const s = String(t || '').replace(/\s+/g, ''); return s.length > 28 ? s.slice(0, 27) + '…' : s; };
 const line = (cls, r) => `  ${ICON[cls]}${cls === 'known' ? '〔基線〕' : ''} ${r.key} ${FIELD_LABEL[r.field] || r.field}${r.ref ? `（${r.ref}）` : ''}「${short(r.quote)}」 ${r.verdict}：${r.detail}`;
 
+// 寫死在程式檔的經文：逐句判定＋掃描沒登記的。回傳要擋的筆數
+async function checkHardcoded(opt, cache, pages) {
+  const root = path.resolve(opt.content || ROOT);
+  if (!fs.existsSync(path.join(root, 'app.js'))) { console.log('\n· 這個資料夾沒有 app.js，略過程式檔經文'); return 0; }   // --content 指到只放內容表的資料夾
+  const entries = H.collect(root);
+  const fetchErrors = await ensurePages(cache, H.jobs(entries), opt);
+  const rows = H.check(entries, pages);
+  const blocked = rows.filter(r => r.cls === 'block');
+  console.log(`\n▶ 寫死在程式檔的經文 ${rows.length} 句：通過 ${rows.filter(r => r.cls === 'pass').length}、已記原因的半句 ${rows.filter(r => r.cls === 'note').length}、擋 ${blocked.length}`);
+  rows.filter(r => opt.hardcoded || r.cls === 'block').forEach(r => console.log(`  ${ICON[r.cls]} ${r.key}（${r.ref}）「${short(String(r.quote).replace(/[「」]/g, ''))}」 ${r.verdict}：${r.detail}`));
+  // 用手上所有快取章頁掃「沒登記的經文」；快取越齊抓得越全，所以把章數印出來
+  const texts = [];
+  if (fs.existsSync(cache)) for (const code of fs.readdirSync(cache)) {
+    const dir = path.join(cache, code); if (!S.CODES.includes(code) || !fs.statSync(dir).isDirectory()) continue;
+    for (const f of fs.readdirSync(dir)) { const m = f.match(/^(\d+)\.html$/); const p = m && S.parseChapter(fs.readFileSync(path.join(dir, f), 'utf8')); if (p && p.idOk) texts.push(p.units.map(u => u.text).join('')); }
+  }
+  const stray = [...H.scanQuotes(root, entries), ...H.scanCorpus(root, entries, texts)];
+  console.log(`  沒登記的經文：${stray.length} 處（引號與出處掃描＋和快取 ${texts.length} 章比對）`);
+  stray.forEach(x => console.log(`  ✖ ${x.file}:${x.line} ${x.why}：${short(x.text)}`));
+  fetchErrors.forEach(e => console.error(`✖ 抓取失敗：${e}`));
+  const bad = blocked.length + stray.length + fetchErrors.length;
+  if (opt['write-hardcoded']) {
+    if (root !== ROOT) usage('--write-hardcoded 不能搭配 --content');
+    if (bad) console.error('  ✖ 還有問題，不寫入 scripts/scripture-hardcoded.json');
+    else {
+      fs.writeFileSync(H.RECORD, JSON.stringify({ about: '寫死在程式檔、已照 CUNP1 驗過的經文指紋（只有雜湊與出處，沒有經文）。由 verify-scripture.js --hardcoded --write-hardcoded 產生，不要手改。', entries: H.toRecord(entries) }, null, 1) + '\n');
+      console.log(`  已寫入指紋 ${entries.length} 句 → scripts/scripture-hardcoded.json`);
+    }
+  } else {
+    const drift = H.diffRecord(entries, readJson(H.RECORD, {}).entries);
+    if (drift.length) { console.error(`  ✖ 指紋紀錄過期（加 --write-hardcoded 更新）：\n    ${drift.join('\n    ')}`); return bad + drift.length; }
+  }
+  return bad;
+}
+
 function readJson(f, fallback) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } }
+
+function updateManifest(manifest, used) {
+  for (const [k, h] of used) if (h) manifest.pages[k] = h;
+  manifest.about = manifest.about || 'CUNP1 章頁指紋：sha256(<textarea name="bible"> 正文)。只存雜湊、不存經文。由 verify-scripture.js --update-manifest 產生；不同＝上游改版或快取被換過。';
+  manifest.pages = Object.fromEntries(Object.entries(manifest.pages).sort(([a], [b]) => a.localeCompare(b)));
+  fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1) + '\n');
+  console.log(`\n已更新指紋清單：${Object.keys(manifest.pages).length} 章`);
+}
 
 // ---------- 主程式 ----------
 async function main() {
@@ -169,7 +217,15 @@ async function main() {
     return;
   }
 
-  if (!opt.all && !opt.keys.length) usage('要給章節 key（例 GEN11 NUM30）或 --all');
+  if (opt['write-hardcoded'] && !opt.hardcoded && !opt.all) usage('--write-hardcoded 只能搭配 --hardcoded 或 --all');
+  if (opt.hardcoded && !opt.all && !opt.keys.length) {
+    const bad = await checkHardcoded(opt, cache, pages);
+    console.log(bad ? `\n✖ 驗證失敗：${bad} 筆` : '\n=== 全部通過 ===');
+    if (opt['update-manifest']) updateManifest(readJson(MANIFEST, { pages: {} }), used);
+    if (bad) process.exitCode = 1;
+    return;
+  }
+  if (!opt.all && !opt.keys.length) usage('要給章節 key（例 GEN11 NUM30）、--all 或 --hardcoded');
   if (opt['write-baseline'] && !opt.all) usage('--write-baseline 只能搭配 --all');
 
   const o = loadContent(path.resolve(opt.content || ROOT));
@@ -203,6 +259,8 @@ async function main() {
   const baselineFile = path.resolve(opt.baseline || DEFAULT_BASELINE);
   const baseline = opt['no-baseline'] ? { entries: [] } : readJson(baselineFile, { entries: [] });
   const res = S.applyBaseline(rows, baseline.entries, chapterOf, checked);
+
+  const hardBad = opt.all || opt.hardcoded ? await checkHardcoded(opt, cache, pages) : 0;
 
   // 4. 章頁指紋清單（只雜湊正文 textarea；不同 → 上游改版或快取被換過）
   const manifest = readJson(MANIFEST, { pages: {} });
@@ -255,13 +313,7 @@ async function main() {
   fetchErrors.forEach(e => console.error(`✖ 抓取失敗：${e}`));
 
   if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(rows, null, 1));
-  if (opt['update-manifest']) {
-    for (const [k, h] of used) if (h) manifest.pages[k] = h;
-    manifest.about = manifest.about || 'CUNP1 章頁指紋：sha256(<textarea name="bible"> 正文)。只存雜湊、不存經文。由 verify-scripture.js --update-manifest 產生；不同＝上游改版或快取被換過。';
-    manifest.pages = Object.fromEntries(Object.entries(manifest.pages).sort(([a], [b]) => a.localeCompare(b)));
-    fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1) + '\n');
-    console.log(`\n已更新指紋清單：${Object.keys(manifest.pages).length} 章`);
-  }
+  if (opt['update-manifest']) updateManifest(manifest, used);
   if (opt['write-baseline']) {
     const entries = S.makeBaseline(rows, chapterOf)
       .sort((a, b) => (a.key + a.field + a.fp).localeCompare(b.key + b.field + b.fp));
@@ -272,9 +324,9 @@ async function main() {
     console.log(`\n已重產基線：${entries.length} 筆 → ${path.relative(ROOT, baselineFile)}`);
   }
 
-  const blocking = res.block.length + fetchErrors.length;
+  const blocking = res.block.length + fetchErrors.length + hardBad;
   if (blocking) {
-    console.error(`\n✖ 驗證失敗：新問題 ${res.block.length} 筆${fetchErrors.length ? `、抓取失敗 ${fetchErrors.length} 章` : ''}`);
+    console.error(`\n✖ 驗證失敗：新問題 ${res.block.length} 筆${hardBad ? `、程式檔經文 ${hardBad} 筆` : ''}${fetchErrors.length ? `、抓取失敗 ${fetchErrors.length} 章` : ''}`);
     if (opt.all) res.block.forEach(r => console.error(line('block', r)));
     process.exitCode = 1;
   } else {
