@@ -256,7 +256,7 @@ async function loadFromFirestore(uid, opts) {
   if (r.status === 'empty') return 'empty';
   // Sync font size from cloud (cloud wins)
   if (r.cloud.fontSize) {
-    localStorage.setItem('fontSize', r.cloud.fontSize);
+    try { localStorage.setItem('fontSize', r.cloud.fontSize); } catch (e) {}   // 空間滿：字級照樣套用
     applyFontSize(r.cloud.fontSize);
   }
   if (typeof renderAvatar === 'function') renderAvatar();
@@ -394,18 +394,17 @@ async function handleLineCallback() {
 
   showToast('🔄 LINE 登入中...');
   try {
-    const res = await _withTimeout(fetch(LINE_FUNCTION_URL, {
+    // 逾時要包到「內容下載完」為止：只等到有回應、內容卡住的話，畫面會一直擋著
+    const { customToken, displayName, pictureUrl } = await _withTimeout(fetch(LINE_FUNCTION_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, redirect_uri: LINE_REDIRECT_URI }),
+    }).then(async res => {
+      if (!res.ok) throw new Error(`Cloud Function ${res.status}: ${await res.text().catch(() => '')}`);
+      return res.json();
     }), 25000);
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Cloud Function ${res.status}: ${body}`);
-    }
-    const { customToken, displayName, pictureUrl } = await res.json();
 
-    await auth.signInWithCustomToken(customToken);
+    await _withTimeout(auth.signInWithCustomToken(customToken), 25000);
 
     // Set display name and photo on the Firebase user
     const user = auth.currentUser, lineUid = user && user.uid;
@@ -419,6 +418,7 @@ async function handleLineCallback() {
     updateAuthUI();
 
     // Save LINE profile info to Firestore
+    for (let i = 0; i < 30 && !still() && auth.currentUser?.uid === lineUid; i++) await new Promise(x => setTimeout(x, 100));   // 等登入通知送到
     await _ownerSettled;
     if (still()) await updateLineProfile(displayName, pictureUrl);
 
@@ -434,7 +434,7 @@ async function handleLineCallback() {
 
 async function updateLineProfile(lineDisplayName, linePictureUrl) {
   if (!currentUser) return;
-  const uid = currentUser.uid;
+  const uid = currentUser.uid, mine = () => currentUser?.uid === uid;
   await _ownerSettled;   // R3：等帳號歸屬處理完，totalDays 才不會算到別人的進度
   if (currentUser?.uid !== uid) return;
   const ref = db.collection('users').doc(currentUser.uid)
@@ -442,6 +442,7 @@ async function updateLineProfile(lineDisplayName, linePictureUrl) {
   try {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     const doc = await ref.get();
+    if (!mine()) return;   // 讀的途中換了帳號，不能放進別人的快取
     // D13：同 updateProfile——讀到的 doc 直接餵快取
     profileCache = doc.exists ? doc.data() : {};
     renderGroupChip();
@@ -475,11 +476,13 @@ function isMakeupChapter(ch) { return isMakeupChapterOn(ch, todayStr()); }
 // ── 玩家 profile（firstLoginAt 只寫一次）────────────────────
 async function updateProfile() {
   if (!currentUser) return;
+  const uid = currentUser.uid;
   const ref = db.collection('users').doc(currentUser.uid)
     .collection('profile').doc('data');
   try {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     const doc = await ref.get();
+    if (currentUser?.uid !== uid) return;   // 同上
     // D13：這次讀到的就是 profile/data，直接餵快取（原本 onAuthStateChanged 還會再讀一次）
     profileCache = doc.exists ? doc.data() : {};
     renderGroupChip();
@@ -504,9 +507,11 @@ let pendingProfileNudge = false; // completeDevotional 觸發、closeReward 後�
 
 async function loadProfileData() {
   if (!currentUser) { profileCache = null; renderGroupChip(); return; }
+  const uid = currentUser.uid;
   try {
-    const doc = await db.collection('users').doc(currentUser.uid)
+    const doc = await db.collection('users').doc(uid)
       .collection('profile').doc('data').get();
+    if (currentUser?.uid !== uid) return;
     profileCache = doc.exists ? doc.data() : {};
     renderGroupChip();
   } catch(e) { console.warn('loadProfileData error:', e); }
@@ -532,12 +537,14 @@ async function saveProfileSegmentation(fields) {
   } catch(e) { console.warn('saveProfileSegmentation error:', e); return false; }
 }
 
-function openProfileSheet() {
+async function openProfileSheet() {
   if (!currentUser) {
     showToast('請先登入才能儲存個人資料');
     return;
   }
-  const p = profileCache || {};
+  if (!profileCache) await loadProfileData();   // 還沒讀到就開表單，會用空白蓋掉原本填的
+  if (!profileCache) { showToast('暫時讀不到個人資料，請稍後再試'); return; }
+  const p = profileCache;
   document.getElementById('profile-age').value = p.ageGroup || '';
   document.getElementById('profile-church').value = p.churchKey || '';
   document.getElementById('profile-district').value = p.district || '';
@@ -1236,6 +1243,8 @@ auth.onAuthStateChanged(async user => {
   const seq = ++_authSeq;
   if (_ownerDrifted()) { location.reload(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _loginBusy(null);
+  profileCache = null; renderGroupChip();
+  if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
     // R3：登出（或本來就是訪客）。本機若是某個帳號的進度 → 收起來，換回訪客自己那份，回到歡迎畫面。
     const owner = getStateOwner();
@@ -1268,7 +1277,10 @@ auth.onAuthStateChanged(async user => {
 });
 
 function _runSettle(user, seq) {
-  const p = _settleOwnerForUser(user, seq).catch(e => { console.warn('Settle error:', e); }).then(() => { if (seq === _authSeq) _loginBusy(null); });
+  const p = _settleOwnerForUser(user, seq).catch(e => {
+    console.warn('Settle error:', e);
+    if (seq === _authSeq && currentUser) { if (state.setup) showMainAppScreen(); else showSetupScreen(); }   // 出什麼錯都不能留下空白畫面
+  }).then(() => { if (seq === _authSeq) _loginBusy(null); });
   _ownerSettled = p;
   return p;
 }
@@ -1563,6 +1575,8 @@ function chooseGoogleLogin() {
   });
 }
 function chooseGuestMode() {
+  // 空間不足、上一個帳號的進度還沒能收好 → 不能在它上面開始訪客
+  if (!currentUser && !['guest', 'legacy'].includes(getStateOwner())) { _storageFull(); return; }
   localStorage.setItem('login_choice_made', '1');
   track('login', { method: 'guest', trigger: 'welcome' });
   showSetupScreen();

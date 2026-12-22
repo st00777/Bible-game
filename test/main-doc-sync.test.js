@@ -61,7 +61,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     ...core, console: { warn() {}, log() {}, error() {} }, setTimeout, clearTimeout, Promise, JSON, Object, Error, Date, Set, Math,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     document: { getElementById: el, querySelector: el, querySelectorAll: () => [], createElement: mk, body: mk() }, history: { replaceState() {} }, URLSearchParams,
-    LINE_FUNCTION_URL: 'line', LINE_REDIRECT_URI: 'r', AI_FUNCTION_URL: 'ai', AI_FALLBACK_TEXT: 'fallback', reflSubmitted: false, pendingChoice: null, choiceConfirmed: false, _reflEditStart: null, profileCache: null, renderGroupChip() {}, updateAuthUI() {},
+    LINE_FUNCTION_URL: 'line', LINE_REDIRECT_URI: 'r', AI_FUNCTION_URL: 'ai', AI_FALLBACK_TEXT: 'fallback', reflSubmitted: false, pendingChoice: null, choiceConfirmed: false, _reflEditStart: null, profileCache: null, renderGroupChip() {}, loadProfile: null, updateAuthUI() {},
     chapterFull: c => c, getChapter: () => ({}), aiEquipment: () => [], _elapsed: o => o, _readReflPending: () => [], _writeReflPending: () => true, _writeReflDoc: async () => { if (net.reflHold) await net.reflHold; },
     finalizeCompletion: async () => { calls.push(['finalize', w.selectedChapter]); },
     fetch: async (u, o) => { const b = JSON.parse(o.body); calls.push(['fetch', u, b]); if (net.fetchHold) await net.fetchHold; return { ok: true, json: async () => u === 'line' ? { customToken: 'tok', displayName: '甲的LINE', pictureUrl: 'p' } : { aiResponse: 'reply-to:' + b.playerText } }; }, window: { addEventListener() {} },
@@ -96,6 +96,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
   ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
+  w.calls = calls;
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);
   // 讀不到雲端時的對話框：net.onAsk 決定玩家選什麼（true＝再試一次）；預設先不登入
@@ -484,12 +485,14 @@ test('手機空間不足：有成就時先捨成就保進度；真的收不下�
   }
 });
 
-test('手機空間不足時登入：畫面不會空白，進度照樣上雲端', async () => {
-  const x = world({ local: OLD_GUEST, owner: 'guest' });
-  const restore = quota(x, used(x)); await x.login('u1'); await x.finish('NUM4'); restore();
-  assert.equal(x.screen(), 'showMainAppScreen'); assert.deepEqual(x.keys('u1'), ['NUM4', 'ROM1']);
-  x.w.eval('saveState()'); assert.equal(x.store.get('bible_state_owner'), 'u1', '有空間後要補上歸屬');
-  await x.logout(); await x.login('u2'); assert.equal(x.cloud.u2, undefined);
+test('手機空間不足時登入：畫面不會空白，進度照樣上雲端；有空間後補上歸屬，不會轉給下一個帳號', async () => {
+  const uid = 'account-with-a-long-id-28chars', x = world({ local: OLD_GUEST, owner: 'guest' });
+  const restore = quota(x, used(x)); await x.login(uid); await x.finish('NUM4');
+  assert.equal(x.store.get('bible_state_owner'), 'guest', '（前提）歸屬寫不進去'); restore();
+  assert.equal(x.screen(), 'showMainAppScreen'); assert.deepEqual(x.keys(uid), ['NUM4', 'ROM1']);
+  x.w.eval('saveState()'); assert.equal(x.store.get('bible_state_owner'), uid);
+  const again = world({ shared: x.C, store: x.store }); await again.login(uid); await again.logout(); await again.login('u2');
+  assert.equal(x.cloud.u2, undefined);
 });
 
 test('登入對話框被別的分頁登出中斷：不會一直卡著，後面的補送照常', async () => {
@@ -537,4 +540,28 @@ test('配到舊 core.js：升級後經驗值也不會憑空變多', async () => 
   x.w.mergeSyncState = (l, c, f) => { const m = require('../core.js').mergeSyncState(l, c, f); m.state.level = Math.max(l.level, c.level); m.state.xp = Math.max(l.xp, c.xp); return m; };
   await x.login('u1'); x.w.eval("markAsRead('already')"); await x.w.eval('flushToFirestore()');
   assert.deepEqual([x.cloud.u1.level, x.cloud.u1.xp], [2, 10]); assert.deepEqual([x.state().level, x.state().xp], [2, 10]);
+});
+
+test('LINE 回應只下載到一半就卡住：逾時會放開畫面，不會一直擋著', async () => {
+  const x = world({ owner: 'guest', flags: { line_state: JSON.stringify({ v: 's', t: Date.now() }) } }); x.w.useRealDialog();
+  x.w.eval('_lineLoginPending = true'); x.w.location.search = '?code=c&state=s';
+  const real = x.w.setTimeout; x.w.setTimeout = (f, ms) => real(f, ms === 25000 ? 30 : ms);
+  x.w.fetch = async () => ({ ok: true, json: () => new Promise(() => {}) });
+  await x.w.eval('handleLineCallback()'); assert.equal(x.w.eval('_lineLoginPending'), false); assert.equal(x.w.currentUser, null);
+});
+
+test('換帳號：上一個人的個人資料快取要清掉；空間不足時不能在別人的進度上開始訪客', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']), u2: player([]) } });
+  await x.login('u1'); x.w.profileCache = { groupName: '甲的小組' }; await x.logout(); assert.equal(x.w.profileCache, null);
+  const src = between('async function openProfileSheet() {', 'async function saveProfileFromSheet'); assert.match(src, /if \(!profileCache\) await loadProfileData\(\)/);
+  assert.equal((app.match(/if \(currentUser\?\.uid !== uid\) return;/g) || []).length >= 3, true);
+  x.w.eval("function chooseGuestModeT() {" + between("  // 空間不足、上一個帳號的進度還沒能收好", "  localStorage.setItem('login_choice_made', '1');\n  track('login', { method: 'guest'") + " calls.push(['guest-ok']); }");
+  await x.login('u1'); x.w.currentUser = null; x.w.eval('chooseGuestModeT()'); assert.ok(!x.calls.some(c => c[0] === 'guest-ok'));
+  const g = world({ owner: 'guest' }); g.w.eval("function chooseGuestModeT() {" + between("  // 空間不足、上一個帳號的進度還沒能收好", "  localStorage.setItem('login_choice_made', '1');\n  track('login', { method: 'guest'") + " calls.push(['guest-ok']); }"); g.w.eval('chooseGuestModeT()'); assert.ok(g.calls.some(c => c[0] === 'guest-ok'));
+});
+
+test('登入流程裡出任何錯：都會落到主畫面或建立角色，不留空白', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
+  let first = true; x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
+  await x.login('u1'); assert.equal(x.screen(), 'showMainAppScreen');
 });
