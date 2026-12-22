@@ -45,7 +45,8 @@
     const out = Object.assign({}, oldO || {});
     for (const k of Object.keys(newO)) {
       const v = newO[k];
-      if (isObj(v) && isObj(out[k])) out[k] = deepMerge(out[k], v);
+      if (isObj(v) && !Object.keys(v).length) out[k] = {};   // 空物件會整個蓋掉舊值，同真的 merge:true（2026-12-22 用模擬器確認）
+      else if (isObj(v) && isObj(out[k])) out[k] = deepMerge(out[k], v);
       else if (isObj(v)) out[k] = deepMerge({}, v);
       else out[k] = resolveVal(out[k], v);
     }
@@ -88,7 +89,17 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const unavailable = msg => Object.assign(new Error(msg || 'Failed to get document because the client is offline.'), { code: 'unavailable' });
   const denied = () => Object.assign(new Error('Missing or insufficient permissions. (fake fail)'), { code: 'permission-denied' });
+  // 真的 SDK 遇到 undefined 會當場丟錯、整筆不送（2026-12-22 補上；之前假資料庫默默吞掉，才沒測出早期訪客存不上雲端）
+  function rejectUndefined(v, at) {
+    if (v === undefined) throw Object.assign(new Error('Unsupported field value: undefined (found in field ' + at + ')'), { code: 'invalid-argument' });
+    if (Array.isArray(v)) v.forEach((x, i) => rejectUndefined(x, at + '[' + i + ']'));
+    else if (v && typeof v === 'object') Object.keys(v).forEach(k => rejectUndefined(v[k], at ? at + '.' + k : k));
+  }
+  // 讀雲端要多久（模擬慢網路）；sessionStorage 的 __slowread 讓「重開後第一次讀」就慢，用一次就清掉
+  let readLatency = +(window.sessionStorage.getItem('__slowread') || 15); window.sessionStorage.removeItem('__slowread');
+  if (readLatency > 15) setTimeout(() => { readLatency = 15; }, readLatency);
   function write(ops, label) {
+    ops.forEach(o => { if (o.data) rejectUndefined(o.data, ''); });
     log.push({ t: Date.now(), mode, label, paths: ops.map(o => o.type + ' ' + o.path) });
     if (mode === 'fail') return Promise.reject(denied());
     if (mode === 'offline') return new Promise((res, rej) => queue.push({ ops, res, rej }));
@@ -96,7 +107,7 @@
   }
   async function readGate() {
     if (mode === 'offline') { await sleep(20); throw unavailable(); }
-    await sleep(15);
+    await sleep(readLatency);
   }
 
   let autoId = 0;
@@ -145,7 +156,7 @@
         const reads = {}, ops = [];
         const tx = {
           async get(ref) { await readGate(); const ver = readVer(); reads[ref.path] = ver[ref.path] || 0; return snapOf(ref, readDB()[ref.path]); },
-          set(ref, d, o) { ops.push({ type: 'set', path: ref.path, data: d, merge: !!(o && o.merge) }); return tx; },
+          set(ref, d, o) { rejectUndefined(d, ''); ops.push({ type: 'set', path: ref.path, data: d, merge: !!(o && o.merge) }); return tx; },
           update(ref, d) { ops.push({ type: 'update', path: ref.path, data: d }); return tx; },
           delete(ref) { ops.push({ type: 'delete', path: ref.path }); return tx; },
         };
@@ -237,6 +248,7 @@
 
   window.__fake = {
     get mode() { return mode; }, setMode,
+    set readLatency(v) { readLatency = v; },
     set latency(v) { latency = v; }, get latency() { return latency; },
     queued: () => queue.length,
     setNextUser(k) { nextUser = USERS[k] || { uid: k, displayName: k }; return nextUser; },

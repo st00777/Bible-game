@@ -92,6 +92,19 @@ const screen = f => ['welcome-screen', 'setup-screen', 'main-app'].find(id => { 
 function consistent(s, n) { return s.mainCompleted === n && s.chapterDocs === n && s.statsTotalDays === n && s.pendingChapters === 0; }
 const brief = s => `主文件${s.mainCompleted}／紀錄${s.chapterDocs}／統計${s.statsTotalDays}／profile${s.profileTotalDays}／默想${s.reflectionDocs}／待補${s.pendingChapters}+${s.pendingReflections}`;
 
+// 進度量：完成章、裝備、經驗值、等級、穿戴。前後比對用
+const size = m => ({ completed: Object.keys((m || {}).completed || {}).length, items: ((m || {}).items || []).length, xp: (m || {}).xp, level: (m || {}).level });
+const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+const pick = m => ({ completed: Object.fromEntries(Object.entries((m || {}).completed || {}).sort()), items: ((m || {}).items || []).map(i => [i.chapter, i.slot, i.name, i.emoji].join('|')).sort(), xp: (m || {}).xp, level: (m || {}).level, streak: (m || {}).streak, worn: ['hat', 'body', 'item', 'bg', 'title'].map(k => (m || {})[k] || ''), name: (m || {}).name, rc: Object.keys((m || {}).rewardClaimed || {}).sort() });
+const snap = f => JSON.parse(E(f, 'JSON.stringify(state)'));
+const same = (x, y) => { const p = pick(x), q = pick(y); delete p.rc; delete q.rc; return eq(p, q); };   // rewardClaimed 由遷移補上，前後可以不同
+// 2026-06-07 以前就在玩的訪客：手機資料沒有 title／rewardClaimed／rewardClaimedMigrated
+async function seedOldGuest(f, old) {
+  E(f, `localStorage.setItem('login_choice_made','1'); localStorage.setItem('tut_done','1'); localStorage.setItem('bible_state_owner','guest');
+    localStorage.setItem('bible_state', JSON.stringify({setup:true,name:'早期訪客',gender:'m',level:1,xp:45,streak:1,hat:'',body:'🧔',item:'⚔️',bg:'🌿',
+      items:[{emoji:'🧥',name:'先知的斗篷',desc:'x',slot:'body',chapter:'starter'},{emoji:'⚔️',name:'屬靈的寶劍',desc:'x',slot:'hand',chapter:'starter'},{emoji:'🌅',name:'羅馬一章',desc:'x',slot:'bg',chapter:'ROM1'}],completed:{ROM1:'2026-05-20'}}))`);
+  await reload(f);
+}
 const SCN = {
   async S1_cloudReject() {
     const n = 'S1 雲端拒絕寫入';
@@ -303,6 +316,172 @@ const SCN = {
     await logout(a); await login(a, 'A'); await settled(a, 'test-A'); await sleep(1700);
     const s2 = S(a, 'test-A');
     record(n, '甲再登入：全部補齊且只算一次', consistent(s2, 1) && s2.reflectionDocs === 1, brief(s2));
+  },
+  // ── 2026-12-22：早期訪客存不上雲端、重置、雲端不被清空 ──
+  async S10_oldGuestFirstLogin() {
+    const n = 'S10 早期訪客首次登入新帳號';
+    const a = await openFrame('A'); await seedOldGuest(a);
+    const before = snap(a);
+    await login(a, 'A'); await sleep(2200);
+    let m = cloudDoc('users/test-A') || {};
+    record(n, '登入後雲端主文件建立，進度與裝備和手機一致', same(before, m), `前 ${JSON.stringify(before)} 雲端 ${JSON.stringify(size(m))}`);
+    await complete(a, 'NUM5', '早期訪客默想'); await settled(a, 'test-A'); await sleep(1700);
+    m = cloudDoc('users/test-A') || {}; const s = S(a, 'test-A');
+    record(n, '接著完成的章存得到：主文件 2 章、章節紀錄 1、統計 1、默想 1', s.mainCompleted === 2 && s.chapterDocs === 1 && s.statsTotalDays === 1 && s.reflectionDocs === 1 && s.statsReflection === 1, brief(s));
+    record(n, '手機與雲端完全一致', same(snap(a), m), JSON.stringify(size(m)));
+    await reload(a); await sleep(1500);
+    record(n, '重開後不變', same(snap(a), cloudDoc('users/test-A')) && L(a).completed.length === 2, local(a));
+  },
+  async S11_stuckPlayerReopens() {
+    const n = 'S11 已經卡住的玩家重新開啟';
+    const a = await openOld('A'); await seedOldGuest(a, true);
+    await login(a, 'A'); await sleep(2200); await complete(a, 'NUM5', '卡住時的默想'); await sleep(2500);
+    let s = S(a, 'test-A');
+    record(n, '（前提）舊版確實卡住：手機 2 章、雲端主文件 0 章', s.mainCompleted === 0 && s.localCompleted === 2 && s.chapterDocs === 1, brief(s) + ' 手機' + s.localCompleted);
+    const before = snap(a), stats = s.statsTotalDays;
+    await toNew(a, 'A'); await sleep(2500);
+    s = S(a, 'test-A');
+    record(n, '更新後重開就自動補上：進度、裝備一致', same(before, cloudDoc('users/test-A')) && same(before, snap(a)), brief(s));
+    record(n, '補送不重複計統計與章節紀錄', s.statsTotalDays === stats && s.chapterDocs === 1 && s.reflectionDocs === 1, brief(s));
+  },
+  async S11b_stuckOfflineThenOnline() {
+    const n = 'S11b 卡住的玩家在斷網時重開，之後恢復';
+    const a = await openOld('A'); await seedOldGuest(a, true);
+    await login(a, 'A'); await sleep(2200); await complete(a, 'NUM5', ''); await sleep(2500);
+    W(a).__fake.setMode('offline'); await toNew(a, 'A'); await sleep(1500);
+    await complete(a, 'NUM6', '斷網默想'); await sleep(2000);
+    record(n, '斷網時進度還在手機、雲端沒有殘缺資料', L(a).completed.length === 3 && !cloudDoc('users/test-A'), local(a));
+    const before = snap(a);
+    W(a).__fake.setMode('ok'); await settled(a, 'test-A'); await sleep(2500);
+    let s = S(a, 'test-A');
+    record(n, '恢復後不必重開就補齊', same(before, cloudDoc('users/test-A')) && s.chapterDocs === 2 && s.statsTotalDays === 2 && s.reflectionDocs === 1, brief(s));
+    // 雲端拒絕寫入 → 恢復
+    W(a).__fake.setMode('fail'); await complete(a, 'NUM7', ''); await sleep(2000);
+    record(n, '雲端拒絕寫入時不丟：手機 4 章', L(a).completed.length === 4 && S(a, 'test-A').mainCompleted === 3, brief(S(a, 'test-A')));
+    W(a).__fake.setMode('ok'); await reload(a); await settled(a, 'test-A'); await sleep(2000);
+    s = S(a, 'test-A');
+    record(n, '拒絕解除、重開後補齊且只算一次', s.mainCompleted === 4 && s.chapterDocs === 3 && s.statsTotalDays === 3 && same(snap(a), cloudDoc('users/test-A')), brief(s));
+  },
+  async S12_guestResetThenLogin() {
+    const n = 'S12 訪客重置後再登入';
+    const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(300); await setup(a, '訪客');
+    await complete(a, 'NUM4', ''); await sleep(300);
+    E(a, "document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); doReset('progress')"); await sleep(300);
+    record(n, '訪客可以重置，且兩個欄位都在', L(a).completed.length === 0 && E(a, "state.rewardClaimed!==undefined && state.rewardClaimedMigrated!==undefined"), local(a));
+    await complete(a, 'NUM5', ''); const before = snap(a);
+    await login(a, 'A'); await sleep(2200);
+    // 重置會清空背包，回到主畫面時補發初始裝備（舊行為）→ 雲端比重置後多出的，只能是初始裝備
+    const pb = pick(before), pc = pick(cloudDoc('users/test-A')), extra = pc.items.filter(i => !pb.items.includes(i));
+    record(n, '登入新帳號：重置後的進度上得了雲端（只多出補發的初始裝備）', eq(pb.completed, pc.completed) && pb.xp === pc.xp && pb.items.every(i => pc.items.includes(i)) && extra.every(i => i.startsWith('starter|')) && same(snap(a), cloudDoc('users/test-A')), brief(S(a, 'test-A')) + ' 多出：' + extra.join('、'));
+    await complete(a, 'NUM6', ''); await settled(a, 'test-A'); await sleep(1700);
+    record(n, '之後完成的章也存得到', S(a, 'test-A').mainCompleted === 2 && same(snap(a), cloudDoc('users/test-A')), brief(S(a, 'test-A')));
+    // 同一支手機：登出，訪客重置（空進度），登入已有進度的甲 → 甲的雲端不能變少
+    await logout(a); const cloudBefore = size(cloudDoc('users/test-A'));
+    E(a, 'chooseGuestMode()'); await sleep(200); await setup(a, '訪客二'); E(a, "doReset('progress')"); await sleep(300);
+    await login(a, 'A'); await sleep(2500);
+    record(n, '重置過的訪客登入已有進度的帳號：雲端一點都沒少、手機換成帳號的進度', eq(size(cloudDoc('users/test-A')), cloudBefore) && L(a).completed.length === 2 && L(a).name === '訪客', local(a));
+  },
+  async S13_loggedInReset() {
+    const n = 'S13 登入玩家的重置';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    await complete(a, 'NUM4', '默想'); await complete(a, 'NUM5', ''); await settled(a, 'test-A'); await sleep(1700);
+    const before = snap(a), cb = JSON.stringify(size(cloudDoc('users/test-A')));
+    E(a, "document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); openOverlay('reset-overlay'); doReset('progress')"); await sleep(400);
+    record(n, '按了出現說明，不是重置', W(a).document.getElementById('confirm-overlay').classList.contains('show') && W(a).document.getElementById('cp-title').textContent.includes('不能只重置'), W(a).document.getElementById('cp-title').textContent);
+    W(a).document.getElementById('cp-cancel').click(); await sleep(2000);
+    record(n, '手機與雲端都沒變', same(before, snap(a)) && JSON.stringify(size(cloudDoc('users/test-A'))) === cb, brief(S(a, 'test-A')));
+    E(a, "doReset('progress')"); await sleep(300); W(a).document.getElementById('cp-ok').click(); await sleep(300);
+    record(n, '選「打開曠野呼聲」會打開表單', W(a).document.getElementById('feedback-overlay').classList.contains('show'), '');
+  },
+  async S13b_oldVersionResetThenUpgrade() {
+    const n = 'S13b 舊版重置過、再完成一章，然後更新';
+    const a = await openOld('A'); await login(a, 'A'); await setup(a, '甲');
+    await complete(a, 'NUM4', '默想'); await complete(a, 'NUM5', ''); await sleep(2500);
+    const cloud0 = size(cloudDoc('users/test-A'));
+    E(a, "document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); doReset('progress')"); await sleep(1800);
+    await complete(a, 'NUM9', ''); await sleep(2500);
+    record(n, '（前提）舊版重置後手機只剩 NUM9、雲端主文件沒動', JSON.stringify(L(a).completed) === '["NUM9"]' && eq(size(cloudDoc('users/test-A')), cloud0), local(a));
+    await toNew(a, 'A'); await sleep(2500);
+    const m = cloudDoc('users/test-A');
+    record(n, '更新後三章都在：雲端沒被清空，NUM9 也沒弄丟', ['NUM4', 'NUM5', 'NUM9'].every(k => m.completed[k]) && L(a).completed.length === 3 && (m.items || []).some(i => i.chapter === 'NUM9'), local(a));
+    const s = S(a, 'test-A'); record(n, '章節紀錄與統計一致＝3', consistent(s, 3), brief(s));
+  },
+  async S13c_oldTabResets() {
+    const n = 'S13c 新舊分頁並存，舊分頁按了重置';
+    const a = await openFrame('A', 1); await login(a, 'A'); await setup(a, '甲');
+    await complete(a, 'NUM4', ''); await complete(a, 'NUM5', ''); await settled(a, 'test-A'); await sleep(1700);
+    const o = await openOld('A'); await sleep(1500);
+    const c0 = size(cloudDoc('users/test-A'));
+    E(o, "doReset('progress')"); await sleep(2500);
+    record(n, '新分頁收到空進度後，雲端仍沒被清空', cloudDoc('users/test-A').completed && Object.keys(cloudDoc('users/test-A').completed).length >= 2 && size(cloudDoc('users/test-A')).items >= c0.items, JSON.stringify(size(cloudDoc('users/test-A'))));
+    E(a, 'saveState()'); await sleep(3000);
+    record(n, '新分頁再存檔：先對雲端、補回進度，不是蓋掉', size(cloudDoc('users/test-A')).completed === 2 && L(a).completed.length === 2, local(a));
+  },
+  async S14_staleNeverOverwrites() {
+    const n = 'S14 舊資料＋慢網路，不能蓋掉雲端';
+    const b = await openFrame('B'); await login(b, 'A'); await setup(b, '甲'); await complete(b, 'NUM4', ''); await settled(b, 'test-A'); await sleep(1700);
+    const a = await openFrame('A'); await login(a, 'A'); await sleep(1200);
+    for (const c of ['NUM5', 'NUM6']) await complete(a, c, ''); await settled(a, 'test-A'); await sleep(1700);
+    // B 重開，雲端 5 秒才讀得到，期間就完成一章
+    W(b).sessionStorage.setItem('__slowread', '5000'); W(b).location.reload(); await sleep(100); await ready(b); 
+    await complete(b, 'NUM7', ''); await sleep(1800);
+    const mid = cloudDoc('users/test-A');
+    record(n, '還沒讀到雲端之前，沒有拿舊背包去蓋', ['NUM5', 'NUM6'].every(k => mid.items.some(i => i.chapter === k)), mid.items.map(i => i.chapter).join(','));
+    await sleep(6000); await settled(b, 'test-A'); await sleep(1500);
+    const m = cloudDoc('users/test-A');
+    record(n, '讀到之後取聯集：四章與裝備都在', ['NUM4', 'NUM5', 'NUM6', 'NUM7'].every(k => m.completed[k] && m.items.some(i => i.chapter === k)), Object.keys(m.completed).join(','));
+    record(n, '統計一致＝4', consistent(S(b, 'test-A'), 4), brief(S(b, 'test-A')));
+  },
+  async S15_offlineWornKept() {
+    const n = 'S15 斷網開啟時換裝，恢復後保留';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲'); await complete(a, 'NUM4', ''); await settled(a, 'test-A'); await sleep(1700);
+    W(a).__fake.setMode('offline'); await reload(a);
+    const it = E(a, "JSON.stringify(state.items.find(i=>i.chapter==='NUM4'))"), item = JSON.parse(it), f = item.slot === 'hand' ? 'item' : item.slot;
+    E(a, `openWardrobe(); equipItem('${item.slot}','${item.emoji}'); saveWardrobe();`); await sleep(1800);
+    W(a).__fake.setMode('ok'); await sleep(3000);
+    record(n, '換的裝備沒被雲端舊值蓋回去，也上了雲端', E(a, `state.${f}`) === item.emoji && cloudDoc('users/test-A')[f] === item.emoji, `${f}=${E(a, `state.${f}`)} 雲端=${cloudDoc('users/test-A')[f]}`);
+  },
+  async S16_isolation() {
+    const n = 'S16 早期訪客轉帳號後，不混進別的帳號';
+    const b = await openFrame('B'); await login(b, 'B'); await setup(b, '乙'); await complete(b, 'NUM8', ''); await settled(b, 'test-B'); await sleep(1700);
+    const b0 = JSON.stringify(size(cloudDoc('users/test-B')));
+    const a = await openFrame('A'); await seedOldGuest(a); await login(a, 'A'); await sleep(2200); await complete(a, 'NUM5', ''); await settled(a, 'test-A'); await sleep(1700);
+    const a0 = JSON.stringify(size(cloudDoc('users/test-A')));
+    await logout(a); await login(a, 'B'); await sleep(2500);
+    record(n, '同一支手機改登乙：只看到乙的', JSON.stringify(L(a).completed) === '["NUM8"]' && L(a).name === '乙', local(a));
+    E(a, 'saveState()'); await sleep(2200);
+    record(n, '甲乙兩邊雲端都沒變', JSON.stringify(size(cloudDoc('users/test-A'))) === a0 && JSON.stringify(size(cloudDoc('users/test-B'))) === b0, `甲${a0} 乙${JSON.stringify(size(cloudDoc('users/test-B')))}`);
+    // 早期訪客登入「已有進度」的帳號：用雲端、訪客那份收起來
+    const c = await openFrame('C'); await seedOldGuest(c); await login(c, 'B'); await sleep(2500);
+    record(n, '早期訪客登入已有進度的乙：乙的雲端沒變、訪客那份還收著', JSON.stringify(size(cloudDoc('users/test-B'))) === b0 && E(c, "Object.keys(JSON.parse(localStorage.getItem('bible_state_stash_v1')).guest.state.completed).join()") === 'ROM1', local(c));
+  },
+  async S18_loginUnreachable() {
+    const n = 'S18 登入時讀不到雲端';
+    const b = await openFrame('B'); await login(b, 'A'); await setup(b, '甲'); await complete(b, 'NUM8', ''); await settled(b, 'test-A'); await sleep(1700);
+    const c0 = JSON.stringify(cloudDoc('users/test-A').completed);
+    const a = await openFrame('A'); await seedOldGuest(a);
+    W(a).__fake.setMode('offline'); await login(a, 'A'); await sleep(400);
+    const busy = () => W(a).document.getElementById('login-busy');
+    record(n, '畫面擋住並說明，有兩個選擇', !!busy() && /暫時連不上雲端/.test(busy().textContent) && !!W(a).document.getElementById('login-busy-retry'), busy() && busy().textContent.replace(/\s+/g, ' '));
+    W(a).document.getElementById('login-busy-skip').click(); await sleep(900);
+    record(n, '選「先不登入」：回到訪客，進度都在，雲端沒動', !busy() && !E(a, 'currentUser') && L(a).completed.join() === 'ROM1' && screen(a) === 'main-app' && JSON.stringify(cloudDoc('users/test-A').completed) === c0, local(a));
+    await login(a, 'A'); await sleep(400); W(a).__fake.setMode('ok'); W(a).document.getElementById('login-busy-retry').click(); await sleep(2500);
+    record(n, '恢復連線後選「再試一次」：登入成功，用帳號的進度，訪客那份收著', !busy() && L(a).completed.join() === 'NUM8' && E(a, "Object.keys(JSON.parse(localStorage.getItem('bible_state_stash_v1')).guest.state.completed).join()") === 'ROM1', local(a));
+  },
+  async S17_readBadge() {
+    const n = 'S17 閱讀勳章甲＋乙';
+    const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲');
+    const xp = () => E(a, 'state.level*1000+state.xp'), txt = () => W(a).document.querySelector('.read-done-sub').textContent;
+    const x0 = xp(); E(a, "selectChapter('NUM4'); markAsRead('already')"); const x1 = xp();
+    record(n, '第一次領 +15', x1 - x0 === 15 && txt().includes('+15 XP'), x1 - x0);
+    E(a, "selectChapter('NUM5'); selectChapter('NUM4'); markAsRead('already')");
+    record(n, '重開同一章再按：不加分，但仍算有讀', xp() === x1 && E(a, 'sessionHasRead') === true && txt().includes('已經領過'), txt());
+    E(a, "sessionChoice='A'; choiceConfirmed=true; finalizeCompletion()"); await settled(a, 'test-A'); await sleep(1700);   // 不重開章，直接完成
+    record(n, '沒加分的那次閱讀，仍真的算進雲端閱讀次數', (cloudDoc('users/test-A/stats/data') || {}).readCount === 1 && cloudDoc('users/test-A/chapters/NUM4').hasRead === true, JSON.stringify(cloudDoc('users/test-A/stats/data')));
+    const x2 = xp(); E(a, "document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); selectChapter('NUM4'); markAsRead('already')");
+    record(n, '已完成的章：不加分，文字說明原因', xp() === x2 && txt().includes('已經完成'), txt());
+    await logout(a); await login(a, 'B'); await sleep(800); await setup(a, '乙'); const y = xp(); E(a, "selectChapter('NUM4'); markAsRead('already')");
+    record(n, '換帳號後，乙第一次讀同一章仍領得到', xp() - y === 15, xp() - y);
   },
 };
 async function runAll(names) {

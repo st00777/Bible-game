@@ -50,8 +50,8 @@ app = swap(app, /const AI_FUNCTION_URL = '[^']*';/, "const AI_FUNCTION_URL = '';
 app = swap(app, '    const res = await fetch(AI_FUNCTION_URL, {',
   "    if (!AI_FUNCTION_URL) throw new Error('iso-preview');   // 隔離預覽：不發請求，直接走下方既有失敗退路\n    const res = await fetch(AI_FUNCTION_URL, {", 'AI fetch 前退路');
 app = swap(app, '  const fallback = AI_FALLBACK_TEXT;', `  const fallback = '${AI_NOTE}' + AI_FALLBACK_TEXT;   // 隔離預覽：固定範例回覆`, 'AI 退路文字');
-app = swap(app, '    const res = await fetch(LINE_FUNCTION_URL, {',
-  "    if (!LINE_FUNCTION_URL) throw new Error('iso-preview');   // 隔離預覽：不發請求\n    const res = await fetch(LINE_FUNCTION_URL, {", 'LINE fetch 前退路');
+app = swap(app, '    const { customToken, displayName, pictureUrl } = await _withTimeout(fetch(LINE_FUNCTION_URL, {',
+  "    if (!LINE_FUNCTION_URL) throw new Error('iso-preview');   // 隔離預覽：不發請求\n    const { customToken, displayName, pictureUrl } = await _withTimeout(fetch(LINE_FUNCTION_URL, {", 'LINE fetch 前退路');
 app = swap(app, '  const stateArr = new Uint8Array(16);',
   "  if (!LINE_FUNCTION_URL) { showToast('預覽版不能登入'); return; }   // 隔離預覽：LINE 登入一律關閉\n  const stateArr = new Uint8Array(16);", 'LINE 登入鈕');
 app = swap(app, /https:\/\/access\.line\.me\/oauth2\/v2\.1\/authorize\?/, '#iso-no-line?', 'LINE 授權網址');

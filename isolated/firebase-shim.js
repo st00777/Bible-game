@@ -95,12 +95,21 @@
     if (v instanceof Timestamp) return new Timestamp(v.seconds, v.nanoseconds);
     if (Array.isArray(v)) return v.map(function (x) { return resolve(x); });
     if (isPlain(v)) { var o = {}; Object.keys(v).forEach(function (k) { var r = resolve(v[k], isPlain(old) ? old[k] : undefined); if (r !== DELETE) o[k] = r; }); return o; }
-    return v === undefined ? null : v;
+    return v;
+  }
+  // 和真的 Firebase 一樣：任何一層有 undefined 就整筆拒絕（同步丟錯）。以前這裡默默改成 null，
+  // 早期訪客存不上雲端那種錯（2026-12-23 修）在隔離預覽就測不出來。
+  function noUndefined(v, at) {
+    if (v === undefined) { var e = new Error('Unsupported field value: undefined (found in field ' + at + ')'); e.code = 'invalid-argument'; throw e; }
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) noUndefined(v[i], at + '[' + i + ']'); }   // 用索引走，空洞陣列也擋得到
+    else if (v instanceof Sentinel && /^array/.test(v.kind)) noUndefined(v.arg, at);
+    else if (isPlain(v)) Object.keys(v).forEach(function (k) { noUndefined(v[k], at ? at + '.' + k : k); });
+    return v;
   }
   function mergeInto(target, data) {
     Object.keys(data).forEach(function (k) {
       var v = data[k];
-      if (isPlain(v) && isPlain(target[k])) mergeInto(target[k], v);
+      if (isPlain(v) && Object.keys(v).length && isPlain(target[k])) mergeInto(target[k], v);   // 空物件＝整個蓋掉，同真的 Firebase
       else { var r = resolve(v, target[k]); if (r === DELETE) delete target[k]; else target[k] = r; }
     });
     return target;
@@ -169,8 +178,8 @@
   function DocRef(path) { this.path = path; this.id = path.split('/').pop(); }
   Object.defineProperty(DocRef.prototype, 'parent', { get: function () { return new Query(this.path.split('/').slice(0, -1).join('/')); } });
   DocRef.prototype.collection = function (name) { return new Query(this.path + '/' + name); };
-  DocRef.prototype.set = function (data, opt) { return commit([{ kind: 'set', path: this.path, data: data, merge: !!(opt && opt.merge), prefix: '' }]); };
-  DocRef.prototype.update = function (data) { return commit([{ kind: 'update', path: this.path, data: data, prefix: '' }]); };
+  DocRef.prototype.set = function (data, opt) { noUndefined(data, ''); return commit([{ kind: 'set', path: this.path, data: data, merge: !!(opt && opt.merge), prefix: '' }]); };
+  DocRef.prototype.update = function (data) { noUndefined(data, ''); return commit([{ kind: 'update', path: this.path, data: data, prefix: '' }]); };
   DocRef.prototype.delete = function () { return commit([{ kind: 'delete', path: this.path, prefix: '' }]); };
   DocRef.prototype.get = function () { return Promise.resolve(new DocSnap(this)); };
   DocRef.prototype.onSnapshot = function (next) { var self = this; return watch(function () { next(new DocSnap(self)); }); };
@@ -191,7 +200,7 @@
   function Query(path, q) { this.path = path; this.id = path.split('/').pop(); this._q = q || { where: [], order: [], limit: null }; }
   function withQ(self, patch) { var q = self._q; return new Query(self.path, { where: q.where.concat(patch.where || []), order: q.order.concat(patch.order || []), limit: patch.limit != null ? patch.limit : q.limit }); }
   Query.prototype.doc = function (id) { return new DocRef(this.path + '/' + (id == null ? newId() : id)); };
-  Query.prototype.add = function (data) { var ref = this.doc(); return commit([{ kind: 'set', path: ref.path, data: data, merge: false, prefix: 'add:' }]).then(function () { return ref; }); };
+  Query.prototype.add = function (data) { noUndefined(data, ''); var ref = this.doc(); return commit([{ kind: 'set', path: ref.path, data: data, merge: false, prefix: 'add:' }]).then(function () { return ref; }); };
   Query.prototype.where = function (f, op, v) { if (!OPS[op]) throw new Error('[iso] 不支援的查詢運算子 ' + op); return withQ(this, { where: [[f, op, v]] }); };
   Query.prototype.orderBy = function (f, dir) { return withQ(this, { order: [[f, dir === 'desc' ? -1 : 1]] }); };
   Query.prototype.limit = function (n) { return withQ(this, { limit: n }); };
@@ -216,8 +225,8 @@
     var ops = [];
     return {
       ops: ops,
-      set: function (ref, data, opt) { ops.push({ kind: 'set', path: ref.path, data: data, merge: !!(opt && opt.merge), prefix: prefix }); return this; },
-      update: function (ref, data) { ops.push({ kind: 'update', path: ref.path, data: data, prefix: prefix }); return this; },
+      set: function (ref, data, opt) { noUndefined(data, ''); ops.push({ kind: 'set', path: ref.path, data: data, merge: !!(opt && opt.merge), prefix: prefix }); return this; },
+      update: function (ref, data) { noUndefined(data, ''); ops.push({ kind: 'update', path: ref.path, data: data, prefix: prefix }); return this; },
       delete: function (ref) { ops.push({ kind: 'delete', path: ref.path, prefix: prefix }); return this; },
     };
   }

@@ -287,10 +287,11 @@
     link.rel = 'noopener';
     link.dataset.act = 'bible_com';
     if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
-    box.append(el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'),
-      el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
+    const gain = ctx.xpReady !== false;   // 已完成或已領過：不再承諾 +15
+    if (gain) box.append(el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'));
+    box.append(el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
       button('already', 'already', '✅ 我已經讀過這章了',
-        el('small', 'hint', '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）')));
+        el('small', 'hint', gain ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀')));
     return box;
   }
 

@@ -86,6 +86,8 @@ function sandbox() {
     for (const f of ['getChapter','chapterKey','chapterLabel','chapterFull','bookOfChapter','findScheduleDate','getScheduleChapters','isChapterDoneIn'])
       if (typeof globalThis[f] !== 'function' && typeof Core !== 'undefined') globalThis[f] = Core[f];
     function isChapterDone(ch) { return isChapterDoneIn(ch, state.completed); }
+    function readXpAvailable(ch) { return !isChapterDone(ch); }
+    let _drift = false; function _ownerDrifted() { return _drift; }
     function track(n, p) { tracked.push([n, p]); }
     function markAsRead(s) { read.push(s); }
   `, ctx);
@@ -110,6 +112,7 @@ test('執行期指紋與測試期一致：三章都拿到插畫版，ctx 全凍�
     assert.deepEqual(JSON.parse(JSON.stringify(c.merged)), key === 'NUM20' ? { siblings: ['NUM21'] } : null);
     assert.deepEqual(Object.keys(c.verses).sort(), { NUM26: ['26:53', '26:54', '26:55', '26:56'], NUM9: ['9:16', '9:17', '9:22'] }[key] || []);
     assert.equal(c.done, key === 'NUM9');
+    assert.equal(c.xpReady, key !== 'NUM9', '已完成的章不能再承諾 +15');
     assert.equal(c.doneDate, key === 'NUM9' ? '2026-12-22' : null);
     for (const banned of ['state', 'uid', 'reflection', 'choices']) assert.ok(!(banned in c), banned);
   }
@@ -157,4 +160,25 @@ test('actions：markRead 只收兩種來源；track 只放行 §5.2 事件與數
     ['reader_art_fail', { chapter: 'NUM26', reason: 'load' }],
     ['reader_art_fail', { chapter: 'NUM26' }],
   ]);
+});
+
+test('帳號未定時打不開：登入擋板在、或別的分頁換了人', async () => {
+  const s = sandbox(); let guard = null, loaded = 0;
+  s.selectedChapter = 'NUM9';
+  s.document.getElementById = id => (id === 'login-busy' ? guard : null);
+  s.document.createElement = () => { loaded++; return {}; }; s.document.head = { append() {} };
+  guard = {}; await vm.runInContext('_rdOpen()', s); assert.equal(loaded, 0);
+  guard = null; vm.runInContext('_drift = true', s); await vm.runInContext('_rdOpen()', s); assert.equal(loaded, 0);
+  vm.runInContext('_drift = false; void _rdOpen()', s); assert.ok(loaded > 0, '對照：帳號確定就會開始載入');
+});
+
+test('閱讀頁開著時雲端合併進來、這章變成已完成：重畫一次，不再承諾 +15', async () => {
+  const s = sandbox(), seen = [];
+  s.selectedChapter = 'NUM26';
+  s.JourneyReader = { mount: (h, ctx) => { seen.push(ctx.xpReady); return { unmount() {} }; } };
+  s.document.getElementById = id => (id === 'login-busy' ? null : { hidden: false, replaceChildren() {}, scrollIntoView() {}, style: {} });
+  s.__c = await vm.runInContext(`_rdCtx('NUM26')`, s); vm.runInContext('_rdMount(__c); readerRefresh()', s);
+  await new Promise(r => setTimeout(r, 30)); assert.deepEqual(seen, [true], '沒有變就不重畫');
+  s.state.completed.NUM26 = '2026-12-23'; vm.runInContext('readerRefresh()', s);
+  await new Promise(r => setTimeout(r, 30)); assert.deepEqual(seen, [true, false]);
 });

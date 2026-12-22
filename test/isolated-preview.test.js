@@ -64,7 +64,7 @@ for (const mode of ['public', 'test']) {
     assert.match(app, /const AI_FUNCTION_URL = '';/);
     assert.match(app, /const LINE_FUNCTION_URL = '';/);
     assert.match(app, /if \(!AI_FUNCTION_URL\) throw new Error\('iso-preview'\);[^\n]*\n\s*const res = await fetch\(AI_FUNCTION_URL/);
-    assert.match(app, /if \(!LINE_FUNCTION_URL\) throw new Error\('iso-preview'\);[^\n]*\n\s*const res = await fetch\(LINE_FUNCTION_URL/);
+    assert.match(app, /if \(!LINE_FUNCTION_URL\) throw new Error\('iso-preview'\);[^\n]*\n\s*const \{[^}]*\} = await _withTimeout\(fetch\(LINE_FUNCTION_URL/);
     assert.match(app, /const fallback = '（預覽版：默想不會送出，這是固定範例回覆）' \+ AI_FALLBACK_TEXT;/);
     assert.equal((app.match(/\bfetch\(/g) || []).length, 2, 'app.js 多了新的 fetch，請確認隔離建置有處理');
     assert.match(html, /<script defer src="isolated\/firebase-shim\.js"><\/script>/);
@@ -227,4 +227,18 @@ test('shim（test）：假登入＋Firestore 記憶體版讀寫、寫入記錄�
   assert.ok([...win.sessionStorage._m.keys()].every(k => k.startsWith('iso:')));
   again.win.__isoReset();
   assert.equal([...win.sessionStorage._m.keys()].length, 0);
+});
+
+test('shim 和真的 Firebase 一樣嚴格：任何一層 undefined 整筆拒絕；空物件合併＝整個蓋掉', async () => {
+  const { fb } = runShim('test', '?fakeuser=a');
+  const db = fb.firestore(), ref = db.collection('users').doc('iso-fake-a');
+  await ref.set({ xp: 1, completed: { GEN1: '2026-12-01' } });
+  assert.throws(() => ref.set({ title: undefined }, { merge: true }), /undefined/);
+  assert.throws(() => ref.update({ a: { b: [1, undefined] } }), /undefined/);
+  for (const v of [Array(1), fb.firestore.FieldValue.arrayUnion({ b: undefined }), fb.firestore.FieldValue.arrayRemove(undefined)]) assert.throws(() => ref.set({ a: v }, { merge: true }), /undefined/);
+  assert.throws(() => db.collection('feedback').add({ mood: undefined }), /undefined/);
+  await assert.rejects(db.runTransaction(async tx => { await tx.get(ref); tx.set(ref, { xp: 2, title: undefined }, { merge: true }); }), /undefined/);
+  assert.equal((await ref.get()).data().xp, 1, '被拒的寫入一個欄位都不能進去');
+  await ref.set({ completed: {} }, { merge: true });
+  assert.deepEqual(plain((await ref.get()).data().completed), {});
 });
