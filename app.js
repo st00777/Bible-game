@@ -1286,29 +1286,38 @@ auth.onAuthStateChanged(async user => {
 });
 
 function _runSettle(user, seq) {
+  let stuck = false;   // 連畫面都打不開（例：網路差，內容檔沒載到）→ 不能停在沒有按鈕的「讀取中」，要給重新整理
   const p = _settleOwnerForUser(user, seq).catch(e => {
     console.warn('Settle error:', e);
-    if (seq === _authSeq && currentUser) { if (state.setup) showMainAppScreen(); else showSetupScreen(); }   // 出什麼錯都不能留下空白畫面
-  }).then(() => { if (seq === _authSeq) _loginBusy(null); });
+    if (seq !== _authSeq || !currentUser) return;
+    try { if (state.setup) showMainAppScreen(); else showSetupScreen(); }   // 出什麼錯都不能留下空白畫面
+    catch (e2) { stuck = true; console.warn('Screen error:', e2); }
+  }).then(() => { if (seq === _authSeq) _loginBusy(stuck ? 'slow' : null); });
   _ownerSettled = p;
   return p;
 }
 // 登入時先擋住畫面，直到讀到這個帳號的雲端進度（2026-12-22）。
 // 還不知道進度是誰的時候讓玩家繼續玩，那段進度就可能丟掉或跑到別的帳號，所以這段時間不開放操作。
 // mode：'loading' 讀取中、'slow' 換 LINE 憑證太久（可重新整理）、'failed' 讀不到（兩個選擇）、null 關掉。failed 時回傳玩家的選擇：true＝再試一次
-let _busyAnswer = null;
+let _busyAnswer = null, _busyFrom = null;   // _busyFrom：擋板出現前焦點在哪，關掉後還回去
+// 擋板只蓋住畫面，鍵盤和讀屏仍選得到底下的按鈕（2026-12-23 實測）→ 擋板在的時候，底下整頁設成不可操作
+function _lockBehindBusy(on) { [...(document.body.children || [])].forEach(c => { if (c.id !== 'login-busy') c.inert = on; }); }
 function _loginBusy(mode) {
   let el = document.getElementById('login-busy');
   if (_busyAnswer) { _busyAnswer(false); _busyAnswer = null; }   // 等玩家選的時候被中斷（例如別的分頁登出）→ 結束等待，不能一直卡著
   if (!mode && _lineLoginPending) return Promise.resolve(false);   // LINE 登入還在進行，先不放行
-  if (!mode) { if (el) el.remove(); return Promise.resolve(false); }
+  if (!mode) { if (el) el.remove(); _lockBehindBusy(false); if (el && _busyFrom && _busyFrom.isConnected) _busyFrom.focus(); _busyFrom = null; return Promise.resolve(false); }
   if (!el) {
     el = document.createElement('div');
     el.id = 'login-busy';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.style.cssText = 'position:fixed;inset:0;z-index:600;background:#FFFDF8;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;';
+    el.style.cssText = 'position:fixed;inset:0;z-index:600;background:#FFFDF8;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;outline:none;';
+    el.tabIndex = -1;
+    _busyFrom = document.activeElement === document.body ? null : document.activeElement;
     document.body.appendChild(el);
   }
+  _lockBehindBusy(true);
+  setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) el.focus(); }, 0);   // 等文字放好再移焦點，讀屏才唸得到；換文字後焦點也不會掉
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
   if (mode === 'loading') { el.innerHTML = `<div style="${txt}"><div style="font-size:calc(34px * var(--fs-k));">☁️</div>正在讀取你的進度…</div>`; return Promise.resolve(false); }
   if (mode === 'slow') {
