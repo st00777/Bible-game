@@ -268,21 +268,42 @@
   //   章節裝備 → content.js 該章的基本／默想裝備；初始裝備 → STARTER_ITEMS；稱號 → TITLE_LADDER
   // 部位、名稱、圖示都對得上才算同一件；查不到來源就回空字串（不送），絕不退回背包裡的舊字。
   // 只讀不寫：不會改玩家背包。
-  function verifiedItemVerse(item) {
-    if (!item || typeof item !== 'object') return '';
-    let pool;
-    if (item.slot === 'title') pool = TITLE_LADDER.filter(t => item.chapter === 'title' && t.name === item.name);
-    else {
-      let source = [];
-      if (item.chapter === 'starter') source = [].concat(...Object.values(STARTER_ITEMS));
-      else if (item.chapter != null) {
-        const c = getChapter(item.chapter);
-        // 依性別給不同裝備的格式（resolveItem）目前沒有章節使用，仍一併查
-        if (c) source = [].concat(...[c.baseItem, c.bonusItem].filter(Boolean).map(d => d.default ? Object.values(d) : [d]));
-      }
-      pool = source.filter(i => i && i.slot === item.slot && i.name === item.name && i.emoji === item.emoji);
+  // 現行內容裡已知和 CUNP1 有出入、還沒修的裝備經文（多為着／著、標點；＝舊章基線 scripture-baseline.json 的 FAIL 項）。
+  // 畫面照常顯示，但不當成「已核實」送給 AI。修好一件就從這裡刪；test/ai-equipment.test.js 會核對兩邊一致。
+  const UNVERIFIED_ITEMS = new Set([
+    '11|bonus', '16|base', '23|base', 'COL1|base', 'COL3|base', 'COL4|base', 'COR1_13|bonus', 'COR1_15|bonus',
+    'COR1_2|base', 'COR1_2|bonus', 'COR1_3|bonus', 'COR1_5|bonus', 'COR1_9|bonus', 'COR2_13|base', 'COR2_3|base', 'COR2_3|bonus',
+    'COR2_5|bonus', 'COR2_7|base', 'COR2_7|bonus', 'GAL2|base', 'GAL4|base', 'PHP2|bonus', 'PHP4|base', 'ROM13|bonus',
+    'ROM15|base', 'ROM16|base', 'ROM1|base', 'ROM7|bonus', 'TH1_3|base', 'TH1_3|bonus', 'TH2_1|base', 'TH2_1|bonus',
+    'TIM1_4|base', 'TIM1_4|bonus', 'TIM1_6|bonus',
+  ]);
+  function findCurrentItem(item) {
+    if (!item || typeof item !== 'object') return null;
+    const same = i => i && i.slot === item.slot && i.name === item.name && i.emoji === item.emoji;
+    if (item.slot === 'title') {
+      const t = item.chapter === 'title' && TITLE_LADDER.find(x => x.name === item.name);
+      return t ? { desc: t.desc, id: '' } : null;
     }
-    return pool.length && pool[0].desc ? String(pool[0].desc).trim() : '';
+    if (item.chapter === 'starter') {
+      const s = [].concat(...Object.values(STARTER_ITEMS)).find(same);
+      return s ? { desc: s.desc, id: '' } : null;
+    }
+    const c = item.chapter == null ? null : getChapter(item.chapter);
+    if (!c) return null;
+    for (const [field, data] of [['base', c.baseItem], ['bonus', c.bonusItem]]) {
+      // 依性別給不同裝備的格式（resolveItem）目前沒有章節使用，仍一併查
+      const hit = data && (data.default ? Object.values(data) : [data]).find(same);
+      if (hit) return { desc: hit.desc, id: `${c.chapter}|${field}` };
+    }
+    return null;
+  }
+  const textOf = f => f && f.desc ? String(f.desc).trim() : '';
+  // 畫面顯示用：這件裝備現在的經文；查不到來源回空字串
+  function currentItemVerse(item) { return textOf(findCurrentItem(item)); }
+  // 送 AI 用：再排除已知有出入的
+  function verifiedItemVerse(item) {
+    const f = findCurrentItem(item);
+    return f && UNVERIFIED_ITEMS.has(f.id) ? '' : textOf(f);
   }
   // 回傳目前穿戴裝備的經文字串（去重、去空、最多 4 句），只給經文不給名稱／emoji。
   // 穿戴狀態存的是 emoji（hat/body/item/bg），從背包 items 反查同 slot 同 emoji 的物件；同圖多件時每件的經文都算。
@@ -537,7 +558,7 @@
     getScheduleChapters, findScheduleDate, isMakeupChapterOn,
     isChapterDoneIn, bookProgress, pickDefaultChapterFrom, todayChapterFor,
     STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
-    totalDevotionDays, bestStreak, verifiedItemVerse, equippedVerses,
+    totalDevotionDays, bestStreak, UNVERIFIED_ITEMS, currentItemVerse, verifiedItemVerse, equippedVerses,
     chapterType, reviewChapters, choiceEmoji,
     interactKind, seededShuffle, interactLayout, interactSummary,
     reflPendingKey, parseReflPending, addReflPending, removeReflPending,

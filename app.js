@@ -1317,13 +1317,21 @@ function isChapterDone(ch) { return isChapterDoneIn(ch, state.completed); }
 function giveGenderItems(gender) {
   // 快取混搭（新 app.js 配到舊 core.js）時先不發，下次載入自動補；不能讓主畫面打不開
   const items = typeof starterItems === 'function' ? starterItems(gender) : [];
-  const seen = new Set(state.items.map(i=>i.emoji));
+  // 平常照圖示判重（舊行為）。但背包裡一件初始裝備都沒有時（上面那種混搭期間建的角色），
+  // 不能被章節裝備的同圖擋掉，否則永遠補不回來
+  const hasStarter = state.items.some(i => i && i.chapter === 'starter');
+  const seen = new Set(hasStarter ? state.items.map(i=>i.emoji) : []);
   items.forEach(item => {
     if (!seen.has(item.emoji)) {
       state.items.push(item);
       seen.add(item.emoji);
     }
   });
+}
+
+// 送給 AI 的裝備經文。舊 core.js 的 equippedVerses 會送背包裡的舊字，配到舊版就整段不送
+function aiEquipment() {
+  return typeof verifiedItemVerse === 'function' ? equippedVerses(state) : [];
 }
 
 // ══ SETUP ══════════════════════════════════════════════════
@@ -2451,7 +2459,7 @@ async function submitReflection() {
         playerText: text,
         uid: currentUser?.uid || null,
         mood: sessionMood || null,  // 情緒2.0：當次起點心情餵 AI（冷框架承接）；先不說=null，後端走無 mood 邏輯
-        equipment: equippedVerses(state),  // AI 看裝備（2026-08-27 PR ①）：只送身上四件的 desc 經文，不送名稱／emoji；後端「至多引一句、不合則不提」
+        equipment: aiEquipment(),  // AI 看裝備（2026-08-27 PR ①）：只送身上四件的 desc 經文，不送名稱／emoji；後端「至多引一句、不合則不提」
       }),
     });
     const d = await res.json();
@@ -2459,13 +2467,13 @@ async function submitReflection() {
     lastAiIsFallback = d.isFallback === true || !d.aiResponse;
     aiText.textContent = lastAiResponse;
     // B1: ai_response_received（API 回應收到，含 server 端 fallback 旗標）
-    track('ai_response_received', { chapter: selectedChapter, isFallback: lastAiIsFallback, withEquipment: equippedVerses(state).length > 0 });
+    track('ai_response_received', { chapter: selectedChapter, isFallback: lastAiIsFallback, withEquipment: aiEquipment().length > 0 });
   } catch(e) {
     lastAiResponse = fallback;
     lastAiIsFallback = true;
     aiText.textContent = fallback;
     // B1: ai_response_received（網路失敗也算 received、以 fallback 文案呈現）
-    track('ai_response_received', { chapter: selectedChapter, isFallback: true, withEquipment: equippedVerses(state).length > 0 });
+    track('ai_response_received', { chapter: selectedChapter, isFallback: true, withEquipment: aiEquipment().length > 0 });
   }
   return true;   // 默想已落地（或訪客無需雲端存）→ 允許進入可完成路徑
 }
@@ -2973,7 +2981,7 @@ function unlockAllItems() {
   });
   allItems.push({emoji:'🩱', name:'腓立比的囚衣', desc:'（開發者模式專用，不是經文）', slot:'body', chapter:16});
   // All gender items
-  ['m','f','n'].forEach(x => allItems.push(...starterItems(x)));
+  if (typeof starterItems === 'function') ['m','f','n'].forEach(x => allItems.push(...starterItems(x)));
 
   const seen = new Set(state.items.map(i=>i.emoji));
   allItems.forEach(i => { if (!seen.has(i.emoji)) { seen.add(i.emoji); state.items.push(i); } });

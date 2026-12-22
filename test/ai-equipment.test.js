@@ -20,12 +20,21 @@ const wear = (...items) => {
   return s;
 };
 
-test('現行裝備：全部章節裝備都查得到自己，送出去的字＝內容檔現在的字', () => {
-  let n = 0;
+test('現行裝備：每件都查得到自己；除了已知有出入的，送出去的字＝內容檔現在的字', () => {
+  let n = 0, skipped = 0;
   for (const c of real.CHAPTERS) for (const w of ['baseItem', 'bonusItem']) {
-    assert.equal(core.verifiedItemVerse({ ...c[w], chapter: c.chapter }), c[w].desc.trim(), `${c.chapter} ${w}`); n++;
+    const it = { ...c[w], chapter: c.chapter }, now = c[w].desc.trim(); n++;
+    assert.equal(core.currentItemVerse(it), now, `${c.chapter} ${w}`);
+    const bad = core.UNVERIFIED_ITEMS.has(`${c.chapter}|${w.replace('Item', '')}`); if (bad) skipped++;
+    assert.equal(core.verifiedItemVerse(it), bad ? '' : now, `${c.chapter} ${w}`);
   }
-  assert.ok(n >= 630);
+  assert.ok(n >= 630); assert.equal(skipped, core.UNVERIFIED_ITEMS.size);
+});
+
+test('已知有出入的清單＝經文基線裡的 FAIL 項（修好一件，兩邊一起刪）', () => {
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/scripture-baseline.json'), 'utf8')).entries;
+  const want = [...new Set(base.filter(e => ['base', 'bonus'].includes(e.field) && /^FAIL/.test(e.verdict)).map(e => `${e.key}|${e.field}`))].sort();
+  assert.deepEqual([...core.UNVERIFIED_ITEMS].sort(), want);
 });
 
 test('已勘誤：背包存著舊字，送出去的是現行的字；背包本身不變', () => {
@@ -71,10 +80,29 @@ test('只送穿著的、去重、最多四句；同圖多件時每件都要各�
   assert.deepEqual(core.equippedVerses({ hat: '', body: '🧑', item: '', bg: '', items: crowns }), []);
 });
 
-test('app.js：送給 AI 的 equipment 只來自 equippedVerses，沒有別的地方直接送背包的 desc', () => {
-  const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+// ---------- app.js 端：新舊檔混搭（GitHub Pages 快取約 10 分鐘） ----------
+const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+const vm = require('vm');
+const cut = name => { const a = app.indexOf(`function ${name}(`); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
+
+test('app.js：送給 AI 的 equipment 只來自 aiEquipment', () => {
   assert.equal((app.match(/^\s*equipment:/gm) || []).length, 1);
-  assert.match(app, /^\s*equipment: equippedVerses\(state\),/m);
+  assert.match(app, /^\s*equipment: aiEquipment\(\),/m);
+});
+
+test('新 app.js 配舊 core.js：裝備經文整段不送，也不會出錯', () => {
+  const run = extra => vm.runInNewContext(`${cut('aiEquipment')}; aiEquipment()`, { state: {}, equippedVerses: () => ['「舊字」'], ...extra });
+  assert.deepEqual([...run({})], []);
+  assert.deepEqual([...run({ verifiedItemVerse() {} })], ['「舊字」']);
+});
+
+test('初始裝備補發：混搭期間沒拿到、後來有同圖章節裝備的人也補得到；已經有的人照舊不重發', () => {
+  const give = (items, withCore = true) => { const state = { items }; vm.runInNewContext(`${cut('giveGenderItems')}; giveGenderItems('m')`, { state, ...(withCore ? { starterItems: core.starterItems } : {}) }); return state.items.filter(i => i.chapter === 'starter').map(i => i.emoji); };
+  const same = { emoji: '🧥', name: '選出來的人', slot: 'body', chapter: 'NUM8' };
+  assert.deepEqual(give([], false), []);
+  assert.deepEqual(give([same]), ['🧥', '⚔️']);
+  assert.deepEqual(give([...core.starterItems('m')]), ['🧥', '⚔️']);
+  assert.deepEqual(give([core.starterItems('m')[1], same]), ['⚔️']);   // 舊行為：有初始裝備時照圖示判重
 });
 
 // ---------- 接到真的後端函式，AI 換成假的 ----------

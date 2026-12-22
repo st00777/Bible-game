@@ -85,7 +85,7 @@ function check(entries, pages) {
     const row = { key: e.key, field: 'hard', quote: e.quote, ref: e.ref, verdict: r.verdict, detail: r.detail };
     // 比章節嚴：整節半句、尾端標點不同也要有原因，沒寫就擋（這批句數少、改得動）
     const pass = /^PASS/.test(r.verdict);
-    const excusable = /^WARN_(CLAUSE|VERSE_FRAGMENT)$/.test(r.verdict) && EXCERPT_OK[e.key];
+    const excusable = /^WARN_(CLAUSE|VERSE_FRAGMENT)$/.test(r.verdict) && !/尾端標點/.test(r.detail) && EXCERPT_OK[e.key];   // 原因只管半句，不管標點
     row.cls = pass ? 'pass' : excusable ? 'note' : 'block';
     if (excusable) row.detail += `〔原因：${EXCERPT_OK[e.key]}〕`;
     return row;
@@ -117,33 +117,46 @@ function stripComments(src, file) {
   if (/\.js$/.test(file)) s = s.replace(/(^|[^:'"`\\])\/\/[^\n]*/g, (m, p) => p + blank(m.slice(p.length)));
   return s;
 }
+// 把相加的字串接起來（'…' +\n '…'）：拿掉中間的引號與加號、保留換行，行號不變
+const joinStrings = s => s.replace(/(['"`])\s*\+\s*(['"`])/g, m => '\n'.repeat((m.match(/\n/g) || []).length));
+const prepare = (raw, file) => joinStrings(stripComments(raw, file));
+const lineAt = (s, i) => s.slice(0, i).split('\n').length;
 const cjk = t => (String(t).match(/[\u4e00-\u9fff]/g) || []).length;
 const BOOK_NAMES = Object.keys(S.NAME2CODE).filter(n => /[\u4e00-\u9fff]/.test(n)).sort((a, b) => b.length - a.length).join('|');
-const REF_RE = new RegExp(`(${BOOK_NAMES})\\s*\\d{1,3}\\s*[:：]\\s*\\d{1,3}(?:\\s*[-–]\\s*\\d{1,3})?`, 'g');
+const REF_RE = new RegExp(`(?:${BOOK_NAMES}|(?<![A-Za-z0-9])(?:${S.CODES.join('|')}))\\s*\\d{1,3}\\s*[:：]\\s*\\d{1,3}(?:\\s*[-–]\\s*\\d{1,3})?`, 'g');
 const MIN_QUOTE = 8;   // 引號裡 8 個漢字以上才查；更短的多半是按鈕名稱
+const refId = r => { const c = S.parseRef(r); return c ? JSON.stringify([c.code, c.segs]) : S.W(r); };   // 「詩 119:105」＝「詩篇 119:105」
 
 // 回傳 [{ file, line, text, why }]
 function scanQuotes(root, entries, opts = {}) {
-  const known = new Set(entries.map(e => S.W(e.quote)));
-  const refs = new Set(entries.map(e => S.W(e.ref)));
+  const refsOf = new Map();   // 已登記的經文 → 它可以配的出處
+  for (const e of entries) { const k = S.W(e.quote); if (!refsOf.has(k)) refsOf.set(k, new Set()); refsOf.get(k).add(refId(e.ref)); }
+  const refs = new Set(entries.map(e => refId(e.ref)));
   const allow = opts.notScripture || NOT_SCRIPTURE;
   const out = [];
   for (const file of opts.files || FILES) {
     const raw = readIf(root, file); if (raw == null) continue;
-    stripComments(raw, file).split('\n').forEach((ln, i) => {
-      const changelog = /class="log-item"/.test(ln);   // 更新公告常引用按鈕與提示文字：不查引號長度，出處與字句比對照查
-      if (!changelog) for (const m of ln.matchAll(/「([^「」]+)」/g)) {
-        if (cjk(m[1]) < MIN_QUOTE || known.has(S.W(m[1])) || allow[m[1]]) continue;
-        if (/\$\{/.test(m[1])) continue;   // 樣板字串帶變數，不是固定的字
-        out.push({ file, line: i + 1, text: m[1], why: '長引號字沒有登記' });
-      }
-      for (const m of ln.matchAll(REF_RE)) if (!refs.has(S.W(m[0]))) out.push({ file, line: i + 1, text: m[0], why: '有經文出處但沒有登記' });
-    });
+    const src = prepare(raw, file), lines = src.split('\n');
+    const found = [];   // 引號可能跨行（HTML），所以對整份檔案找
+    for (const m of src.matchAll(/「([^「」]{1,400})」/g)) {
+      const line = lineAt(src, m.index), text = m[1].replace(/<[^>]+>/g, '');
+      if (/class="log-item"/.test(lines[line - 1])) continue;   // 更新公告常引用按鈕與提示文字：不查引號長度，出處與字句比對照查
+      if (refsOf.has(S.W(text))) { found.push({ at: m.index, end: m.index + m[0].length, line, text }); continue; }
+      if (cjk(text) < MIN_QUOTE || allow[text] || /\$\{/.test(text)) continue;   // 帶變數的樣板不是固定的字
+      out.push({ file, line, text, why: '長引號字沒有登記' });
+    }
+    for (const m of src.matchAll(REF_RE)) {
+      const line = lineAt(src, m.index);
+      if (!refs.has(refId(m[0]))) { out.push({ file, line, text: m[0], why: '有經文出處但沒有登記' }); continue; }
+      // 出處緊跟在一句已登記經文後面（中間只隔標籤、欄名），兩者必須是同一筆
+      const q = found.filter(f => f.end <= m.index && m.index - f.end < 200).pop();
+      if (q && !refsOf.get(S.W(q.text)).has(refId(m[0]))) out.push({ file, line, text: `${q.text}—— ${m[0]}`, why: '經文和出處配錯' });
+    }
   }
-  return out;
+  return out.sort((x, y) => (x.file === y.file ? x.line - y.line : 0));
 }
 
-// 和 CUNP1 快取比對：程式檔裡連續 GRAM 個漢字（去標點）與任何一章相同、又不在已登記經文裡 → 報
+// 和 CUNP1 快取比對：程式檔裡連續 GRAM 個漢字（去標點、可跨行跨標籤）與任何一章相同、又不在已登記經文裡 → 報
 const GRAM = 10;
 function scanCorpus(root, entries, chapterTexts, opts = {}) {
   const only = t => (S.W(t).match(/[\u4e00-\u9fff]/g) || []).join('');
@@ -153,13 +166,15 @@ function scanCorpus(root, entries, chapterTexts, opts = {}) {
   const out = [];
   for (const file of opts.files || FILES) {
     const raw = readIf(root, file); if (raw == null) continue;
-    stripComments(raw, file).split('\n').forEach((ln, i) => {
-      const h = only(ln);
-      for (let j = 0; j + GRAM <= h.length; j++) {
-        const g = h.slice(j, j + GRAM);
-        if (grams.has(g) && !known.some(k => k.includes(g))) { out.push({ file, line: i + 1, text: g, why: '和新標點和合本連續 10 字相同但沒有登記' }); break; }
-      }
-    });
+    let h = ''; const at = [];
+    prepare(raw, file).split('\n').forEach((ln, i) => { const t = only(ln); h += t; for (let k = 0; k < t.length; k++) at.push(i + 1); });
+    let last = -1;
+    for (let j = 0; j + GRAM <= h.length; j++) {
+      const g = h.slice(j, j + GRAM);
+      if (!grams.has(g) || known.some(k => k.includes(g))) continue;
+      if (at[j] !== last) out.push({ file, line: at[j], text: g, why: '和新標點和合本連續 10 字相同但沒有登記' });
+      last = at[j];
+    }
   }
   return out;
 }
