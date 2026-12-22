@@ -85,7 +85,9 @@ let firestoreSaveTimer = null;
 // 跨帳號隔離是系統的責任，不靠玩家登出時自己選要不要清。
 const OWNER_KEY = 'bible_state_owner';
 const STASH_KEY = 'bible_state_stash_v1';   // { [owner]: { state, ach } }：其他帳號／訪客收起來的進度
-const NO_MERGE_KEY = 'bible_state_nomerge'; // 舊版「只重置靈修進度」留下的記號＝手機是重置過的空進度、還沒和雲端對過（2026-12-22 起登入玩家不能重置，不再新增）
+const NO_MERGE_KEY = 'bible_state_nomerge'; // 舊版「只重置靈修進度」留下的記號（2026-12-22 起登入玩家不能重置，不再新增；同步時清掉）
+// 訪客進度準備轉給誰：登入時讀不到雲端，先記下這個帳號。之後換別的帳號登入，不會把這份進度帶過去。只存在這支手機。
+const CLAIM_KEY = 'bible_state_claim';
 function getStateOwner() {
   const o = localStorage.getItem(OWNER_KEY);
   if (o) return o;
@@ -121,110 +123,113 @@ function stateBelongsToCurrentUser() {
 }
 // 帳號切換是否已處理完（處理完之前，任何寫雲端的動作都等）
 let _ownerSettled = Promise.resolve();
+let _authSeq = 0;           // 每次登入／登出 +1：較早那次的讀取晚回來時，不准再動畫面或資料
+let _settleRetry = null;    // 登入時讀不到雲端 → 留一個重試，恢復連線、回到前景、下次存檔時再做
+let _ownerReady = { promise: Promise.resolve(false), resolve() {} };   // 手機資料確定屬於這個帳號時 resolve(true)；換人時 false
+function _newOwnerReady() {
+  _ownerReady.resolve(false);
+  let resolve; const promise = new Promise(x => { resolve = x; });
+  _ownerReady = { promise, resolve };
+}
 
-// ── 寫雲端主文件前的把關（2026-12-22）──────────────────────────
-// 不變式：進度只會增加。手機這份沒和雲端對過、或比雲端看過的還少，就不准寫——否則空的或舊的手機資料會把雲端進度蓋掉。
-// 不能寫的時候不是放棄，而是先讀雲端、取聯集、再寫（_reconcileMainDoc）。
-let _cloudSeen = null;   // 這次開啟期間，和雲端對過的帳號與當時的進度量 { uid, completed, items }
-let _wornDirty = false;  // 還沒和雲端對過就換了裝 → 合併後保留玩家剛換的
-const WORN_FIELDS = ['hat','body','item','bg','title'];
-function _progressSize() {
-  return { completed: Object.keys(state.completed || {}).length, items: (state.items || []).length };
+// ── 雲端主文件同步（2026-12-22 改為交易）──────────────────────────
+// 不變式：進度只會增加。每次都用交易「讀雲端最新版 → 和手機取聯集 → 寫回」，從不把手機這份直接蓋上去。
+// 所以舊分頁、舊手機、逾時後才送達的寫入，都清不掉雲端已有的進度。交易一定讀伺服器，不會把手機快取當成雲端。
+// 斷網時交易不會成功、也不排隊：進度留在手機（_mainDirty），恢復連線、回到前景、下次存檔或下次開啟時再同步。
+const MAIN_DOC_TIMEOUT_MS = 10000;
+let _mainDirty = false;            // 上一次同步沒成功
+const _wornDirty = new Set();      // 玩家在這支手機換過、還沒上雲端的穿戴欄位；其餘穿戴以雲端為準
+let _syncJob = null;               // 進行中的同步（一個帳號同時只跑一個）
+const _withTimeout = (p, ms) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+// 比對用：物件的鍵順序不算差異
+function _canon(v) {
+  if (Array.isArray(v)) return v.map(_canon);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map(k => [k, _canon(v[k])]));
+  return v;
 }
-function _markCloudSeen(uid) { _cloudSeen = Object.assign({ uid }, _progressSize()); }
-function canWriteMainDoc() {
-  if (!stateBelongsToCurrentUser()) return false;                       // R3：不是這個帳號的
-  if (!_cloudSeen || _cloudSeen.uid !== currentUser.uid) return false;  // 還沒和雲端對過
-  if (localStorage.getItem(NO_MERGE_KEY) === currentUser.uid) return false;   // 舊版重置留下的空進度（可能來自另一個分頁）
-  const n = _progressSize();
-  return n.completed >= _cloudSeen.completed && n.items >= _cloudSeen.items;
-}
-function _mainDocData() {
-  const data = {};
+const _sameValue = (a, b) => JSON.stringify(_canon(a)) === JSON.stringify(_canon(b));
+// cloud＝雲端目前的資料（沒有主文件是 null）→ 合併後的進度、要寫的欄位、需不需要寫
+function _planMainDoc(cloud) {
+  const m = cloud ? mergeSyncState(state, cloud, SYNC_FIELDS) : { state: Object.assign({}, state), changed: true };
+  _wornDirty.forEach(f => { if (state[f] !== undefined) m.state[f] = state[f]; });
+  const doc = {};
   // 缺的欄位略過、不送 undefined：Firestore 遇到 undefined 會拒絕整筆寫入，早期訪客因此一直存不上雲端
-  SYNC_FIELDS.forEach(f => { if (state[f] !== undefined) data[f] = state[f]; });
-  data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-  return data;
+  SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) doc[f] = m.state[f]; });
+  const write = !!m.state.setup && (!cloud || Object.keys(doc).some(f => !_sameValue(doc[f], cloud[f])));
+  return { state: m.state, doc, write, localAhead: !!cloud && m.changed };
+}
+async function _syncOnce(uid) {
+  const alive = () => currentUser?.uid === uid && getStateOwner() === uid;   // R3：換了帳號，或手機資料不是這個帳號的 → 停
+  const ref = db.collection('users').doc(uid);
+  let cloud, plan = null;   // cloud 維持 undefined＝沒讀到
+  let ok = false;
+  try {
+    const txn = db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!alive()) throw new Error('owner-changed');
+      cloud = snap.exists ? snap.data() : null;
+      plan = _planMainDoc(cloud);
+      if (plan.write) tx.set(ref, Object.assign({}, plan.doc, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }), { merge: true });
+    });
+    await _withTimeout(txn, MAIN_DOC_TIMEOUT_MS);
+    ok = true;
+  } catch(e) { console.warn('Firestore sync error:', e); }
+  if (!alive()) return { ok: false, status: 'error' };
+  if (cloud === undefined) { _mainDirty = true; return { ok: false, status: 'error' }; }
+  // 收下雲端的進度（就算寫入被拒也收）。同步途中手機可能又有新進度，所以拿「現在的」手機資料再取一次聯集
+  const worn = [..._wornDirty].map(f => [f, state[f]]);
+  const m = mergeSyncState(state, plan.state, SYNC_FIELDS);
+  SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) state[f] = m.state[f]; });
+  worn.forEach(([f, v]) => { state[f] = v; if (ok && _sameValue(v, plan.state[f])) _wornDirty.delete(f); });
+  if (localStorage.getItem(NO_MERGE_KEY) === uid) localStorage.removeItem(NO_MERGE_KEY);
+  localStorage.setItem('bible_state', JSON.stringify(state));
+  _mainDirty = !ok;
+  return { ok, status: cloud ? 'loaded' : 'empty', cloud, pushedLocal: ok && plan.localAhead };
+}
+// 同一個帳號同時只跑一個；進行中又有人要存 → 跑完再跑一次
+function _syncMainDoc(uid) {
+  if (_syncJob && _syncJob.uid === uid) { _syncJob.again = true; return _syncJob.promise; }
+  const job = { uid, again: false };
+  job.promise = (async () => {
+    let r;
+    do { job.again = false; r = await _syncOnce(uid); } while (job.again && r.ok);
+    return r;
+  })().finally(() => { if (_syncJob === job) _syncJob = null; });
+  _syncJob = job;
+  return job.promise;
 }
 function saveToFirestore() {
   if (!currentUser) return;
   clearTimeout(firestoreSaveTimer);
   firestoreSaveTimer = setTimeout(() => { flushToFirestore(); }, 1500);
 }
-
-// 領裝備漏領補救（A 小塊）：完成靈修這個關鍵節點專用的「即時寫雲端」。
-// 先清掉待發的 debounce、再立即 set，避免完成後 1.5s 內關 app 導致資料沒送出。
-// R2（2026-12-18）：加逾時——離線時 set() 不會結束，呼叫端不能等它；寫不進去也沒關係，
-// 本機那份還在，下次載入會用 mergeSyncState 把本機多出的進度併回雲端。
-const MAIN_DOC_TIMEOUT_MS = 8000;
+// 立刻同步（完成靈修這類關鍵節點用）。回傳有沒有真的存上雲端；呼叫端不必等它，沒存上的留在手機。
 async function flushToFirestore() {
-  if (!currentUser || !stateBelongsToCurrentUser()) return false;
+  if (!currentUser) return false;
   clearTimeout(firestoreSaveTimer);
-  if (!canWriteMainDoc()) return _reconcileMainDoc();
-  _markCloudSeen(currentUser.uid);   // 進度變多了，把關的底線跟著提高
-  try {
-    const write = db.collection('users').doc(currentUser.uid).set(_mainDocData(), { merge: true });
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), MAIN_DOC_TIMEOUT_MS));
-    await Promise.race([write, timeout]);
-    return true;
-  } catch(e) { console.warn('Firestore flush error:', e); return false; }
-}
-// 先讀雲端、合併、有差再寫。讀不到（斷網）就先留在手機，等 online 事件或下次存檔再試。
-let _reconciling = null;
-function _reconcileMainDoc() {
-  if (_reconciling) return _reconciling;
-  _reconciling = (async () => {
-    await _ownerSettled;   // 登入流程正在讀雲端 → 等它，不重複讀
-    if (!currentUser || !stateBelongsToCurrentUser()) return false;
-    const r = canWriteMainDoc() ? 'ready' : await loadFromFirestore(currentUser.uid, { quiet: true });
-    return r;
-  })().finally(() => { _reconciling = null; }).then(r => r === 'ready' ? flushToFirestore() : (r === 'loaded' || r === 'empty'));
-  return _reconciling;
+  if (!stateBelongsToCurrentUser()) { if (_settleRetry) _settleRetry(); return false; }   // 登入時沒讀到雲端 → 趁這次再試
+  if (!state.setup) return false;
+  return (await _syncMainDoc(currentUser.uid)).ok;
 }
 
-// 載入雲端主文件（只在本機確定屬於 uid 時呼叫）。
-// R1/R2：不再整份蓋掉本機——「只會增加」的欄位取聯集（mergeSyncState），本機多出的進度再推回雲端。
+// 載入雲端主文件（只在本機確定屬於 uid 時呼叫）：同步一次，再更新畫面。回傳 'loaded'／'empty'／'error'
 async function loadFromFirestore(uid, opts) {
-  try {
-    const doc = await db.collection('users').doc(uid).get();
-    if (currentUser?.uid !== uid) return;   // 讀的途中換了帳號，丟掉
-    if (doc.exists) {
-      const data = doc.data();
-      // 舊版重置過的手機也一律取聯集：雲端進度本來就會回來，重置後才完成的章不能因此消失（2026-12-22）
-      const worn = _wornDirty ? WORN_FIELDS.map(f => [f, state[f]]) : [];
-      const m = mergeSyncState(state, data, SYNC_FIELDS);
-      SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) state[f] = m.state[f]; });
-      worn.forEach(([f, v]) => { if (v !== undefined) state[f] = v; });
-      const pushBack = m.changed || _wornDirty;
-      _wornDirty = false;
-      if (localStorage.getItem(NO_MERGE_KEY) === uid) localStorage.removeItem(NO_MERGE_KEY);
-      setStateOwner(uid);
-      _markCloudSeen(uid);
-      migrateRewardClaimed();   // 領裝備漏領補救：以背包為基準一次性遷移（載入後、render 前）
-      localStorage.setItem('bible_state', JSON.stringify(state));
-      if (pushBack) flushToFirestore();   // 本機有雲端沒有的進度（上次沒寫進去）→ 補回雲端
-      // Sync font size from cloud (cloud wins)
-      if (data.fontSize) {
-        localStorage.setItem('fontSize', data.fontSize);
-        applyFontSize(data.fontSize);
-      }
-      if (typeof renderAvatar === 'function') renderAvatar();
-      if (typeof renderChapterGrid === 'function') renderChapterGrid();
-      if (typeof renderCalendar === 'function') renderCalendar();
-      if (!(opts && opts.quiet) || pushBack) showToast(pushBack ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
-      return 'loaded';
-    }
-    // 雲端沒有主文件、本機是這個帳號的 → 補齊欄位後寫上去（早期訪客登入後一直沒寫成功的，重開時在這裡補送）
-    if (localStorage.getItem(NO_MERGE_KEY) === uid) localStorage.removeItem(NO_MERGE_KEY);
-    setStateOwner(uid);
-    _markCloudSeen(uid);
-    _wornDirty = false;
-    if (state.setup) { migrateRewardClaimed(); flushToFirestore(); }
-    return 'empty';
-  } catch(e) {
-    console.warn('Firestore load error:', e);
-    return 'error';
+  const seq = _authSeq;
+  const r = await _syncMainDoc(uid);
+  if (seq !== _authSeq || currentUser?.uid !== uid) return 'error';   // 讀的途中換了帳號，不動畫面
+  if (r.status === 'error') return 'error';
+  if (state.setup) migrateRewardClaimed();   // 領裝備漏領補救：以背包為基準一次性遷移（載入後、render 前）
+  if (r.status === 'empty') return 'empty';
+  // Sync font size from cloud (cloud wins)
+  if (r.cloud.fontSize) {
+    localStorage.setItem('fontSize', r.cloud.fontSize);
+    applyFontSize(r.cloud.fontSize);
   }
+  if (typeof renderAvatar === 'function') renderAvatar();
+  if (typeof renderChapterGrid === 'function') renderChapterGrid();
+  if (typeof renderCalendar === 'function') renderCalendar();
+  if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
+  return 'loaded';
 }
 
 function safeAvatarImg(url, fallbackEmoji) {
@@ -636,7 +641,6 @@ async function saveChapterRecord(ch, choiceSelected, hasReflection, hasRead, ref
     bumpLocalStats(f);
     return;
   }
-  if (!stateBelongsToCurrentUser()) return;   // R3：本機不是這個帳號的進度，不替它記
   // R1/R2/R4（2026-12-18）：先存手機（chapter_pending），再用交易送雲端；
   // 交易內先查這章雲端有沒有紀錄，沒有才建立並加統計 → 重送、多分頁、多裝置都只算一次。
   const uid = currentUser.uid;
@@ -659,6 +663,9 @@ async function saveChapterRecord(ch, choiceSelected, hasReflection, hasRead, ref
   if (sessionMood) entry.mood = sessionMood;  // 情緒2.0：當天起點心情，玩家本人回顧用；null（先不說）不寫此欄（紅線7）
   if (sessionInteract) entry.interact = sessionInteract;  // 經文互動：只存 kind／result／hintUsed
   if (lastAiResponse) { entry.aiResponse = lastAiResponse; entry.aiIsFallback = lastAiIsFallback; }
+  // R3：手機資料還不確定是不是這個帳號的（登入流程正在讀雲端）→ 等確定了再記；確定後這章不在他的進度裡就不記
+  if (!stateBelongsToCurrentUser() && (!(await _ownerReady.promise) || !stateBelongsToCurrentUser()
+      || currentUser.uid !== uid || !isChapterDone(ch))) return;
   const kept = _writeChapterPending(uid, upsertChapterPending(_readChapterPending(uid), entry));
   if (!kept) {
     // 手機存不進（無痕、空間滿）→ 至少直接試一次雲端
@@ -749,9 +756,15 @@ function flushChapterPending(opts) {
 window.addEventListener('online', () => flushChapterPending());
 // R2：斷網期間的主文件寫入可能隨頁面關閉消失 → 網路回來時跟雲端合併一次（本機多的推上去、雲端多的拿下來）
 window.addEventListener('online', () => {
-  if (currentUser && state.setup && stateBelongsToCurrentUser()) loadFromFirestore(currentUser.uid, { quiet: true });
+  if (_settleRetry) _settleRetry();
+  else if (currentUser && state.setup && stateBelongsToCurrentUser()) loadFromFirestore(currentUser.uid, { quiet: true });
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushChapterPending(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  flushChapterPending();
+  if (_settleRetry) _settleRetry();                 // 逾時但手機沒真的離線時，online 事件不會來，靠回到前景重試
+  else if (_mainDirty) flushToFirestore();
+});
 
 // ── 成就文件初始化（空結構，供日後使用）────────────────────────
 async function initAchievements() {
@@ -799,7 +812,7 @@ const LS_KEYS = ['bible_state','avatar_state','tut_done','ach_unlocked','local_s
   'has_submitted_feedback','last_seen_version','line_state','login_choice_made',
   'nt_finale_seen','profile_nudge_last_shown','profile_nudge_last_skip',
   'profile_nudge_skip_count','commit_ask_enabled','commit_slot','fontSize',
-  'bible_state_owner','bible_state_nomerge'];
+  'bible_state_owner','bible_state_nomerge','bible_state_claim'];
 // ★ 刻意不在表內（全部重置也不清）：refl_pending_v1:*、chapter_pending_v1:*（還沒送上雲端的默想與完成紀錄）、
 //   bible_state_stash_v1（這支手機上其他帳號／訪客收起來的進度——全部重置是目前這個人按的，不能清掉別人的）。
 function loadLocalStats() { try { return JSON.parse(localStorage.getItem(LOCAL_STATS_KEY) || '{}'); } catch(e) { return {}; } }
@@ -1183,7 +1196,8 @@ auth.onAuthStateChanged(async user => {
   currentUser = user;
   updateAuthUI();
   if (typeof state === 'undefined') return;
-  _cloudSeen = null; _wornDirty = false;   // 換人或登出：下一個帳號要重新和雲端對過才能寫
+  const seq = ++_authSeq;
+  _settleRetry = null; _wornDirty.clear(); _mainDirty = false; _newOwnerReady();
   if (!user) {
     // R3：登出（或本來就是訪客）。本機若是某個帳號的進度 → 收起來，換回訪客自己那份，回到歡迎畫面。
     const owner = getStateOwner();
@@ -1197,12 +1211,8 @@ auth.onAuthStateChanged(async user => {
     }
     return;
   }
-  let _resolveSettled;
-  _ownerSettled = new Promise(r => { _resolveSettled = r; });
-  try {
-    await _settleOwnerForUser(user);
-  } finally { _resolveSettled(); }
-  if (currentUser?.uid !== user.uid) return;
+  await _runSettle(user, seq);
+  if (seq !== _authSeq) return;
   flushReflPending();      // 默想暫存：上次沒送出的默想，登入後補送（不 await，不擋載入）
   flushChapterPending();   // 章節完成紀錄暫存（R1/R2）：同上
   // B1: app_open — 登入用戶首次解算後 fire 一次（訪客 user=null 已被上一行 return 擋掉）
@@ -1219,12 +1229,29 @@ auth.onAuthStateChanged(async user => {
   checkUnreadFeedback({ toast: true });
 });
 
+// 跑一次歸屬判定；讀不到雲端時留下重試（_settleRetry）
+function _runSettle(user, seq) {
+  const p = _settleOwnerForUser(user, seq).catch(e => { console.warn('Settle error:', e); }).then(() => {
+    if (seq === _authSeq && stateBelongsToCurrentUser()) { _settleRetry = null; _ownerReady.resolve(true); }
+  });
+  _ownerSettled = p;
+  return p;
+}
+// 雲端主文件裡有沒有進度（只存過字級之類的不算）
+function _hasProgress(d) {
+  return !!d && (!!d.setup || Object.keys(d.completed || {}).length > 0 || (d.items || []).length > 0);
+}
 // R3：登入時決定本機進度歸屬（core.js ownerAction），處理完才允許寫雲端。
-async function _settleOwnerForUser(user) {
-  const action = ownerAction(getStateOwner(), user.uid);
+async function _settleOwnerForUser(user, seq) {
+  const live = () => seq === _authSeq;
+  const owner = getStateOwner(), claim = localStorage.getItem(CLAIM_KEY);
+  let action = ownerAction(owner, user.uid);
+  // 手機上收著這個帳號自己的進度（可能有還沒上雲端的）→ 拿回來合併，不能拿訪客那份蓋過去；
+  // 訪客這份已經準備轉給別的帳號 → 不帶給這個人
+  if ((action === 'fromGuest' || action === 'fromLegacy') && (_readStash()[user.uid] || (claim && claim !== user.uid))) action = 'switch';
   if (action === 'switch') {
     // 本機是別的帳號的 → 收起來，換成這個帳號自己的（有收過就拿回來，沒有就全新）
-    stashCurrentState(getStateOwner());
+    stashCurrentState(owner);
     switchToOwner(user.uid);
     // 上一個帳號的畫面不能留給這個人看：先收起來，等載入結果再決定顯示哪個畫面
     document.getElementById('main-app').style.display = 'none';
@@ -1234,44 +1261,45 @@ async function _settleOwnerForUser(user) {
       if (action === 'switch') showMainAppScreen();   // same＝已在主畫面，原地同步（舊行為）
       await loadFromFirestore(user.uid);   // 合併雲端；雲端沒有就把本機寫上去
     } else {
-      const r = await loadFromFirestore(user.uid);
-      if (r === 'loaded' && state.setup) showMainAppScreen();
+      await loadFromFirestore(user.uid);
+      if (!live()) return;
+      if (state.setup) showMainAppScreen();
       else showSetupScreen();
     }
     return;
   }
   // fromGuest／fromLegacy：訪客（或改版前不知道是誰）的進度 vs 這個帳號的雲端
   const fromLabel = action === 'fromLegacy' ? 'legacy' : 'guest';
+  localStorage.setItem(CLAIM_KEY, user.uid);
   let doc = null;
-  try { doc = await db.collection('users').doc(user.uid).get(); }
+  // 一定問伺服器：斷網時預設的 get() 會回手機快取裡殘缺的資料，不能當成雲端
+  try { doc = await _withTimeout(db.collection('users').doc(user.uid).get({ source: 'server' }), MAIN_DOC_TIMEOUT_MS); }
   catch(e) {
-    // 讀不到雲端，不知道這個帳號有沒有進度 → 先不動訪客那份、也不寫雲端（歸屬仍是 guest），下次連線再決定
+    // 讀不到雲端，不知道這個帳號有沒有進度 → 先不動訪客那份、也不寫雲端（歸屬仍是 guest），之後再決定
     console.warn('Post-auth Firestore load error:', e);
+    if (!live()) return;
     if (!state.setup) showSetupScreen();
     showToast('📶 暫時連不上雲端，進度先留在這支手機');
-    window.addEventListener('online', () => { if (currentUser?.uid === user.uid && getStateOwner() === fromLabel) _settleOwnerForUser(user); }, { once: true });
+    _settleRetry = () => {
+      _settleRetry = null;
+      if (live() && getStateOwner() === owner) _runSettle(user, seq).then(() => { flushReflPending(); flushChapterPending(); });
+    };
     return;
   }
-  if (currentUser?.uid !== user.uid) return;
-  if (doc.exists && doc.data().setup) {
+  if (!live() || getStateOwner() !== owner) return;   // 讀的途中換了人，或別的分頁已經處理
+  localStorage.removeItem(CLAIM_KEY);
+  if (doc.exists && _hasProgress(doc.data())) {
     // 這個帳號已有雲端進度 → 用雲端（舊行為）；本機那份收起來（訪客的登出後還在；legacy 的只保留不再使用）
     stashCurrentState(fromLabel);
     switchToOwner(user.uid);
-    const data = doc.data();
-    SYNC_FIELDS.forEach(f => { if (data[f] !== undefined) state[f] = data[f]; });
-    _markCloudSeen(user.uid);
-    migrateRewardClaimed();
-    localStorage.setItem('bible_state', JSON.stringify(state));
-    showMainAppScreen();
-    showToast('☁️ 已從雲端載入進度');
+    await loadFromFirestore(user.uid);
+    if (!live()) return;
+    if (state.setup) showMainAppScreen(); else showSetupScreen();
   } else {
     // 新帳號、雲端沒進度 → 本機進度轉給這個帳號（舊行為）
-    if (doc.exists) {   // 有主文件但沒有角色設定（例如只存過字級）：萬一裡面有進度，取聯集，不直接蓋掉
-      const m = mergeSyncState(state, doc.data(), SYNC_FIELDS);
-      SYNC_FIELDS.forEach(f => { if (m.state[f] !== undefined) state[f] = m.state[f]; });
-    }
+    const given = [..._readXpGiven].filter(k => k.startsWith(owner + '|')).map(k => k.slice(owner.length + 1));
     setStateOwner(user.uid);
-    _markCloudSeen(user.uid);
+    given.forEach(ch => _readXpGiven.add(`${user.uid}|${ch}`));   // 訪客時領過的閱讀勳章，轉成帳號後不再給一次
     if (state.setup) { migrateRewardClaimed(); showMainAppScreen(); flushToFirestore(); }
     else showSetupScreen();
   }
@@ -1613,7 +1641,7 @@ function ensureTitleItems() {
   const missing = should.filter(t => !has.has(t.name));
   if (!missing.length) return;
   missing.forEach(t => state.items.push(t));
-  if (!state.title) state.title = should[should.length - 1].name;
+  if (!state.title) { state.title = should[should.length - 1].name; if (currentUser) _wornDirty.add('title'); }
   saveState();
 }
 
@@ -2621,7 +2649,7 @@ async function finalizeCompletion() {
   const newTitles = titlesUnlockedBetween(booksBefore, booksCompleted())
     .filter(t => !state.items.some(i => i && i.slot === 'title' && i.name === t.name));
   newTitles.forEach(t => state.items.push(t));
-  if (newTitles.length) state.title = newTitles[newTitles.length - 1].name;
+  if (newTitles.length) { state.title = newTitles[newTitles.length - 1].name; if (currentUser) _wornDirty.add('title'); }
   const newItem = r.newItem, bonusItem = r.bonusItem, isMergedDayAllDone = r.isMergedDayAllDone;
   // f469a3d：完成即記已領（completed 必伴隨 rewardClaimed）。2026-08-31 D1：提前到 flush 前，
   // 與 completed 同一次寫入落地，省掉原本尾端第二次 saveState 的整份 user-doc debounce 寫入。
@@ -2959,12 +2987,13 @@ function updateWardPreview() {
 }
 
 function saveWardrobe() {
+  if (currentUser) [['hat', wardSel.hat], ['body', wardSel.body], ['item', wardSel.hand], ['bg', wardSel.bg], ['title', wardSel.title || '']]
+    .forEach(([f, v]) => { if ((state[f] || '') !== v) _wornDirty.add(f); });   // 只有真的換過的才算，沒動的以雲端為準
   state.hat  = wardSel.hat;
   state.body = wardSel.body;
   state.item = wardSel.hand;
   state.bg   = wardSel.bg;
   state.title = wardSel.title || '';
-  if (currentUser && (!_cloudSeen || _cloudSeen.uid !== currentUser.uid)) _wornDirty = true;
   saveState();
   renderAvatar();
   track('equipment_change', { hat: state.hat || '', body: state.body || '', hand: state.item || '', bg: state.bg || '', title: state.title || '' });

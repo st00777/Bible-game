@@ -339,6 +339,15 @@ test('mergeSyncState：本機多完成的章（雲端寫入失敗）會保留，
   assert.equal(m.state.streak, 2);
   assert.equal(m.state.rewardClaimed.NUM5, true);
 });
+test('mergeSyncState：等級與經驗值成對取較高的一組，不會憑空變多', () => {
+  const F = ['level', 'xp', 'streak', 'completed', 'items'];
+  const m = (l, c) => { const r = core.mergeSyncState({ ...l, completed: {}, items: [] }, { ...c, completed: {}, items: [] }, F); return [r.state.level, r.state.xp, r.changed]; };
+  assert.deepEqual(m({ level: 2, xp: 10 }, { level: 1, xp: 85 }), [2, 10, true]);
+  assert.deepEqual(m({ level: 1, xp: 85 }, { level: 2, xp: 10 }), [2, 10, false]);
+  assert.deepEqual(m({ level: 1, xp: 45 }, { level: 1, xp: 30 }), [1, 45, true]);
+  assert.deepEqual(m({ level: 1, xp: 30 }, {}), [1, 30, false]);
+});
+
 test('mergeSyncState：雲端較新（別台裝置）→ 取雲端，不標 changed；同件裝備不重複', () => {
   const local = { setup: true, xp: 25, level: 1, streak: 1, items: [it1], completed: { NUM4: '2026-12-17' }, rewardClaimed: { NUM4: true } };
   const cloud = { setup: true, xp: 40, level: 1, streak: 2, items: [Object.assign({}, it1), it2], completed: { NUM4: '2026-12-17', NUM5: '2026-12-18' }, rewardClaimed: { NUM4: true, NUM5: true } };

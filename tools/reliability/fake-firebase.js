@@ -45,7 +45,8 @@
     const out = Object.assign({}, oldO || {});
     for (const k of Object.keys(newO)) {
       const v = newO[k];
-      if (isObj(v) && isObj(out[k])) out[k] = deepMerge(out[k], v);
+      if (isObj(v) && !Object.keys(v).length) out[k] = {};   // 空物件會整個蓋掉舊值，同真的 merge:true（2026-12-22 用模擬器確認）
+      else if (isObj(v) && isObj(out[k])) out[k] = deepMerge(out[k], v);
       else if (isObj(v)) out[k] = deepMerge({}, v);
       else out[k] = resolveVal(out[k], v);
     }
