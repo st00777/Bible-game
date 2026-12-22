@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "validate:content": "node scripts/validate-content.js",
+    "check:runway": "node scripts/check-runway.js",
     "verify:scripture": "node scripts/verify-scripture.js",
     "verify:cuv": "node scripts/verify-cuv.js",
     "freeze:check": "node scripts/content-freeze.js --check",

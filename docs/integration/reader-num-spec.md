@@ -194,7 +194,7 @@ body.reader-open #verse-card { display: none; }
 
 | # | 區塊 | 內容來源 | 規則 |
 |---|---|---|---|
-| 1 | 頁首列 | `ctx.full`、`ctx.readTime` | 「民數記 第 N 章・約 N 分鐘」；右側「收起」「Aa 字級」「💬 曠野呼聲」三鈕（曠野呼聲 1 步，契約 6.3） |
+| 1 | 頁首列 | `ctx.full`、`ctx.readTime` | 「民數記 第 N 章・約 N 分鐘」；右側「收起」「Aa 字級」「💬 曠野呼聲」三鈕（曠野呼聲 1 步，契約 6.3；**12/22 起**按鈕改寫「求助」、捲動後也要點得到，下一輪整合時改） |
 | 2 | 插畫（有 `scene` 才有） | `scene.art`、`scene.alt` | 見 6.2；載不到＝整塊不出現、記 `reader_art_fail` |
 | 3 | 金句 | `ctx.verse`、`ctx.verseRef` | 原字串、完整、不截斷、不覆蓋；字級最大仍完整 |
 | 4 | 導言 | `ctx.guide.intro` | 全文顯示，不收合 |
