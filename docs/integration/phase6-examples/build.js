@@ -16,14 +16,13 @@ vm.runInContext(read('schedule.js'), w);
 vm.runInContext(read('content.js') + ';Object.assign(globalThis,{CHAPTERS,BOOKS,CHARACTERS});', w);
 vm.runInContext(read('core.js'), w);
 // 性別初始裝備寫在 app.js（不能在 Node 直接載入），從原始碼取出同一份
-vm.runInContext('globalThis.GENDER_ITEMS=' + read('app.js').match(/const GENDER_ITEMS = (\{[\s\S]*?\n\});/)[1], w);
 
 // 建角色：照 app.js finishSetup()／giveGenderItems()
 function newPlayer(name, gender) {
   const s = { setup: true, name, gender, level: 1, xp: 10, streak: 0, hat: '', body: { m: '🧔', f: '👩', n: '🧑' }[gender], item: '', bg: '🌿', title: '',
     items: [], completed: {}, rewardClaimed: {}, rewardClaimedMigrated: true };
   const seen = new Set();
-  w.GENDER_ITEMS[gender].forEach(i => { if (!seen.has(i.emoji)) { s.items.push({ ...i, chapter: 'starter' }); seen.add(i.emoji); } });
+  w.starterItems(gender).forEach(i => { if (!seen.has(i.emoji)) { s.items.push(i); seen.add(i.emoji); } });
   return s;
 }
 const booksDone = s => w.BOOKS.filter(b => w.bookProgress(b, s.completed).complete).length;
