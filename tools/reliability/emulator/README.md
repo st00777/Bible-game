@@ -17,6 +17,10 @@
 6. 頁面裡用 `__emu.login('A')`、`__emu.complete(ch, 默想)`、`__emu.online()`、`__emu.pend()` 操作。
 7. 雲端數字用 `python3 emu-counts.py <uid>` 查；雲端拒絕寫入用 `./set-rules.sh rules-deny.txt`，恢復用 `./set-rules.sh <repo>/firestore.rules`。
 
+## 自動驗（2026-12-23 起）
+
+把新版與目前正式版各建一份到 `<資料夾>/new`、`<資料夾>/old`，模擬器開著，**不要**自己開 `netproxy.py`（腳本會開關它來斷網），然後 `node run-real-sdk.js <資料夾>`。涵蓋首次登入、卡住補送、訪客重置、帳號隔離、斷網、拒絕寫入、雲端不被清空，共 22 項，約 5 分鐘。
+
 ## 注意
 
 - `firestore().disableNetwork()` **擋不到交易**，交易照樣送得出去，不能拿來模擬斷網。要模擬斷網，就停掉 `netproxy.py`。
