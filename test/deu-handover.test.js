@@ -48,7 +48,8 @@ function assertDeuComplete(ctx) {
     const c = plain(ctx.run(`getChapter('${ch}')`));
     assert.ok(c, `${ch} 排了但沒有內容`);
     assert.ok(c.guide && c.guide.intro && c.guide.focus && Array.isArray(c.guide.outline) && c.guide.outline.length, `${ch} 導讀不完整（畫面會打不開）`);
-    assert.equal(ctx.run(`BIBLE_LINKS.${ch}`), `https://www.bible.com/zh-TW/bible/46/DEU.${ch.slice(3)}.CUNP`, `${ch} 經文連結不對`);
+    // 結尾代號：內容檔現有 CUV 282 條、CUNP 33 條，兩種都連得到
+    assert.match(ctx.run(`BIBLE_LINKS.${ch} || ''`), new RegExp(`^https://www\\.bible\\.com/zh-TW/bible/46/DEU\\.${ch.slice(3)}\\.(CUV|CUNP)$`), `${ch} 經文連結不對`);
   }
   for (const f of ['author', 'time', 'place', 'theme', 'audience']) assert.ok(String(ctx.run(`(BOOK_INTRO.DEU || {}).${f} || ''`)).trim(), `缺申命記書卷介紹 ${f}`);
 }
