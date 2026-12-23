@@ -498,7 +498,7 @@
   // 主文件合併（R1/R2/多裝置）：載入雲端時不再整份蓋掉本機，「只會增加」的欄位取聯集。
   //   ★ 只能在「本機資料確定屬於同一個帳號」時呼叫（歸屬判斷在 app.js），否則就是 R3 的跨帳號污染。
   //   completed：聯集，同章兩邊日期不同取較早；rewardClaimed：聯集；items：雲端＋本機多出的（同章同部位同名視為同一件）
-  //   xp／level／streak：取大（多裝置同時各完成一章時可能少算一次，但不會多算）
+  //   xp／level：成對取較高的那一組；streak 取大（多裝置同時各完成一章時可能少算一次，但不會多算）
   //   其他欄位（暱稱、穿戴、稱號…）：雲端為準（同舊行為）
   function itemIdentity(i) {
     if (!i || typeof i !== 'object') return String(i);
@@ -525,12 +525,14 @@
       if (!seen.has(id)) { items.push(i); seen.add(id); changed = true; }
     });
     out.items = items;
-    ['xp', 'level', 'streak'].forEach(f => {
-      const a = Number(local[f]) || 0, b = Number(cloud[f]) || 0;
-      if (cloud[f] === undefined) { out[f] = local[f]; return; }
-      out[f] = Math.max(a, b);
-      if (a > b) changed = true;
-    });
+    // 等級與經驗值要成對比：升級後經驗值會回到 10，分開取大會憑空變多（2026-12-22）
+    const num = v => Number(v) || 0;
+    if (cloud.level === undefined && cloud.xp === undefined) { out.level = local.level; out.xp = local.xp; }
+    else if (num(local.level) > num(cloud.level) || (num(local.level) === num(cloud.level) && num(local.xp) > num(cloud.xp))) {
+      out.level = local.level; out.xp = local.xp; changed = true;
+    }
+    if (cloud.streak === undefined) out.streak = local.streak;
+    else { out.streak = Math.max(num(local.streak), num(cloud.streak)); if (num(local.streak) > num(cloud.streak)) changed = true; }
     if (local.setup && !cloud.setup) { out.setup = true; changed = true; }
     if (local.rewardClaimedMigrated && !cloud.rewardClaimedMigrated) { out.rewardClaimedMigrated = true; changed = true; }
     return { state: out, changed };

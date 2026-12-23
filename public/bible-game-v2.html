@@ -149,6 +149,7 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .commit-opt.mute{border-style:dashed;color:var(--text-soft);}
 
 /* Feedback form */
+.fb-care{font-size:calc(14px * var(--fs-k));color:var(--text);line-height:1.7;text-align:center;margin:0 0 14px;}
 .fb-label{font-size:calc(13px * var(--fs-k));font-weight:700;color:var(--text-soft);margin:14px 0 8px;}
 .fb-opts{display:flex;flex-wrap:wrap;gap:8px;}
 .fb-opts-col{flex-direction:column;}
@@ -874,6 +875,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
       <button onclick="closeOverlay('feedback-overlay')" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
     </div>
     <div class="sheet-sub">你的聲音對我們很重要，幫助靈修冒險變得更好 🙏</div>
+    <!-- 求助提醒（James 2026-12-23 定字，ADR 0007 第十二輪）：放在表單外，送出後也看得到 -->
+    <p class="fb-care" id="fb-care">急需有人陪，請直接聯絡牧者或小組長</p>
 
     <div id="fb-form">
       <div class="fb-label">今天靈修的感覺如何？</div>
@@ -1300,6 +1303,13 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div style="margin-bottom:20px;">
       <div class="sheet-title" style="text-align:left;margin-bottom:4px;">📢 更新公告</div>
       <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);">靈修冒險的最新版本與功能更新</div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.23 · 進度存檔與成就卡經文修正</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>修正部分玩家登入後，進度沒有存到雲端的問題</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>成就卡的經文改為與新標點和合本一致</span></div>
     </div>
 
     <div class="log-entry">
