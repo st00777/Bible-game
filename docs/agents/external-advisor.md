@@ -1,6 +1,6 @@
 # 外部顧問：小居（ChatGPT）／叩叩（Codex）
 
-> 給 Claude Code（CC）與 James 讀的分工說明。怎麼下指令在全域文件 `~/.claude/docs/codex-second-opinion.md`，本文只寫「什麼時候送、送什麼、結論怎麼回」。2026-10-11 James 拍板。
+> 給 Claude Code（CC）與 James 讀的分工說明。怎麼下指令在全域文件 `~/.claude/docs/codex-second-opinion.md`（**每次先讀**：要用 ChatGPT 桌面版內建的 CLI，直接打 `codex` 會叫到 Homebrew 舊版，誤報帳號不支援），本文只寫「什麼時候送、送什麼、結論怎麼回」。2026-10-11 James 拍板。
 
 > **綽號（James 2026-12-19 重新定義）**：CC＝Claude Code、小居＝ChatGPT、小點＝ChatGPT 的 dots、叩叩＝Codex。12/19 以前的文件與 ADR 裡「小居」混指 ChatGPT 與 Codex CLI，凡是 CC 在終端機叫的（`codex review`／`codex exec`／生圖）都是現在的叩叩；舊紀錄不回改。
 

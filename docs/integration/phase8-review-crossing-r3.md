@@ -1,5 +1,6 @@
 # 第八階段設計稿《旅人帶路》第三版：CC 獨立審查（2026-12-23）
 
+> **最新狀態**：已結案，見 [`phase8-closing-review-2026-12-23.md`](phase8-closing-review-2026-12-23.md)。
 > 對象：實驗站 `v/2026-12-23-crossing-r3`（0a5d2c3；抽 6 個主要程式檔，公開網址與倉庫內容相同）。標準：[`phase8-handoff-kouko.md`](phase8-handoff-kouko.md)、整合方案第 11 節、契約 K45–K50。
 > 審法：CC 讀完程式後用觸控實走，工具 `tools/phase8/check-crossing.js`；引導文字另請主編獨立審。只審查，沒有改叩叩的檔案、沒有移植、沒有部署、沒有碰玩家資料。
 

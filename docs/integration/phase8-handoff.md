@@ -2,7 +2,7 @@
 
 > 給 James（第 1、2 節）、CC 與叩叩（其餘）。
 > 狀態：**James 2026-12-23 同意啟動**，第 2 節三題都已定（ADR 0007 第十四輪）。**這不是部署授權**：正式部署、資料庫規則、新的玩家資料欄位都要另外同意。
-> 設計稿第三版已審（[`phase8-review-crossing-r3.md`](phase8-review-crossing-r3.md)）：設計通過，待小修。現在只有叩叩的設計稿可以動工，交辦單 [`phase8-handoff-kouko.md`](phase8-handoff-kouko.md)；A–D 等申命記第一批發布後才開始。
+> 設計稿**已結案**：以第四版 `v/2026-12-23-crossing-r4` 為準（[`phase8-closing-review-2026-12-23.md`](phase8-closing-review-2026-12-23.md)）；整合要換掉的東西見 [`phase8-review-crossing-r3.md`](phase8-review-crossing-r3.md) 第 4 節。A–D 等申命記第一批發布後才開始。
 > 起點：第七階段結案 [`phase7-review-seven-days-r4.md`](phase7-review-seven-days-r4.md)；完整方案 [`phase7-integration-plan.md`](phase7-integration-plan.md)；契約 [`codex-integration-contract.md`](codex-integration-contract.md)。
 
 ## 1. 要做什麼
@@ -36,7 +36,7 @@
 
 ```
 現在 ──→ 1/8 前：申命記第一批上線（照原計畫，不受影響）
-   ├ 叩叩：在實驗站另開新版，畫改版教學＋第 2 節第 3 題＋文字小修（不等申命記）
+   ├ ✅ 已完成（12/23 結案）叩叩：在實驗站另開新版，畫改版教學＋第 2 節第 3 題＋文字小修（不等申命記）
    ├ 12/26：可靠性對帳（照原計畫）
    └ 申命記之後：
        A. 內容拆分＋檔案版本標記，單獨一版、獨立驗收（工作 3、工作 8 的 R2）
@@ -49,7 +49,7 @@
 
 A 與 C 不同版。C、D 做完就停，等 James 決定要不要給自己的帳號在正式站試用。
 
-## 5. 給叩叩的交件要求
+## 5. 給叩叩的交件要求（✅ 12/23 已結案，留作紀錄，不再開新版）
 
 - 另開新版資料夾，不改第四版。教學底稿用 `v/2026-12-22-journey-notes` 的 `guide.js`、`coach.js`，**不要帶練習模式**（原因見 K46）。
 - 合成玩家 C、E、F、300 天，再加一位「有完成紀錄的訪客」，各附一組畫面：改版卡、四處指引、略過後、重看、新舊對照表。
