@@ -248,4 +248,4 @@ node tools/reliability/recon-readonly.js --since 2026-12-19 --compare tools/reli
    - 分不出登入方式（LINE／Google）與裝置；多裝置、多分頁情境若沒人遇到，同樣只在模擬環境驗過。
    - 新訪客未重整就登入的已知小問題（owner 未寫 'guest'）不在這份數字裡看得出來。
    - 默想 `submittedAt` 是伺服器時間（UTC），以日期切 `--since` 時跨午夜可能差一天。
-4. **雙重存檔失敗的跡象**：看同一支腳本會印的 `completed_gt_chapterDocs`（基準 13 人）與 `completedKeys − chapterDocs`（淨差 27 章）。不改腳本、不改退回判準。**任一數字變多，或有其他證據顯示風險升高，先回報 James，重新評估修復的先後**；沒變多也要寫明「不等於沒發生」，因為第 1 段的判準看不出這種漏失。
+4. **雙重存檔失敗的跡象**：看同一支腳本會印的 `completed_gt_chapterDocs`（基準 13 人）、`completed_lt_chapterDocs`（反方向：章紀錄有、主進度沒有，基準 1 人）與 `completedKeys − chapterDocs`（淨差 27 章；兩個方向會互相抵消，不能只看它）。不改腳本、不改退回判準。**任一人數變多、淨差有變動，或有其他證據顯示風險升高，先回報 James，重新評估修復的先後**；沒變也要寫明「不等於沒發生」，因為第 1 段的判準看不出這種漏失。
