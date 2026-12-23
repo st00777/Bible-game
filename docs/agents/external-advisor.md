@@ -35,7 +35,7 @@
 - **走檔案不走轉貼**：要審的規格、內容、diff 都在 repo。CC 在指令後附審查重點，等於直接交代意圖。James 不當信差。
 - **引用定案附檔名與行號**：叩叩讀 repo 時沒有 CC 的對話脈絡，所以規格文件裡的「已拍板」要寫清楚出處（ADR 編號、memory 檔名、日期）。
 - **結論回 repo 的方式**：Codex 的結論檔留在 scratchpad 不進 git；CC 把採納的項目寫進該 PR 描述或規格文件的「反方意見」節，不採納的寫一行理由。ChatGPT 視窗的結論由 James 口述、CC 落檔，同一會話完成。
-- **額度用完**：Codex 沒反應、exit code 非 0、或出現 rate limit 字樣，CC 直接告訴 James、改自己做，不卡著重試。
+- **額度用完**：Codex 沒反應、exit code 非 0、或出現 rate limit 字樣，CC 直接告訴 James，不卡著重試；照 `team-and-handoff.md` 第 5 節寫明「沒有對帳」、改派沒參與的子代理審，紅區 PR 則等叩叩恢復或 James 同意（2026-12-24 起，不再由 CC 自己代審）。
 
 ## 不送什麼
 

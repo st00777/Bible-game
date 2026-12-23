@@ -619,6 +619,8 @@ window.JourneyReader = {
 ### 7.1 怎麼保證每週內容發布不受影響
 
 > 2026-12-24：本節的分流原則同樣適用新首頁，整合分支是 `integration/home`。內容拆分（A）會直接改 `dev`，另照 `phase8-handoff.md` 8.2、8.3：審過先停在 PR，獲准上線才合。
+> **本文 1.3、7.1、7.2 寫的 `bash deploy.sh channel reader` 與「`reader` 預覽頻道」已作廢**：那個指令發出去的版本連正式 Firebase，James 12/20 已否決（ADR 0007 第四輪）。一律只部署隔離產物，I1–I5 全過才發網址。
+> 4.10 的轉接器上限 3 KB，James 12/20 已同意新閱讀頁調為 6 KB（紀錄在 `integration/reader` 的同一節）；新首頁的上限由介面卡 C1 另定。
 
 - **分開兩條路**：每週內容照舊「內容分支 → dev → main」。模組住在獨立的整合分支 `integration/reader`，**不合進 dev**，直到 James 同意上正式站。所以 dev 隨時可以照常發內容，不會夾帶模組程式。
 - 整合分支每週在內容合進 dev 之後，從 dev 合一次回來（模組不碰 `content.js`／`schedule.js`，正常不會衝突），重跑 6.2 第 1、2 項，確認新章不會讓插畫清單或入口壞掉。

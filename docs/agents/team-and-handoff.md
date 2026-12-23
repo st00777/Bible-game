@@ -39,16 +39,16 @@ CC 在終端機叫叩叩做審查時，仍一律用唯讀模式。**叩叩的施
 | 區 | 範圍 | 規則 |
 |---|---|---|
 | 🟢 綠 | 該包新增的檔案：`ui/home/**`、`img/home/**`、內容產生腳本與產物、該包自己的測試 | 叩叩自由新增修改，CC 審 |
-| 🟡 黃 | 既有共用程式：`app.js`、`core.js`、`bible-game-v2.html` 中紅區以外的部分；`package.json`；`deploy.sh` 的 `sync_public` 複製清單；公開白名單測試；`docs/metric-changelog.md` | **先有 CC 的介面卡，再動手**；一次只有一個 PR 能動（第 4.3 節） |
-| 🔴 紅 | 只有 CC 能改。叩叩需要時，在 PR 說明寫「建議修改」 | 碰到就退件 |
+| 🟡 黃 | 既有共用程式：`app.js`、`core.js`、`bible-game-v2.html` 中紅區以外的部分；`package.json`；`docs/metric-changelog.md` | **先有 CC 的介面卡，再動手**；一次只有一個 PR 能動（第 4.3 節） |
+| 🔴 紅 | 只有 CC 能改，碰到就退件（唯一例外見下）。叩叩需要時，在 PR 說明寫「建議修改」 |
 
 **紅區清單**
-- 檔案：`content.js`、`schedule.js`、`shared/**`、`functions/**`、`firestore.rules`、`firebase.json`、`admin/**`、`scripts/` 裡的經文、凍結、數據腳本、`tools/reliability/**`、`CLAUDE.md`（＝`AGENTS.md`）、`.claude/**`、`.agents/**`、`.codex/**`、`docs/adr/**`、`content-tone-guide.md`、`design-principles.md`。
-- `app.js`、`core.js` 裡的存檔與帳號函式：`loadState`、`saveState`、`_persistLocal`、`_readStash`、`_writeStash`、`switchToOwner`、`stateBelongsToCurrentUser`、`_mergeProgress`、`_planMainDoc`、`_syncOnce`、`_syncMainDoc`、`saveToFirestore`、`loadFromFirestore`、`saveChapterRecord`、`completeDevotional`、`migrateRewardClaimed`、`_runSettle`、`onAuthStateChanged` 與 `storage` 監聽、`mergeSyncState`、`SYNC_FIELDS`、`chapterKey`，以及默想與章節的補送佇列。
-- **唯一例外**：介面卡逐行列出的替換（例：把某行 `renderAvatar()` 換成 `homeChanged()`）。沒列到的行一律不動。
-- 既有測試只能加、不能刪或放寬；要改期望值，先由 CC 同意並寫明原因。
+- 檔案：`content.js`、`schedule.js`、`shared/**`、`functions/**`、`firestore.rules`、`firebase.json`、`admin/**`、`deploy.sh`、`test/hosting-allowlist.test.js`、`scripts/` 裡的經文、凍結、數據腳本、`tools/reliability/**`、`CLAUDE.md`（＝`AGENTS.md`）、`.claude/**`、`.agents/**`、`.codex/**`、`docs/adr/**`、`content-tone-guide.md`、`design-principles.md`。
+- `app.js`、`core.js` 裡的存檔與帳號函式：`loadState`、`saveState`、`_persistLocal`、`_readStash`、`_writeStash`、`stashCurrentState`、`setStateOwner`、`switchToOwner`、`stateBelongsToCurrentUser`、`_settleOwnerForUser`、`_mergeProgress`、`_planMainDoc`、`_syncOnce`、`_syncMainDoc`、`saveToFirestore`、`flushToFirestore`、`loadFromFirestore`、`saveChapterRecord`、`planChapterWrite`、`completeDevotional`、`finalizeCompletion`、`doReset`、`migrateRewardClaimed`、`_runSettle`、`onAuthStateChanged` 與 `storage` 監聽、`mergeSyncState`、`SYNC_FIELDS`、`chapterKey`，以及默想與章節的補送佇列。
+- **唯一例外**：上一條的 `app.js` 函式裡，介面卡逐行列出的「重畫畫面」或「收掉畫面」呼叫，可以照列替換（例：某行 `renderAvatar()` 換成 `homeChanged()`）。只限這一種；存檔、合併、計分、歸屬的邏輯，以及紅區的檔案，介面卡也不能授權。沒列到的行一律不動。
+- 既有測試只能加、不能刪或放寬。有些測試寫死了檔名或函式文字，改程式必然會失敗：由 CC 在介面卡先寫好「一樣嚴格」的新斷言，叩叩照著換。
 
-`public/**` 是 `deploy.sh` 複製出來的，任何人都不手改，PR 也不要帶。
+`public/**` 是 `deploy.sh` 複製出來的，任何人都不手改，叩叩的 PR 也不要帶。新增公開檔案時，叩叩在 PR 說明列出清單；複製清單、公開白名單、`public/` 由 CC 在合併前用一個獨立提交補上（只複製，不改程式），再重跑測試。
 
 ## 4. 分支、工作樹、合併
 
@@ -60,6 +60,8 @@ CC 在終端機叫叩叩做審查時，仍一律用唯讀模式。**叩叩的施
 | 新首頁整合 | `integration/home`（CC 在 C 開工時建立） | `dev` → 上線前才回 `dev` |
 | 新閱讀頁整合 | `integration/reader`（既有，CC 管） | 同上 |
 | 每週內容、修復、文件 | `feat/`、`fix/`、`docs/` | `dev` → `dev` |
+
+**疊著的 PR**（後一包建在還沒合併的前一包上）：後一包先以前一包的分支為目標；前一包合併後，把目標改回 `dev`，CC 確認差異只剩後一包並重跑測試，才算審過。
 
 一個 PR 只做一包。內容批次、品質修復、大型改版不混在同一個 PR，也不混在同一版。
 
@@ -106,6 +108,8 @@ CC 在終端機叫叩叩做審查時，仍一律用唯讀模式。**叩叩的施
 
 ## 6. 每個 PR 必附
 
+> 下面和整合契約 4.11「每次交件必附」**兩份都要**（小字、日夜、最長經文、對比表、壓縮前後大小、契約逐條自檢都在那裡），不是擇一。
+
 ```
 ## 做了什麼（玩家看得到／看不到）
 ## 起點與版本：底＝<分支>@<SHA>，送審版本＝<SHA>
@@ -123,6 +127,7 @@ CC 在終端機叫叩叩做審查時，仍一律用唯讀模式。**叩叩的施
 
 - 機器結果存成 JSON 進 `docs/integration/`；截圖放 `~/bible-work/evidence/<PR 編號>/`，不進版本庫。
 - 少了「失敗備援」「回退」「可重現的證據」任一項，直接退回，不進入審查。
+- 給人看的整合版只發**隔離產物**：隔離檢查 I1–I5 全過（`reader-num-spec.md` 10.4–10.6）才發網址，由 CC 部署；`deploy.sh channel` 發出去的版本會連正式 Firebase，不能用。
 - 只用合成玩家。合成資料全過不等於真實舊存檔全過，要照實寫。
 - 需要新玩家欄位、改規則或雲端函式、舊玩家任何一項對不上：停工，寫成問題給 James。
 
