@@ -1,0 +1,176 @@
+{
+    "node": "v24.18.0",
+    "chrome": "159.0.8154.113",
+    "cpu": "Apple M2",
+    "host": "darwin 24.5.0",
+    "samples": {
+        "main": {
+            "version": "2026.12.23",
+            "bytes": {
+                "bible-game-v2.html": [
+                    145913,
+                    35537
+                ],
+                "schedule.js": [
+                    9858,
+                    2971
+                ],
+                "content.js": [
+                    1795520,
+                    571773
+                ],
+                "core.js": [
+                    34645,
+                    13634
+                ],
+                "shared/feedback-schema.js": [
+                    6412,
+                    2734
+                ],
+                "app.js": [
+                    227975,
+                    75318
+                ]
+            },
+            "totalGzip": 701967,
+            "runs": [
+                {
+                    "fcp": 920,
+                    "dcl": 3931,
+                    "ready": 4279,
+                    "tasks": [
+                        62,
+                        144,
+                        239,
+                        102
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 752,
+                    "dcl": 3916,
+                    "ready": 4114,
+                    "tasks": [
+                        138
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 748,
+                    "dcl": 3894,
+                    "ready": 4082,
+                    "tasks": [
+                        136
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 744,
+                    "dcl": 3895,
+                    "ready": 4102,
+                    "tasks": [
+                        161
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 748,
+                    "dcl": 3885,
+                    "ready": 4065,
+                    "tasks": [
+                        125
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                }
+            ]
+        },
+        "dev": {
+            "version": "2026.12.23",
+            "bytes": {
+                "bible-game-v2.html": [
+                    146240,
+                    35673
+                ],
+                "schedule.js": [
+                    9910,
+                    2980
+                ],
+                "content.js": [
+                    1809472,
+                    576285
+                ],
+                "core.js": [
+                    34645,
+                    13634
+                ],
+                "shared/feedback-schema.js": [
+                    6412,
+                    2734
+                ],
+                "app.js": [
+                    227975,
+                    75318
+                ]
+            },
+            "totalGzip": 706624,
+            "runs": [
+                {
+                    "fcp": 744,
+                    "dcl": 3937,
+                    "ready": 4124,
+                    "tasks": [
+                        134
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 780,
+                    "dcl": 3929,
+                    "ready": 4133,
+                    "tasks": [
+                        63,
+                        144
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 764,
+                    "dcl": 3927,
+                    "ready": 4113,
+                    "tasks": [
+                        134
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 740,
+                    "dcl": 3925,
+                    "ready": 4101,
+                    "tasks": [
+                        126
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                },
+                {
+                    "fcp": 804,
+                    "dcl": 3939,
+                    "ready": 4117,
+                    "tasks": [
+                        127
+                    ],
+                    "ch": "NUM11",
+                    "seed": true
+                }
+            ]
+        }
+    }
+}
