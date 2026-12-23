@@ -34,7 +34,8 @@ async function launch() {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'labh-'));
   const p = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let err = ''; p.stderr.on('data', d => { err += d; });
-  for (let i = 0; i < 100 && !/ws:\/\//.test(err); i++) await sleep(100);
+  for (let i = 0; i < 300 && !/ws:\/\//.test(err); i++) await sleep(100);
+  if (!/ws:\/\//.test(err)) { p.kill(); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5 }); throw Error('Chrome 30 秒內沒有啟動'); } // 沒收掉的話會越積越多，拖慢後面的量測
   const ws = new WebSocket(err.match(/ws:\/\/\S+/)[0]); await new Promise(r => { ws.onopen = r; });
   let id = 0; const wait = new Map(), sessions = [], errors = [];
   const raw = (method, params = {}, sessionId) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) })); });
