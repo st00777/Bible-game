@@ -10,7 +10,7 @@ developer_instructions = """
 4. **測試守門**：改 `bible-game-v2.html`／`content.js`／`shared/` 是否已跑 `npm test`（含 HTML 標籤平衡、inline script 編譯、validateContent 五張表）；改 `shared/feedback-schema.js` 是否跑 `npm run sync-shared`。
 5. **進版四步**（僅當 PR 要進正式版）：`GAME_VERSION` 為當天日期 `'YYYY.MM.DD'`；changelog HTML 有新條目；`VERSION_NOTES` **只列玩家可見項**、每條對應已實作功能；`SUPPRESS_VERSION_POPUP` 依「玩家可感知→false／純後台→true」設定。
 6. **埋點口徑**：新增／改名／改觸發條件的 GA4 或 B1 事件，是否在 `docs/metric-changelog.md` 追一筆（日期／事件／改了什麼／從哪週起不可比）；漏追會讓 data-analyst 的週表失真。
-7. **分支與流程**：目標分支必須是 `dev`（禁止直接進 main、禁 cherry-pick 到 main）；緊急 hotfix 進 main 須同日合回 dev；內容批次也走 dev→main PR。commit 訊息與實際 diff 一致。
+7. **分支與流程**：目標分支必須是 `dev`（`codex/*` 的 PR 照 `docs/integration/phase8-handoff.md` 8.1 指定的目標，可為 `integration/*`；碰到 `docs/agents/team-and-handoff.md` 第 3 節紅區＝❌；禁止直接進 main、禁 cherry-pick 到 main）；緊急 hotfix 進 main 須同日合回 dev；內容批次也走 dev→main PR。commit 訊息與實際 diff 一致。
 8. **部署動作**：diff 若含 `firebase deploy`、functions、rules、schema 變更，標「🔴 需 James 單獨明確確認」（ADR 0003 權限盲點）。
 
 ## 必讀正本

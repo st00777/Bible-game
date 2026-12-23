@@ -4,6 +4,8 @@
 
 > **12/22 修訂（James）**：第五階段 B 版 `2026-12-22-journey-notes`（章畫首頁、無書桌）**階段性驗收通過**，列為**目前優先深化的方向**。**書桌去留與首頁正式移植仍未定案**；第 7.1 節兩個候選都保留，A 版檔案不刪。做 B 版**示意**時，資料照 [`phase6-data-contract.md`](phase6-data-contract.md)、曠野呼聲照契約 6.3；兩份文件裡標「待決」的項目不是定案，示意版要註明用了哪個假設。
 
+> **2026-12-24 修訂（James）**：設計已結案，新首頁的正式整合改由**叩叩主要施工**。第 2 節「正式專案不開分支、不開 PR」「叩叩的程式碼不直接進正式專案」**已被取代**，改照 [`team-and-handoff.md`](../agents/team-and-handoff.md) 與 [`phase8-handoff.md`](phase8-handoff.md) 第 8 節。第 3–5 節的骨幹、設計原則與紅線照舊。
+
 > 作者：CC。**主要讀者：叩叩（Codex）**；James 讀第 1 節與第 7 節。
 > 性質：**設計探索的邊界，不是開工單。** 叩叩在實驗站（`bible-game-lab`）做設計與示意；正式專案只有 CC 能整合，且每一步照三級授權。本文件**不決定**視覺方向、獎勵改版、書桌去留，這些仍待 James（第 7 節）。
 > 上位文件：`docs/integration/codex-integration-contract.md`（契約；第 2 節 K01–K35 一律不放寬）、`design-principles.md`（九條紅線）、`docs/adr/0001-refocus-2026-08.md`（視覺成長三原則）、`docs/adr/0006-reward-dual-track.md`（獎勵雙軌，**草案**）、`docs/endgame-blueprint-2026-11.md`（藍圖）。
