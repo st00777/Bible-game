@@ -157,7 +157,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 ## 協作模式與戰略對焦（正本＝`docs/adr/0003-single-executor.md`、`docs/adr/0001-refocus-2026-08.md`）
 
 - **團隊分工（James 2026-12-24，正本＝`docs/agents/team-and-handoff.md`）**：CC＝正式版維護、內容、經文、資料安全、獨立審查、合併與部署；叩叩（Codex）＝新版主要施工；小點＝外部研究；Claude Duet＝盲測；小居＝整合評估與協調；James＝方向、驗收、拍板。五個策略視窗仍退役（ADR 0003）。
-- 🔴 **你若是 Codex（叩叩）**：本檔也是你的 `AGENTS.md`，但下面三級授權的合併與部署**只給 CC**。你只能推 `codex/*` 分支、開 PR；不合併、不部署、不審自己的 PR、不碰紅區（唯一例外是介面卡逐行列出的重畫呼叫）。開工前先讀 `docs/agents/team-and-handoff.md` 與 `docs/integration/phase8-handoff.md` 第 8 節。
+- 🔴 **你若是 Codex（叩叩）**：本檔也是你的 `AGENTS.md`，但下面三級授權的合併與部署**只給 CC**。你只能推 `codex/*` 分支、開 PR；不合併、不部署、不審自己的 PR、不碰紅區（唯一例外是介面卡逐行列出的重畫或收掉畫面呼叫）。開工前先讀 `docs/agents/team-and-handoff.md` 與 `docs/integration/phase8-handoff.md` 第 8 節。
 - **重大決策前跑冷評估**：新功能／上正式版／殺併留，先叫 `pm-critic` subagent 反方，James 再拍板。被否決的提案寫進 ADR 0003「否決紀錄」。
 - **上正式版、`firebase deploy`、改 schema 一律單獨明確確認**，不在策略聊天中順口帶過。
 - **三級授權（James 2026-12-19，只適用 CC）**：🟢 推功能分支、開 PR、測試與審查通過後合進 dev、部署 dev 預覽站——直接做、事後回報；🟡 上正式站一版問一次（給上線卡，James 回「可以上線」後進版、dev→main、上線前後對帳、終驗整包做完，中間不逐步問）；🔴 改真實玩家資料、部署規則／schema／Functions、刪除、對外發訊息、安裝或花錢、計畫外狀況——每次單獨問。
