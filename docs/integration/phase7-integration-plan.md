@@ -3,6 +3,7 @@
 > 作者：CC。James 讀第 1、2 節；叩叩讀 [`phase7-handoff-kouko.md`](phase7-handoff-kouko.md)；其餘給 CC 施工與審查用。
 > 性質：方案與驗證，**不是開工或部署授權**。正式整合、玩家資料遷移、新欄位、正式部署都要另外同意。
 > 基準：正式專案 `dev` f13aa57；正式站 `main` 4698ed8；實驗站第六階段 `v/2026-12-22-traveler`（a7ba761）。叩叩第七階段在 12/23 還沒有推上來。
+> **2026-12-24 施工者更動（James）**：R1–R4 與第 8 節第 3、4、6 步改由**叩叩主要施工**，CC 定介面、審查、驗證；第 7 步改為四方交叉驗收。作法、驗收、授權等級不變。R4 說月份選擇器不走共用函式，已過時（2026-09-01 起已走）。見 [`phase8-handoff.md`](phase8-handoff.md) 第 8 節。
 > 直接引用、不重做：[`phase6-data-contract.md`](phase6-data-contract.md)（資料對照）、[`codex-integration-contract.md`](codex-integration-contract.md)（契約，本輪新增 2.8 節）、[`reader-backend-safety-plan.md`](reader-backend-safety-plan.md)（兩階段上線）、[`reader-chapter-workflow.md`](reader-chapter-workflow.md)（新章流程）。
 
 ---
