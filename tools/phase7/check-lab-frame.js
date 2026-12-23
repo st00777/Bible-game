@@ -11,7 +11,7 @@ const OBS = new Set(['L15', 'L16']);
 const need = (c, t) => { if (!c) throw Error('前提不成立：' + t); };
 
 function helper(p) {
-  const h = { ...p, s: x => p.inner(x), text: () => p.inner(`document.querySelector('#app').innerText.replace(/\\s+/g,' ')`), voice: () => p.inner(`document.querySelector('#voice').innerText.replace(/\\s+/g,' ')`) };
+  const h = { ...p, lost: [], s: x => p.inner(x), text: () => p.inner(`document.querySelector('#app').innerText.replace(/\\s+/g,' ')`), voice: () => p.inner(`document.querySelector('#voice').innerText.replace(/\\s+/g,' ')`) };
   h.has = sel => p.inner(`!![...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getClientRects().length)`);
   // 真的觸控：捲到看得到、確認最上層就是它，再點。點不到就丟錯，不改用程式呼叫
   h.tap = async sel => {
@@ -21,7 +21,11 @@ function helper(p) {
     await sleep(60);
     const r = JSON.parse(await p.inner(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getClientRects().length&&!e.disabled),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,t=document.elementFromPoint(x,y);return JSON.stringify([x,y,!!t&&(e===t||e.contains(t))])})()`));
     if (!r[2]) throw Error(sel + ' 被別的東西蓋住');
+    // 內框剛載入或剛改尺寸時，瀏覽器可能把這一下交給外框，內框完全收不到（2026-12-23 建角偶發的成因，見 check-first-tap.js）。
+    // 記下來、補點一次；不記的話，會被誤判成對方程式沒反應。
+    await p.inner(`window.__got=0;window.__cc||(window.__cc=addEventListener('pointerdown',()=>{window.__got=1},true)||1)`);
     await p.touch(r[0], r[1]); await sleep(120);
+    if (!(await p.inner(`window.__got`))) { h.lost.push(sel); await sleep(300); await p.touch(r[0], r[1]); await sleep(120); if (!(await p.inner(`window.__got`))) throw Error(sel + ' 點兩下內框都沒收到'); }
   };
   h.type = (sel, v) => p.inner(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.focus();e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   h.ready = () => p.until(() => p.inner(`!!document.querySelector('[data-do="direct"],[data-do^="story:"],[data-do="create"],.gear,.row')`), 20000);
@@ -35,7 +39,7 @@ function helper(p) {
   h.dress = async (slot, i) => { await h.tap('slot:' + slot); await h.tap('pick:' + i); };
   return h;
 }
-const cut = (a, b) => (f, t) => { if (!f.includes('seven-days-r3/')) return t; return t.split(a).join(b); };
+const cut = (a, b) => (f, t) => { if (!f.includes(path.basename(ver) + '/')) return t; return t.split(a).join(b); };
 // q＝網址參數；go(h)＝回傳 [通過?, 看到什麼]；bad＝把程式改壞的方式
 const P = [
   { id: 'L01', rule: '資料對照 11-1、11-2／K28、K39：五個部位都寫進正式欄位（手持是 item），稱號存名稱，不另存欄位', q: 'who=300&view=wardrobe', bad: cut(`hand:'item'`, `hand:'hand'`), go: async h => {
@@ -140,7 +144,7 @@ async function run(list, mutate) {
   const out = [], q = list.slice();
   await Promise.all(Array.from({ length: 4 }, async () => { for (let x; (x = q.shift());) {
     const sv = await serve(repo, mutate ? { mutate: x.bad } : {}), b = await launch(); let r;
-    try { const h = helper(await b.page(`${sv.base}/${ver}/?${x.q}`, { init: x.init })); need(await h.ready(), '畫面沒有打開'); await sleep(200); need(await h.s('innerWidth') === 390, '內框寬度不是 390'); const [ok, got] = await x.go(h); r = { ok: !!ok, got }; if (b.errors.length) { r.ok = false; r.got += '；程式錯誤：' + b.errors[0]; } } catch (e) { r = { err: e.message }; }
+    try { const h = helper(await b.page(`${sv.base}/${ver}/?${x.q}`, { init: x.init })); need(await h.ready(), '畫面沒有打開'); await sleep(200); need(await h.s('innerWidth') === 390, '內框寬度不是 390'); const [ok, got] = await x.go(h); r = { ok: !!ok, got }; if (h.lost.length) r.lost = h.lost; if (b.errors.length) { r.ok = false; r.got += '；程式錯誤：' + b.errors[0]; } } catch (e) { r = { err: e.message }; }
     if (OBS.has(x.id) && !r.err) r = { ok: null, got: r.got }; out.push({ id: x.id, rule: x.rule, ...r }); await b.close(); sv.close();
   } }));
   return out.sort((a, b) => a.id.localeCompare(b.id));
@@ -149,7 +153,7 @@ module.exports = { helper, P };
 if (require.main === module) (async () => {
   const res = await run(P, false);
   if (MUT) for (const m of await run(P.filter(x => x.bad), true)) { const r = res.find(x => x.id === m.id); r.caught = m.ok === false || !!m.err; r.mutant = m.err ? '流程走不下去：' + m.err : m.got; }
-  for (const r of res) console.log(`${r.err ? '？' : r.ok === null ? '·' : r.ok ? '✔' : '✖'} ${r.id} ${r.rule}\n     ${r.err || r.got}${'caught' in r ? `\n     改壞後：${r.caught ? '抓到' : '⚠ 沒抓到'}｜${String(r.mutant).slice(0, 130)}` : ''}`);
-  const n = f => res.filter(f).length, sum = { pass: n(r => r.ok), fail: n(r => r.ok === false), obs: n(r => r.ok === null), broken: n(r => r.err), ...(MUT && { mutantsCaught: n(r => r.caught), mutants: n(r => 'caught' in r) }) };
+  for (const r of res) console.log(`${r.err ? '？' : r.ok === null ? '·' : r.ok ? '✔' : '✖'} ${r.id} ${r.rule}\n     ${r.err || r.got}${r.lost ? `\n     第一下被外框收走、補點後完成：${r.lost.join('、')}` : ''}${'caught' in r ? `\n     改壞後：${r.caught ? '抓到' : '⚠ 沒抓到'}｜${String(r.mutant).slice(0, 130)}` : ''}`);
+  const n = f => res.filter(f).length, sum = { pass: n(r => r.ok), fail: n(r => r.ok === false), obs: n(r => r.ok === null), broken: n(r => r.err), lostTaps: res.reduce((a, r) => a + (r.lost || []).length, 0), ...(MUT && { mutantsCaught: n(r => r.caught), mutants: n(r => 'caught' in r) }) };
   console.log('\n' + JSON.stringify(sum)); if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ version: path.basename(ver), sum, results: res }, null, 2) + '\n'); process.exit(sum.broken ? 2 : sum.fail ? 1 : 0);
 })();
