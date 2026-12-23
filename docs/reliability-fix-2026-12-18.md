@@ -238,7 +238,7 @@ node tools/reliability/recon-readonly.js --since 2026-12-19 --compare tools/reli
 
 （`snapshot-2026-12-19.json` 就是上面那份上線前快照，只有彙總數字。）
 
-回報分三段：
+回報分三段，另加第 4 段（James 2026-12-24）：
 
 1. **退回判準**：統計天數≠章節紀錄的人數，比快照多不多（≥1 → 先問 James 再退 #225）。
 2. **實際新增**：`since` 欄位——12/19 起新增的章節紀錄筆數與涉及人數、默想筆數與涉及人數；以及各總數的增減（`--compare` 印出）。**新增是 0 或個位數時要直說**：那代表新寫入路徑在真實環境只被碰過這麼幾次。
@@ -248,3 +248,4 @@ node tools/reliability/recon-readonly.js --since 2026-12-19 --compare tools/reli
    - 分不出登入方式（LINE／Google）與裝置；多裝置、多分頁情境若沒人遇到，同樣只在模擬環境驗過。
    - 新訪客未重整就登入的已知小問題（owner 未寫 'guest'）不在這份數字裡看得出來。
    - 默想 `submittedAt` 是伺服器時間（UTC），以日期切 `--since` 時跨午夜可能差一天。
+4. **雙重存檔失敗的跡象**：看同一支腳本會印的 `completed_gt_chapterDocs`（基準 13 人）與 `completedKeys − chapterDocs`（淨差 27 章）。不改腳本、不改退回判準。**任一數字變多，或有其他證據顯示風險升高，先回報 James，重新評估修復的先後**；沒變多也要寫明「不等於沒發生」，因為第 1 段的判準看不出這種漏失。
