@@ -2,7 +2,7 @@
 
 > 給 James（第 1、2 節）、CC 與叩叩（其餘）。
 > 狀態：**James 2026-12-23 同意啟動**，第 2 節三題都已定（ADR 0007 第十四輪）。**這不是部署授權**：正式部署、資料庫規則、新的玩家資料欄位都要另外同意。
-> 設計稿第三版已審（[`phase8-review-crossing-r3.md`](phase8-review-crossing-r3.md)）：設計通過，待小修。現在只有叩叩的設計稿可以動工，交辦單 [`phase8-handoff-kouko.md`](phase8-handoff-kouko.md)；A–D 等申命記第一批發布後才開始。
+> 設計稿**已結案**：以第四版 `v/2026-12-23-crossing-r4` 為準（[`phase8-closing-review-2026-12-23.md`](phase8-closing-review-2026-12-23.md)）；整合要換掉的東西見 [`phase8-review-crossing-r3.md`](phase8-review-crossing-r3.md) 第 4 節。A–D 等申命記第一批發布後才開始。
 > 起點：第七階段結案 [`phase7-review-seven-days-r4.md`](phase7-review-seven-days-r4.md)；完整方案 [`phase7-integration-plan.md`](phase7-integration-plan.md)；契約 [`codex-integration-contract.md`](codex-integration-contract.md)。
 
 ## 1. 要做什麼
