@@ -256,7 +256,9 @@ test('首次開啟分段：載檔、組資料、捲動不在同一個任務；�
   assert.ok(at('load') < at('ctx') && at('mount') < at('scroll'), JSON.stringify(seen));
   // 組資料和掛載之間不再讓出：讀完狀態、進度取用後立刻掛上，沒有空檔可以過時（叩叩對帳）
   assert.match(m[1], /await _rdY\(\); c = await _rdCtx\(ch\); \} catch/);
-  assert.equal([...m[1].matchAll(/await _rdY\(\)/g)].length, 2);
+  // 指紋算完、取快照「之前」才讓出：掛載前最後一次讀到的一定是當下的進度與已讀狀態
+  assert.match(m[1], /await _rdY\(\);\n  return _rdZ\(\{ key: k,/);
+  assert.equal([...m[1].matchAll(/await _rdY\(\)/g)].length, 3);
   // 掛上後、捲動前就收掉：不再捲
   const s2 = sandbox(), el2 = dom(s2); s2.selectedChapter = 'NUM9'; vm.runInContext(`readerSync('NUM9')`, s2);
   const m2 = s2.JourneyReader.mount; s2.JourneyReader = { mount: (...a) => { setTimeout(() => vm.runInContext('readerUnmount()', s2)); return m2(...a); } };
@@ -272,6 +274,15 @@ test('讓出主執行緒的空檔裡換章、換日期、換人、出現登入�
     const ctx = s._rdCtx; s._rdCtx = async c => { const r = await ctx(c); vm.runInContext(act, s); return r; };   // 資料組好、還沒掛上的那一刻
     await vm.runInContext('_rdOpen()', s); assert.equal(s.mounts.length, 0, name); assert.deepEqual(s.tracked, [], name + '：不該送 reader_open');
   }
+});
+
+test('載入途中在原本的經文卡按了「已讀」或完成這章：掛上的是最新狀態', async () => {
+  const s = sandbox(); dom(s); s.selectedChapter = 'NUM26'; vm.runInContext(`readerSync('NUM26')`, s);
+  let n = 0;
+  vm.runInContext('globalThis.__done = () => { chapterReadDone = true; state.completed.NUM26 = "2026-12-25"; }', s);
+  const sub = globalThis.crypto.subtle; s.crypto = { subtle: { digest: async (...a) => { const r = await sub.digest(...a); if (++n === 2) setTimeout(() => s.__done()); return r; } } };
+  await vm.runInContext('_rdOpen()', s); assert.equal(n, 2);
+  assert.equal(s.mounts[0].readDone, true); assert.equal(s.mounts[0].done, true); assert.equal(s.mounts[0].xpReady, false);
 });
 
 test('進度變了（這頁、別的分頁、雲端合併）：只叫模組換字，不重畫；收掉後、帳號未定時不叫；模組出錯不外漏', async () => {
