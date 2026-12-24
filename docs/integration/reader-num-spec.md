@@ -157,7 +157,7 @@ body.reader-open #verse-card { display: none; }
 | `guide.hard` | string[] | `.guide.hard` | 可能缺或空 |
 | `readTime` | number | `getChapter().readTime` | 分鐘 |
 | `bookIntro` | object 或 `null` | `BOOK_INTRO[bookKey]` | 只用來決定要不要顯示「書卷介紹」入口 |
-| `bibleLink` | string | `BIBLE_LINKS[key]`（退路同 `app.js:2041–2042`） | Bible.com；J4 未改前照舊 |
+| `bibleLink` | string | `BIBLE_LINKS[key]`。2026-12-25 起不帶使徒行傳退路（那條只對使徒行傳有意義）；日後要加使徒行傳的章，先補回 | Bible.com；J4 未改前照舊 |
 | `readDone` | boolean | 轉接器讀正式 `chapterReadDone`（`app.js:1589`；`renderGuide` 換章時重設） | 已領閱讀勳章 → 讀整章區塊顯示「已讀 🏅」 |
 | `done`、`doneDate` | boolean、string 或 `null` | `isChapterDone()`、`state.completed[key]` | 只顯示「已於 YYYY/M/D 完成」，不顯示其他 |
 | `merged` | `null` 或 `{ siblings: string[] }` | `getScheduleChapters(findScheduleDate(ch))` 長度 ≥2 時 | NUM20 會是 `{ siblings: ['NUM21'] }`；只用來顯示「今天另有民數記 21 章」一行，不做任何導頁 |
@@ -181,6 +181,8 @@ body.reader-open #verse-card { display: none; }
 | `openBookIntro()` | `openBookDetail('NUM')`（`app.js:1014`） | |
 | `openFontSize()` | `openFontSizePicker()`（`app.js:3100`）；2026-12-24 起字級改了**不重掛**（原本會重建再 `mount`，展開的說明會收起、位置會跑） | |
 | `track(name, params)` | 正式 `track()`（`bible-game-v2.html:19`） | 轉接器只放行 5.2 的事件與參數 |
+
+**首次開啟不准有超過 50 毫秒的長任務**（契約 4.10；2026-12-25 查明）：轉接器把「載檔」「組資料＋掛載」「捲動」分開；模組 `mount()` 同步回傳控制物件，內容可以在之後幾個任務分段掛上，掛完前 `unmount()`、`update()` 都要正確，且不搶走玩家的焦點。
 
 **`update({ xpReady, done, doneDate })`**（2026-12-24 新增）：進度變了，由轉接器呼叫。只換「+15」與「已完成」兩行字；**不准重畫、不准搶焦點、不准動位置與展開狀態、不送事件**。可重複呼叫。
 
