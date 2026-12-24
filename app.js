@@ -57,6 +57,7 @@ function _rdMount(c) {
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try {
+    _rd.k?.();
     const m = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
       openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
@@ -76,9 +77,9 @@ async function _rdOpen() {
   if (_rdNo()) return;
   const t = ++_rd.t, ch = selectedChapter;
   let c;
-  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); await _rdY(); c = await _rdCtx(ch); await _rdY(); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
   if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
-  _rdBtn(0); readerRefresh();
+  _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
   await _rdY(); t == _rd.t && _rdTo('reader-host');
 }
