@@ -141,7 +141,17 @@
   .jr-root .jr-still-title svg { display:none; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .jr-root .jr-moving .jr-pillar,.jr-root .jr-moving .jr-callout { transition:transform 880ms var(--jr-cloud-ease); }
+  .jr-root .jr-moving .jr-pillar,.jr-root .jr-moving .jr-callout:empty { transition:transform 880ms var(--jr-cloud-ease); }
+  .jr-root .jr-moving .jr-callout:empty { opacity:0; }
+  .jr-root .jr-moving .jr-callout {
+    transition:transform 880ms var(--jr-cloud-ease), opacity 140ms linear 500ms;
+  }
   .jr-root .jr-moving .jr-twilight,.jr-root .jr-moving .jr-stars,.jr-root .jr-moving .jr-hearth,
   .jr-root .jr-moving .jr-flame,.jr-root .jr-moving .jr-bright-cloud,.jr-root .jr-moving .jr-white-cloud { transition:opacity 780ms var(--jr-cloud-ease); }
+}
+/* 正式頁的減少動態仍有 .01ms 全域轉場。靜態景直接套用終值，不留前一景的影格。 */
+@media (prefers-reduced-motion: reduce) {
+  .jr-root .jr-illustration:not(.jr-moving) :where(.jr-pillar,.jr-callout,.jr-flame,.jr-bright-cloud,.jr-white-cloud,.jr-hearth,.jr-twilight,.jr-stars,.jr-travellers) {
+    transition-property: none;
+  }
 }

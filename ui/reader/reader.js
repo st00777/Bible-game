@@ -120,6 +120,11 @@
     }
     const view = tableau();
     function paint(target, i) {
+      // 每次切景都先撤下舊標籤。即使連點，也從不可見重新等這一景過半。
+      if (target.frame.classList.contains('jr-moving')) {
+        target.name.textContent = '';
+        void target.name.offsetWidth; // 先套用 :empty，再讓同一影格的新文字淡入
+      }
       target.frame.dataset.view = i;
       target.frame.setAttribute('aria-label', alt + visual[i][2]);
       target.name.textContent = visual[i][0];
@@ -349,13 +354,16 @@
       scene.spots.forEach(({ x, y, title, ref, text }, idx) => {
         const no = String(idx + 1);
         const marker = button('spot', 'marker', el('span', 'disc', no));
-        marker.style.left = x + '%';
+        // 民 20 使用 cover 置中裁切。以放大後的原圖寬度換算距離中心的偏移。
+        marker.style.left = diagram ? x + '%' : `calc(50% + ${x - 50} * max(1cqw, 1280cqh / 854))`;
         marker.style.top = y + '%';
         marker.setAttribute('aria-label', no + ' ' + title);
         const seen = el('span', 'seen');
         const entry = button('spot', 'entry', el('span', 'disc', no), title, seen, el('span', 'ref', ref));
         const note = el('p', 'observation', text);
         note.id = 'jr-' + key + '-spot-' + no;
+        note.tabIndex = -1;
+        note.prepend(el('strong', 'heading', no + ' ' + title + '　'), el('span', 'ref', ref + '　'));
         note.hidden = true;
         for (const control of [marker, entry]) {
           control.dataset.idx = idx;
@@ -406,7 +414,22 @@
     function toggle(control) {
       const idx = Number(control.dataset.idx);
       const { marker, entry, seen, note } = points[idx];
-      const open = control === marker || note.hidden;
+      // 圖和清單共用一份說明及同一個 aria-controls 目標。
+      const fromImage = control === marker;
+      const open = fromImage || note.hidden;
+      const previousTop = entry.getBoundingClientRect().top;
+      if (fromImage) {
+        for (const other of points) {
+          if (other.note === note || other.note.parentNode === list) continue;
+          other.note.hidden = true;
+          other.entry.after(other.note);
+          other.marker.setAttribute('aria-expanded', 'false');
+          other.entry.setAttribute('aria-expanded', 'false');
+        }
+        figure.after(note);
+      } else if (note.parentNode !== list) {
+        entry.after(note);
+      }
       note.hidden = !open;
       for (const item of [marker, entry]) item.setAttribute('aria-expanded', String(open));
       if (!seen.textContent) {
@@ -415,9 +438,13 @@
         marker.classList.add('jr-seen-marker');
         actions.track('reader_spot', { chapter: key, idx });
       }
-      if (control === marker) {
-        entry.focus({ preventScroll: true });
-        entry.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (fromImage) {
+        note.focus({ preventScroll: true });
+        figure.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else {
+        // 收起上方圖說也保留玩家剛點的列，含沒有 scroll anchoring 的瀏覽器。
+        const delta = entry.getBoundingClientRect().top - previousTop;
+        if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
       }
     }
 

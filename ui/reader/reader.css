@@ -73,6 +73,12 @@
   margin: 18px 0;
 }
 .jr-root .jr-banner .jr-art { object-position: center 44%; }
+.jr-root .jr-figure:not(.jr-banner) { container-type: size; width: 100%; }
+.jr-root .jr-figure { scroll-margin-top: calc(38px + 2 * var(--fs-body)); }
+@media (max-height: 480px) and (orientation: landscape) {
+  .jr-root .jr-figure:not(.jr-banner) { max-width: 374px; margin-inline: auto; }
+  .jr-root .jr-figure + .jr-observation { padding-right: 88px; }
+}
 /* 橫幅較矮，必要時把相鄰觀察點的橫向距離補到 52px。 */
 .jr-root .jr-banner .jr-marker[data-idx="2"] { margin-left: min(0px, calc(12% - 52px)); }
 .jr-root .jr-banner .jr-marker[data-idx="3"] { margin-left: max(0px, calc(52px - 17%)); }
@@ -146,6 +152,14 @@
 }
 .jr-root .jr-entry[aria-expanded="true"]::after, .jr-root .jr-panel[open] .jr-summary::after { transform: rotate(225deg); margin-bottom: -4px; }
 .jr-root .jr-observation { padding: 12px 4px; }
+.jr-root .jr-figure + .jr-observation {
+  margin: 0 var(--jr-gutter) 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--jr-edge);
+  line-height: 1.7;
+}
+.jr-root .jr-banner + .jr-observation { margin: -12px 0 12px; }
+.jr-root .jr-spots .jr-observation > :where(.jr-heading,.jr-ref) { display: none; }
 .jr-root .jr-panel { margin: 8px 0; border-block: 1px solid var(--jr-edge); }
 .jr-root .jr-summary {
   display: grid;
