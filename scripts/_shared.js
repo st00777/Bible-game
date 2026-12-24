@@ -86,12 +86,34 @@ function printErrorsByDay(errors, limitPerDay = 20) {
   }
 }
 
+// 統計 HTTP 請求（純函式，test/log-report.test.js 有測）。
+// postOnly：只算 POST，也就是玩家真正送出的呼叫。瀏覽器送出前的連線檢查（OPTIONS）
+// 與機器人、連結預覽的 GET 不算進總數，另外計在 preflight／otherMethods。
+function tallyRequests(requests, { postOnly = false } = {}) {
+  const t = { total: 0, http2xx: 0, http4xx: 0, http5xx: 0, failedTimes: [], preflight: 0, otherMethods: 0 };
+  for (const r of requests) {
+    const method = r.httpRequest?.requestMethod;
+    if (postOnly && method !== 'POST') {
+      if (method === 'OPTIONS') t.preflight++;
+      else t.otherMethods++;
+      continue;
+    }
+    t.total++;
+    const s = r.httpRequest?.status || 0;
+    if (s >= 200 && s < 400) t.http2xx++;
+    else if (s >= 400 && s < 500) { t.http4xx++; t.failedTimes.push(r.timestamp); }
+    else if (s >= 500) { t.http5xx++; t.failedTimes.push(r.timestamp); }
+  }
+  return t;
+}
+
 // ── Cloud Run function log 報告 runner ──────────────────────
 // check-ai-logs / check-line-logs 共用骨架：取 token → 組 request/error filter →
 // 抓兩批 log → 統計 HTTP 2xx/4xx/5xx（4xx/5xx 收集 timestamp 給時段分布用）→ 印標題 →
 // 把 context 交給各腳本的 report() 印服務專屬的統計。
 // errFilterExtra：接在共同條件後的錯誤 log 篩選子句（各服務不同，原樣保留）。
-async function runLogReport({ service, label, days, errFilterExtra, report }) {
+// postOnly：見 tallyRequests，預設 false＝全部請求都算。
+async function runLogReport({ service, label, days, errFilterExtra, postOnly = false, report }) {
   const token = await getAccessToken();
   const since = new Date(Date.now() - days * 86400_000).toISOString();
 
@@ -109,18 +131,10 @@ async function runLogReport({ service, label, days, errFilterExtra, report }) {
     fetchLogs(token, errFilter),
   ]);
 
-  const total = requests.length;
-  let http2xx = 0, http4xx = 0, http5xx = 0;
-  const failedTimes = [];
-  for (const r of requests) {
-    const s = r.httpRequest?.status || 0;
-    if (s >= 200 && s < 400) http2xx++;
-    else if (s >= 400 && s < 500) { http4xx++; failedTimes.push(r.timestamp); }
-    else if (s >= 500) { http5xx++; failedTimes.push(r.timestamp); }
-  }
+  const tally = tallyRequests(requests, { postOnly });
 
   console.log(`\n📊 過去 ${days} 天 ${label} 統計（自 ${since.slice(0, 16).replace('T', ' ')} UTC 起）\n`);
-  await report({ requests, errors, total, http2xx, http4xx, http5xx, failedTimes, days, since });
+  await report({ requests, errors, ...tally, days, since });
 }
 
 // 錯誤類型分布：classify(textPayload) → 中文類型，計數後由多到少列印。
@@ -213,7 +227,7 @@ function weekLabel(w) {
 
 module.exports = {
   PROJECT, getAccessToken, fetchLogs, printErrorsByDay,
-  runLogReport, printErrorTypes,
+  runLogReport, tallyRequests, printErrorTypes,
   FIRESTORE_BASE, parseFirestoreValue, parseDoc, fetchCollection, fetchAllUsers,
   weekKey, weekLabel,
 };

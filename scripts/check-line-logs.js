@@ -24,13 +24,15 @@ runLogReport({
   label: 'lineLogin',
   days,
   errFilterExtra: 'severity>=ERROR',
-  report({ errors, total, http2xx, http4xx, http5xx, failedTimes }) {
+  postOnly: true, // 只算真正送出的登入；連線檢查與機器人另列（2026-12-24 起）
+  report({ errors, total, http2xx, http4xx, http5xx, failedTimes, preflight, otherMethods }) {
     const successRate = total > 0 ? (http2xx / total * 100).toFixed(1) : '—';
 
-    console.log(`  總呼叫次數     ${total}`);
+    console.log(`  登入次數       ${total}`);
     console.log(`  HTTP 2xx 成功  ${http2xx} ${total > 0 ? `(${successRate}%)` : ''}`);
     console.log(`  HTTP 4xx 失敗  ${http4xx}`);
     console.log(`  HTTP 5xx 失敗  ${http5xx}`);
+    console.log(`  （不計入：登入前連線檢查 ${preflight} 次、機器人或其他非登入請求 ${otherMethods} 次）`);
 
     printErrorTypes(errors, classifyLineError, 20);
 
