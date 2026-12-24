@@ -10,7 +10,7 @@ const stats={suite,node:process.version,playwright:require('playwright/package.j
 const sizes=[[390,844],[360,740],[320,568],[844,390]];
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const save=()=>fs.writeFileSync(path.join(out,suite+'.json'),JSON.stringify(stats,null,2)+'\n');
-const check=(ok,key,details)=>{stats.checks.push({key,ok:!!ok,details});if(!ok){save();throw Error(key+' '+JSON.stringify(details).slice(0,450))}};
+const check=(ok,key,details)=>{stats.checks.push({key,ok:!!ok,details});if(!ok){save();throw Error(key+' '+JSON.stringify(details??{}).slice(0,450))}};
 const date={9:'2026-12-22',20:'2027-01-01',26:'2027-01-06'};
 let browser,loopback;
 async function serve(){
@@ -184,7 +184,11 @@ async function cloud(){
     const {bad,rows}=await sampleCloud(p,steps);
     fs.writeFileSync(path.join(out,reduce?'instant.json':'50ms.json'),JSON.stringify(rows));
     check(!bad.length,'scene match '+(reduce?'instant':'50ms'),{samples:rows.length,bad:bad.slice(0,5)});
-    if(reduce)check(await p.locator('.jr-cloud').evaluate(e=>!e.getAnimations({subtree:true}).length),'no motion');
+    if(reduce){
+      const motion=await p.locator('.jr-cloud').evaluate(e=>e.getAnimations({subtree:true}).map(a=>[
+        a.effect.target.getAttribute('class'),a.transitionProperty,a.animationName,a.effect.getTiming().duration]));
+      check(!motion.length,'no motion',motion);
+    }
     else{
       await p.locator('.jr-choice').first().tap();await pause(950);
       await p.locator('.jr-choice').nth(1).tap();await pause(100);await p.shot('fire-start');

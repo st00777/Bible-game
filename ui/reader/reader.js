@@ -85,6 +85,8 @@
     let motions = [];
     const seen = new Set([0]);   // 預設景不算；玩家第一次切到某景才記 reader_spot（沿用第一輪「看了第幾個觀察點」口徑）
     const swap = button('still', 'swap');
+    // 按下的陰影照常顯示，放開時直接復原，避免共用的 .01ms 轉場殘留。
+    swap.style.transitionProperty = 'none';
     const intro = el('div', 'question',
       el('div', 'label', el('h3', 'ask', '什麼時候該出發？'), swap),
       el('p', 'key', '圖中有圍幕圍起來的那一座是帳幕，上方是遮蓋帳幕的雲彩，夜間形狀如火。百姓照耶和華的吩咐，看雲彩安營、起行。出埃及記稱它日間雲柱、夜間火柱。'));
