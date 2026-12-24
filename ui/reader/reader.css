@@ -8,7 +8,7 @@
   --jr-wash: #f1e6cf;
   --jr-edge: #cbb994;
   --jr-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
-  --jr-serif: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "PMingLiU", serif;
+  --jr-serif: 'Noto Serif TC', serif;
   --jr-small: max(14px, calc(var(--fs-body) * .82));
   --jr-detail: max(15px, calc(var(--fs-body) * .9));
   --jr-button: calc(15px * var(--fs-k));

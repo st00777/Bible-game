@@ -31,7 +31,7 @@
       group.append(el('p', 'note', note));
       return group;
     }
-    const number = n => n.toLocaleString('en-US');
+    const number = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
     const max = Math.max(...roster.map(row => row[1]));
     const chart = el('ol', 'chart');
     chart.setAttribute('aria-label', '十二支派人數，按經文順序');
@@ -200,7 +200,7 @@
           }
         }
       }
-      swap.textContent = still ? '逐景切換' : '靜態並讀';
+      swap.textContent = still ? '一次看一張' : '三張圖一起看';
       select(current, false);
     }
     function reduceChanged() {
@@ -355,7 +355,8 @@
         const no = String(idx + 1);
         const marker = button('spot', 'marker', el('span', 'disc', no));
         // 民 20 使用 cover 置中裁切。以放大後的原圖寬度換算距離中心的偏移。
-        marker.style.left = diagram ? x + '%' : `calc(50% + ${x - 50} * max(1cqw, 1280cqh / 854))`;
+        marker.style.left = x + '%'; // 舊 WebView 會忽略不認得的容器單位
+        if (!diagram) marker.style.left = `calc(50% + ${x - 50} * max(1cqw, 1280cqh / 854))`;
         marker.style.top = y + '%';
         marker.setAttribute('aria-label', no + ' ' + title);
         const seen = el('span', 'seen');
@@ -395,11 +396,62 @@
     body.append(doneLine);
     body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
     if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
+    // 先確定閱讀順序。保留原節點，讓 update 在排程途中也能改到即將顯示的兩行字。
     root.append(header);
     if (scene && !diagram) root.append(figure);
     root.append(body);
     // 求助：貼在畫面底部，讀到哪裡都看得到、點一下就開（契約 6.3、K26）
+    const blocks = [...root.children];
+    root.replaceChildren();
     root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
+    const help = root.lastElementChild;
+    const jobs = [];
+    let stage, artFailed = false;
+    const direct = header.querySelector('.jr-direct');
+    if (direct) direct.disabled = true;
+    for (const block of blocks) {
+      jobs.push(() => {
+        if (block !== figure || !artFailed) root.insertBefore(block, help);
+      });
+      if (block === figure && study) {
+        // 首段只顯示問題。圖說、圖層、選景列、解說與並讀區各自讓出主執行緒。
+        const question = figure.querySelector('.jr-question');
+        const keyText = question.querySelector('.jr-key');
+        const panel = figure.querySelector('.jr-stage');
+        const plates = figure.querySelector('.jr-plates');
+        keyText.remove();
+        plates.remove();
+        jobs.push(() => question.append(keyText));
+        for (const part of [...panel.children]) {
+          part.remove();
+          jobs.push(() => { if (panel.parentNode === figure) panel.append(part); });
+        }
+        // fallback 會把 panel 換成純文字，此後不能再把並讀圖掛回去。
+        jobs.push(() => { if (panel.parentNode === figure) figure.append(plates); });
+      }
+    }
+    for (const part of [...body.children]) {
+      jobs.push(() => {
+        if (artFailed && (part === figure || part === list)) return;
+        body.append(part);
+        if (part === verse && direct) direct.disabled = false;
+      });
+    }
+    body.replaceChildren();
+    jobs.push(() => {
+      // 入口已被轉接器收起。若玩家先用了其他控制項或開了求助，不移動焦點。
+      if (document.activeElement === document.body && !document.querySelector('.overlay.show')) {
+        root.focus({ preventScroll: true });
+      }
+    });
+    function schedule() {
+      if (!jobs.length || events.signal.aborted) return;
+      stage = setTimeout(() => {
+        if (events.signal.aborted) return;
+        jobs.shift()();
+        schedule();
+      }, 8);
+    }
 
     function finish(next) {
       if (next) {
@@ -478,15 +530,16 @@
     }, options);
 
     host.replaceChildren(root);
-    root.focus({ preventScroll: true });
+    schedule();
     if (image) {
-      const deadline = performance.now() + 4000;
+      const deadline = start + 4000;
       let settled = false;
       function settle(reason) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         if (reason) {
+          artFailed = true;
           image.removeAttribute('src');
           figure.remove();
           list.remove();
@@ -499,7 +552,7 @@
       }
       image.addEventListener('load', () => settle(performance.now() >= deadline ? 'timeout' : null), options);
       image.addEventListener('error', () => settle('load'), options);
-      timer = setTimeout(() => settle('timeout'), 4000);
+      timer = setTimeout(() => settle('timeout'), Math.max(0, deadline - performance.now()));
       image.src = 'img/reader/' + scene.art + '.webp';
     }
     return {
@@ -511,6 +564,7 @@
       unmount() {
         if (events.signal.aborted) return;
         events.abort();
+        clearTimeout(stage);
         clearTimeout(timer);
         cloudCleanup?.();
         image?.removeAttribute('src');

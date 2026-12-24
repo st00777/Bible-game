@@ -42,3 +42,24 @@ test('U4 民 20 圖框置中裁切，兩點相對中心的距離按原圖比例�
     return fs.readFileSync(path.join(__dirname,'../img/reader/num20-rock.webp'));
   }
 });
+
+test('V1 共用一個可取消的分段計時器，先求助後內容，焦點留給先操作的玩家', () => {
+  const mount = reader.slice(reader.indexOf('function mount(host'));
+  assert.match(mount, /root\.append\(el\('div', 'help'[\s\S]*host\.replaceChildren\(root\);\s+schedule\(\)/);
+  assert.equal([...mount.matchAll(/stage = setTimeout\(/g)].length, 1);
+  assert.match(mount, /unmount\(\) \{[\s\S]*clearTimeout\(stage\)/);
+  assert.match(mount, /document\.activeElement === document\.body[\s\S]*root\.focus/);
+  assert.match(mount, /artFailed && \(part === figure \|\| part === list\)/);
+  assert.match(mount, /if \(reason\) \{\s+artFailed = true/);
+});
+
+test('V2、V3 千分位與正式經文卡字型，不呼叫本機數字格式化', () => {
+  assert.doesNotMatch(reader, /toLocaleString|Intl\.NumberFormat/);
+  assert.match(css, /--jr-serif: 'Noto Serif TC', serif;/);
+  assert.doesNotMatch(css, /Songti TC/);
+});
+
+test('V4 先套用百分比再換算裁切位置，U3 使用主編定稿', () => {
+  assert.match(reader, /marker\.style\.left = x \+ '%';[^\n]*\n\s+if \(!diagram\) marker\.style\.left = `calc/);
+  assert.match(reader, /swap\.textContent = still \? '一次看一張' : '三張圖一起看'/);
+});

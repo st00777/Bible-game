@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const [site, out, suite] = process.argv.slice(2);
-assert(site && out && /^(before|layout|cloud|help|flows|faults|gallery|perf|edges|mutations)$/.test(suite));
+assert(site && out && /^(before|layout|cloud|help|flows|faults|gallery|perf|baseline|staging|edges|mutations)$/.test(suite));
 assert(fs.readFileSync(path.join(site,'bible-game-v2.html'),'utf8').includes('src="isolated/firebase-shim.js"'));
 fs.mkdirSync(out,{recursive:true});
 const stats={suite,node:process.version,playwright:require('playwright/package.json').version,checks:[],errors:[]};
@@ -138,12 +138,13 @@ async function purpose(p,key){
   const d=await p.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect(),a=rect('.jr-purpose');return [rect('#focus-bar').bottom,a.top,a.bottom,rect('.jr-ask-help').top,rect('.jr-banner').top]});
   check(d[0]<=d[1]&&d[2]<d[3]&&d[2]<d[4],key+' purpose',d);
 }
+const launch=()=>chromium.launch({channel:'chrome',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
 async function main(){
-  if(suite==='perf'&&!process.env.READER_INTERCEPT)await serve();
-  browser=await chromium.launch({channel:'chrome',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
+  if(['perf','baseline'].includes(suite)&&!process.env.READER_INTERCEPT)await serve();
+  browser=await launch();
   stats.chrome=browser.version();
   try{
-    await ({before:()=>layout(true),layout:()=>layout(false),cloud:()=>cloud(),help:()=>help(),flows:()=>flows(),faults:()=>faults(),perf:()=>perf(),gallery:()=>gallery(),edges:()=>edges(),mutations:()=>mutations()})[suite]();
+    await ({before:()=>layout(true),layout:()=>layout(false),cloud:()=>cloud(),help:()=>help(),flows:()=>flows(),faults:()=>faults(),perf,baseline:perf,staging,gallery:()=>gallery(),edges:()=>edges(),mutations:()=>mutations()})[suite]();
     assert.deepEqual(stats.errors,[]);
     console.log(suite,stats.checks.length,'checks');
   }finally{save();await browser.close();loopback?.close()}
@@ -304,6 +305,7 @@ async function gallery(){
         window.fixture=JourneyReader.mount(host,Object.freeze(context),Object.freeze({track(){}}));
         host.scrollIntoView({block:'start',behavior:'instant'});
       },{context,font,art});
+      await p.waitForSelector('.jr-proceed');
       if(art)await p.waitForSelector(n===9?'.jr-ready':'.jr-marker');
       const tag=[n,font,art?'art':'text',night?'night':'day'].join('-');
       await p.shot(tag);
@@ -322,8 +324,9 @@ async function gallery(){
         fixture.unmount();ctx.guide.hard=[];
         const host=document.querySelector('#reader-host');
         window.fixture=JourneyReader.mount(host,ctx,{track(){}});
-        host.querySelector('.jr-panels').scrollIntoView({behavior:'instant',block:'center'});
       },context);
+      await p.waitForSelector('.jr-proceed');
+      await p.locator('.jr-panels').evaluate(e=>e.scrollIntoView({behavior:'instant',block:'center'}));
       assert.equal(await p.locator('.jr-panel').count(),1);await p.shot(n+'-no-hard');
     }
     await p.close();
@@ -354,15 +357,21 @@ async function mutations(){
 // Only the reader action is throttled. Separate text-mode warm start from
 // uncached artwork, since NUM26 intentionally puts the roster before the verse.
 async function perf(){
-  for(const n of [9,20,26])for(const type of ['text','art','warm','slow']){
+  // 每個案例獨立啟動 Chrome，暖開仍在同一頁先開一次。底版每章三次冷開取中位數。
+  const baseline=suite==='baseline';
+  for(const n of [9,20,26])for(const type of baseline?['art','art','art']:['text','art','warm','slow']){
+    if(stats.checks.length){await browser.close();browser=await launch()}
     const opts=type==='text'?{edit:{'ui/reader/scenes.js':s=>s.replace(/src: '[0-9a-f]{8}'/g,"src: 'deadbeef'")}}:type==='slow'?{slow:2050,latency:150}:{};
     const p=await page(n,undefined,'md',opts);
+    // 等首頁的轉場與新 Chrome 啟動工作結束。兩版相同，從按入口才開始計時。
+    await pause(1600);
+    assert.equal(p.calls.length,0);
     const c=await p.context().newCDPSession(p);
     await c.send('Emulation.setCPUThrottlingRate',{rate:4});
     if(type==='text'||type==='warm'){
       await p.open();await p.locator('.jr-root [data-act=close]').tap();await pause(800);
     }
-    const probe=await p.evaluate(async ({n,type})=>{
+    const probe=await p.evaluate(async ({n,type,baseline})=>{
       const tasks=[];
       const observer=new PerformanceObserver(l=>tasks.push(...l.getEntries().map(x=>[Math.round(x.startTime-start),x.duration])));
       observer.observe({type:'longtask'});
@@ -381,17 +390,17 @@ async function perf(){
       const first=q('.jr-quote').getBoundingClientRect(),visible=first.top>=q('#focus-bar').getBoundingClientRect().bottom&&first.bottom<=innerHeight;
       const art=!!q('.jr-ready,.jr-marker:not([hidden])');
       const actionAt=Math.round(performance.now()-start);
-      if(art){
+      if(art&&!baseline){
         const el=q(n===9?'.jr-choice[data-view="2"]':'.jr-marker');
         el.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}));
         await wait(n===9?2900:500);
       }
       await wait(100);observer.disconnect();
       return {ready:Math.round(ready),visible,art,actionAt,tasks:tasks.filter(x=>x[0]>=0&&x[1]>50)};
-    },{n,type});
+    },{n,type,baseline});
     const k=n+' '+type;
     probe.requestFiles=p.calls;
-    if(type==='art'&&n===9){
+    if(!baseline&&type==='art'&&n===9){
       await p.locator('.jr-choice').first().tap();await pause(950);
       await p.locator('.jr-choice').nth(1).tap();await pause(100);await p.shot('transition-early');
       await pause(950);await p.shot('transition-end');
@@ -400,7 +409,21 @@ async function perf(){
     stats.checks.push({key:k,ok:probe.ready<=1000&&(type!=='text'||probe.visible)&&probe.art===(type!=='text')&&!probe.tasks.length,details:probe});
     save();await p.close();
   }
-  assert(stats.checks.every(x=>x.ok),'see perf.json');
+  if(baseline){
+    assert.equal(stats.checks.length,9);
+    const limit={9:130,20:120,26:180};
+    stats.medians={};
+    for(const n of [9,20,26]){
+      const rows=stats.checks.filter(r=>r.key===n+' art');
+      assert(rows.length===3&&rows.every(r=>r.details.art&&r.details.ready>0));
+      stats.medians[n]=rows.map(r=>Math.max(0,...r.details.tasks
+        .filter(t=>t[0]<r.details.actionAt).map(t=>t[1]))).sort((a,b)=>a-b)[1];
+    }
+    stats.quiet=Object.keys(limit).every(n=>stats.medians[n]<=limit[n]);
+  }else{
+    assert.equal(stats.checks.length,12);
+    assert(stats.checks.every(x=>x.ok),'see perf.json');
+  }
 }
 
 // Keyboard and visual edge cases. Pass the isolated base test/ directory as argument 5.
@@ -456,3 +479,5 @@ async function edges(){
     await p.close();
   }
 }
+
+async function staging(){await require('./staging.cjs')(page,check)}
