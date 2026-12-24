@@ -81,7 +81,10 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
   assert.match(js, /motions\.push\(gait, stride\);/);
   assert.match(js, /function stop\(\) \{\n      for \(const item of motions\) item\.cancel\(\);/);
   // 2026-12-24：字級全走 CSS 變數，轉接器不再監看、不再重掛（原本要靠 disconnect 收掉的監看整個拿掉，比原斷言更嚴）
-  assert.doesNotMatch(m[1], /MutationObserver|ResizeObserver|setInterval|setTimeout|addEventListener/);
+  assert.doesNotMatch(m[1], /MutationObserver|ResizeObserver|setInterval|addEventListener/);
+  // 2026-12-25：唯一允許的 setTimeout 是「讓出主執行緒」那一個；它只解開等待，之後一律重新核對 t，收掉後不會再動畫面
+  assert.equal([...m[1].matchAll(/setTimeout/g)].length, 1);
+  assert.match(m[1], /const _rdY = \(\) => new Promise\(r => setTimeout\(r\)\);/);
 });
 
 // ── 執行期：在 vm 裡跑轉接器的 _rdCtx 與 actions ──
@@ -89,7 +92,7 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
 function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const c = loadContent(path.join(root, 'content.js'));
   const ctx = {
-    console, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
+    console, setTimeout, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
     matchMedia: () => ({ matches: false }),
     document: { documentElement: { classList: { contains: k => k === 'fs-md' } }, getElementById: () => null, body: { classList: { add() {}, remove() {}, contains: () => false } } },
     state: { completed: { NUM9: '2026-12-22' } }, chapterReadDone: false, currentUser: null, tracked: [], read: [],
@@ -234,10 +237,26 @@ test('還在載入時改選別的日期：載完也不會開出上一章', async
   assert.equal(s.mounts.length, 1, '對照：選回來再按就開得了');
 });
 
+test('首次開啟分段：載檔、組資料、掛載、捲動不在同一個任務；中途收掉或進度變了都處理得到（2026-12-25 長任務）', async () => {
+  const s = sandbox(), el = dom(s); s.selectedChapter = 'NUM26'; const seen = [];
+  let tick = 0, on = true; (function next() { tick++; if (on) setTimeout(next); })();
+  const mount = s.JourneyReader.mount; s.JourneyReader = { mount: (...a) => { seen.push(['mount', tick]); s.state.completed.NUM26 = '2026-12-25'; return mount(...a); } };
+  el['reader-host'].scrollIntoView = () => seen.push(['scroll', tick]);
+  const ctx = s._rdCtx; s._rdCtx = async c => { seen.push(['ctx', tick]); return ctx(c); };
+  vm.runInContext(`readerSync('NUM26')`, s); await vm.runInContext('_rdOpen()', s); on = false;
+  assert.deepEqual(seen.map(x => x[0]), ['ctx', 'mount', 'scroll']);
+  assert.ok(seen[0][1] < seen[1][1] && seen[1][1] < seen[2][1], '三段要在不同任務：' + JSON.stringify(seen));
+  assert.deepEqual(s.updates, [{ xpReady: false, done: true, doneDate: '2026-12-25' }], '掛上後立刻核對一次進度');
+  // 掛上後、捲動前就收掉：不再捲
+  const s2 = sandbox(), el2 = dom(s2); s2.selectedChapter = 'NUM9'; vm.runInContext(`readerSync('NUM9')`, s2);
+  const m2 = s2.JourneyReader.mount; s2.JourneyReader = { mount: (...a) => { setTimeout(() => vm.runInContext('readerUnmount()', s2)); return m2(...a); } };
+  await vm.runInContext('_rdOpen()', s2); assert.equal(el2['reader-host'].scrolled, 0);
+});
+
 test('進度變了（這頁、別的分頁、雲端合併）：只叫模組換字，不重畫；收掉後、帳號未定時不叫；模組出錯不外漏', async () => {
   const s = sandbox(); dom(s); s.selectedChapter = 'NUM26';
   vm.runInContext(`readerSync('NUM26'); readerRefresh()`, s); assert.deepEqual(s.updates, [], '還沒打開');
-  await vm.runInContext('_rdOpen()', s); assert.equal(s.mounts[0].xpReady, true);
+  await vm.runInContext('_rdOpen()', s); assert.equal(s.mounts[0].xpReady, true); s.updates = [];
   s.state.completed.NUM26 = '2026-12-24'; vm.runInContext('readerRefresh()', s); await wait();
   assert.equal(s.mounts.length, 1, '不可以重畫');
   assert.deepEqual(s.updates, [{ xpReady: false, done: true, doneDate: '2026-12-24' }]);
