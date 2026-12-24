@@ -70,8 +70,15 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
   assert.match(js, /const options = \{ signal: events\.signal \};/);
   assert.match(js, /mountCloud\(figure, ctx, actions, signal\) \{\n    const options = \{ signal \};/);
   assert.match(js, /cloudCleanup = mountCloud\(figure, ctx, actions, events\.signal\);/);
-  // 兩個計時器：插畫逾時 timer（unmount 清）、雲彩逾時 deadline（cleanup 清，unmount 呼叫 cleanup）
-  assert.equal([...js.matchAll(/setTimeout\(/g)].length, 2);
+  // 計時器都要有名字、都要清：插畫逾時 timer（unmount 清）、雲彩逾時 deadline（cleanup 清，unmount 呼叫 cleanup）。
+  // 2026-12-25：分段掛上內容（介面卡第 10 節 V1）可以多一個 stage，用了就必須在 unmount 清掉
+  const timers = [...js.matchAll(/(\w+) = setTimeout\(/g)].map(x => x[1]);
+  assert.equal([...js.matchAll(/setTimeout\(/g)].length, timers.length, '每個 setTimeout 都要存進變數，才清得掉');
+  assert.ok(timers.every(n => ['timer', 'deadline', 'stage'].includes(n)), '多了沒登記的計時器：' + timers);
+  assert.equal(new Set(timers).size, timers.length, '同一個變數排兩個計時器，前一個就清不掉');
+  assert.ok(timers.includes('timer') && timers.includes('deadline'));
+  const un = js.slice(js.lastIndexOf('\n      unmount() {')); assert.ok(un.includes('events.abort()'), '找不到模組的 unmount');
+  if (timers.includes('stage')) assert.match(un.slice(0, un.indexOf('\n      },')), /clearTimeout\(stage\);/);
   assert.match(js, /deadline = setTimeout\(/);
   assert.match(js, /function cleanup\(\) \{\n      stop\(\);\n      clearTimeout\(deadline\);/);
   assert.match(js, /unmount\(\) \{[\s\S]*?events\.abort\(\);[\s\S]*?clearTimeout\(timer\);\n\s*cloudCleanup\?\.\(\);/);
@@ -81,7 +88,10 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
   assert.match(js, /motions\.push\(gait, stride\);/);
   assert.match(js, /function stop\(\) \{\n      for \(const item of motions\) item\.cancel\(\);/);
   // 2026-12-24：字級全走 CSS 變數，轉接器不再監看、不再重掛（原本要靠 disconnect 收掉的監看整個拿掉，比原斷言更嚴）
-  assert.doesNotMatch(m[1], /MutationObserver|ResizeObserver|setInterval|setTimeout|addEventListener/);
+  assert.doesNotMatch(m[1], /MutationObserver|ResizeObserver|setInterval|addEventListener/);
+  // 2026-12-25：唯一允許的 setTimeout 是「讓出主執行緒」那一個；它只解開等待，之後一律重新核對 t，收掉後不會再動畫面
+  assert.equal([...m[1].matchAll(/setTimeout/g)].length, 1);
+  assert.match(m[1], /const _rdY = \(\) => new Promise\(r => setTimeout\(r\)\);/);
 });
 
 // ── 執行期：在 vm 裡跑轉接器的 _rdCtx 與 actions ──
@@ -89,7 +99,7 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
 function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const c = loadContent(path.join(root, 'content.js'));
   const ctx = {
-    console, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
+    console, setTimeout, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
     matchMedia: () => ({ matches: false }),
     document: { documentElement: { classList: { contains: k => k === 'fs-md' } }, getElementById: () => null, body: { classList: { add() {}, remove() {}, contains: () => false } } },
     state: { completed: { NUM9: '2026-12-22' } }, chapterReadDone: false, currentUser: null, tracked: [], read: [],
@@ -232,6 +242,36 @@ test('還在載入時改選別的日期：載完也不會開出上一章', async
   await wait(80); assert.equal(s.mounts.length, 0);
   vm.runInContext(`readerDay('2026-12-22')`, s); await vm.runInContext('_rdOpen()', s);
   assert.equal(s.mounts.length, 1, '對照：選回來再按就開得了');
+});
+
+test('首次開啟分段：載檔、組資料、捲動不在同一個任務；掛上的資料是當下的；中途收掉不再捲（2026-12-25 長任務）', async () => {
+  const s = sandbox(), el = dom(s); s.selectedChapter = 'NUM26'; const seen = [];
+  let tick = 0, on = true; (function next() { tick++; if (on) setTimeout(next); })();
+  s.document.createElement = () => { const e = {}; setTimeout(() => { seen.push(['load', tick]); e.onload?.(); }); return e; };
+  const mount = s.JourneyReader.mount; s.JourneyReader = { mount: (...a) => { seen.push(['mount', tick]); return mount(...a); } };
+  el['reader-host'].scrollIntoView = () => seen.push(['scroll', tick]);
+  const ctx = s._rdCtx; s._rdCtx = async c => { seen.push(['ctx', tick]); return ctx(c); };
+  vm.runInContext(`readerSync('NUM26')`, s); await vm.runInContext('_rdOpen()', s); on = false;
+  const at = n => seen.filter(x => x[0] === n).pop()[1];
+  assert.ok(at('load') < at('ctx') && at('mount') < at('scroll'), JSON.stringify(seen));
+  // 組資料和掛載之間不再讓出：讀完狀態、進度取用後立刻掛上，沒有空檔可以過時（叩叩對帳）
+  assert.match(m[1], /await _rdY\(\); c = await _rdCtx\(ch\); \} catch/);
+  assert.equal([...m[1].matchAll(/await _rdY\(\)/g)].length, 2);
+  // 掛上後、捲動前就收掉：不再捲
+  const s2 = sandbox(), el2 = dom(s2); s2.selectedChapter = 'NUM9'; vm.runInContext(`readerSync('NUM9')`, s2);
+  const m2 = s2.JourneyReader.mount; s2.JourneyReader = { mount: (...a) => { setTimeout(() => vm.runInContext('readerUnmount()', s2)); return m2(...a); } };
+  await vm.runInContext('_rdOpen()', s2); assert.equal(el2['reader-host'].scrolled, 0);
+  // 萬一重複打開：舊的那份一定先收掉，不留監聽
+  const s3 = sandbox(); dom(s3); s3.selectedChapter = 'NUM9'; vm.runInContext(`readerSync('NUM9')`, s3);
+  await vm.runInContext('_rdOpen()', s3); await vm.runInContext('_rdOpen()', s3); assert.equal(s3.unmounted, 1);
+});
+
+test('讓出主執行緒的空檔裡換章、換日期、換人、出現登入擋板：都不會掛上', async () => {
+  for (const [name, act] of [['換章', `selectedChapter = 'NUM20'; readerSync('NUM20')`], ['換日期', `readerDay('2027-01-01')`], ['換帳號', 'readerUnmount()'], ['手機歸屬換人', '_drift = true']]) {
+    const s = sandbox(); dom(s); s.selectedChapter = 'NUM9'; vm.runInContext(`readerSync('NUM9')`, s);
+    const ctx = s._rdCtx; s._rdCtx = async c => { const r = await ctx(c); vm.runInContext(act, s); return r; };   // 資料組好、還沒掛上的那一刻
+    await vm.runInContext('_rdOpen()', s); assert.equal(s.mounts.length, 0, name); assert.deepEqual(s.tracked, [], name + '：不該送 reader_open');
+  }
 });
 
 test('進度變了（這頁、別的分頁、雲端合併）：只叫模組換字，不重畫；收掉後、帳號未定時不叫；模組出錯不外漏', async () => {
