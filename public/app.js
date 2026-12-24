@@ -2238,9 +2238,10 @@ function proceedToChapter() {
   sessionMood = _pendingMood;   // …故必須在 selectChapter 之後才賦值本次心情
   _pendingMood = null;
   enterFocusMode(pick);         // PR ②：主動開始靈修 → 焦點模式
+  const trial = _rd.c;   // 記住「這次開的」是不是試讀章，0.2 秒內又換章也不會認錯
   setTimeout(() => {
-    if (_rd.c && !(document.body.classList.contains('focus-mode') && selectedChapter === getChapter(pick).chapter)) return;   // 已經返回或換章：不捲（READER ADAPTER）
-    if (_rd.c) return _rdTo('reader-entry');   // 新閱讀頁試讀章：停在入口，別捲過頭
+    if (trial && !(document.body.classList.contains('focus-mode') && selectedChapter === getChapter(pick).chapter)) return;   // 已經返回或換章：不捲（READER ADAPTER）
+    if (trial) return _rdTo('reader-entry');   // 新閱讀頁試讀章：停在入口，別捲過頭
     document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
   }, 200);
 }

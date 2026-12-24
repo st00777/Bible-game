@@ -47,7 +47,7 @@ test('2026-12-24 新增的通知點：日期列、別的分頁存檔、雲端同
   assert.match(app, /r = await _syncOnce\(uid\); Promise\.resolve\(\)\.then\(readerRefresh\)\.catch\(\(\) => \{\}\); \} while/);
   assert.match(app, /function refreshHome\(\) \{\n  readerRefresh\(\);/);
   // 補讀後的捲動：已經返回或換章就不捲，不試讀的章照原本
-  assert.match(app, /if \(_rd\.c && !\(document\.body\.classList\.contains\('focus-mode'\) && selectedChapter === getChapter\(pick\)\.chapter\)\) return;[^\n]*\n\s*if \(_rd\.c\) return _rdTo\('reader-entry'\);[^\n]*\n\s*document\.querySelector\('\.verse-card'\)\.scrollIntoView/);
+  assert.match(app, /const trial = _rd\.c;[^\n]*\n  setTimeout\(\(\) => \{\n    if \(trial && !\(document\.body\.classList\.contains\('focus-mode'\) && selectedChapter === getChapter\(pick\)\.chapter\)\) return;[^\n]*\n\s*if \(trial\) return _rdTo\('reader-entry'\);[^\n]*\n\s*document\.querySelector\('\.verse-card'\)\.scrollIntoView/);
 });
 
 test('HTML 只加兩個空容器（在經文卡正上方）與一條 CSS', () => {
