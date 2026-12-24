@@ -305,8 +305,7 @@
     if (ctx.isNight) root.classList.add('jr-night');
     const header = el('header', 'header',
       el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
-      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級'),
-        button('feedback', 'tool', '💬 曠野呼聲')));
+      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級')));
     const body = el('div', 'body');
     const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
     const figure = el('figure', 'figure');
@@ -384,6 +383,8 @@
     root.append(header);
     if (scene && !diagram) root.append(figure);
     root.append(body);
+    // 求助：貼在畫面底部，讀到哪裡都看得到、點一下就開（契約 6.3、K26）
+    root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
 
     function finish(next) {
       if (next) {

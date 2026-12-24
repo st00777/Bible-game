@@ -287,10 +287,11 @@
     link.rel = 'noopener';
     link.dataset.act = 'bible_com';
     if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
-    box.append(el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'),
-      el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
+    const gain = ctx.xpReady !== false;   // 已完成或已領過：不再承諾 +15
+    if (gain) box.append(el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'));
+    box.append(el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
       button('already', 'already', '✅ 我已經讀過這章了',
-        el('small', 'hint', '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）')));
+        el('small', 'hint', gain ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀')));
     return box;
   }
 
@@ -304,8 +305,7 @@
     if (ctx.isNight) root.classList.add('jr-night');
     const header = el('header', 'header',
       el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
-      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級'),
-        button('feedback', 'tool', '💬 曠野呼聲')));
+      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級')));
     const body = el('div', 'body');
     const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
     const figure = el('figure', 'figure');
@@ -383,6 +383,8 @@
     root.append(header);
     if (scene && !diagram) root.append(figure);
     root.append(body);
+    // 求助：貼在畫面底部，讀到哪裡都看得到、點一下就開（契約 6.3、K26）
+    root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
 
     function finish(next) {
       if (next) {

@@ -872,12 +872,13 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-      <div class="sheet-title">🏜️ 曠野呼聲</div>
+      <div class="sheet-title">🏜️ 曠野呼聲・求助與回饋</div>
       <button onclick="closeOverlay('feedback-overlay')" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
     </div>
     <div class="sheet-sub">你的聲音對我們很重要，幫助靈修冒險變得更好 🙏</div>
     <!-- 求助提醒（James 2026-12-23 定字，ADR 0007 第十二輪）：放在表單外，送出後也看得到 -->
     <p class="fb-care" id="fb-care">急需有人陪，請直接聯絡牧者或小組長</p>
+    <p class="sheet-sub" id="fb-not-live">這裡不是即時服務</p>   <!-- 契約 6.3 C（James 2026-12-22） -->
 
     <div id="fb-form">
       <div class="fb-label">今天靈修的感覺如何？</div>
