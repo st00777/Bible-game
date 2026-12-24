@@ -279,7 +279,7 @@
     const box = el('section', 'reading');
     if (ctx.readDone) {
       box.append(status('已讀 🏅'));
-      return box;
+      return { box, gain() {} };
     }
     const link = el('a', 'link', '前往閱讀完整章節', el('span', 'duration', '約' + ctx.readTime + '分鐘 →'));
     link.href = ctx.bibleLink;
@@ -287,12 +287,15 @@
     link.rel = 'noopener';
     link.dataset.act = 'bible_com';
     if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
-    const gain = ctx.xpReady !== false;   // 已完成或已領過：不再承諾 +15
-    if (gain) box.append(el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'));
-    box.append(el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
-      button('already', 'already', '✅ 我已經讀過這章了',
-        el('small', 'hint', gain ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀')));
-    return box;
+    const reward = el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'), hint = el('small', 'hint');
+    function gain(on) {   // 已完成或已領過：不再承諾 +15
+      reward.style.display = on ? '' : 'none';
+      hint.textContent = on ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀';
+    }
+    gain(ctx.xpReady !== false);
+    box.append(reward, el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
+      button('already', 'already', '✅ 我已經讀過這章了', hint));
+    return { box, gain };
   }
 
   function mount(host, ctx, actions) {
@@ -368,16 +371,20 @@
       body.append(list);
     }
     body.append(guidePanels(guide));
-    const read = reading(ctx);
+    const { box: read, gain } = reading(ctx);
     body.append(read);
     if (ctx.merged) {
       const siblings = ctx.merged.siblings.map(k => ctx.bookName + ' ' + k.slice(ctx.bookKey.length) + ' 章');
       body.append(el('p', 'notice', '今天另有' + siblings.join('、') + '，回到首頁就看得到。'));
     }
-    if (ctx.done) {
-      const date = ctx.doneDate?.split('-').map(Number).join('/');
-      body.append(el('p', 'notice', '這章已' + (date ? '於 ' + date + ' ' : '') + '完成，這次讀不會重複計分。'));
+    const doneLine = el('p', 'notice');
+    function finished({ done, doneDate }) {
+      const date = doneDate?.split('-').map(Number).join('/');
+      doneLine.hidden = !done;
+      doneLine.textContent = done ? '這章已' + (date ? '於 ' + date + ' ' : '') + '完成，這次讀不會重複計分。' : '';
     }
+    finished(ctx);
+    body.append(doneLine);
     body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
     if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
     root.append(header);
@@ -436,7 +443,8 @@
       }
     }, options);
     root.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      // 上面還有視窗（例如求助表單）時，Esc 不收底下的閱讀頁
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('.overlay.show')) {
         event.stopPropagation();
         finish(false);
       }
@@ -468,6 +476,11 @@
       image.src = 'img/reader/' + scene.art + '.webp';
     }
     return {
+      // 進度變了：只換獎勵與已完成兩行字，焦點、展開的說明、位置都不動
+      update(next) {
+        gain(next.xpReady);
+        finished(next);
+      },
       unmount() {
         if (events.signal.aborted) return;
         events.abort();

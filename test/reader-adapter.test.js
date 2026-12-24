@@ -44,7 +44,10 @@ test('2026-12-24 新增的通知點：日期列、別的分頁存檔、雲端同
   assert.match(app, /function updateDayInfoBar\(ds, d\) \{\n  readerDay\(ds\);/);
   const st = app.slice(app.indexOf("window.addEventListener('storage'"));
   assert.match(st.slice(0, st.indexOf('\n});')), /state = loadState\(\);[\s\S]*_growWith\(mine\);[\s\S]*\n    readerRefresh\(\);[^\n]*\n  \} catch/);
-  assert.match(app, /_syncJob = job;\n  job\.promise\.then\(readerRefresh\)\.catch\(\(\) => \{\}\);[^\n]*\n  return job\.promise;/);
+  assert.match(app, /r = await _syncOnce\(uid\); Promise\.resolve\(\)\.then\(readerRefresh\)\.catch\(\(\) => \{\}\); \} while/);
+  assert.match(app, /function refreshHome\(\) \{\n  readerRefresh\(\);/);
+  // 補讀後的捲動：已經返回或換章就不捲，不試讀的章照原本
+  assert.match(app, /if \(_rd\.c && !\(document\.body\.classList\.contains\('focus-mode'\) && selectedChapter === getChapter\(pick\)\.chapter\)\) return;[^\n]*\n\s*if \(_rd\.c\) return _rdTo\('reader-entry'\);[^\n]*\n\s*document\.querySelector\('\.verse-card'\)\.scrollIntoView/);
 });
 
 test('HTML 只加兩個空容器（在經文卡正上方）與一條 CSS', () => {
@@ -80,7 +83,8 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
 });
 
 // ── 執行期：在 vm 裡跑轉接器的 _rdCtx 與 actions ──
-function sandbox() {
+// 功能測試一律自己帶三章清單：正式程式用回退開關（清空或拿掉某章）時，這些測試仍要能跑（2026-12-21 演練、2026-12-24 叩叩對帳）
+function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const c = loadContent(path.join(root, 'content.js'));
   const ctx = {
     console, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date,
@@ -103,6 +107,7 @@ function sandbox() {
   vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/scenes.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/verses.js'), 'utf8'), ctx);
   vm.runInContext(m[1], ctx);
+  ctx.READER_CHAPTERS = list;
   return ctx;
 }
 
@@ -181,24 +186,14 @@ test('帳號未定時打不開：登入擋板在、或別的分頁換了人', as
   vm.runInContext('_drift = false; void _rdOpen()', s); assert.ok(loaded > 0, '對照：帳號確定就會開始載入');
 });
 
-test('閱讀頁開著時雲端合併進來、這章變成已完成：重畫一次，不再承諾 +15', async () => {
-  const s = sandbox(), seen = [];
-  s.selectedChapter = 'NUM26';
-  s.JourneyReader = { mount: (h, ctx) => { seen.push(ctx.xpReady); return { unmount() {} }; } };
-  s.document.getElementById = id => (id === 'login-busy' ? null : { hidden: false, replaceChildren() {}, scrollIntoView() {}, style: {} });
-  s.__c = await vm.runInContext(`_rdCtx('NUM26')`, s); vm.runInContext('_rdMount(__c); readerRefresh()', s);
-  await new Promise(r => setTimeout(r, 30)); assert.deepEqual(seen, [true], '沒有變就不重畫');
-  s.state.completed.NUM26 = '2026-12-23'; vm.runInContext('readerRefresh()', s);
-  await new Promise(r => setTimeout(r, 30)); assert.deepEqual(seen, [true, false]);
-});
-
 // ── 2026-12-24 準備③ ──
 function dom(s, missing = []) {   // 最小假頁面：入口、掛載點、焦點列
   const make = id => ({ id, hidden: false, innerHTML: '', style: {}, offsetHeight: 54, scrolled: 0, replaceChildren() {}, scrollIntoView() { this.scrolled++; } });
   const els = Object.fromEntries(['reader-entry', 'reader-host', 'focus-bar', 'scenario-lbl'].filter(i => !missing.includes(i)).map(i => [i, make(i)]));
   s.document.getElementById = id => els[id] || null;
   s.mounts = [];
-  s.JourneyReader = { mount: (h, ctx, a) => { s.mounts.push(ctx); s.acts = a; return { unmount() { s.unmounted = (s.unmounted || 0) + 1; } }; } };
+  s.updates = [];
+  s.JourneyReader = { mount: (h, ctx, a) => { s.mounts.push(ctx); s.acts = a; return { unmount() { s.unmounted = (s.unmounted || 0) + 1; }, update(n) { s.updates.push(JSON.parse(JSON.stringify(n))); if (s.updateThrows) throw new Error('畫面壞掉'); } }; } };
   s.document.createElement = () => { const e = {}; setTimeout(() => e.onload?.(), s.loadDelay || 0); return e; };
   s.document.head = { append() {} };
   return els;
@@ -237,12 +232,31 @@ test('還在載入時改選別的日期：載完也不會開出上一章', async
   assert.equal(s.mounts.length, 1, '對照：選回來再按就開得了');
 });
 
-test('自己剛按「已讀」後收到通知：不重畫（重畫會收起展開的說明）', async () => {
+test('進度變了（這頁、別的分頁、雲端合併）：只叫模組換字，不重畫；收掉後、帳號未定時不叫；模組出錯不外漏', async () => {
   const s = sandbox(); dom(s); s.selectedChapter = 'NUM26';
-  vm.runInContext(`readerSync('NUM26')`, s); await vm.runInContext('_rdOpen()', s);
-  s.state.completed.NUM26 = '2026-12-24'; s.chapterReadDone = true;
-  vm.runInContext('readerRefresh()', s); await wait(); assert.equal(s.mounts.length, 1);
-  s.chapterReadDone = false; vm.runInContext('readerRefresh()', s); await wait(); assert.equal(s.mounts.length, 2, '對照：不是自己按的就要換掉 +15');
+  vm.runInContext(`readerSync('NUM26'); readerRefresh()`, s); assert.deepEqual(s.updates, [], '還沒打開');
+  await vm.runInContext('_rdOpen()', s); assert.equal(s.mounts[0].xpReady, true);
+  s.state.completed.NUM26 = '2026-12-24'; vm.runInContext('readerRefresh()', s); await wait();
+  assert.equal(s.mounts.length, 1, '不可以重畫');
+  assert.deepEqual(s.updates, [{ xpReady: false, done: true, doneDate: '2026-12-24' }]);
+  vm.runInContext('_drift = true; readerRefresh(); _drift = false', s); assert.equal(s.updates.length, 1, '手機歸屬已換人：不更新');
+  s.updateThrows = true; assert.doesNotThrow(() => vm.runInContext('readerRefresh()', s));
+  vm.runInContext('readerUnmount(); readerRefresh()', s); assert.equal(s.updates.length, 2, '收掉後不再叫');
+});
+
+test('選章時也核對日期列：開著跨過午夜、日期列還是昨天，不顯示入口', () => {
+  const s = sandbox(), el = dom(s); s.selectedChapter = 'NUM9';
+  vm.runInContext(`readerDay('2026-12-21'); readerSync('NUM9')`, s); assert.equal(el['reader-entry'].hidden, true);
+  vm.runInContext(`readerDay('2026-12-22')`, s); assert.equal(el['reader-entry'].hidden, false);
+});
+
+test('回退開關：清空或拿掉任一章，那章就沒有入口，其他章照常', () => {
+  const all = ['NUM9', 'NUM20', 'NUM26'];
+  for (const list of [[], ...all.map(x => all.filter(k => k !== x))]) for (const k of all) {
+    const s = sandbox(list), el = dom(s); s.selectedChapter = k;
+    vm.runInContext(`readerSync('${k}')`, s);
+    assert.equal(el['reader-entry'].hidden, !list.includes(k), `${list} / ${k}`);
+  }
 });
 
 test('往下與收起：捲到定位時讓開 sticky 焦點列', async () => {

@@ -101,9 +101,10 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | 收起／往下 | `actions.close()`／`actions.proceed()` | `readerUnmount()`；`body` 移除 `reader-open`；`proceed` 另捲到 `#scenario-lbl`（`bible-game-v2.html:1249`） |
 
 - **2026-12-24 補的接點**（準備③，驗收見 `reader-prep3-acceptance-2026-12-24.md`）
-  - `updateDayInfoBar()` 開頭 → `readerDay(ds)`：日曆選到的日期沒有目前這章，就收起入口與開著的閱讀頁；選回來入口再出現。
-  - `storage` 監聽、`_syncMainDoc()` 完成後 → `readerRefresh()`：別的分頁或別支手機讀完同一章，換掉 +15 提示。自己剛按「已讀」時不重畫。同步那條另外接，畫面出錯不影響存檔。
-  - `proceedToChapter()`：試讀章捲到入口，不捲過頭。
+  - `updateDayInfoBar()` 開頭 → `readerDay(ds)`：日期列的日期沒有目前這章，就收起入口與開著的閱讀頁；選回來入口再出現。選章時也用同一條規則再核一次（例如開著跨過午夜）。
+  - `storage` 監聽、`_syncMainDoc()` 每一輪之後、`refreshHome()` → `readerRefresh()` → 模組的 `update()`：不管在哪裡讀完這章，+15 與已完成都會更新。同步那條另外接，畫面出錯不影響存檔。
+  - `proceedToChapter()`：試讀章捲到入口，不捲過頭；已經返回或換章就不捲。
+  - `selectChapter()`：返回列的章名跟著選章換（靈修中登出或換人時，原本會留著上一章的名字）。
   - `readerSync()` 先看容器在不在：舊頁面配新程式時當作沒有這個功能，不擋開章。
   - 「往下」「收起」捲到定位時，讓開上方的返回列。
 - `readerUnmount()`：若有 `handle` 就呼叫 `handle.unmount()`（包 `try/catch`），清空掛載點、移除 `reader-open`、`handle = null`。可重複呼叫。
@@ -136,7 +137,7 @@ body.reader-open #verse-card { display: none; }
 
 ## 5. 模組介面（叩叩照這個寫）
 
-### 5.1 `JourneyReader.mount(host, ctx, actions)` → `{ unmount() }`
+### 5.1 `JourneyReader.mount(host, ctx, actions)` → `{ unmount(), update(next) }`
 
 全域只暴露 `window.JourneyReader = { version: '1', mount }`。
 
@@ -162,7 +163,7 @@ body.reader-open #verse-card { display: none; }
 | `merged` | `null` 或 `{ siblings: string[] }` | `getScheduleChapters(findScheduleDate(ch))` 長度 ≥2 時 | NUM20 會是 `{ siblings: ['NUM21'] }`；只用來顯示「今天另有民數記 21 章」一行，不做任何導頁 |
 | `scene` | object 或 `null` | `READER_SCENES[key]`（第 7 節），驗證不過＝`null` | `null`＝文字版 |
 | `verses` | `{ [ref]: string }`（`Object.freeze`） | 轉接器從 `READER_VERSES` 挑出**本章 `scene` 用得到的節**（7.5） | 例 `{ '26:53': '你要按著人名的數目將地分給這些人為業。' }`；`scene` 為 `null` 時是 `{}`。模組顯示經文引語**只能**從這裡取 |
-| `fontSize` | `'sm'|'md'|'lg'` | `<html>` 的 `fs-*` class | 模組不另存。**只是打開那一刻的值**：2026-12-24 起改字級不重掛，畫面一律靠 `--fs-body`、`--fs-k` 自己變 |
+| ~~`fontSize`~~ | — | — | **2026-12-24 移除**：模組從沒用過，而且改字級後會是舊值。字級一律靠 CSS 的 `--fs-body`、`--fs-k` |
 | `reducedMotion` | boolean | `matchMedia('(prefers-reduced-motion: reduce)')` | |
 | `isGuest` | boolean | `!currentUser`（正式程式的訪客判斷，見 `app.js:35`） | 只影響文案 |
 | `isNight` | boolean | 本機時間 22:00–05:00 | 夜間文案更短（紅線 5） |
@@ -180,6 +181,8 @@ body.reader-open #verse-card { display: none; }
 | `openBookIntro()` | `openBookDetail('NUM')`（`app.js:1014`） | |
 | `openFontSize()` | `openFontSizePicker()`（`app.js:3100`）；2026-12-24 起字級改了**不重掛**（原本會重建再 `mount`，展開的說明會收起、位置會跑） | |
 | `track(name, params)` | 正式 `track()`（`bible-game-v2.html:19`） | 轉接器只放行 5.2 的事件與參數 |
+
+**`update({ xpReady, done, doneDate })`**（2026-12-24 新增）：進度變了，由轉接器呼叫。只換「+15」與「已完成」兩行字；**不准重畫、不准搶焦點、不准動位置與展開狀態、不送事件**。可重複呼叫。
 
 **`unmount()`**：可重複呼叫；清掉所有計時器、`requestAnimationFrame`、事件監聽、`IntersectionObserver`、圖片物件；把 `host` 清空。
 
