@@ -64,7 +64,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     LINE_FUNCTION_URL: 'line', LINE_REDIRECT_URI: 'r', AI_FUNCTION_URL: 'ai', AI_FALLBACK_TEXT: 'fallback', reflSubmitted: false, pendingChoice: null, choiceConfirmed: false, _reflEditStart: null, profileCache: null, renderGroupChip() {}, loadProfile: null, updateAuthUI() {},
     chapterFull: c => c, getChapter: () => ({}), aiEquipment: () => [], _elapsed: o => o, _readReflPending: () => [], _writeReflPending: () => true, _writeReflDoc: async () => { if (net.reflHold) await net.reflHold; },
     finalizeCompletion: async () => { calls.push(['finalize', w.selectedChapter]); },
-    fetch: async (u, o) => { const b = JSON.parse(o.body); calls.push(['fetch', u, b]); if (net.fetchHold) await net.fetchHold; return { ok: true, json: async () => u === 'line' ? { customToken: 'tok', displayName: '甲的LINE', pictureUrl: 'p' } : { aiResponse: 'reply-to:' + b.playerText } }; }, window: { addEventListener() {} }, readerUnmount() { calls.push(['readerUnmount']); },   // 新閱讀頁轉接器：換帳號時要先收掉
+    fetch: async (u, o) => { const b = JSON.parse(o.body); calls.push(['fetch', u, b]); if (net.fetchHold) await net.fetchHold; return { ok: true, json: async () => u === 'line' ? { customToken: 'tok', displayName: '甲的LINE', pictureUrl: 'p' } : { aiResponse: 'reply-to:' + b.playerText } }; }, window: { addEventListener() {} }, readerUnmount() { calls.push(['readerUnmount']); }, readerRefresh() { calls.push(['readerRefresh']); if (net.refreshThrows) throw new Error('畫面壞掉'); },   // 新閱讀頁轉接器：換帳號時要先收掉
     firebase: { firestore: { FieldValue: { serverTimestamp: () => 'ts' } } },
     db: {
       collection: () => ({ doc: id => ({ id,
@@ -614,4 +614,16 @@ test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）�
   x.w.eval("void _loginBusy('failed')"); assert.equal(page.inert, true);
   x.w.eval('_lineLoginPending = true; void _loginBusy(null)'); assert.equal(page.inert, true, 'LINE 登入還在進行，不能放行');
   x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
+});
+
+test('新閱讀頁的通知：雲端同步完才通知；就算畫面更新出錯，存檔照樣成功（2026-12-24）', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
+  await x.login('u1'); x.calls.length = 0;
+  assert.equal(await x.finish('NUM9'), true);
+  assert.ok(x.calls.some(c => c[0] === 'readerRefresh'), '同步後要通知');
+  x.net.refreshThrows = true;
+  assert.equal(await x.finish('NUM20'), true, '畫面出錯不影響存檔結果');
+  assert.deepEqual(x.keys('u1'), ['GEN1', 'NUM20', 'NUM9']);
+  x.net.refreshThrows = false; x.calls.length = 0;
+  assert.equal(await x.finish('NUM26'), true); assert.ok(x.calls.some(c => c[0] === 'readerRefresh'), '之後照常通知');
 });

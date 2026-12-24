@@ -63,7 +63,8 @@
 .jr-root .jr-time::before { content: "·"; margin-right: 10px; }
 .jr-root .jr-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .jr-root .jr-tool { flex: auto; padding: 6px; border: 1px solid var(--jr-line); }
-.jr-root .jr-figure { position: relative; aspect-ratio: 3/2; min-height: 249px; background: var(--jr-wash); }
+/* max-width：min-height 會把寬度反推成 374px，窄於 390 的手機整頁會被撐寬、底部的求助被推出畫面 */
+.jr-root .jr-figure { position: relative; aspect-ratio: 3/2; min-height: 249px; max-width: 100%; background: var(--jr-wash); }
 .jr-root .jr-banner {
   aspect-ratio: auto;
   height: 25vh;
@@ -198,6 +199,24 @@
 .jr-root .jr-notice { color: var(--jr-muted); font-size: var(--jr-detail); margin: 8px 0; }
 .jr-root .jr-proceed { color: var(--jr-paper); background: var(--jr-sea); margin-top: 22px; }
 .jr-root .jr-book { text-decoration: underline; text-underline-offset: 4px; }
+/* 求助：往下讀時貼在畫面底部；讀到頁尾就停在自己的位置，不蓋住「往下」。空白處不擋點擊 */
+.jr-root .jr-help {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px 14px;
+  pointer-events: none;
+}
+.jr-root .jr-ask-help {
+  pointer-events: auto;
+  min-width: 64px;
+  border: 1px solid var(--jr-line);
+  border-radius: 22px;
+  background: var(--jr-paper);
+  box-shadow: 0 2px 8px #0004;
+}
 @container (min-width: 580px) {
   .jr-root .jr-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .jr-root .jr-tools { margin-top: 0; }

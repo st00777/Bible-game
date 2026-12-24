@@ -30,7 +30,11 @@ const _rdLd = f => _rd.L[f] || (_rd.L[f] = new Promise((y, n) => {
   e.onerror = () => { e.remove(); delete _rd.L[f]; n(); }; document.head.append(e);
 }));
 const _rdH = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 4).map(x => (x + 256).toString(16).slice(1)).join('');
-const _rdFs = () => ['sm', 'lg'].find(s => document.documentElement.classList.contains('fs-' + s)) || 'md';
+const _rdCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function _rdTo(i) {   // 捲到定位，讓開 sticky 焦點列
+  const e = _rdE(i);
+  e.style.scrollMarginTop = _rdE('focus-bar').offsetHeight + 16 + 'px'; e.scrollIntoView({ block: 'start', behavior: _rdCalm() ? 'auto' : 'smooth' });
+}
 async function _rdCtx(ch) {
   const d = getChapter(ch), k = chapterKey(ch), b = bookOfChapter(ch), g = d.guide, h = new Date().getHours(), sd = findScheduleDate(ch), day = sd ? getScheduleChapters(sd).map(chapterKey) : [], r = [], u = {};
   let sc = null;
@@ -45,15 +49,15 @@ async function _rdCtx(ch) {
   return _rdZ({ key: k, label: chapterLabel(ch), full: chapterFull(ch), bookKey: b.key, bookName: b.name, verse: d.verse, verseRef: d.verseRef, readTime: d.readTime,
     guide: _rdJ({ intro: g.intro, focus: g.focus, outline: g.outline, hard: g.hard }), bookIntro: BOOK_INTRO[b.key] ? {} : null,
     bibleLink: BIBLE_LINKS[ch] || `https://www.bible.com/zh-TW/bible/46/ACT.${ch}.CUNP`, readDone: chapterReadDone, xpReady: readXpAvailable(ch), done: isChapterDone(ch), doneDate: state.completed[k] || null,
-    merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {}, fontSize: _rdFs(),
-    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, isGuest: !currentUser, isNight: h > 21 || h < 5 });
+    merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
+    reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
 function _rdMount(c) {
-  const go = i => { readerUnmount(); _rdE(i).scrollIntoView({ block: 'start', behavior: c.reducedMotion ? 'auto' : 'smooth' }); },
+  const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try { _rd.k(); } catch (e) {}
   try {
-    _rd.k = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
+    const m = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
       openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
       track: (n, p) => {   // 只放行 §5.2 事件；參數只留數字或列舉
@@ -61,26 +65,22 @@ function _rdMount(c) {
         if (f == null) return;
         if (f == 'reason' ? v == 'load' || v == 'timeout' : Number.isFinite(v)) o[f] = v;
         track(n, o);
-      } })).unmount;
+      } }));
+    _rd.k = m.unmount; _rd.u = m.update;
   } catch (e) { readerUnmount(); return _rdBtn(1); }
-  _rd.f = c.fontSize; _rd.x = c.xpReady; _rdE('reader-entry').hidden = true;
+  _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
 }
 const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定（登入擋板、別的分頁換人）：不開
 async function _rdOpen() {
   if (_rdNo()) return;
-  const t = ++_rd.t, ch = selectedChapter, host = _rdE('reader-host');
+  const t = ++_rd.t, ch = selectedChapter;
   let c;
   try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
   if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
-  host.style.scrollMarginTop = _rdE('focus-bar').offsetHeight + 16 + 'px';   // 焦點列 sticky，別蓋住頁首
-  host.scrollIntoView({ block: 'start', behavior: c.reducedMotion ? 'auto' : 'smooth' });
-  (_rd.m = _rd.m || new MutationObserver(() => {   // 字級改了：重建 ctx 再 mount
-    const t2 = _rd.t;
-    if (_rd.k && _rd.f != _rdFs()) _rdCtx(selectedChapter).then(c2 => t2 == _rd.t && _rdMount(c2));
-  })).observe(document.documentElement, { attributeFilter: ['class'] });
+  _rdTo('reader-host');
 }
 function _rdBtn(x) {
   _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
@@ -88,17 +88,27 @@ function _rdBtn(x) {
 // 選章、離開焦點模式、帳號變動、switchToOwner 都先收掉；可重複呼叫
 function readerUnmount() {
   const k = _rd.k, en = _rdE('reader-entry');
-  _rd.t++; _rd.k = null; _rd.m?.disconnect();   // 字級監看也一起停
+  _rd.t++; _rd.k = _rd.u = null;
   try { k && k(); } catch (e) {}
   _rdE('reader-host')?.replaceChildren();
   document.body.classList.remove('reader-open');
-  if (en) en.hidden = !_rd.c;
+  if (en) en.hidden = !_rd.c || _rd.o;
 }
-function readerRefresh() {   // 雲端合併進來、這章變成已完成：換掉過時的 +15 提示
-  const t = _rd.t;
-  if (_rd.k && _rd.x != readXpAvailable(selectedChapter)) _rdCtx(selectedChapter).then(c => t == _rd.t && !_rdNo() && _rdMount(c));
+function readerRefresh() {   // 進度變了（這頁、別的分頁、別支手機）：只換 +15 與已完成兩行字，不重畫、不搶焦點
+  if (_rd.u && !_rdNo()) try {
+    const d = state.completed[chapterKey(selectedChapter)];
+    _rd.u({ xpReady: readXpAvailable(selectedChapter), done: !!d, doneDate: d });
+  } catch (e) {}
 }
-function readerSync(ch) { _rd.c = READER_CHAPTERS.includes(chapterKey(ch)); readerUnmount(); if (_rd.c) _rdBtn(0); }
+const _rdOff = () => !!(_rd.c && _rd.d) && !getScheduleChapters(_rd.d).map(chapterKey).includes(chapterKey(selectedChapter));
+function readerSync(ch) {   // 舊頁面配新程式時沒有容器：當作沒有這個功能，不擋開章
+  _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
+  readerUnmount(); if (_rd.c) _rdBtn(0);
+}
+function readerDay(ds) {   // 日期列的日期沒有目前這章：收掉，免得開出上一章；選回來再出現
+  _rd.d = ds;
+  if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; readerUnmount(); }
+}
 // ==== READER ADAPTER END ====
 
 // ══ B1 事件流 timeline（W22, users/{uid}/events 雙寫 GA4+Firestore）═══
@@ -306,7 +316,8 @@ function _syncMainDoc(uid) {
   const job = { uid, again: false };
   job.promise = (async () => {
     let r;
-    do { job.again = false; r = await _syncOnce(uid); } while (job.again && r.ok);
+    // 每一輪之後通知新閱讀頁（雲端進度可能合併進來了）。另接一條，畫面出錯不影響存檔（READER ADAPTER）
+    do { job.again = false; r = await _syncOnce(uid); Promise.resolve().then(readerRefresh).catch(() => {}); } while (job.again && r.ok);
     return r;
   })().finally(() => {
     if (_syncJob === job) _syncJob = null;
@@ -346,7 +357,6 @@ async function loadFromFirestore(uid, opts) {
   if (typeof renderAvatar === 'function') renderAvatar();
   if (typeof renderChapterGrid === 'function') renderChapterGrid();
   if (typeof renderCalendar === 'function') renderCalendar();
-  readerRefresh();   // 新閱讀頁（READER ADAPTER）
   if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
   return 'loaded';
 }
@@ -1590,6 +1600,7 @@ window.addEventListener('storage', e => {
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
       renderAvatar(); renderChapterGrid(); renderCalendar();
     }
+    readerRefresh();   // 新閱讀頁：別的分頁讀完了這章（READER ADAPTER）
   } catch (err) { console.warn('storage sync error:', err); }
 });
 
@@ -1778,6 +1789,7 @@ function exitFocusMode(opts) {
 // issue #31：今日章在 initApp 就自動載入首頁下方，玩家不按「開始靈修」也能做完 → 不在焦點模式，
 // 刷新不能只綁在 exitFocusMode 裡，closeReward 要無條件呼叫這支。
 function refreshHome() {
+  readerRefresh();   // 新閱讀頁：首頁直接做完這章時也要換提示（READER ADAPTER）
   renderAvatar();
   renderCalendar();
   if (calSelectedDate) updateDayInfoBar(calSelectedDate, parseInt(calSelectedDate.split('-')[2], 10));
@@ -2111,6 +2123,7 @@ const SINGLE_DAY_BAR_HTML = `
 `;
 
 function updateDayInfoBar(ds, d) {
+  readerDay(ds);   // 新閱讀頁：日期列換了，入口要跟著對（READER ADAPTER）
   const bar = document.getElementById('day-info-bar');
   const chapters = getScheduleChapters(ds);
   const availChapters = chapters.filter(c => getChapter(c));
@@ -2225,7 +2238,10 @@ function proceedToChapter() {
   sessionMood = _pendingMood;   // …故必須在 selectChapter 之後才賦值本次心情
   _pendingMood = null;
   enterFocusMode(pick);         // PR ②：主動開始靈修 → 焦點模式
+  const trial = _rd.c;   // 記住「這次開的」是不是試讀章，0.2 秒內又換章也不會認錯
   setTimeout(() => {
+    if (trial && !(document.body.classList.contains('focus-mode') && selectedChapter === getChapter(pick).chapter)) return;   // 已經返回或換章：不捲（READER ADAPTER）
+    if (trial) return _rdTo('reader-entry');   // 新閱讀頁試讀章：停在入口，別捲過頭
     document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
   }, 200);
 }
@@ -2338,6 +2354,8 @@ function selectChapter(ch) {
 
   // Update badge
   document.getElementById('book-badge').textContent = `📖 ${chapterFull(ch)}`;
+  const barCh = document.getElementById('focus-bar-ch');
+  if (barCh) barCh.textContent = `📖 ${chapterFull(ch)}`;   // 靈修中登出或換人會改選章，返回列的章名要跟著換
 
   // Verse
   document.getElementById('verse-lbl-text').textContent = `✨ 今日經文`;

@@ -106,12 +106,12 @@
     const key = get('chapter').value;
     const ctx = structuredClone(data[key]);
     const art = get('art').value;
-    ctx.fontSize = get('size').value;
     ctx.isNight = get('night').checked;
     ctx.reducedMotion = get('reduce').checked;
     ctx.merged = get('merged').checked ? { siblings: ['NUM21'] } : null;
     ctx.done = get('done').checked;
     ctx.doneDate = ctx.done ? '2027-01-01' : null;
+    ctx.xpReady = !ctx.done;   // 已完成就不再承諾 +15，和正式轉接器一致
     ctx.readDone = get('read').checked;
     if (get('noHard').checked) ctx.guide.hard = [];
     if (get('noOutline').checked) ctx.guide.outline = [];
@@ -120,7 +120,7 @@
     if (art !== 'text') ctx.scene = structuredClone(READER_SCENES[key]);
     if (art === '404') ctx.scene.art = 'missing';
     ctx.verses = Object.freeze(!ctx.scene || get('noVerses').checked ? {} : ctx.verses);
-    document.body.className = ctx.fontSize + (ctx.isNight ? ' dark' : '') + (query.has('preview') ? ' preview' : '');
+    document.body.className = get('size').value + (ctx.isNight ? ' dark' : '') + (query.has('preview') ? ' preview' : '');
     handle = JourneyReader.mount(host, Object.freeze(ctx), actions);
     for (const source of host.querySelectorAll('.jr-source')) {
       if (source.textContent.startsWith('（經文待產生')) source.parentElement.classList.add('jr-pending');

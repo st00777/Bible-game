@@ -27,6 +27,6 @@ for (const key of Object.keys(READER_SCENES)) {
     key, label: core.chapterLabel(key), full: core.chapterFull(key), bookKey: 'NUM', bookName: core.bookOfChapter(key).name,
     verse, verseRef, guide, readTime, bookIntro: BOOK_INTRO.NUM ? {} : null, bibleLink: BIBLE_LINKS[key],
     readDone: false, done: false, doneDate: null, merged: siblings.length ? { siblings } : null,
-    scene: null, verses, fontSize: 'md', reducedMotion: false, isGuest: true, isNight: false,
+    scene: null, verses, reducedMotion: false, isGuest: true, isNight: false,
   });
 }
