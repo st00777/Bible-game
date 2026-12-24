@@ -46,6 +46,8 @@ test('2026-12-24 新增的通知點：日期列、別的分頁存檔、雲端同
   assert.match(st.slice(0, st.indexOf('\n});')), /state = loadState\(\);[\s\S]*_growWith\(mine\);[\s\S]*\n    readerRefresh\(\);[^\n]*\n  \} catch/);
   assert.match(app, /r = await _syncOnce\(uid\); Promise\.resolve\(\)\.then\(readerRefresh\)\.catch\(\(\) => \{\}\); \} while/);
   assert.match(app, /function refreshHome\(\) \{\n  readerRefresh\(\);/);
+  // 返回列章名跟著選章換；舊頁面沒有這個元素時不能讓開章中斷
+  assert.match(app, /const barCh = document\.getElementById\('focus-bar-ch'\);\n  if \(barCh\) barCh\.textContent = /);
   // 補讀後的捲動：已經返回或換章就不捲，不試讀的章照原本
   assert.match(app, /const trial = _rd\.c;[^\n]*\n  setTimeout\(\(\) => \{\n    if \(trial && !\(document\.body\.classList\.contains\('focus-mode'\) && selectedChapter === getChapter\(pick\)\.chapter\)\) return;[^\n]*\n\s*if \(trial\) return _rdTo\('reader-entry'\);[^\n]*\n\s*document\.querySelector\('\.verse-card'\)\.scrollIntoView/);
 });

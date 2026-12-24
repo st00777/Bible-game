@@ -2354,7 +2354,8 @@ function selectChapter(ch) {
 
   // Update badge
   document.getElementById('book-badge').textContent = `📖 ${chapterFull(ch)}`;
-  document.getElementById('focus-bar-ch').textContent = `📖 ${chapterFull(ch)}`;   // 靈修中登出或換人會改選章，返回列的章名要跟著換
+  const barCh = document.getElementById('focus-bar-ch');
+  if (barCh) barCh.textContent = `📖 ${chapterFull(ch)}`;   // 靈修中登出或換人會改選章，返回列的章名要跟著換
 
   // Verse
   document.getElementById('verse-lbl-text').textContent = `✨ 今日經文`;
