@@ -70,8 +70,13 @@ test('背景清理（§11.4）：模組監聽全掛在同一個 AbortSignal、�
   assert.match(js, /const options = \{ signal: events\.signal \};/);
   assert.match(js, /mountCloud\(figure, ctx, actions, signal\) \{\n    const options = \{ signal \};/);
   assert.match(js, /cloudCleanup = mountCloud\(figure, ctx, actions, events\.signal\);/);
-  // 兩個計時器：插畫逾時 timer（unmount 清）、雲彩逾時 deadline（cleanup 清，unmount 呼叫 cleanup）
-  assert.equal([...js.matchAll(/setTimeout\(/g)].length, 2);
+  // 計時器都要有名字、都要清：插畫逾時 timer（unmount 清）、雲彩逾時 deadline（cleanup 清，unmount 呼叫 cleanup）。
+  // 2026-12-25：分段掛上內容（介面卡第 10 節 V1）可以多一個 stage，用了就必須在 unmount 清掉
+  const timers = [...js.matchAll(/(\w+) = setTimeout\(/g)].map(x => x[1]);
+  assert.equal([...js.matchAll(/setTimeout\(/g)].length, timers.length, '每個 setTimeout 都要存進變數，才清得掉');
+  assert.ok(timers.every(n => ['timer', 'deadline', 'stage'].includes(n)), '多了沒登記的計時器：' + timers);
+  assert.ok(timers.includes('timer') && timers.includes('deadline'));
+  if (timers.includes('stage')) assert.match(js, /unmount\(\) \{[\s\S]*?clearTimeout\(stage\);/);
   assert.match(js, /deadline = setTimeout\(/);
   assert.match(js, /function cleanup\(\) \{\n      stop\(\);\n      clearTimeout\(deadline\);/);
   assert.match(js, /unmount\(\) \{[\s\S]*?events\.abort\(\);[\s\S]*?clearTimeout\(timer\);\n\s*cloudCleanup\?\.\(\);/);

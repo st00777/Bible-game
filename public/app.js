@@ -30,6 +30,7 @@ const _rdLd = f => _rd.L[f] || (_rd.L[f] = new Promise((y, n) => {
   e.onerror = () => { e.remove(); delete _rd.L[f]; n(); }; document.head.append(e);
 }));
 const _rdH = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 4).map(x => (x + 256).toString(16).slice(1)).join('');
+const _rdY = () => new Promise(r => setTimeout(r));   // 讓出主執行緒
 const _rdCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function _rdTo(i) {   // 捲到定位，讓開 sticky 焦點列
   const e = _rdE(i);
@@ -48,14 +49,13 @@ async function _rdCtx(ch) {
   } catch (e) {}
   return _rdZ({ key: k, label: chapterLabel(ch), full: chapterFull(ch), bookKey: b.key, bookName: b.name, verse: d.verse, verseRef: d.verseRef, readTime: d.readTime,
     guide: _rdJ({ intro: g.intro, focus: g.focus, outline: g.outline, hard: g.hard }), bookIntro: BOOK_INTRO[b.key] ? {} : null,
-    bibleLink: BIBLE_LINKS[ch] || `https://www.bible.com/zh-TW/bible/46/ACT.${ch}.CUNP`, readDone: chapterReadDone, xpReady: readXpAvailable(ch), done: isChapterDone(ch), doneDate: state.completed[k] || null,
+    bibleLink: BIBLE_LINKS[ch], readDone: chapterReadDone, xpReady: readXpAvailable(ch), done: isChapterDone(ch), doneDate: state.completed[k] || null,
     merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
     reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
 function _rdMount(c) {
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
-  try { _rd.k(); } catch (e) {}
   try {
     const m = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
@@ -71,16 +71,16 @@ function _rdMount(c) {
   _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
 }
-const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定（登入擋板、別的分頁換人）：不開
+const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定：不開
 async function _rdOpen() {
   if (_rdNo()) return;
   const t = ++_rd.t, ch = selectedChapter;
   let c;
-  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); await _rdY(); c = await _rdCtx(ch); await _rdY(); } catch (e) { return t == _rd.t && _rdBtn(1); }
   if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
-  _rdBtn(0);
+  _rdBtn(0); readerRefresh();
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
-  _rdTo('reader-host');
+  await _rdY(); t == _rd.t && _rdTo('reader-host');
 }
 function _rdBtn(x) {
   _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
