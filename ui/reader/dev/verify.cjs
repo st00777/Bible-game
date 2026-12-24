@@ -70,7 +70,8 @@ async function page(n,size=[390,844],font='md',opts={}) {
   p.open=async()=>{
     await p.locator('#reader-entry button').tap();
     await p.waitForSelector('.jr-root');
-    await pause(opts.reduce?110:480);
+    // 一般操作等待最後的「往下」按鈕。冷開 perf 直接按入口，另計金句時間。
+    await Promise.all([p.waitForSelector('.jr-proceed'),pause(opts.reduce?110:480)]);
     assert.equal(await p.locator('.jr-root').count(),1);
   };
   p.shot=async(name,fullPage=false)=>p.screenshot({path:path.join(out,name+'.png'),fullPage});

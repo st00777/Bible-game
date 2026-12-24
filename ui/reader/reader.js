@@ -411,19 +411,24 @@
     let stage, artFailed = false;
     const direct = header.querySelector('.jr-direct');
     if (direct) direct.disabled = true;
+    // 分開第一次使用的字型與長段文字，保留子節點身分及原本順序。
+    function appendLater(parent, child) {
+      child.remove();
+      jobs.push(() => parent.append(child));
+    }
     for (const block of blocks) {
       jobs.push(() => {
         if (block !== figure || !artFailed) root.insertBefore(block, help);
       });
+      if (block === header) appendLater(header, header.querySelector('.jr-tools'));
       if (block === figure && study) {
         // 首段只顯示問題。圖說、圖層、選景列、解說與並讀區各自讓出主執行緒。
         const question = figure.querySelector('.jr-question');
         const keyText = question.querySelector('.jr-key');
         const panel = figure.querySelector('.jr-stage');
         const plates = figure.querySelector('.jr-plates');
-        keyText.remove();
+        appendLater(question, keyText);
         plates.remove();
-        jobs.push(() => question.append(keyText));
         for (const part of [...panel.children]) {
           part.remove();
           jobs.push(() => { if (panel.parentNode === figure) panel.append(part); });
@@ -436,8 +441,24 @@
       jobs.push(() => {
         if (artFailed && (part === figure || part === list)) return;
         body.append(part);
+        // 先排好首次出現的經文，避免下一幀把金句、導言和繪製集中在同一個任務。
+        if (part === verse || part === diagram?.purpose) void part.offsetHeight;
         if (part === verse && direct) direct.disabled = false;
       });
+      if (part === verse) appendLater(verse, verse.lastElementChild);
+      if (part === diagram?.roster) {
+        // 先顯示分地規則，再插入十二支派的數據列，最後才加總計。
+        const chart = part.querySelector('.jr-chart');
+        const rows = [...chart.children];
+        chart.replaceChildren();
+        for (let i = 0; i < rows.length; i += 4) {
+          jobs.push(() => chart.append(...rows.slice(i, i + 4)));
+        }
+        appendLater(part, part.querySelector('.jr-total'));
+      }
+      if (part === diagram?.rules) {
+        for (const citation of [...part.children].slice(1)) appendLater(part, citation);
+      }
     }
     body.replaceChildren();
     jobs.push(() => {
