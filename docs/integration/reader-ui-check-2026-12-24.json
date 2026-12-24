@@ -1,0 +1,777 @@
+{
+  "base": "17a09486b93b5155ea4f849a85816ec5f91fdec5",
+  "syncedBase": "214683abeaaac92f5a504f4b08b2acecb5bad3a7",
+  "implementation": "702c6a6",
+  "isolatedBuildsIdenticalAfterSync": true,
+  "card": "reader-ui-card-2026-12-24.md",
+  "PR": 286,
+  "env": {
+    "chrome": "159.0.8154.113",
+    "node": "v24.18.0",
+    "playwright": "1.62.1",
+    "device": "macOS headless Chrome, touch emulation, isolated synthetic visitors and accounts, no production data",
+    "cpu": "4x for perf only"
+  },
+  "npm": {
+    "tests": 302,
+    "pass": 302,
+    "fail": 0,
+    "skipped": 0
+  },
+  "contrast": {
+    "day": {
+      "fbf4e4": {
+        "655844": 6.32,
+        "937851": 3.8,
+        "302f28": 12.26,
+        "81491f": 6.59,
+        "15434b": 9.9
+      },
+      "f1e6cf": {
+        "655844": 5.59,
+        "937851": 3.36,
+        "302f28": 10.85,
+        "81491f": 5.84,
+        "15434b": 8.76
+      }
+    },
+    "night": {
+      "222e32": {
+        "f6ecd7": 11.89,
+        "d4c6ac": 8.29,
+        "f4bf85": 8.4,
+        "a6dfd9": 9.42,
+        "b49c7a": 5.3
+      },
+      "303e42": {
+        "f6ecd7": 9.45,
+        "d4c6ac": 6.59,
+        "f4bf85": 6.67,
+        "a6dfd9": 7.49,
+        "b49c7a": 4.21
+      }
+    },
+    "marker": {
+      "15434b": {
+        "fff8e6": 10.24
+      }
+    },
+    "callouts": {
+      "14343b": {
+        "fff6db": 12.28
+      },
+      "7c3618": {
+        "fff6db": 8.11
+      }
+    }
+  },
+  "bytesRawGzip": {
+    "reader.js": [
+      23254,
+      8458
+    ],
+    "reader.css": [
+      10681,
+      3258
+    ],
+    "cloud.css": [
+      9923,
+      3011
+    ],
+    "scenes.js": [
+      3943,
+      2046
+    ],
+    "verses.js": [
+      1369,
+      875
+    ],
+    "ui/reader/dev/verify.cjs": [
+      26253,
+      8756
+    ],
+    "test/reader-ui.test.js": [
+      2672,
+      1361
+    ]
+  },
+  "checks": {
+    "layout": {
+      "pass": 102,
+      "fail": 0
+    },
+    "cloud": {
+      "pass": 5,
+      "fail": 0
+    },
+    "help": {
+      "pass": 36,
+      "fail": 0
+    },
+    "mutations": {
+      "pass": 2,
+      "fail": 0
+    },
+    "gallery": {
+      "pass": 8,
+      "fail": 0
+    },
+    "faults": {
+      "pass": 14,
+      "fail": 0
+    },
+    "flows": {
+      "pass": 12,
+      "fail": 0
+    },
+    "edges": {
+      "pass": 12,
+      "fail": 0
+    }
+  },
+  "perf": {
+    "before": [
+      [
+        "9 text",
+        22,
+        true,
+        774,
+        []
+      ],
+      [
+        "9 art",
+        226,
+        false,
+        982,
+        [
+          [
+            21,
+            156
+          ]
+        ]
+      ],
+      [
+        "9 warm",
+        35,
+        false,
+        785,
+        []
+      ],
+      [
+        "9 slow",
+        262,
+        false,
+        2763,
+        [
+          [
+            166,
+            69
+          ]
+        ]
+      ],
+      [
+        "20 text",
+        80,
+        true,
+        833,
+        []
+      ],
+      [
+        "20 art",
+        197,
+        true,
+        949,
+        [
+          [
+            26,
+            141
+          ]
+        ]
+      ],
+      [
+        "20 warm",
+        24,
+        true,
+        776,
+        []
+      ],
+      [
+        "20 slow",
+        607,
+        true,
+        3109,
+        [
+          [
+            256,
+            310
+          ]
+        ]
+      ],
+      [
+        "26 text",
+        30,
+        true,
+        781,
+        []
+      ],
+      [
+        "26 art",
+        339,
+        false,
+        1091,
+        [
+          [
+            33,
+            255
+          ]
+        ]
+      ],
+      [
+        "26 warm",
+        20,
+        false,
+        772,
+        []
+      ],
+      [
+        "26 slow",
+        373,
+        false,
+        2874,
+        [
+          [
+            166,
+            165
+          ]
+        ]
+      ]
+    ],
+    "after": [
+      [
+        "9 text",
+        17,
+        true,
+        769,
+        []
+      ],
+      [
+        "9 art",
+        168,
+        false,
+        919,
+        [
+          [
+            27,
+            104
+          ]
+        ]
+      ],
+      [
+        "9 warm",
+        32,
+        false,
+        783,
+        []
+      ],
+      [
+        "9 slow",
+        388,
+        false,
+        2889,
+        [
+          [
+            194,
+            162
+          ]
+        ]
+      ],
+      [
+        "20 text",
+        25,
+        true,
+        779,
+        []
+      ],
+      [
+        "20 art",
+        261,
+        true,
+        1012,
+        [
+          [
+            46,
+            173
+          ]
+        ]
+      ],
+      [
+        "20 warm",
+        99,
+        true,
+        853,
+        []
+      ],
+      [
+        "20 slow",
+        502,
+        true,
+        3013,
+        [
+          [
+            230,
+            227
+          ]
+        ]
+      ],
+      [
+        "26 text",
+        32,
+        true,
+        784,
+        []
+      ],
+      [
+        "26 art",
+        213,
+        false,
+        965,
+        [
+          [
+            16,
+            153
+          ]
+        ]
+      ],
+      [
+        "26 warm",
+        23,
+        false,
+        774,
+        []
+      ],
+      [
+        "26 slow",
+        362,
+        false,
+        2864,
+        [
+          [
+            168,
+            149
+          ]
+        ]
+      ]
+    ]
+  },
+  "unverified": [
+    "CC independent review",
+    "U3 editor approval",
+    "iPhone Safari, Android, LINE, VoiceOver, TalkBack",
+    "real account, AI, real network, release"
+  ],
+  "moduleGzip": 16773,
+  "images": {
+    "num20-rock.webp": 225878,
+    "num26-census.webp": 224132,
+    "num9-cloud-camp.webp": 108568,
+    "num9-cloud-journey.webp": 76372,
+    "num9-cloud-pillar.webp": 40530
+  },
+  "U1": {
+    "before": {
+      "samples": 44,
+      "firstLine": 44,
+      "marker": 0,
+      "minRatio": 0,
+      "maxRatio": 0,
+      "maxMs": 217
+    },
+    "after": {
+      "samples": 44,
+      "firstLine": 44,
+      "marker": 44,
+      "minRatio": 1,
+      "maxRatio": 1,
+      "maxMs": 261
+    },
+    "definition": "Visible figure height between focus bar and viewport bottom. Final run checks the first line of the explanation text node, not the heading. Time includes tap and a 150ms sampling wait."
+  },
+  "U2": [
+    {
+      "key": "scene match 50ms",
+      "ok": true,
+      "details": {
+        "samples": 203,
+        "bad": []
+      }
+    },
+    {
+      "key": "scene match instant",
+      "ok": true,
+      "details": {
+        "samples": 6,
+        "bad": []
+      }
+    }
+  ],
+  "U3": "待主編，未換字",
+  "U4": [
+    {
+      "key": "20-390-md width",
+      "ok": true,
+      "details": {
+        "width": 390,
+        "bounds": true,
+        "figure": [
+          358,
+          249
+        ],
+        "points": [
+          [
+            0.646,
+            0.52
+          ],
+          [
+            0.312,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 390,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-390-lg width",
+      "ok": true,
+      "details": {
+        "width": 390,
+        "bounds": true,
+        "figure": [
+          358,
+          249
+        ],
+        "points": [
+          [
+            0.646,
+            0.52
+          ],
+          [
+            0.312,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 390,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-360-md width",
+      "ok": true,
+      "details": {
+        "width": 360,
+        "bounds": true,
+        "figure": [
+          328,
+          249
+        ],
+        "points": [
+          [
+            0.659,
+            0.52
+          ],
+          [
+            0.295,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 360,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-360-lg width",
+      "ok": true,
+      "details": {
+        "width": 360,
+        "bounds": true,
+        "figure": [
+          328,
+          249
+        ],
+        "points": [
+          [
+            0.659,
+            0.52
+          ],
+          [
+            0.295,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 360,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-320-md width",
+      "ok": true,
+      "details": {
+        "width": 329,
+        "bounds": true,
+        "figure": [
+          288,
+          249
+        ],
+        "points": [
+          [
+            0.681,
+            0.52
+          ],
+          [
+            0.267,
+            0.24
+          ]
+        ],
+        "bar": 72,
+        "before": 329,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-320-lg width",
+      "ok": true,
+      "details": {
+        "width": 320,
+        "bounds": true,
+        "figure": [
+          288,
+          249
+        ],
+        "points": [
+          [
+            0.681,
+            0.52
+          ],
+          [
+            0.267,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 320,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-844-md width",
+      "ok": true,
+      "details": {
+        "width": 844,
+        "bounds": true,
+        "figure": [
+          374,
+          249.328125
+        ],
+        "points": [
+          [
+            0.64,
+            0.52
+          ],
+          [
+            0.32,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 844,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-844-lg width",
+      "ok": true,
+      "details": {
+        "width": 844,
+        "bounds": true,
+        "figure": [
+          374,
+          249.328125
+        ],
+        "points": [
+          [
+            0.64,
+            0.52
+          ],
+          [
+            0.32,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 844,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-375-md width",
+      "ok": true,
+      "details": {
+        "width": 375,
+        "bounds": true,
+        "figure": [
+          343,
+          249
+        ],
+        "points": [
+          [
+            0.652,
+            0.52
+          ],
+          [
+            0.304,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 375,
+        "aligned": true
+      }
+    },
+    {
+      "key": "20-375-lg width",
+      "ok": true,
+      "details": {
+        "width": 375,
+        "bounds": true,
+        "figure": [
+          343,
+          249
+        ],
+        "points": [
+          [
+            0.652,
+            0.52
+          ],
+          [
+            0.304,
+            0.24
+          ]
+        ],
+        "bar": 62,
+        "before": 375,
+        "aligned": true
+      }
+    }
+  ],
+  "U5": "建議在 PR 說明，無實作",
+  "mutations": [
+    {
+      "key": "U1 caught center regression",
+      "ok": true,
+      "details": 0
+    },
+    {
+      "key": "U2 caught premature label",
+      "ok": true,
+      "details": [
+        [
+          1,
+          50,
+          51,
+          0.001,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          100,
+          101,
+          0.007,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          150,
+          152,
+          0.021,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          200,
+          202,
+          0.045,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          250,
+          252,
+          0.085,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          300,
+          301,
+          0.154,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          350,
+          351,
+          0.285,
+          0,
+          1,
+          "火柱"
+        ]
+      ]
+    }
+  ],
+  "performanceDefinition": "Each row = [case, verse laid out ms, within viewport after scroll, interaction start ms, long tasks >50 ms as [start,duration]]. text=warm text; art=cold art; warm=warm art; slow=150 ms module + 2050 ms image delay. 0 reader requests prior to entry. Art in NUM9/26 precedes quote by design.",
+  "longTaskGate": "fail",
+  "perfChecks": {
+    "before": {
+      "pass": 6,
+      "failed": [
+        "9 art",
+        "9 slow",
+        "20 art",
+        "20 slow",
+        "26 art",
+        "26 slow"
+      ],
+      "longTasksAfterInteraction": []
+    },
+    "after": {
+      "pass": 6,
+      "failed": [
+        "9 art",
+        "9 slow",
+        "20 art",
+        "20 slow",
+        "26 art",
+        "26 slow"
+      ],
+      "longTasksAfterInteraction": []
+    }
+  },
+  "evidence": "~/bible-work/evidence/286/",
+  "commands": "See PR #286. Run each perf batch alone. No deployment."
+}
