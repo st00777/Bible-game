@@ -2023,7 +2023,34 @@ const SINGLE_DAY_BAR_HTML = `
   <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
 `;
 
+// 日期卡現在顯示的是哪一天（換月時 calSelectedDate 會清成 null，但日期卡還留著，所以另外記）
+let _dayBarDate = null;
 function updateDayInfoBar(ds, d) {
+  _dayBarDate = ds;
+  renderDayInfoBar(ds, d);
+  syncDayMismatch();
+}
+// 選的日期和下面載入的章不相符時，先把下面的內容收起來（2026-12-25；James 同意的最小修正）。
+// 只切換顯示：不換章、不重置、不清默想草稿、不碰計分與存檔、不送埋點。
+// 按日期卡上的按鈕（或合併日的章節卡）照原本流程換章後，selectChapter 會再呼叫這裡把內容放回來；
+// 點回原本那一天也會放回來，草稿還在。
+function syncDayMismatch() {
+  const page = document.getElementById('page-devotion');
+  const note = document.getElementById('day-mismatch-note');
+  if (!page || !note) return;
+  const avail = _dayBarDate ? getScheduleChapters(_dayBarDate).filter(c => getChapter(c)) : [];
+  const on = dayContentMismatch(avail, selectedChapter);
+  page.classList.toggle('day-mismatch', on);
+  if (!on) { note.textContent = ''; return; }
+  const btn = document.getElementById('day-info-btn');
+  const how = avail.length >= 2 || !btn
+    ? '點上面其中一章，就會打開。'
+    : `按上面的「${btn.textContent.trim()}」，就會打開${chapterFull(avail[0])}。`;
+  const backDate = findScheduleDate(selectedChapter);
+  const back = backDate ? `想回到${chapterFull(selectedChapter)}，點回日曆上的 ${parseInt(backDate.split('-')[1], 10)}月${parseInt(backDate.split('-')[2], 10)}日。` : '';
+  note.textContent = `下面的內容先收起來了：它是${chapterFull(selectedChapter)}，不是這一天的。${how}${back}`;
+}
+function renderDayInfoBar(ds, d) {
   const bar = document.getElementById('day-info-bar');
   const chapters = getScheduleChapters(ds);
   const availChapters = chapters.filter(c => getChapter(c));
@@ -2241,6 +2268,7 @@ function selectChapter(ch) {
   // 以及 selectChapter 函式體內 chapterFull(ch) 等用區域參數 ch 的位置污染。
   ch = data.chapter;
   selectedChapter = ch;
+  syncDayMismatch();   // 載入的章換了：和日期卡相符就把收起來的內容放回來
   // B1: chapter_select（同時記起點，後續階段帶 elapsedSec 算各段停留）
   _chapterSelectAt = Date.now();
   // B1（2026-08-30）：合併日帶 merged／order（order＝今天該日已完成幾章＋1，看玩家先讀哪章）
