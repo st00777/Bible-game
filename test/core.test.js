@@ -116,6 +116,20 @@ test('bookProgress：一律 entries 當分母（mergedActive/merged 已退役，
   assert.deepEqual(core.bookProgress(globalThis.BOOKS[2], completed), { done: 1, total: 2, complete: false });  // merged 倍數殘留被忽略
 });
 
+test('dayContentMismatch：選的那天有可以讀的章、但下面載入的不是其中一章才算不相符', () => {
+  assert.equal(core.dayContentMismatch(['ROM1'], 'ROM2'), true);            // 選了別天：不相符
+  assert.equal(core.dayContentMismatch(['ROM1'], 'ROM1'), false);           // 同一章
+  assert.equal(core.dayContentMismatch(['ROM1', 'ROM2'], 'ROM2'), false);   // 合併日：載入的是其中一章
+  assert.equal(core.dayContentMismatch(['ROM1', 'ROM2'], 'COR1_1'), true);  // 合併日：兩章都不是
+  assert.equal(core.dayContentMismatch([2], '2'), false);                   // 使徒行傳數字與字串混用，視為同一章
+  assert.equal(core.dayContentMismatch(['2'], 2), false);
+  assert.equal(core.dayContentMismatch([1], 2), true);
+  assert.equal(core.dayContentMismatch([], 'ROM1'), false);                 // 那天沒有可以讀的章：維持原樣
+  assert.equal(core.dayContentMismatch(null, 'ROM1'), false);
+  assert.equal(core.dayContentMismatch(['ROM1'], null), false);             // 還沒載入任何章
+  assert.equal(core.dayContentMismatch(['ROM1'], ''), false);
+});
+
 test('pickDefaultChapterFrom：先挑第一個未完成且有內容；全完成回第一個有內容；沒內容回 null', () => {
   assert.equal(core.pickDefaultChapterFrom([2, 3], {}), 2);
   assert.equal(core.pickDefaultChapterFrom([2, 3], { ACT2: 'x' }), 2);     // 3 沒內容 → 重讀模式回 2
