@@ -425,6 +425,10 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     // 來源覆寫：暫存資料夾裡的連結指到外面，不收
     const srcLink = path.join(tmp, 'src-link'); fs.symlinkSync(ROOT, srcLink);
     assert.match(G.sourceProblem(srcLink, ROOT, os.tmpdir()) || '', /只給測試用|不能在這個版本庫裡/);
+    // 不得建在另一份產物裡面（上層有記號檔）：直接一層、隔好幾層都算
+    const built = path.join(tmp, 'built-public'); fs.mkdirSync(built); fs.writeFileSync(path.join(built, G.MARK), '');
+    for (const nested of [path.join(built, 'test'), path.join(built, 'a', 'b', 'public')]) assert.match(G.outputProblem(nested, [ROOT]) || '', /不能巢狀建置/, nested);
+    assert.equal(G.outputProblem(built, [ROOT]), null, '產物本身可以重建');
     // 來源覆寫：版本庫本身、沒有記號檔的暫存資料夾、暫存資料夾以外，都不收；測試的假來源才收
     assert.match(G.sourceProblem(ROOT, ROOT, os.tmpdir()) || '', /只給測試用/);
     assert.match(G.sourceProblem(stray, ROOT, os.tmpdir()) || '', /只給測試用/);
@@ -454,6 +458,9 @@ test('輸出保護（實際建置，只用暫存資料夾）：別人的資料�
     fs.writeFileSync(path.join(own, 'old.txt'), 'x');
     assert.equal(run(own), '');
     assert.equal(fs.existsSync(path.join(own, 'old.txt')), false, '重建時舊檔要清掉');
+    // 把輸出誤設到既有產物裡面：拒絕，而且那份產物裡不會多出東西
+    assert.match(run(path.join(own, 'test')), /不能巢狀建置/);
+    assert.equal(fs.existsSync(path.join(own, 'test')), false);
   } finally { fx.done(); }
 });
 

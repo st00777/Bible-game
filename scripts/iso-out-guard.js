@@ -37,7 +37,8 @@ const isPlainFile = p => { const st = fs.lstatSync(p, { throwIfNoEntry: false })
 // 輸出資料夾能不能用。回傳 null＝可以；字串＝不可以的原因。
 //   1. 實際位置不得在版本庫或來源裡面，也不得是它們的上層
 //   2. 只清「自己建的」：已經有東西、卻沒有記號檔（必須是一般檔案），一律不動；不是資料夾（含連結）也不動
-//   3. 上一層要寫部署設定檔 firebase.iso.json：那個位置如果已經有不是一般檔案的東西（連結、資料夾），也不動
+//   3. 不得建在另一份產物裡面（上層任何一層有記號檔）
+//   4. 上一層要寫部署設定檔 firebase.iso.json：那個位置如果已經有不是一般檔案的東西（連結、資料夾），也不動
 function outputProblem(out, guards) {
   const OUT = path.resolve(out);
   const real = realish(OUT);
@@ -46,6 +47,10 @@ function outputProblem(out, guards) {
     const gr = realish(g) || path.resolve(g);
     if (within(real, gr) || within(OUT, gr)) return '輸出資料夾不能在 repo 或來源裡（產物必須在版控外）：' + OUT;
     if (within(gr, real) || within(gr, OUT)) return '輸出資料夾不能是 repo 或來源的上層：' + OUT;
+  }
+  // 不得建在另一份產物裡面（例如把輸出根目錄誤設成既有的 public/，test 產物的假登入程式就會被一起部署）
+  for (const up of selfAndParents(real).slice(1)) {
+    if (isPlainFile(path.join(up, MARK))) return '輸出資料夾在另一份隔離產物裡面（上層有 ' + MARK + '），不能巢狀建置：' + OUT;
   }
   const st = fs.lstatSync(OUT, { throwIfNoEntry: false });
   if (st) {
