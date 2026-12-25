@@ -8,13 +8,17 @@
 set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-}"
-# 預設輸出位置依分支分開（2026-12-25）：閱讀頁整合分支沿用 ~/bible-work/.reader-iso-build；
-# 其他分支放 ~/bible-work/.iso-build/<分支名>，免得不同工作線互相蓋掉對方要部署的產物。
-BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
-case "$BRANCH" in
-  integration/reader*|reader/*|codex/reader-*) DEFAULT_BASE="$HOME/bible-work/.reader-iso-build" ;;
-  *) DEFAULT_BASE="$HOME/bible-work/.iso-build/$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '_')" ;;
-esac
+# 預設輸出位置依分支分開（2026-12-25）：只有 integration/reader 本身沿用 ~/bible-work/.reader-iso-build；
+# 其他分支放 ~/bible-work/.iso-build/<分支名>；沒有分支（detached）用 detached-<短版本號>。
+# 這樣不同工作線、不同版本不會互相蓋掉對方的產物（建置會先清空輸出資料夾）。
+BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)"
+if [ "$BRANCH" = "integration/reader" ]; then
+  DEFAULT_BASE="$HOME/bible-work/.reader-iso-build"
+elif [ "$BRANCH" = "HEAD" ]; then
+  DEFAULT_BASE="$HOME/bible-work/.iso-build/detached-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+else
+  DEFAULT_BASE="$HOME/bible-work/.iso-build/$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '_')"
+fi
 BASE="${ISO_BUILD_ROOT:-$DEFAULT_BASE}"
 case "$MODE" in
   public|test) MODES="$MODE" ;;

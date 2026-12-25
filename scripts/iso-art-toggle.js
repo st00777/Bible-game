@@ -3,7 +3,6 @@
 // 這顆鈕只存在於隔離產物，正式程式沒有執行期開關。它只增減 <html> 上的 af1，不寫任何儲存空間。
 'use strict';
 
-const HAS_AF1 = /<html\b[^>]*\bclass="[^"]*\baf1\b[^"]*"[^>]*>/;
 const BANNER_RE = /(<div class="iso-banner" role="status">[^<]*<\/div>)/;
 const LABEL_ON = '目前：新版美術（點一下看原本畫面）';
 const LABEL_OFF = '目前：原本畫面（點一下看新版美術）';
@@ -13,14 +12,19 @@ const BUTTON = '<div class="iso-art"><button type="button" class="iso-art-toggle
 const STYLE = '.iso-art { background: #3D2B1F; text-align: center; padding: 0 12px 8px; }\n'
   + '.iso-art-toggle { background: #FFFDF8; color: #3D2B1F; border: 0; border-radius: 16px; padding: 8px 14px; min-height: 44px; font-family: inherit; font-size: calc(13px * var(--fs-k)); font-weight: 700; cursor: pointer; }\n';
 
-function hasArtFirst(html) { return HAS_AF1.test(html); }
+// 只認 <html> 標籤上真正的 class 屬性，按空白分詞後有一個剛好是 af1（af1-old、data-class="af1" 都不算）
+function hasArtFirst(html) {
+  const tag = (html.match(/<html\b[^>]*>/i) || [''])[0];
+  const cls = tag.match(/\sclass\s*=\s*"([^"]*)"/i) || tag.match(/\sclass\s*=\s*'([^']*)'/i);
+  return !!cls && cls[1].split(/\s+/).includes('af1');
+}
 
 // html＝已經插好頂端橫幅的頁面。回傳加了切換鈕的頁面；沒有 af1 記號就原樣回傳。
 function addArtToggle(html) {
   if (!hasArtFirst(html)) return html;
   if (!BANNER_RE.test(html)) throw new Error('找不到隔離預覽橫幅，切換鈕無處可放');
-  if (!html.includes('</style>')) throw new Error('找不到樣式區塊結尾');
-  return html.replace(BANNER_RE, '$1\n' + BUTTON).replace('</style>', STYLE + '</style>');
+  if (html.split('</head>').length !== 2) throw new Error('頁面的 </head> 不是剛好一個，切換鈕樣式無處可放');
+  return html.replace(BANNER_RE, '$1\n' + BUTTON).replace('</head>', '<style id="iso-art-style">\n' + STYLE + '</style>\n</head>');
 }
 
 module.exports = { hasArtFirst, addArtToggle, LABEL_ON, LABEL_OFF };

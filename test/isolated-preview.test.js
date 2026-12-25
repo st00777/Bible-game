@@ -244,28 +244,100 @@ test('shim 和真的 Firebase 一樣嚴格：任何一層 undefined 整筆拒絕
 });
 
 // ── 共用化（2026-12-25，phase8-handoff 8.1 準備②）──
-test('模組檔案：整組存在才進產物；這個分支沒有的模組不留半套', () => {
-  const READER = ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js'];
-  const inRepo = READER.filter(f => fs.existsSync(path.join(ROOT, f)));
-  assert.ok(inRepo.length === 0 || inRepo.length === READER.length, '閱讀頁模組在版本庫裡只有一部分：' + inRepo.join('、'));
-  for (const mode of ['public', 'test']) {
-    const dir = need(path.join(BASE, mode));
-    const got = READER.filter(f => fs.existsSync(path.join(dir, f)));
-    assert.deepEqual(got, inRepo, mode + ' 產物的閱讀頁檔案要和版本庫一致');
-  }
+const BUILD = path.join(ROOT, 'scripts/build-isolated-preview.js');
+const READER = ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js'];
+const SRC_FILES = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', 'isolated/firebase-shim.js'];
+
+// 造一份「假的來源根目錄」：複製建置會讀的檔案，再交給 mutate 改。回傳 { src, out, build() }
+function fixture(mutate) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iso-src-'));
+  const src = path.join(tmp, 'src'), out = path.join(tmp, 'out');
+  for (const f of SRC_FILES) { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(src, f)); }
+  fs.mkdirSync(path.join(src, 'img/legacy-art'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'img/legacy-art/camp.00000000.webp'), 'x');
+  if (mutate) mutate(src);
+  const build = mode => {
+    try { return { ok: true, log: execFileSync(process.execPath, [BUILD, mode, path.join(out, mode)], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: src } }).toString() }; }
+    catch (e) { return { ok: false, log: String(e.stdout || '') + String(e.stderr || '') }; }
+  };
+  return { src, out, build, done: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+}
+const addReader = (src, files) => { for (const f of files) { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), '/* fixture */'); } };
+const dropReader = src => fs.rmSync(path.join(src, 'ui/reader'), { recursive: true, force: true });
+
+test('模組檔案：一個都沒有就略過、只有一部分就拒絕建置、五個都在才整組複製', () => {
+  const none = fixture(dropReader);
+  const one = fixture(src => { dropReader(src); addReader(src, READER.slice(0, 1)); });
+  const four = fixture(src => { dropReader(src); addReader(src, READER.slice(1)); });
+  const all = fixture(src => { dropReader(src); addReader(src, READER); });
+  try {
+    const r0 = none.build('public');
+    assert.equal(r0.ok, true, r0.log);
+    assert.ok(!fs.existsSync(path.join(none.out, 'public/ui')), '沒有模組時產物不得有 ui/');
+    for (const [fx, missing] of [[one, READER[1]], [four, READER[0]]]) {
+      const r = fx.build('public');
+      assert.equal(r.ok, false, '檔案不齊卻建置成功');
+      assert.match(r.log, /模組 reader 檔案不齊/);
+      assert.ok(r.log.includes(missing), '錯誤訊息要列出缺的檔：' + missing);
+      assert.ok(!fs.existsSync(path.join(fx.out, 'public/bible-game-v2.html')), '拒絕建置時不得留下半套產物');
+    }
+    const r5 = all.build('public');
+    assert.equal(r5.ok, true, r5.log);
+    for (const f of READER) assert.ok(fs.existsSync(path.join(all.out, 'public', f)), '缺 ' + f);
+    assert.ok(fs.existsSync(path.join(all.out, 'public/img/legacy-art/camp.00000000.webp')), 'img/ 底下的新資料夾要一起帶到產物');
+  } finally { for (const f of [none, one, four, all]) f.done(); }
 });
 
-test('美術先行切換鈕：頁面沒有 af1 記號就不加；有記號才加，而且只動 <html> 的 class', () => {
+test('頁面有第二個樣式區塊（美術先行）也建得起來：隔離樣式自成一個區塊，不依賴 </style> 只有一個', () => {
+  const art = fixture(src => {
+    const p = path.join(src, 'bible-game-v2.html');
+    let h = fs.readFileSync(p, 'utf8');
+    assert.equal(h.split('<html lang="zh-TW">').length, 2);
+    h = h.replace('<html lang="zh-TW">', '<html lang="zh-TW" class="af1">');
+    const end = h.indexOf('</style>');
+    h = h.slice(0, end + 8) + '\n<style id="af1-style">\n.af1 .avatar-card{background:#0E3040 url(img/legacy-art/camp.00000000.webp) center/cover;}\n</style>' + h.slice(end + 8);
+    fs.writeFileSync(p, h);
+  });
+  try {
+    for (const mode of ['public', 'test']) {
+      const r = art.build(mode);
+      assert.equal(r.ok, true, r.log);
+      const built = fs.readFileSync(path.join(art.out, mode, 'bible-game-v2.html'), 'utf8');
+      assert.equal((built.match(/<style id="af1-style">/g) || []).length, 1, '美術樣式區塊要原樣保留');
+      assert.equal((built.match(/<style id="iso-style">/g) || []).length, 1);
+      assert.equal((built.match(/class="iso-art-toggle"/g) || []).length, 1, '有 af1 記號就要有切換鈕');
+      assert.ok(built.indexOf('id="af1-style"') < built.indexOf('id="iso-style"'), '隔離樣式要排在美術樣式之後');
+      assert.ok(built.indexOf('id="iso-art-style"') < built.indexOf('</head>'));
+      // 隔離守門照舊：沒有任何外部資源、CSP 只有一條
+      assert.doesNotMatch(built, /<script[^>]+src="https?:|<link[^>]+href="https?:|\bgtag\(/);
+      assert.equal((built.match(/http-equiv="Content-Security-Policy"/g) || []).length, 1);
+    }
+    // 沒有 af1 記號的同一份頁面：不得出現切換鈕
+    const plain = fixture();
+    try {
+      assert.equal(plain.build('public').ok, true);
+      const built = fs.readFileSync(path.join(plain.out, 'public/bible-game-v2.html'), 'utf8');
+      assert.equal(/iso-art/.test(built), false, '沒有記號卻出現切換鈕或它的樣式');
+      assert.equal((built.match(/<style id="iso-style">/g) || []).length, 1);
+    } finally { plain.done(); }
+  } finally { art.done(); }
+});
+
+test('美術先行切換鈕：只認 <html> 上完整的 af1；按一下只增減 class，不碰儲存空間與網路', () => {
   const { addArtToggle, hasArtFirst, LABEL_ON, LABEL_OFF } = require('../scripts/iso-art-toggle.js');
-  const page = cls => `<html lang="zh-TW"${cls}>\n<head><style>\nbody{}\n</style></head>\n<body>\n<div class="iso-banner" role="status">預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。</div>\n</body></html>`;
-  const plainPage = page('');
-  assert.equal(hasArtFirst(plainPage), false);
-  assert.equal(addArtToggle(plainPage), plainPage, '沒有記號時必須原樣回傳');
-  for (const cls of [' class="af1"', ' class="fs-md af1"', ' class="af1 x"']) {
-    const out = addArtToggle(page(cls));
-    assert.equal((out.match(/class="iso-art-toggle"/g) || []).length, 1, cls);
+  const page = attrs => `<html lang="zh-TW"${attrs}>\n<head><style>\nbody{}\n</style>\n<style id="af1-style">\n.af1 .x{}\n</style></head>\n<body>\n<div class="iso-banner" role="status">預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。</div>\n</body></html>`;
+  for (const no of ['', ' class="af1-old"', ' class="xaf1"', ' class="af10"', ' data-class="af1"', ' class="fs-md" data-x="af1"']) {
+    assert.equal(hasArtFirst(page(no)), false, '誤判為有記號：' + no);
+    assert.equal(addArtToggle(page(no)), page(no), '沒有記號時必須原樣回傳：' + no);
+  }
+  assert.equal(hasArtFirst('<html><body class="af1"></body></html>'), false, '記號要在 <html> 上，不是別的標籤');
+  for (const yes of [' class="af1"', ' class="fs-md af1"', ' class="af1 x"', " class='af1'", ' class="a\taf1"']) {
+    assert.equal(hasArtFirst(page(yes)), true, yes);
+    const out = addArtToggle(page(yes));
+    assert.equal((out.match(/class="iso-art-toggle"/g) || []).length, 1, yes);
     assert.match(out, /<div class="iso-banner" role="status">[^<]*<\/div>\n<div class="iso-art"><button type="button" class="iso-art-toggle"/, '切換鈕要緊跟在橫幅後面');
-    assert.match(out, /\.iso-art-toggle \{[^}]*min-height: 44px/);
+    assert.match(out, /<style id="iso-art-style">\n[\s\S]*\.iso-art-toggle \{[^}]*min-height: 44px[\s\S]*<\/style>\n<\/head>/);
+    assert.ok(out.includes('<style id="af1-style">\n.af1 .x{}\n</style>'), '不得改到既有樣式區塊');
     const onclick = out.match(/onclick="([^"]*)"/)[1];
     assert.doesNotMatch(onclick, /localStorage|sessionStorage|cookie|fetch|location|firebase/, '切換鈕不得碰儲存空間或網路');
     // 真的執行一次：按一下拿掉 af1、再按一下加回來
@@ -276,11 +348,21 @@ test('美術先行切換鈕：頁面沒有 af1 記號就不加；有記號才加
     run(); assert.deepEqual([...classes], ['fs-md']); assert.equal(btn.textContent, LABEL_OFF); assert.equal(btn.attrs['aria-pressed'], false);
     run(); assert.ok(classes.has('af1') && classes.has('fs-md')); assert.equal(btn.textContent, LABEL_ON); assert.equal(btn.attrs['aria-pressed'], true);
   }
-  assert.equal(hasArtFirst('<html lang="zh-TW" class="af10">'), false, '只認完整的 af1');
-  assert.throws(() => addArtToggle('<html class="af1"><style></style><body></body></html>'), /橫幅/);
-  // 目前這個分支建出來的產物：有記號才有鈕
-  for (const mode of ['public', 'test']) {
-    const built = fs.readFileSync(need(path.join(BASE, mode, 'bible-game-v2.html')), 'utf8');
-    assert.equal(/class="iso-art-toggle"/.test(built), hasArtFirst(fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8')), mode);
-  }
+  assert.throws(() => addArtToggle('<html class="af1"><head></head><body></body></html>'), /橫幅/);
+});
+
+test('建置入口：輸出位置依分支分開，沒有分支時帶版本號；只有 integration/reader 用閱讀頁的資料夾', () => {
+  const sh = fs.readFileSync(path.join(ROOT, 'scripts/build-isolated-preview.sh'), 'utf8');
+  assert.match(sh, /if \[ "\$BRANCH" = "integration\/reader" \]; then\n\s*DEFAULT_BASE="\$HOME\/bible-work\/\.reader-iso-build"/);
+  assert.match(sh, /elif \[ "\$BRANCH" = "HEAD" \]; then\n\s*DEFAULT_BASE="\$HOME\/bible-work\/\.iso-build\/detached-\$\(git rev-parse --short HEAD/);
+  assert.doesNotMatch(sh, /integration\/reader\*|codex\/reader-\*/, '不得用萬用字元把別的分支併進閱讀頁的資料夾');
+});
+
+test('deploy.sh sync：只同步、不呼叫 firebase', () => {
+  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
+  const m = sh.match(/\n  sync\)\n([\s\S]*?)\n    ;;\n/);
+  assert.ok(m, '找不到 sync 子指令');
+  const body = m[1].replace(/^\s*#.*$/gm, '');
+  assert.match(body, /^\s*sync_public\s*$/m);
+  assert.doesNotMatch(body, /firebase|deploy|channel/);
 });

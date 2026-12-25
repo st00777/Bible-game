@@ -21,7 +21,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+// 來源根目錄：平常就是這個版本庫。ISO_SRC_ROOT 只給 test/isolated-preview.test.js 造「缺檔、雙樣式區塊」的案例用。
+const ROOT = process.env.ISO_SRC_ROOT ? path.resolve(process.env.ISO_SRC_ROOT) : path.resolve(__dirname, '..');
 const [mode, outArg] = process.argv.slice(2);
 if (!['public', 'test'].includes(mode) || !outArg) { console.error('用法：node scripts/build-isolated-preview.js <public|test> <輸出資料夾>'); process.exit(1); }
 const OUT = path.resolve(outArg);
@@ -77,11 +78,13 @@ html = swap(html, /<!-- Google Analytics GA4 -->\n<script async src="https:\/\/w
 </script>
 `, '移除 GA4');
 html = swap(html, /<link href="https:\/\/fonts\.googleapis\.com[^"]*" rel="stylesheet">\n/, '', 'Google 字型');
-html = swap(html, '</style>', `/* 隔離預覽：Google 字型已拿掉，改用系統字型；頂端橫幅與曠野呼聲提示 */
+html = swap(html, '</head>', `<style id="iso-style">
+/* 隔離預覽：Google 字型已拿掉，改用系統字型；頂端橫幅與曠野呼聲提示 */
 body, button, input, textarea, select { font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; }
 .iso-banner { background: #3D2B1F; color: #FFFDF8; font-size: calc(13px * var(--fs-k)); font-weight: 700; text-align: center; padding: 8px 12px; line-height: 1.5; }
 .iso-note { background: #FFF4D6; color: #3D2B1F; border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; font-size: calc(13px * var(--fs-k)); }
-</style>`, '系統字型與橫幅樣式');
+</style>
+</head>`, '系統字型與橫幅樣式（自成一個區塊，插在 </head> 前）');
 html = swap(html, /(<body[^>]*>)/, `$1\n<div class="iso-banner" role="status">${BANNER}</div>`, '頂端橫幅');
 if (hasArtFirst(html)) console.log('· 美術先行：頁面帶 af1 記號，加上「新／舊」切換鈕（只存在於隔離產物）');
 html = addArtToggle(html);
@@ -99,6 +102,16 @@ let shim = read('isolated/firebase-shim.js');
 shim = swap(shim, "'%%ISO_MODE%%'", `'${mode}'`, 'shim 模式');
 if (mode === 'public') shim = swap(shim, /\n *\/\/ ISO-TEST-ONLY START\n[\s\S]*?\/\/ ISO-TEST-ONLY END\n/, '\n  // （public 產物：假登入程式已在建置時刪除）\n', '刪假登入');
 
+// ── 模組檔案先檢查（共用化，2026-12-25）：整組都在才帶；一個都沒有＝這個分支沒有該模組，略過；
+//    只有一部分＝直接失敗。檢查在寫出任何檔案之前，失敗時不留半套產物、也不清掉上一份。 ──
+const moduleFiles = [];
+for (const [name, files] of Object.entries(MODULES)) {
+  const have = files.filter(f => fs.existsSync(path.join(ROOT, f)));
+  if (have.length === 0) { console.log(`· 模組 ${name}：這個分支沒有，略過`); continue; }
+  if (have.length !== files.length) { console.error(`✖ 模組 ${name} 檔案不齊：缺 ${files.filter(f => !have.includes(f)).join('、')}`); process.exit(1); }
+  moduleFiles.push(...files);
+}
+
 // ── 寫出 ──
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -107,14 +120,7 @@ write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);
 for (const f of ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js']) copy(f);
-// 各模組自己的檔案清單（共用化，2026-12-25）：整組都在才複製；一個都沒有＝這個分支沒有該模組，略過；
-// 只有一部分＝建置失敗，不默默出一個缺檔的預覽。
-for (const [name, files] of Object.entries(MODULES)) {
-  const have = files.filter(f => fs.existsSync(path.join(ROOT, f)));
-  if (have.length === 0) { console.log(`· 模組 ${name}：這個分支沒有，略過`); continue; }
-  if (have.length !== files.length) { console.error(`✖ 模組 ${name} 檔案不齊：缺 ${files.filter(f => !have.includes(f)).join('、')}`); process.exit(1); }
-  for (const f of files) copy(f);
-}
+for (const f of moduleFiles) copy(f);
 // 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）
 (function walk(rel) {
   for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
@@ -133,4 +139,4 @@ const cfg = {
   },
 };
 fs.writeFileSync(path.join(path.dirname(OUT), 'firebase.iso.json'), JSON.stringify(cfg, null, 2) + '\n');
-console.log(`✔ 隔離產物（${mode}）：${OUT}`);
+console.log(`✔ 隔離產物（${mode}）：${OUT}` + (process.env.ISO_SRC_ROOT ? `（來源：${ROOT}）` : ''));
