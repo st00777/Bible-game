@@ -1,0 +1,57 @@
+{
+  "files": 158,
+  "sha256": "9652b6fc3dc59695720dc3059200b38fedda781b96f79c36fabe04a7dec5fe19",
+  "scope": "isolated-prototype",
+  "date": "2026-12-25",
+  "base": "690c4a68aba036cdd532860ea52d122af6fa0c48",
+  "builds": {
+    "private": 4,
+    "team": 5,
+    "teamClientFilesCompared": 8,
+    "rebuiltFilesCompared": 158
+  },
+  "hashFormat": "sha256 of sorted (relative path + NUL + lowercase file sha256 + LF), UTF-8",
+  "wrongHashRejected": true,
+  "node": "v24.18.0",
+  "unit": {
+    "passed": 293,
+    "skipped": 0,
+    "failed": 0,
+    "existingCunp1Cache": true
+  },
+  "mobileEmulation": {
+    "chrome": "159.0.8154.113",
+    "headerCases": 24,
+    "guideSteps": 4,
+    "inbox": true,
+    "chapter": "NUM9",
+    "rewards": 2,
+    "wear": true,
+    "pairedDay": true,
+    "modes": 3,
+    "errors": []
+  },
+  "physicalPhoneVerified": false,
+  "sourceBytes": {
+    "bridge.js": {
+      "raw": 3721,
+      "gzip": 2063
+    },
+    "build.cjs": {
+      "raw": 4781,
+      "gzip": 2001
+    },
+    "check.cjs": {
+      "raw": 4659,
+      "gzip": 1877
+    },
+    "cover.css": {
+      "raw": 13213,
+      "gzip": 4052
+    },
+    "ui.patch": {
+      "raw": 36492,
+      "gzip": 13875
+    }
+  }
+}
