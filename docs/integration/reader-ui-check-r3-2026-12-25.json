@@ -1,0 +1,1885 @@
+{
+  "card": "reader-ui-card-2026-12-24.md §11",
+  "pr": 286,
+  "reviewed": "42b6f6fd95bc10e6a83d0df6c754c3537b2653e0",
+  "integration": "ffa062f20a271606058be52cd5bcf8e21124b7a5",
+  "baseline": "214683abeaaac92f5a504f4b08b2acecb5bad3a7",
+  "implementation": "9ac42b4ec571bd882716a3bf71fba00fd37763dd",
+  "evidence": "~/bible-work/evidence/286/r3/",
+  "network": "isolated build/test. Synthetic visitor and fake account only.",
+  "definition": {
+    "intro": "Header trace = CDP main-thread tasks between shell insertion and 38 ms after heading insertion, plus tasks overlapping shell. Grouped statistics are [min, median, max] in ms. Traces are diagnostic only, not used to accept or discard scored rounds.",
+    "cases": "9a cold NUM9, 9s slow NUM9, 26s slow NUM26. 4x CPU. Slow adds 150ms to modules, 2050ms to images.",
+    "scoring": "Each pair uses fresh Chrome per case. 214683a 3 independent cold samples per chapter. Median maximum long task up to first interaction (0 means none above 50ms). Limit NUM9/20/26 = 130/120/180. 12 checks per candidate, 5 consecutive valid all-pass rounds required. This run additionally targets 8 valid rounds. Nonzero exit for either unmet condition.",
+    "batches": "First capped at 16 with minimum 8 valid. 7 valid at cap, including two failures. One additional series capped at 10 (minimum 5, streak starts at zero there). Same build. Combined streak across all valid pairs is also reported. Both series preserved.",
+    "fontProbe": "Non-scoring CDP traces. Unmodified heading offsetHeight read in ms, min/median/max. head uses the required generic serif fallback, control changes fallback only to var(--jr-sans) on an isolated diagnostic copy. See font-comparison.json for samples and resolved fonts."
+  },
+  "bytesRawGzip": {
+    "ui/reader/reader.js": [
+      27309,
+      9792
+    ],
+    "ui/reader/reader.css": [
+      10635,
+      3239
+    ],
+    "ui/reader/cloud.css": [
+      9923,
+      3011
+    ],
+    "ui/reader/scenes.js": [
+      3943,
+      2046
+    ],
+    "ui/reader/verses.js": [
+      1369,
+      875
+    ],
+    "ui/reader/dev/rounds.cjs": [
+      1848,
+      873
+    ],
+    "ui/reader/dev/staging.cjs": [
+      6772,
+      2872
+    ],
+    "ui/reader/dev/verify.cjs": [
+      27861,
+      9533
+    ],
+    "test/reader-ui.test.js": [
+      3900,
+      1933
+    ]
+  },
+  "gzipModule": 18088,
+  "sourceSHA256": {
+    "ui/reader/reader.js": "7c27730b68c4995f353879fe244daad9725cf35e1c4e02421057b03133e33875",
+    "ui/reader/reader.css": "08ac534f251c18ea871e3b0666170e8dc8dd8f17900cc0006e8258305d58d354",
+    "ui/reader/cloud.css": "77ac655086216dfe5d9e67652628142e80db14df04cbd4ac3f9683747bed7ed2",
+    "ui/reader/scenes.js": "8d5a2a6f0a7ea1da3a5b349aed4150b39d0c91317da4b281d31f23b1d559f1dc",
+    "ui/reader/verses.js": "84b0b4ebfb23cabfc8de3d9cdba840a592f4b71e3296d2c7f003f3c40f38758e",
+    "ui/reader/dev/rounds.cjs": "25992cdbbdf1ba22d77addbae97d312760863abab5545e37d6baa286a526538b",
+    "ui/reader/dev/staging.cjs": "e50d644de111c49f69ffdb383be1feeee8479c11e66efa862270a287aeb2a78f",
+    "ui/reader/dev/verify.cjs": "8e6b3fa502e88bdfa3a6060af51496560bde0829f0935f5d4e49ab1728789059",
+    "test/reader-ui.test.js": "83f26aa6ea7406ab80603cf66b47abbdb576585e2cf61a6d7c4ff04646140a54"
+  },
+  "diagnostics": {
+    "before": {
+      "26s": {
+        "samples": 7,
+        "over": 0,
+        "shellMs": [
+          13.13,
+          14.51,
+          18.57
+        ],
+        "scrollToHeader": [
+          0.09,
+          0.93,
+          10.2
+        ],
+        "firstPeak": [
+          24.25,
+          29.49,
+          45.73
+        ],
+        "headerLayout": [
+          17.64,
+          21.22,
+          37.17
+        ],
+        "peak": [
+          24.25,
+          29.49,
+          49.7
+        ],
+        "quote": [
+          358,
+          378,
+          405
+        ]
+      },
+      "9a": {
+        "samples": 7,
+        "over": 1,
+        "shellMs": [
+          14.85,
+          16.51,
+          51.41
+        ],
+        "scrollToHeader": [
+          0.1,
+          1.11,
+          2.14
+        ],
+        "firstPeak": [
+          21.76,
+          24.76,
+          94.09
+        ],
+        "headerLayout": [
+          13.21,
+          16.05,
+          73.34
+        ],
+        "peak": [
+          21.76,
+          24.76,
+          94.09
+        ],
+        "quote": [
+          229,
+          252,
+          605
+        ]
+      },
+      "9s": {
+        "samples": 7,
+        "over": 0,
+        "shellMs": [
+          14.34,
+          15.1,
+          19.2
+        ],
+        "scrollToHeader": [
+          0.8,
+          1.0,
+          1.41
+        ],
+        "firstPeak": [
+          21.71,
+          24.16,
+          34.65
+        ],
+        "headerLayout": [
+          12.78,
+          17.25,
+          25.63
+        ],
+        "peak": [
+          22.63,
+          27.21,
+          34.65
+        ],
+        "quote": [
+          373,
+          401,
+          432
+        ]
+      }
+    },
+    "delayOnly": {
+      "26s": {
+        "samples": 2,
+        "over": 2,
+        "shellMs": [
+          15.59,
+          16.82,
+          18.05
+        ],
+        "scrollToHeader": [
+          9.49,
+          11.63,
+          13.77
+        ],
+        "firstPeak": [
+          61.21,
+          70.22,
+          79.22
+        ],
+        "headerLayout": [
+          52.55,
+          60.45,
+          68.35
+        ],
+        "peak": [
+          61.21,
+          70.22,
+          79.22
+        ],
+        "quote": [
+          463,
+          502.5,
+          542
+        ]
+      },
+      "9a": {
+        "samples": 2,
+        "over": 1,
+        "shellMs": [
+          18.03,
+          28.34,
+          38.64
+        ],
+        "scrollToHeader": [
+          3.18,
+          9.86,
+          16.54
+        ],
+        "firstPeak": [
+          34.73,
+          58.61,
+          82.48
+        ],
+        "headerLayout": [
+          24.59,
+          43.84,
+          63.09
+        ],
+        "peak": [
+          34.73,
+          58.61,
+          82.48
+        ],
+        "quote": [
+          316,
+          444.5,
+          573
+        ]
+      },
+      "9s": {
+        "samples": 2,
+        "over": 1,
+        "shellMs": [
+          16.56,
+          39.3,
+          62.03
+        ],
+        "scrollToHeader": [
+          1.17,
+          9.38,
+          17.59
+        ],
+        "firstPeak": [
+          20.81,
+          66.55,
+          112.29
+        ],
+        "headerLayout": [
+          13.34,
+          40.29,
+          67.23
+        ],
+        "peak": [
+          21.15,
+          66.72,
+          112.29
+        ],
+        "quote": [
+          412,
+          669.5,
+          927
+        ]
+      }
+    },
+    "headerSplit": {
+      "26s": {
+        "samples": 4,
+        "over": 2,
+        "shellMs": [
+          14.62,
+          17.21,
+          61.62
+        ],
+        "scrollToHeader": [
+          3.58,
+          13.65,
+          17.77
+        ],
+        "firstPeak": [
+          14.62,
+          39.65,
+          126.71
+        ],
+        "headerLayout": [
+          11.26,
+          35.08,
+          70.3
+        ],
+        "peak": [
+          17.72,
+          44.95,
+          126.71
+        ],
+        "quote": [
+          402,
+          484.5,
+          884
+        ]
+      },
+      "9a": {
+        "samples": 4,
+        "over": 0,
+        "shellMs": [
+          15.32,
+          16.0,
+          19.19
+        ],
+        "scrollToHeader": [
+          10.62,
+          15.17,
+          20.23
+        ],
+        "firstPeak": [
+          15.32,
+          16.0,
+          19.19
+        ],
+        "headerLayout": [
+          11.4,
+          12.25,
+          12.98
+        ],
+        "peak": [
+          17.7,
+          22.9,
+          41.52
+        ],
+        "quote": [
+          292,
+          349.5,
+          361
+        ]
+      },
+      "9s": {
+        "samples": 4,
+        "over": 0,
+        "shellMs": [
+          14.87,
+          16.13,
+          25.72
+        ],
+        "scrollToHeader": [
+          9.82,
+          16.08,
+          18.3
+        ],
+        "firstPeak": [
+          15.91,
+          23.82,
+          51.75
+        ],
+        "headerLayout": [
+          11.95,
+          20.99,
+          45.62
+        ],
+        "peak": [
+          17.85,
+          26.88,
+          51.75
+        ],
+        "quote": [
+          437,
+          530.5,
+          616
+        ]
+      }
+    },
+    "pairedBefore": {
+      "26s": {
+        "samples": 4,
+        "over": 2,
+        "shellMs": [
+          16.25,
+          18.02,
+          72.61
+        ],
+        "scrollToHeader": [
+          0.24,
+          0.64,
+          0.94
+        ],
+        "firstPeak": [
+          43.86,
+          63.33,
+          135.7
+        ],
+        "headerLayout": [
+          35.29,
+          52.42,
+          86.65
+        ],
+        "peak": [
+          43.86,
+          63.33,
+          135.7
+        ],
+        "quote": [
+          429,
+          473.0,
+          970
+        ]
+      },
+      "9a": {
+        "samples": 4,
+        "over": 1,
+        "shellMs": [
+          16.69,
+          18.08,
+          72.11
+        ],
+        "scrollToHeader": [
+          1.01,
+          2.0,
+          2.56
+        ],
+        "firstPeak": [
+          19.7,
+          23.5,
+          118.33
+        ],
+        "headerLayout": [
+          12.37,
+          15.93,
+          74.37
+        ],
+        "peak": [
+          24.63,
+          26.87,
+          118.33
+        ],
+        "quote": [
+          263,
+          273.0,
+          835
+        ]
+      },
+      "9s": {
+        "samples": 4,
+        "over": 1,
+        "shellMs": [
+          17.56,
+          18.2,
+          21.35
+        ],
+        "scrollToHeader": [
+          0.11,
+          0.19,
+          0.84
+        ],
+        "firstPeak": [
+          25.63,
+          35.52,
+          81.34
+        ],
+        "headerLayout": [
+          15.56,
+          24.43,
+          61.57
+        ],
+        "peak": [
+          25.63,
+          35.52,
+          81.34
+        ],
+        "quote": [
+          402,
+          415.5,
+          502
+        ]
+      }
+    },
+    "pairedAfter": {
+      "26s": {
+        "samples": 4,
+        "over": 1,
+        "shellMs": [
+          14.25,
+          15.43,
+          23.97
+        ],
+        "scrollToHeader": [
+          1.82,
+          16.49,
+          18.8
+        ],
+        "firstPeak": [
+          14.96,
+          18.82,
+          66.26
+        ],
+        "headerLayout": [
+          12.4,
+          17.0,
+          61.85
+        ],
+        "peak": [
+          19.71,
+          27.26,
+          66.26
+        ],
+        "quote": [
+          376,
+          402.0,
+          550
+        ]
+      },
+      "9a": {
+        "samples": 4,
+        "over": 2,
+        "shellMs": [
+          15.25,
+          25.5,
+          82.76
+        ],
+        "scrollToHeader": [
+          1.11,
+          4.27,
+          9.24
+        ],
+        "firstPeak": [
+          15.89,
+          40.78,
+          181.02
+        ],
+        "headerLayout": [
+          11.97,
+          32.41,
+          53.24
+        ],
+        "peak": [
+          18.27,
+          40.78,
+          181.02
+        ],
+        "quote": [
+          259,
+          367.5,
+          909
+        ]
+      },
+      "9s": {
+        "samples": 4,
+        "over": 1,
+        "shellMs": [
+          15.21,
+          21.01,
+          28.86
+        ],
+        "scrollToHeader": [
+          1.6,
+          11.51,
+          16.55
+        ],
+        "firstPeak": [
+          15.21,
+          32.09,
+          62.58
+        ],
+        "headerLayout": [
+          11.09,
+          30.26,
+          55.38
+        ],
+        "peak": [
+          18.27,
+          34.02,
+          62.58
+        ],
+        "quote": [
+          396,
+          488.5,
+          580
+        ]
+      }
+    }
+  },
+  "npm": {
+    "tests": 308,
+    "pass": 308,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "checks": {
+    "staging": 31,
+    "layout": 102,
+    "cloud": 5,
+    "edges": 12,
+    "help": 36,
+    "flows": 12,
+    "faults": 14,
+    "gallery": 8,
+    "mutations": 2
+  },
+  "U4legacyMaxPx": 15.33,
+  "U3": [
+    {
+      "text": "三張圖一起看",
+      "width": 95.484375,
+      "height": 44,
+      "visible": true
+    },
+    {
+      "text": "一次看一張",
+      "width": 79.90625,
+      "height": 44,
+      "visible": true
+    },
+    {
+      "text": "三張圖一起看",
+      "width": 95.484375,
+      "height": 44,
+      "visible": true
+    },
+    {
+      "text": "一次看一張",
+      "width": 79.90625,
+      "height": 44,
+      "visible": true
+    }
+  ],
+  "stagingMutations": [
+    "caught cancel",
+    "caught update",
+    "caught earlyFailure",
+    "caught focus",
+    "caught missing fallback"
+  ],
+  "environment": {
+    "node": "v24.18.0",
+    "chrome": "159.0.8154.113",
+    "playwright": "1.62.1"
+  },
+  "U1": {
+    "samples": 44,
+    "imageMinFraction": 1,
+    "latestCheckMs": 219
+  },
+  "U2": [
+    {
+      "samples": 203,
+      "bad": []
+    },
+    {
+      "samples": 6,
+      "bad": []
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "medians": {
+        "9": 471,
+        "20": 278,
+        "26": 227
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 0,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "9",
+        "20",
+        "26"
+      ],
+      "path": "rounds/1",
+      "overall": 1,
+      "combinedStreak": 0
+    },
+    {
+      "round": 2,
+      "medians": {
+        "9": 123,
+        "20": 101,
+        "26": 175
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "rounds/2",
+      "overall": 2,
+      "combinedStreak": 1
+    },
+    {
+      "round": 3,
+      "medians": {
+        "9": 118,
+        "20": 100,
+        "26": 161
+      },
+      "valid": true,
+      "passed": 11,
+      "failed": [
+        [
+          "20 slow",
+          [
+            [
+              256,
+              74
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "20 slow",
+          "ready": 429,
+          "actionAt": 2931,
+          "tasks": [
+            [
+              256,
+              74
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [],
+      "path": "rounds/3",
+      "overall": 3,
+      "combinedStreak": 0
+    },
+    {
+      "round": 4,
+      "medians": {
+        "9": 117,
+        "20": 107,
+        "26": 155
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "rounds/4",
+      "overall": 4,
+      "combinedStreak": 1
+    },
+    {
+      "round": 5,
+      "medians": {
+        "9": 134,
+        "20": 227,
+        "26": 265
+      },
+      "valid": false,
+      "passed": 11,
+      "failed": [
+        [
+          "9 art",
+          [
+            [
+              157,
+              141
+            ]
+          ]
+        ]
+      ],
+      "streak": 1,
+      "abnormalCases": [
+        {
+          "key": "9 art",
+          "ready": 542,
+          "actionAt": 1294,
+          "tasks": [
+            [
+              157,
+              141
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "9",
+        "20",
+        "26"
+      ],
+      "path": "rounds/5",
+      "overall": 5,
+      "combinedStreak": 1
+    },
+    {
+      "round": 6,
+      "medians": {
+        "9": 122,
+        "20": 116,
+        "26": 184
+      },
+      "valid": false,
+      "passed": 10,
+      "failed": [
+        [
+          "9 art",
+          [
+            [
+              108,
+              54
+            ]
+          ]
+        ],
+        [
+          "9 slow",
+          [
+            [
+              265,
+              104
+            ]
+          ]
+        ]
+      ],
+      "streak": 1,
+      "abnormalCases": [
+        {
+          "key": "9 art",
+          "ready": 382,
+          "actionAt": 1134,
+          "tasks": [
+            [
+              108,
+              54
+            ]
+          ]
+        },
+        {
+          "key": "9 slow",
+          "ready": 546,
+          "actionAt": 3048,
+          "tasks": [
+            [
+              265,
+              104
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "26"
+      ],
+      "path": "rounds/6",
+      "overall": 6,
+      "combinedStreak": 1
+    },
+    {
+      "round": 7,
+      "medians": {
+        "9": 121,
+        "20": 108,
+        "26": 238
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "26"
+      ],
+      "path": "rounds/7",
+      "overall": 7,
+      "combinedStreak": 1
+    },
+    {
+      "round": 8,
+      "medians": {
+        "9": 133,
+        "20": 123,
+        "26": 169
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "9",
+        "20"
+      ],
+      "path": "rounds/8",
+      "overall": 8,
+      "combinedStreak": 1
+    },
+    {
+      "round": 9,
+      "medians": {
+        "9": 108,
+        "20": 102,
+        "26": 133
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 2,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "rounds/9",
+      "overall": 9,
+      "combinedStreak": 2
+    },
+    {
+      "round": 10,
+      "medians": {
+        "9": 84,
+        "20": 110,
+        "26": 166
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 3,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "rounds/10",
+      "overall": 10,
+      "combinedStreak": 3
+    },
+    {
+      "round": 11,
+      "medians": {
+        "9": 104,
+        "20": 84,
+        "26": 146
+      },
+      "valid": true,
+      "passed": 11,
+      "failed": [
+        [
+          "26 slow",
+          [
+            [
+              285,
+              75
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "26 slow",
+          "ready": 535,
+          "actionAt": 3036,
+          "tasks": [
+            [
+              285,
+              75
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [],
+      "path": "rounds/11",
+      "overall": 11,
+      "combinedStreak": 0
+    },
+    {
+      "round": 12,
+      "medians": {
+        "9": 196,
+        "20": 104,
+        "26": 205
+      },
+      "valid": false,
+      "passed": 11,
+      "failed": [
+        [
+          "20 slow",
+          [
+            [
+              232,
+              60
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "20 slow",
+          "ready": 385,
+          "actionAt": 2887,
+          "tasks": [
+            [
+              232,
+              60
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "9",
+        "26"
+      ],
+      "path": "rounds/12",
+      "overall": 12,
+      "combinedStreak": 0
+    },
+    {
+      "round": 13,
+      "medians": {
+        "9": 198,
+        "20": 115,
+        "26": 148
+      },
+      "valid": false,
+      "passed": 8,
+      "failed": [
+        [
+          "20 art",
+          [
+            [
+              136,
+              62
+            ]
+          ]
+        ],
+        [
+          "20 slow",
+          [
+            [
+              281,
+              68
+            ]
+          ]
+        ],
+        [
+          "26 art",
+          [
+            [
+              118,
+              57
+            ]
+          ]
+        ],
+        [
+          "26 slow",
+          [
+            [
+              318,
+              193
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "20 art",
+          "ready": 309,
+          "actionAt": 1060,
+          "tasks": [
+            [
+              136,
+              62
+            ]
+          ]
+        },
+        {
+          "key": "20 slow",
+          "ready": 444,
+          "actionAt": 2948,
+          "tasks": [
+            [
+              281,
+              68
+            ]
+          ]
+        },
+        {
+          "key": "26 art",
+          "ready": 349,
+          "actionAt": 1101,
+          "tasks": [
+            [
+              118,
+              57
+            ]
+          ]
+        },
+        {
+          "key": "26 slow",
+          "ready": 711,
+          "actionAt": 3214,
+          "tasks": [
+            [
+              318,
+              193
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "9"
+      ],
+      "path": "rounds/13",
+      "overall": 13,
+      "combinedStreak": 0
+    },
+    {
+      "round": 14,
+      "medians": {
+        "9": 207,
+        "20": 263,
+        "26": 679
+      },
+      "valid": false,
+      "passed": 11,
+      "failed": [
+        [
+          "20 art",
+          [
+            [
+              132,
+              58
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "20 art",
+          "ready": 290,
+          "actionAt": 1042,
+          "tasks": [
+            [
+              132,
+              58
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "9",
+        "20",
+        "26"
+      ],
+      "path": "rounds/14",
+      "overall": 14,
+      "combinedStreak": 0
+    },
+    {
+      "round": 15,
+      "medians": {
+        "9": 146,
+        "20": 104,
+        "26": 167
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 0,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "9"
+      ],
+      "path": "rounds/15",
+      "overall": 15,
+      "combinedStreak": 0
+    },
+    {
+      "round": 16,
+      "medians": {
+        "9": 104,
+        "20": 101,
+        "26": 152
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "rounds/16",
+      "overall": 16,
+      "combinedStreak": 1
+    },
+    {
+      "round": 1,
+      "medians": {
+        "9": 116,
+        "20": 229,
+        "26": 167
+      },
+      "valid": false,
+      "passed": 10,
+      "failed": [
+        [
+          "9 slow",
+          [
+            [
+              2893,
+              204
+            ]
+          ]
+        ],
+        [
+          "20 slow",
+          [
+            [
+              286,
+              123
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "9 slow",
+          "ready": 393,
+          "actionAt": 2930,
+          "tasks": [
+            [
+              2893,
+              204
+            ]
+          ]
+        },
+        {
+          "key": "20 slow",
+          "ready": 507,
+          "actionAt": 3011,
+          "tasks": [
+            [
+              286,
+              123
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "20"
+      ],
+      "path": "extra/1",
+      "overall": 17,
+      "combinedStreak": 1
+    },
+    {
+      "round": 2,
+      "medians": {
+        "9": 115,
+        "20": 118,
+        "26": 221
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 0,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "26"
+      ],
+      "path": "extra/2",
+      "overall": 18,
+      "combinedStreak": 1
+    },
+    {
+      "round": 3,
+      "medians": {
+        "9": 110,
+        "20": 96,
+        "26": 168
+      },
+      "valid": true,
+      "passed": 11,
+      "failed": [
+        [
+          "9 slow",
+          [
+            [
+              267,
+              53
+            ]
+          ]
+        ]
+      ],
+      "streak": 0,
+      "abnormalCases": [
+        {
+          "key": "9 slow",
+          "ready": 513,
+          "actionAt": 3018,
+          "tasks": [
+            [
+              267,
+              53
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [],
+      "path": "extra/3",
+      "overall": 19,
+      "combinedStreak": 0
+    },
+    {
+      "round": 4,
+      "medians": {
+        "9": 85,
+        "20": 105,
+        "26": 158
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "extra/4",
+      "overall": 20,
+      "combinedStreak": 1
+    },
+    {
+      "round": 5,
+      "medians": {
+        "9": 127,
+        "20": 99,
+        "26": 191
+      },
+      "valid": false,
+      "passed": 12,
+      "failed": [],
+      "streak": 1,
+      "abnormalCases": [],
+      "invalidChapters": [
+        "26"
+      ],
+      "path": "extra/5",
+      "overall": 21,
+      "combinedStreak": 1
+    },
+    {
+      "round": 6,
+      "medians": {
+        "9": 103,
+        "20": 98,
+        "26": 170
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 2,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "extra/6",
+      "overall": 22,
+      "combinedStreak": 2
+    },
+    {
+      "round": 7,
+      "medians": {
+        "9": 115,
+        "20": 152,
+        "26": 171
+      },
+      "valid": false,
+      "passed": 11,
+      "failed": [
+        [
+          "9 slow",
+          [
+            [
+              389,
+              82
+            ],
+            [
+              476,
+              57
+            ],
+            [
+              660,
+              57
+            ],
+            [
+              3261,
+              122
+            ]
+          ]
+        ]
+      ],
+      "streak": 2,
+      "abnormalCases": [
+        {
+          "key": "9 slow",
+          "ready": 760,
+          "actionAt": 3277,
+          "tasks": [
+            [
+              389,
+              82
+            ],
+            [
+              476,
+              57
+            ],
+            [
+              660,
+              57
+            ],
+            [
+              3261,
+              122
+            ]
+          ]
+        }
+      ],
+      "invalidChapters": [
+        "20"
+      ],
+      "path": "extra/7",
+      "overall": 23,
+      "combinedStreak": 2
+    },
+    {
+      "round": 8,
+      "medians": {
+        "9": 111,
+        "20": 94,
+        "26": 149
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 3,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "extra/8",
+      "overall": 24,
+      "combinedStreak": 3
+    },
+    {
+      "round": 9,
+      "medians": {
+        "9": 108,
+        "20": 113,
+        "26": 150
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 4,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "extra/9",
+      "overall": 25,
+      "combinedStreak": 4
+    },
+    {
+      "round": 10,
+      "medians": {
+        "9": 108,
+        "20": 98,
+        "26": 146
+      },
+      "valid": true,
+      "passed": 12,
+      "failed": [],
+      "streak": 5,
+      "abnormalCases": [],
+      "invalidChapters": [],
+      "path": "extra/10",
+      "overall": 26,
+      "combinedStreak": 5
+    }
+  ],
+  "batches": {
+    "rounds": {
+      "attempts": 16,
+      "valid": 7,
+      "failures": 2,
+      "discarded": 9,
+      "streak": 1
+    },
+    "extra": {
+      "attempts": 10,
+      "valid": 6,
+      "failures": 1,
+      "discarded": 4,
+      "streak": 5
+    }
+  },
+  "summary": {
+    "attempts": 26,
+    "valid": 13,
+    "failures": 3,
+    "discarded": 13,
+    "streak": 5
+  },
+  "fontProbe": {
+    "original": {
+      "all": {
+        "n": 20,
+        "header": [
+          12.38,
+          14.32,
+          84.84
+        ],
+        "readOver": 3,
+        "taskOver": 4,
+        "peakOver": 4
+      },
+      "9a": {
+        "n": 5,
+        "header": [
+          12.65,
+          13.77,
+          84.84
+        ],
+        "readOver": 1,
+        "taskOver": 1,
+        "peakOver": 1
+      },
+      "9s": {
+        "n": 5,
+        "header": [
+          12.84,
+          14.62,
+          52.84
+        ],
+        "readOver": 1,
+        "taskOver": 2,
+        "peakOver": 2
+      },
+      "20s": {
+        "n": 5,
+        "header": [
+          13.76,
+          31.8,
+          63.87
+        ],
+        "readOver": 1,
+        "taskOver": 1,
+        "peakOver": 1
+      },
+      "26s": {
+        "n": 5,
+        "header": [
+          12.38,
+          13.66,
+          20.96
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      }
+    },
+    "head": {
+      "all": {
+        "n": 16,
+        "header": [
+          4.44,
+          13.79,
+          55.75
+        ],
+        "readOver": 1,
+        "taskOver": 1,
+        "peakOver": 1
+      },
+      "9a": {
+        "n": 4,
+        "header": [
+          11.39,
+          15.57,
+          28.13
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "9s": {
+        "n": 4,
+        "header": [
+          5.88,
+          13.14,
+          55.75
+        ],
+        "readOver": 1,
+        "taskOver": 1,
+        "peakOver": 1
+      },
+      "20s": {
+        "n": 4,
+        "header": [
+          4.44,
+          14.05,
+          15.27
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "26s": {
+        "n": 4,
+        "header": [
+          6.71,
+          13.71,
+          14.21
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      }
+    },
+    "control": {
+      "all": {
+        "n": 16,
+        "header": [
+          2.04,
+          3.02,
+          23.19
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "9a": {
+        "n": 4,
+        "header": [
+          2.41,
+          3.79,
+          20.33
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "9s": {
+        "n": 4,
+        "header": [
+          2.04,
+          2.83,
+          5.49
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "20s": {
+        "n": 4,
+        "header": [
+          2.31,
+          4.16,
+          23.19
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      },
+      "26s": {
+        "n": 4,
+        "header": [
+          2.26,
+          2.96,
+          3.07
+        ],
+        "readOver": 0,
+        "taskOver": 0,
+        "peakOver": 0
+      }
+    }
+  },
+  "fontProbeExamples": [
+    {
+      "id": "trace-fonts/1-9s.json",
+      "key": "9s",
+      "font": [
+        "Songti TC"
+      ],
+      "headerAt": 266.43,
+      "headerMs": 52.84,
+      "task": 54.65,
+      "layout": 49.49,
+      "peak": 54.65,
+      "quote": 520
+    },
+    {
+      "id": "trace-fonts/4-9a.json",
+      "key": "9a",
+      "font": [
+        "Songti TC"
+      ],
+      "headerAt": 425.14,
+      "headerMs": 84.84,
+      "task": 87.31,
+      "layout": 81.21,
+      "peak": 87.31,
+      "quote": 748
+    },
+    {
+      "id": "trace-fonts/4-9s.json",
+      "key": "9s",
+      "font": [
+        "Songti TC"
+      ],
+      "headerAt": 297.21,
+      "headerMs": 49.67,
+      "task": 51.91,
+      "layout": 44.85,
+      "peak": 51.91,
+      "quote": 554
+    },
+    {
+      "id": "trace-fonts/5-20s.json",
+      "key": "20s",
+      "font": [
+        "Songti TC"
+      ],
+      "headerAt": 353.01,
+      "headerMs": 63.87,
+      "task": 64.04,
+      "layout": 60.38,
+      "peak": 64.04,
+      "quote": 529
+    },
+    {
+      "id": "font-1-head/1-9s.json",
+      "key": "9s",
+      "font": [
+        "Songti TC"
+      ],
+      "headerAt": 295.28,
+      "headerMs": 55.75,
+      "task": 56.99,
+      "layout": 51.13,
+      "peak": 56.99,
+      "quote": 542
+    }
+  ],
+  "resolution": {
+    "original": [
+      "Songti TC"
+    ],
+    "head": [
+      "Songti TC"
+    ],
+    "control": [
+      "PingFang TC"
+    ]
+  },
+  "validQuoteMsMinMedianMax": {
+    "9 text": [
+      89,
+      93,
+      100
+    ],
+    "9 art": [
+      251,
+      264,
+      312
+    ],
+    "9 warm": [
+      150,
+      155,
+      162
+    ],
+    "9 slow": [
+      390,
+      410,
+      513
+    ],
+    "20 text": [
+      86,
+      97,
+      102
+    ],
+    "20 art": [
+      133,
+      182,
+      219
+    ],
+    "20 warm": [
+      97,
+      102,
+      114
+    ],
+    "20 slow": [
+      284,
+      328,
+      429
+    ],
+    "26 text": [
+      91,
+      96,
+      99
+    ],
+    "26 art": [
+      214,
+      237,
+      355
+    ],
+    "26 warm": [
+      141,
+      152,
+      156
+    ],
+    "26 slow": [
+      360,
+      385,
+      535
+    ]
+  },
+  "validFailures": [
+    {
+      "overall": 3,
+      "path": "rounds/3",
+      "cases": [
+        {
+          "key": "20 slow",
+          "ready": 429,
+          "actionAt": 2931,
+          "tasks": [
+            [
+              256,
+              74
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "overall": 11,
+      "path": "rounds/11",
+      "cases": [
+        {
+          "key": "26 slow",
+          "ready": 535,
+          "actionAt": 3036,
+          "tasks": [
+            [
+              285,
+              75
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "overall": 19,
+      "path": "extra/3",
+      "cases": [
+        {
+          "key": "9 slow",
+          "ready": 513,
+          "actionAt": 3018,
+          "tasks": [
+            [
+              267,
+              53
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "endingPassRounds": [
+    20,
+    22,
+    24,
+    25,
+    26
+  ],
+  "meetsLocalGate": true,
+  "limits": [
+    "Independent CC run pending",
+    "No physical Safari, Android, LINE, assistive technology or Google font download checks",
+    "Not a release test. No production account, AI or user data."
+  ]
+}
