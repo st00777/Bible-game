@@ -14,9 +14,15 @@ const STYLE = '.iso-art { background: #3D2B1F; text-align: center; padding: 0 12
 
 // 只認 <html> 標籤上真正的 class 屬性，按空白分詞後有一個剛好是 af1（af1-old、data-class="af1" 都不算）
 function hasArtFirst(html) {
-  const tag = (html.match(/<html\b[^>]*>/i) || [''])[0];
-  const cls = tag.match(/\sclass\s*=\s*"([^"]*)"/i) || tag.match(/\sclass\s*=\s*'([^']*)'/i);
-  return !!cls && cls[1].split(/\s+/).includes('af1');
+  const m = html.match(/<html\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i);
+  if (!m) return false;
+  // 逐個屬性讀（值可以用雙引號或單引號包），只看名字剛好是 class 的那一個；別的屬性值裡出現 class="af1" 不算
+  const attr = /([^\s="'<>\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let a;
+  while ((a = attr.exec(m[1]))) {
+    if (a[1].toLowerCase() === 'class') return (a[2] ?? a[3] ?? a[4] ?? '').split(/\s+/).includes('af1');
+  }
+  return false;
 }
 
 // html＝已經插好頂端橫幅的頁面。回傳加了切換鈕的頁面；沒有 af1 記號就原樣回傳。

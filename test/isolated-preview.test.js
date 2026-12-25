@@ -29,7 +29,8 @@ if (process.env.ISO_CHECK_DIR) {
   BASE = path.resolve(process.env.ISO_CHECK_DIR.replace(/^~(?=\/)/, os.homedir()));
 } else {
   BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-iso-'));
-  for (const m of ['public', 'test']) execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.js'), m, path.join(BASE, m)], { stdio: 'pipe' });
+  const cleanEnv = { ...process.env }; delete cleanEnv.ISO_SRC_ROOT;   // 預設建置一定用這個版本庫當來源，不吃外面設的環境變數
+  for (const m of ['public', 'test']) execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.js'), m, path.join(BASE, m)], { stdio: 'pipe', env: cleanEnv });
   test.after(() => fs.rmSync(BASE, { recursive: true, force: true }));   // 只刪本測試自己建的暫存資料夾
 }
 const need = p => {
@@ -255,6 +256,9 @@ function fixture(mutate) {
   for (const f of SRC_FILES) { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(src, f)); }
   fs.mkdirSync(path.join(src, 'img/legacy-art'), { recursive: true });
   fs.writeFileSync(path.join(src, 'img/legacy-art/camp.00000000.webp'), 'x');
+  // 頁面先還原成「沒有美術記號、沒有美術樣式區塊」，各案例再自己加，這樣在美術分支上跑也一樣
+  const hp = path.join(src, 'bible-game-v2.html');
+  fs.writeFileSync(hp, fs.readFileSync(hp, 'utf8').replace(/<html\b[^>]*>/i, '<html lang="zh-TW">').replace(/\n?<style id="af1-style">[\s\S]*?<\/style>/, ''));
   if (mutate) mutate(src);
   const build = mode => {
     try { return { ok: true, log: execFileSync(process.execPath, [BUILD, mode, path.join(out, mode)], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: src } }).toString() }; }
@@ -326,7 +330,7 @@ test('頁面有第二個樣式區塊（美術先行）也建得起來：隔離�
 test('美術先行切換鈕：只認 <html> 上完整的 af1；按一下只增減 class，不碰儲存空間與網路', () => {
   const { addArtToggle, hasArtFirst, LABEL_ON, LABEL_OFF } = require('../scripts/iso-art-toggle.js');
   const page = attrs => `<html lang="zh-TW"${attrs}>\n<head><style>\nbody{}\n</style>\n<style id="af1-style">\n.af1 .x{}\n</style></head>\n<body>\n<div class="iso-banner" role="status">預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。</div>\n</body></html>`;
-  for (const no of ['', ' class="af1-old"', ' class="xaf1"', ' class="af10"', ' data-class="af1"', ' class="fs-md" data-x="af1"']) {
+  for (const no of ['', ' class="af1-old"', ' class="xaf1"', ' class="af10"', ' data-class="af1"', ' class="fs-md" data-x="af1"', " data-x=' class=&quot;af1&quot;'", " data-x=' class=\"af1\"'", " title='x class=\"af1\" y' class=\"fs-md\""]) {
     assert.equal(hasArtFirst(page(no)), false, '誤判為有記號：' + no);
     assert.equal(addArtToggle(page(no)), page(no), '沒有記號時必須原樣回傳：' + no);
   }
@@ -365,4 +369,21 @@ test('deploy.sh sync：只同步、不呼叫 firebase', () => {
   const body = m[1].replace(/^\s*#.*$/gm, '');
   assert.match(body, /^\s*sync_public\s*$/m);
   assert.doesNotMatch(body, /firebase|deploy|channel/);
+});
+
+test('輸出保護：就算指定了測試用的來源，輸出也不得落在這個版本庫裡；來源也只能在系統暫存資料夾', () => {
+  const fx = fixture();
+  const probe = path.join(ROOT, '.iso-guard-probe');   // 版本庫裡一個不存在的資料夾：保護失效時最多多出這個資料夾，不會刪到任何東西
+  try {
+    let failed = false, log = '';
+    try { execFileSync(process.execPath, [BUILD, 'public', probe], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: fx.src } }); }
+    catch (e) { failed = true; log = String(e.stderr || ''); }
+    assert.equal(failed, true, '輸出在版本庫裡卻建置成功');
+    assert.match(log, /輸出資料夾不能在 repo 或來源裡/);
+    assert.equal(fs.existsSync(probe), false);
+    let refused = false;
+    try { execFileSync(process.execPath, [BUILD, 'public', path.join(fx.out, 'x')], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: ROOT } }); }
+    catch (e) { refused = /ISO_SRC_ROOT 只能指向系統暫存資料夾/.test(String(e.stderr || '')); }
+    assert.equal(refused, true, '拿版本庫本身當覆寫來源應該被拒絕');
+  } finally { fs.rmSync(probe, { recursive: true, force: true }); fx.done(); }
 });

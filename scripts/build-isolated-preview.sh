@@ -17,7 +17,8 @@ if [ "$BRANCH" = "integration/reader" ]; then
 elif [ "$BRANCH" = "HEAD" ]; then
   DEFAULT_BASE="$HOME/bible-work/.iso-build/detached-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 else
-  DEFAULT_BASE="$HOME/bible-work/.iso-build/$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '_')"
+  # 分支名轉成資料夾名後可能撞名（fix/a 與 fix_a），後面再接原名的雜湊前 6 碼
+  DEFAULT_BASE="$HOME/bible-work/.iso-build/$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '_')-$(printf '%s' "$BRANCH" | git hash-object --stdin | cut -c1-6)"
 fi
 BASE="${ISO_BUILD_ROOT:-$DEFAULT_BASE}"
 case "$MODE" in
