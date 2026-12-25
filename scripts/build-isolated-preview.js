@@ -24,7 +24,7 @@ const path = require('path');
 // REPO＝這支腳本所在的版本庫，輸出保護永遠以它為準。
 // ROOT＝來源根目錄，平常就是 REPO。ISO_SRC_ROOT 只給 test/isolated-preview.test.js 造「缺檔、雙樣式區塊」的案例用，
 // 只收測試的假來源（判斷在 scripts/iso-out-guard.js）。
-const { MARK, outputProblem, sourceProblem, sourceFileProblem } = require('./iso-out-guard.js');
+const { MARK, outputProblem, sourceProblem, sourceFileProblem, configFor } = require('./iso-out-guard.js');
 const REPO = path.resolve(__dirname, '..');
 const refuse = msg => { console.error('✖ ' + msg); process.exit(1); };
 let ROOT = REPO;
@@ -154,12 +154,6 @@ for (const f of copyFiles) copy(f);
 
 // Firebase Hosting 設定（只有 hosting、沒有 rewrites；同一條 CSP＋no-cache）。放在產物的上一層，public 指向 public 產物。
 // 只有建公開版時才寫：單建 test 不產生部署設定，免得設定檔指向一個不是這次建的 public
-const cfg = {
-  hosting: {
-    public: 'public',
-    ignore: ['firebase.iso.json', '**/.*'],
-    headers: [{ source: '**', headers: [{ key: 'Content-Security-Policy', value: CSP }, { key: 'Cache-Control', value: 'no-cache' }] }],
-  },
-};
+const cfg = configFor(CSP);
 if (mode === 'public') fs.writeFileSync(path.join(path.dirname(OUT), 'firebase.iso.json'), JSON.stringify(cfg, null, 2) + '\n');
 console.log(`✔ 隔離產物（${mode}）：${OUT}` + (process.env.ISO_SRC_ROOT ? `（來源：${ROOT}）` : ''));

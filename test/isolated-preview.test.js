@@ -449,9 +449,13 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     assert.match(G.outputProblem(path.join(named, 'whatever'), [ROOT], 'public') || '', /名字必須是「public」/);
     // 上一層已有同名設定檔：只覆寫這支工具自己產生的那一種
     const cfgOurs = path.join(tmp, 'cfg-ours'); fs.mkdirSync(cfgOurs);
-    fs.writeFileSync(path.join(cfgOurs, 'firebase.iso.json'), JSON.stringify({ hosting: { public: 'public', ignore: ['firebase.iso.json', '**/.*'] } }));
-    assert.equal(G.outputProblem(path.join(cfgOurs, 'public'), [ROOT], 'public'), null);
-    for (const foreign of ['{}', 'not json', JSON.stringify({ hosting: { public: 'dist' } }), JSON.stringify({ hosting: { public: 'public', ignore: ['firebase.iso.json'] }, functions: {} })]) {
+    const mine = G.configFor("default-src 'self'");
+    fs.writeFileSync(path.join(cfgOurs, 'firebase.iso.json'), JSON.stringify(mine, null, 2) + '\n');
+    assert.equal(G.outputProblem(path.join(cfgOurs, 'public'), [ROOT], 'public'), null, '這支工具產生的設定（CSP 內容不同也算）可以覆寫');
+    const withRewrites = JSON.parse(JSON.stringify(mine)); withRewrites.hosting.rewrites = [{ source: '**', destination: '/index.html' }];
+    const withHeader = JSON.parse(JSON.stringify(mine)); withHeader.hosting.headers[0].headers.push({ key: 'X-Mine', value: '1' });
+    const noIgnore = JSON.parse(JSON.stringify(mine)); noIgnore.hosting.ignore = ['firebase.iso.json'];
+    for (const foreign of ['{}', 'not json', JSON.stringify({ hosting: { public: 'dist' } }), JSON.stringify({ hosting: { public: 'public', ignore: ['firebase.iso.json', '**/.*'] } }), JSON.stringify(withRewrites), JSON.stringify(withHeader), JSON.stringify(noIgnore), JSON.stringify({ ...mine, functions: {} })]) {
       fs.writeFileSync(path.join(cfgOurs, 'firebase.iso.json'), foreign);
       assert.match(G.outputProblem(path.join(cfgOurs, 'public'), [ROOT], 'public') || '', /不是這支工具產生的/, foreign);
       assert.equal(G.outputProblem(path.join(cfgOurs, 'test'), [ROOT], 'test'), null, '建 test 不寫設定檔，不必管它');

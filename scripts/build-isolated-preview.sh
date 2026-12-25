@@ -30,4 +30,4 @@ esac
 for m in $MODES; do
   node scripts/build-isolated-preview.js "$m" "$BASE/$m"
 done
-echo "▶ 部署設定：$BASE/firebase.iso.json（public → $BASE/public）"
+case " $MODES " in *" public "*) echo "▶ 部署設定：$BASE/firebase.iso.json（public → $BASE/public）" ;; *) echo "▶ 只建了 test，沒有產生部署設定" ;; esac

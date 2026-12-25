@@ -74,11 +74,27 @@ function outputProblem(out, guards, mode) {
   if (cs && (!cs.isFile() || cs.nlink > 1)) return '部署設定檔的位置已經有一個連結或資料夾（或是和別的檔案共用內容的硬連結），不覆寫它：' + cfg;
   // 公開版才會寫設定檔；已經有同名檔案時，只覆寫這支工具自己產生的那一種（只有 hosting、public 指向 public）
   if (mode === 'public' && cs) {
+    // 整份都要是這支工具會產生的樣子（只有 CSP 那一串字可以不同，因為它會隨版本調整）；多一個欄位（例如自訂 rewrites）就不算
     let ours = false;
-    try { const j = JSON.parse(fs.readFileSync(cfg, 'utf8')); ours = Object.keys(j).join() === 'hosting' && j.hosting && j.hosting.public === 'public' && Array.isArray(j.hosting.ignore) && j.hosting.ignore.includes('firebase.iso.json'); } catch (e) {}
+    try {
+      const j = JSON.parse(fs.readFileSync(cfg, 'utf8'));
+      const csp = j && j.hosting && j.hosting.headers && j.hosting.headers[0] && j.hosting.headers[0].headers && j.hosting.headers[0].headers[0] && j.hosting.headers[0].headers[0].value;
+      ours = typeof csp === 'string' && JSON.stringify(j) === JSON.stringify(configFor(csp));
+    } catch (e) {}
     if (!ours) return '上一層已經有一個不是這支工具產生的 firebase.iso.json，不覆寫它：' + cfg;
   }
   return null;
+}
+
+// 這支工具產生的部署設定長什麼樣（建置腳本與上面的歸屬判斷共用同一份）
+function configFor(csp) {
+  return {
+    hosting: {
+      public: 'public',
+      ignore: ['firebase.iso.json', '**/.*'],
+      headers: [{ source: '**', headers: [{ key: 'Content-Security-Policy', value: csp }, { key: 'Cache-Control', value: 'no-cache' }] }],
+    },
+  };
 }
 
 // 來源檔案能不能用：必須是版本庫裡的一般檔案，路徑上沒有任何連結（免得把版控外或排除區的檔案帶進公開產物）。
@@ -103,4 +119,4 @@ function sourceProblem(root, repo, tmpdir) {
   return null;
 }
 
-module.exports = { MARK, FIXTURE_MARK, sameDir, within, realish, outputProblem, sourceProblem, sourceFileProblem };
+module.exports = { MARK, FIXTURE_MARK, sameDir, within, realish, outputProblem, sourceProblem, sourceFileProblem, configFor };
