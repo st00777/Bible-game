@@ -295,11 +295,11 @@
     "NUM12": {"rev":0,"choice":"60c8445642fddbd8","refl":"a7cea37848c36a4f","interact":"-"},
     "NUM13": {"rev":0,"choice":"417c3c9b2422f1f7","refl":"99d8515441c758ea","interact":"-"},
     "NUM14": {"rev":0,"choice":"8ee7e4feb118991a","refl":"a49fc32515cdff9e","interact":"-"},
-    "NUM15": {"rev":0,"choice":"bf4eb4a2dfffbb77","refl":"2035d0d8f75cd779","interact":"-"},
-    "NUM16": {"rev":0,"choice":"c7a6a706a790cc2f","refl":"ce480bb7c83f8d66","interact":"-"},
-    "NUM17": {"rev":0,"choice":"372784bbcb50d1e5","refl":"37f85788158f6337","interact":"-"},
-    "NUM18": {"rev":0,"choice":"8712b7f7f283fd48","refl":"74f1b25508908683","interact":"-"},
-    "NUM19": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"9c58ed96f1a1b3e9","interact":"78c1815de1087117"},
+    "NUM15": {"rev":0,"choice":"4ddf999c346b9b73","refl":"99a74c27257b984f","interact":"-"},
+    "NUM16": {"rev":0,"choice":"8025b3227c0a7732","refl":"1a4823bf506640e4","interact":"-"},
+    "NUM17": {"rev":0,"choice":"f26a8cc415a57454","refl":"7c163eb574a7eced","interact":"-"},
+    "NUM18": {"rev":0,"choice":"3d93c638a567ba74","refl":"1ec8a62e429656b4","interact":"-"},
+    "NUM19": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"3b3fefedbb85823e","interact":"78c1815de1087117"},
     "NUM20": {"rev":0,"choice":"bbb098913f23dc66","refl":"dbb110a5179ec21e","interact":"-"},
     "NUM21": {"rev":0,"choice":"57316a0e1f9fb35b","refl":"dca00d98c6a4a3a1","interact":"-"},
     "NUM22": {"rev":0,"choice":"e08bb0f1297d9701","refl":"a571a93501e9ebf4","interact":"-"},
@@ -637,6 +637,7 @@
   },
   "log": [
     {"date":"2026-12-20","op":"init","chapters":315,"reason":"建立基準（rev0）：以這一刻 content.js 的凍結欄位為準"},
-    {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM12(choice、refl)","NUM13(choice、refl)","NUM14(choice、refl)"],"approved":"James 2026-12-25（審稿通過，同意 PR #300–#303 所列候選內容與凍結欄位具體修改範圍；非部署授權、非啟用 3.0）","checked":"2026-12-25 13:10 查雲端完成紀錄：NUM12、NUM13、NUM14 一般玩家完成 0 人","reason":"民數記內容簡化第一批（民 12–14）：題目、回應、默想引導精簡，刪去重複敘述與回應裡的功課；選項字母與立場未調換。舊→新原文見 PR #301","prev":{"NUM12":{"choice":"80135c602abb4a18","refl":"deae57a6557ff44e","interact":"-"},"NUM13":{"choice":"406c5a3b40722a16","refl":"204aabe07aeb492c","interact":"-"},"NUM14":{"choice":"27037a20695d5e4f","refl":"62a62721ca5a1fe9","interact":"-"}}}
+    {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM12(choice、refl)","NUM13(choice、refl)","NUM14(choice、refl)"],"approved":"James 2026-12-25（審稿通過，同意 PR #300–#303 所列候選內容與凍結欄位具體修改範圍；非部署授權、非啟用 3.0）","checked":"2026-12-25 13:10 查雲端完成紀錄：NUM12、NUM13、NUM14 一般玩家完成 0 人","reason":"民數記內容簡化第一批（民 12–14）：題目、回應、默想引導精簡，刪去重複敘述與回應裡的功課；選項字母與立場未調換。舊→新原文見 PR #301","prev":{"NUM12":{"choice":"80135c602abb4a18","refl":"deae57a6557ff44e","interact":"-"},"NUM13":{"choice":"406c5a3b40722a16","refl":"204aabe07aeb492c","interact":"-"},"NUM14":{"choice":"27037a20695d5e4f","refl":"62a62721ca5a1fe9","interact":"-"}}},
+    {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM15(choice、refl)","NUM16(choice、refl)","NUM17(choice、refl)","NUM18(choice、refl)","NUM19(refl)"],"approved":"James 2026-12-25（審稿通過，同意 PR #300–#303 所列候選內容與凍結欄位具體修改範圍；民 17 回應 A 多放的一問依 James 同日決定刪除；非部署授權、非啟用 3.0）","checked":"2026-12-25 13:10 查雲端完成紀錄：NUM15–NUM19 一般玩家完成 0 人","reason":"民數記內容簡化第二批（民 15–19）：題目、回應、默想引導精簡，刪去重複敘述與回應裡的功課；選項一字未改；民 19 互動題未動。舊→新原文見 PR #303","prev":{"NUM15":{"choice":"bf4eb4a2dfffbb77","refl":"2035d0d8f75cd779","interact":"-"},"NUM16":{"choice":"c7a6a706a790cc2f","refl":"ce480bb7c83f8d66","interact":"-"},"NUM17":{"choice":"372784bbcb50d1e5","refl":"37f85788158f6337","interact":"-"},"NUM18":{"choice":"8712b7f7f283fd48","refl":"74f1b25508908683","interact":"-"},"NUM19":{"choice":"2625d0ed8dc9ce31","refl":"9c58ed96f1a1b3e9","interact":"78c1815de1087117"}}}
   ]
 }
