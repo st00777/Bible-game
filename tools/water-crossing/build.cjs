@@ -96,7 +96,7 @@ for (const file of files) {
   if (file.endsWith('.js')) new vm.Script(data.toString(), {filename:file})
   digest.update(file.replaceAll(path.sep, '/') + '\0' + createHash('sha256').update(data).digest('hex') + '\n')
 }
-const expected = require('../../docs/integration/water-crossing-2026-12-25.json')
+const expected = require('../../docs/integration/water-crossing-folio-2026-12-26.json')
 assert.equal(files.length, expected.files)
 assert.equal(digest.digest('hex'), expected.sha256)
 console.log(dest)
