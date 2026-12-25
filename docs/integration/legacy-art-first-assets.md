@@ -19,3 +19,9 @@
 ### 生成紀錄的修訂提示詞
 
 > Game background restoration. The image is a square contact sheet with exactly two columns and three rows of edge-to-edge panoramic paintings. Keep ALL SIX equal sized panels in these exact positions, aspect and composition, no lettering or gutters. Carefully remove JUST the close foreground traveler with braided hair and red scarf including their staff, backpack, lantern from the first FIVE panels; retain all other people and objects. Restore the missing landscape behind the traveler: upper left a stone ledge retaining the open book. Upper right camp path. Center left path towards offerings. Center right among the crowd leave some space in lower right for the traveler's replacement. Lower left the path in the vineyard, preserve BOTH men carrying large purple grapes together. Lower right keep jar and night landscape unchanged. No new traveler. Maintain the oil painted brushstrokes and gorgeous light, details of every other object.
+
+### 六格參考圖的追查紀錄
+
+同一工作階段曾把旅人版 `art/` 下的 hero、camp、offer、blessing、valley、water 六張 WebP 排為兩欄三列，每格 576 × 384。留存的拼圖 extra.png 為 7,392,959 B，SHA-256 為 `ce6d18cf1f2531386565af3eb38797bb8996a4f58bf83f764599b09227045dd0`。排列與提示詞相符，生成紀錄本身沒有附件指紋，仍無法逐位元確認輸入。
+
+左上格 [art/hero.webp](https://github.com/st00777/bible-game-lab/blob/f788c69/v/2026-12-22-traveler/art/hero.webp) 與[第二階段原檔](https://github.com/st00777/bible-game-lab/blob/c3b405b/v/2026-12-19-phase2-yunqi-r2/app/art/hero.webp) 的 SHA-256 都是 `4379a6ce12cebf34cc751e632704bf9278cc38f081f933560cf100afb06f517e`。它是帶人物的前一版，與本清單 H1 去人物後的候選不同。以上只說明可重現的檔案沿革，無法據此認定第三方成分或正式公開使用範圍。
