@@ -398,6 +398,26 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     assert.match(G.outputProblem(file, [ROOT]) || '', /不是資料夾/);
     const dirLink = path.join(tmp, 'link-to-stray'); fs.symlinkSync(stray, dirLink);
     assert.match(G.outputProblem(dirLink, [ROOT]) || '', /不是資料夾/);
+    // 中途有一段是連到版本庫裡的連結（字面上在暫存資料夾，實際在版本庫裡）
+    const mid = path.join(tmp, 'link-to-repo-public'); fs.symlinkSync(path.join(ROOT, 'public'), mid);
+    assert.match(G.outputProblem(path.join(mid, 'public'), [ROOT]) || '', /不能在 repo 或來源裡/, '中途的連結繞過了保護');
+    assert.match(G.outputProblem(path.join(mid, 'a', 'b'), [ROOT]) || '', /不能在 repo 或來源裡/);
+    // 路徑上有壞掉的連結
+    const dangling = path.join(tmp, 'dangling'); fs.symlinkSync(path.join(tmp, 'nowhere'), dangling);
+    assert.match(G.outputProblem(path.join(dangling, 'public'), [ROOT]) || '', /壞掉的連結/);
+    // 記號必須是一般檔案：同名的資料夾或連結不算
+    const fakeDir = path.join(tmp, 'fake-mark-dir'); fs.mkdirSync(path.join(fakeDir, G.MARK), { recursive: true }); fs.writeFileSync(path.join(fakeDir, 'keep.txt'), 'x');
+    assert.match(G.outputProblem(fakeDir, [ROOT]) || '', /不是這支工具建的/, '同名資料夾被當成記號');
+    const fakeLink = path.join(tmp, 'fake-mark-link'); fs.mkdirSync(fakeLink); fs.writeFileSync(path.join(fakeLink, 'keep.txt'), 'x'); fs.symlinkSync(path.join(fakeLink, 'keep.txt'), path.join(fakeLink, G.MARK));
+    assert.match(G.outputProblem(fakeLink, [ROOT]) || '', /不是這支工具建的/, '連結被當成記號');
+    // 上一層的部署設定檔位置是連結：不覆寫
+    const cfgBase = path.join(tmp, 'cfg-base'); fs.mkdirSync(cfgBase); fs.writeFileSync(path.join(tmp, 'precious.json'), '{}'); fs.symlinkSync(path.join(tmp, 'precious.json'), path.join(cfgBase, 'firebase.iso.json'));
+    assert.match(G.outputProblem(path.join(cfgBase, 'public'), [ROOT]) || '', /部署設定檔的位置/);
+    fs.unlinkSync(path.join(cfgBase, 'firebase.iso.json')); fs.writeFileSync(path.join(cfgBase, 'firebase.iso.json'), '{}');
+    assert.equal(G.outputProblem(path.join(cfgBase, 'public'), [ROOT]), null, '設定檔是一般檔案時可以覆寫');
+    // 來源覆寫：暫存資料夾裡的連結指到外面，不收
+    const srcLink = path.join(tmp, 'src-link'); fs.symlinkSync(ROOT, srcLink);
+    assert.match(G.sourceProblem(srcLink, ROOT, os.tmpdir()) || '', /只給測試用|不能在這個版本庫裡/);
     // 來源覆寫：版本庫本身、沒有記號檔的暫存資料夾、暫存資料夾以外，都不收；測試的假來源才收
     assert.match(G.sourceProblem(ROOT, ROOT, os.tmpdir()) || '', /只給測試用/);
     assert.match(G.sourceProblem(stray, ROOT, os.tmpdir()) || '', /只給測試用/);
@@ -405,7 +425,7 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     assert.equal(G.sourceProblem(stray, ROOT, os.tmpdir()), null);
     assert.match(G.sourceProblem(ROOT, ROOT, path.dirname(ROOT)) || '', /只給測試用|不能在這個版本庫裡/, '就算暫存資料夾被設成版本庫的上層，也不得拿版本庫當來源');
   } finally {
-    for (const l of ['link-to-repo', 'link-to-stray']) { try { fs.unlinkSync(path.join(tmp, l)); } catch (e) {} }   // 連結先拆掉再清暫存資料夾
+    for (const l of ['link-to-repo', 'link-to-stray', 'link-to-repo-public', 'dangling', 'src-link', 'fake-mark-link/.iso-build-marker', 'cfg-base/firebase.iso.json']) { try { fs.unlinkSync(path.join(tmp, l)); } catch (e) {} }   // 連結先拆掉再清暫存資料夾
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
