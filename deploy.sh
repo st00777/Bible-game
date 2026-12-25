@@ -50,6 +50,10 @@ git rev-parse --short HEAD
 echo
 
 case "$CMD" in
+  sync)
+    # 只把根目錄的正本同步到 public/，不部署（phase8-handoff 8.1 準備②）。合併前補 public/、或本機檢查白名單時用。
+    sync_public
+    ;;
   hosting)
     sync_public
     echo "▶ 固定測試站：firebase deploy --only hosting:main  (→ bible-game-bcb84.web.app)"
@@ -72,7 +76,8 @@ case "$CMD" in
     firebase deploy --only functions 2>&1 | tee deploy.log
     ;;
   *)
-    echo "用法：bash deploy.sh <hosting|channel|functions> [channel名稱] [expires]"
+    echo "用法：bash deploy.sh <sync|hosting|channel|functions> [channel名稱] [expires]"
+    echo "  sync                  只同步 public/，不部署"
     echo "  hosting               固定測試站  firebase deploy --only hosting:main"
     echo "  channel [名稱] [天數]  preview     firebase hosting:channel:deploy <名稱:dev> --only main --expires <天數:30d>"
     echo "  functions             後端        firebase deploy --only functions（全部）"
