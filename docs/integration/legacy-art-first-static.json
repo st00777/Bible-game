@@ -1,0 +1,213 @@
+{
+  "status": "缺圖樣式草稿，未送審",
+  "node": "v24.18.0",
+  "base": "0e3fda0",
+  "htmlRestoredByteIdentical": true,
+  "sizes": {
+    "base": {
+      "bytes": 146240,
+      "gzip": 35673,
+      "sha256": "0d7c1d31f1d92db9e844e0669cf6be031fd891a32ee1b289d96e1cdbf8ba3cd8"
+    },
+    "draft": {
+      "bytes": 151962,
+      "gzip": 37101,
+      "sha256": "37ced3390d1f0ce58bde376fc20b6a60640d9d5d82eb0e94716d7b98e19744e7"
+    },
+    "css": {
+      "bytes": 5679,
+      "gzip": 1551,
+      "sha256": "63dd25af7ecc74fdcb11f1b8b59b14a6c3137359c26bceac88fdf8a21af23bd9"
+    },
+    "test": {
+      "bytes": 7551,
+      "gzip": 3426,
+      "sha256": "b7059945cae07d507830f75602eb772bb26efe8bf93a49de8f5e1f227496db8a"
+    }
+  },
+  "htmlGzipDelta": 1428,
+  "mutations": [
+    {
+      "change": "刪除前綴",
+      "test": "AF03 所有選擇器都限定於 .af1",
+      "exit": 1,
+      "message": "缺少 .af1 前綴：.avatar-card"
+    },
+    {
+      "change": "視窗類別",
+      "test": "AF03 所有選擇器都限定於 .af1",
+      "exit": 1,
+      "message": "AF03 未授權：.sheet"
+    },
+    {
+      "change": "全頁固定圖層",
+      "test": "AF03 所有選擇器都限定於 .af1",
+      "exit": 1,
+      "message": "AF03 未授權：body"
+    }
+  ],
+  "tests": {
+    "tests": 266,
+    "pass": 265,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 1
+  },
+  "todo": "AF05 試玩圖未接入，不能宣稱圖片、風景或完整預算通過。",
+  "method": "sRGB 純色色票 WCAG 對比，0.04045 分段。未取瀏覽器合成像素。",
+  "ratios": [
+    {
+      "role": "頁面既有次要文字",
+      "fg": "6e5444",
+      "bg": "d6e9e4",
+      "ratio": 5.52,
+      "pass": true
+    },
+    {
+      "role": "書卷與選取分頁",
+      "fg": "fff9e9",
+      "bg": "0e3040",
+      "ratio": 13.18,
+      "pass": true
+    },
+    {
+      "role": "分頁、補讀",
+      "fg": "15504e",
+      "bg": "e3eee4",
+      "ratio": 7.69,
+      "pass": true
+    },
+    {
+      "role": "頂列、返回",
+      "fg": "0e3040",
+      "bg": "f4ebd2",
+      "ratio": 11.65,
+      "pass": true
+    },
+    {
+      "role": "頂列、週次",
+      "fg": "fff9e9",
+      "bg": "15504e",
+      "ratio": 8.73,
+      "pass": true
+    },
+    {
+      "role": "已登入、步驟",
+      "fg": "f8d599",
+      "bg": "0e3040",
+      "ratio": 9.88,
+      "pass": true
+    },
+    {
+      "role": "衣櫃、稱號",
+      "fg": "0e3040",
+      "bg": "f8d599",
+      "ratio": 9.88,
+      "pass": true
+    },
+    {
+      "role": "XP 填色",
+      "fg": "f8d599",
+      "bg": "406663",
+      "ratio": 4.54,
+      "pass": true
+    },
+    {
+      "role": "解鎖標籤與金句出處",
+      "fg": "87512a",
+      "bg": "f4ebd2",
+      "ratio": 5.45,
+      "pass": true
+    },
+    {
+      "role": "補讀主標",
+      "fg": "183b40",
+      "bg": "e3eee4",
+      "ratio": 10.13,
+      "pass": true
+    },
+    {
+      "role": "章名",
+      "fg": "0e3040",
+      "bg": "fff9e9",
+      "ratio": 13.18,
+      "pass": true
+    },
+    {
+      "role": "未讀、準備中",
+      "fg": "465850",
+      "bg": "fff9e9",
+      "ratio": 7.21,
+      "pass": true
+    },
+    {
+      "role": "開始鍵漸層亮端",
+      "fg": "fff9e9",
+      "bg": "1b5f54",
+      "ratio": 7.11,
+      "pass": true
+    },
+    {
+      "role": "開始鍵漸層暗端",
+      "fg": "fff9e9",
+      "bg": "103f42",
+      "ratio": 11.03,
+      "pass": true
+    },
+    {
+      "role": "停用鍵",
+      "fg": "4a524b",
+      "bg": "e5dfcc",
+      "ratio": 6.06,
+      "pass": true
+    },
+    {
+      "role": "正文",
+      "fg": "183b40",
+      "bg": "f4ebd2",
+      "ratio": 10.16,
+      "pass": true
+    },
+    {
+      "role": "閱讀次要文字",
+      "fg": "465850",
+      "bg": "f4ebd2",
+      "ratio": 6.37,
+      "pass": true
+    },
+    {
+      "role": "閱讀標題",
+      "fg": "15504e",
+      "bg": "f4ebd2",
+      "ratio": 7.71,
+      "pass": true
+    },
+    {
+      "role": "月曆選取",
+      "fg": "ffffff",
+      "bg": "15504e",
+      "ratio": 9.17,
+      "pass": true
+    },
+    {
+      "role": "完成卡次要文字",
+      "fg": "465850",
+      "bg": "e3eee4",
+      "ratio": 6.35,
+      "pass": true
+    },
+    {
+      "role": "合併日徽章",
+      "fg": "33691e",
+      "bg": "ffffff",
+      "ratio": 6.6,
+      "pass": true
+    }
+  ],
+  "pending": [
+    "待 CC 共用隔離工具，未量 AF06 三指標或 AF07 至 AF09",
+    "未驗風景、漸層與透明疊色、狀態、視窗、整體對比、字型及真機",
+    "原始碼還原不等同畫面回退或玩家資料驗證"
+  ]
+}

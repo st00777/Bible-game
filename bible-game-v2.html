@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" class="af1">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -745,6 +745,97 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   #book-detail-overlay .sheet{transform:none;transition:opacity .2s ease;}
   #book-detail-overlay .bd-section,.bd-cover,.bd-cover-emoji{animation:none;opacity:1;}
 }
+</style>
+<style id="af1-style">
+.af1 .topbar,.af1 .nav-tabs,.af1 .avatar-card,.af1 .unlock-hint,.af1 .cal-entry,.af1 .cal-card,
+.af1 .day-info-bar,.af1 .verse-card,.af1 .focus-bar{
+  --af-sea:#0e3040;--af-pine:#15504e;--af-gold:#f8d599;--af-sheet:#fff9e9;
+  --af-paper:#f4ebd2;--af-ink:#183b40;--af-bronze:#87512a;--af-edge:#b99459;
+  --af-lift:0 4px 14px rgba(14,48,64,.12);
+}
+.af1 body{
+  background:#f4ebd2;
+  background:radial-gradient(ellipse at 90% 4%,#fff9e9,transparent 60%) 0 0/100% 620px no-repeat,linear-gradient(#d6e9e4,#f4ebd2 610px,#fff9e9);
+}
+.af1 .cloud{opacity:.33}
+.af1 .topbar .book-badge,.af1 .nav-tab.active{
+  background:var(--af-sea);color:var(--af-sheet);box-shadow:inset 0 0 0 1px #34605f,0 3px 8px #0e304024
+}
+.af1 .topbar .icon-btn,.af1 .topbar .streak-pill,.af1 .topbar .auth-btn{
+  background:var(--af-sheet);color:var(--af-sea);border-color:#69908a;box-shadow:0 2px 6px #0e30401a
+}
+.af1 .topbar .streak-pill.lit,.af1 .topbar .auth-btn + .auth-btn{
+  background:var(--af-pine);border-color:var(--af-pine);color:var(--af-sheet)
+}
+.af1 .topbar .auth-btn.logged-in{background:var(--af-sea);color:var(--af-gold);border-color:var(--af-edge)}
+.af1 .nav-tabs,.af1 .focus-bar{background:var(--af-sheet);box-shadow:var(--af-lift)}
+.af1 .nav-tab,.af1 .focus-bar{color:var(--af-pine)}
+.af1 .focus-bar{--purple-ink:var(--af-pine);--sky:var(--af-paper);--text:var(--af-sea);--sky-deep:var(--af-edge)}
+.af1 .avatar-card{
+  color:var(--af-sheet);background:var(--af-sea);
+  background:linear-gradient(90deg,transparent 65px,rgba(14,48,64,.75) 108px,rgba(14,48,64,.60)),
+    radial-gradient(ellipse 64% 78% at 16% 120%,#0e3040 98%,transparent 100%),
+    radial-gradient(ellipse 62% 65% at 94% 112%,#123f46 98%,transparent 100%),
+    radial-gradient(ellipse 62% 63% at 55% 124%,#21605b 98%,transparent 100%),
+    radial-gradient(circle at 12% 24%,#f8d599 5%,#b98958 14%,transparent 32%),
+    linear-gradient(140deg,#34706a,#0e3040 58%,#15504e);
+  box-shadow:inset 0 0 0 1px #0e3040,inset 0 0 0 4px #15424b,inset 0 0 0 5px #b99459,0 6px 14px #0e30402b
+}
+.af1 .avatar-card .av-wrap{border-color:var(--af-gold);box-shadow:0 0 0 2px #0e3040,0 4px 10px #0e304063}
+.af1 .av-info{--text-soft:#06222c;overflow-wrap:anywhere}
+.af1 .av-name,.af1 .av-level,.af1 .xp-lbl{color:var(--af-sheet);text-shadow:0 1px 3px #0e3040}
+.af1 .av-title,.af1 .wardrobe-btn{background:var(--af-gold);color:var(--af-sea);text-shadow:none;box-shadow:0 2px 3px #0e30402b}
+.af1 .xp-bg{background:#406663;box-shadow:0 0 0 1px #89a79b}
+.af1 .xp-fill{background:var(--af-gold)}
+.af1 .unlock-hint{background:var(--af-paper);border-color:#c5ac7d;--purple-ink:var(--af-bronze);--text-soft:var(--af-ink)}
+.af1 .ul-dot{background:#e4d4ae;box-shadow:inset 0 0 0 1px var(--af-bronze)}
+.af1 .ul-dot.on{background:var(--af-pine)}
+.af1 .cal-entry,.af1 .cal-card,.af1 .day-info-bar,.af1 .verse-card{
+  --text:var(--af-ink);--text-soft:#465850;--purple-ink:var(--af-pine);--green-ink:var(--af-pine);
+  --warm-ink:var(--af-bronze);color:var(--af-ink);box-shadow:var(--af-lift)
+}
+.af1 .cal-entry{background:#e3eee4;border-color:#75988c;box-shadow:inset 4px 0 var(--af-pine)}
+.af1 .cal-entry .ce-arrow,.af1 .cal-entry .ce-sub{color:var(--af-pine)}
+.af1 .cal-card{background:var(--af-sheet);--purple-fill:var(--af-pine);--purple:var(--af-pine)}
+.af1 .cal-nav,.af1 .week-tab,.af1 .today-jump{background:var(--af-paper);border-color:#c5ac7d;color:var(--af-sea)}
+.af1 .week-tab.active{background:var(--af-pine);color:var(--af-sheet);box-shadow:none}
+.af1 .cal-day.cal-today{background:var(--af-paper);border-color:var(--af-bronze)}
+.af1 .cal-day.cal-done{background:#e3eee4;border-color:#75988c}
+.af1 .cal-day.cal-partial{background:var(--af-sheet);border-color:var(--af-edge)}
+.af1 .day-info-bar{
+  background:var(--af-sheet);border-color:var(--af-edge);
+  box-shadow:inset 0 0 0 3px #fff9e9,inset 0 0 0 4px #e4d4ae,var(--af-lift)
+}
+.af1 .day-info-chapter{color:var(--af-sea)}
+.af1 .day-info-btn,.af1 .guide-book-link{
+  color:var(--af-sheet);background:var(--af-pine);background:linear-gradient(150deg,#1b5f54,#103f42);
+  box-shadow:inset 0 1px #ffffff40,0 2px 0 var(--af-sea),0 4px 8px #0e30402e
+}
+.af1 .day-info-btn:active,.af1 .guide-book-link:active{background:var(--af-sea);box-shadow:inset 0 2px 2px #0003}
+.af1 .day-info-btn:disabled{background:#e5dfcc;color:#4a524b;box-shadow:none}
+.af1 .merged-day-card{border-color:#c5ac7d;background:var(--af-sheet)}
+.af1 .merged-day-card.done{border-color:#75988c;background:#e3eee4}
+.af1 .verse-card{
+  background:var(--af-sheet);
+  background:linear-gradient(90deg,#87512a08,transparent 6%,transparent 94%,#87512a08),
+    radial-gradient(ellipse at 50% 0,#fffdf4,transparent 70%),linear-gradient(#fff9e9,#f4ebd2);
+  border-color:#c5ac7d;
+  box-shadow:inset 0 0 0 4px #fff9e980,inset 0 0 0 5px #b994594d,0 2px #f4ebd2,0 3px #b99459,var(--af-lift)
+}
+.af1 .verse-text{color:var(--af-ink)}
+.af1 .verse-lbl-text,.af1 .verse-ref{color:var(--af-bronze)}
+.af1 .step-divider-line{background:linear-gradient(90deg,transparent,#b99459 20%,#b99459 80%,transparent)}
+.af1 .step-num-badge.s1,.af1 .step-num-badge.s2{background:var(--af-sea);color:var(--af-gold)}
+.af1 .step-num-badge.s2.done{background:var(--af-pine);color:var(--af-sheet)}
+.af1 .step-row-title{color:var(--af-pine)}
+.af1 .guide-focus-box{background:#e3eee4;border-color:var(--af-pine)}
+.af1 .guide-focus-lbl{color:var(--af-pine)}
+.af1 .guide-ol-hi{background:var(--af-paper)}
+.af1 .guide-fold{border-color:#cebb96}
+.af1 .day-info-btn:focus-visible,.af1 .nav-tab:focus-visible,.af1 .week-tab:focus-visible{
+  outline:2px solid var(--af-sea);outline-offset:2px
+}
+.af1 .wardrobe-btn:focus-visible{outline:2px solid var(--af-sheet);outline-offset:2px}
 </style>
 </head>
 <body>
