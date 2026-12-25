@@ -25,10 +25,13 @@ function exercise({ctx,n}) {
       throw Error('synchronous shell, help or image deadline missing');
     tick();
     if(!q('header')||q('figure')||q('cloud')||q('quote'))throw Error('header not isolated');
+    if(!q('chapter')||q('time')||q('direct')||q('tools'))throw Error('chapter must render separately');
   }
   function finish(){
     for(let i=0;i<60&&delays().some(x=>x<=3000);i++)tick();
     if(!q('proceed'))throw Error('mount did not finish');
+    if(!q('time')||!q('tools')||(n===9&&(!q('direct')||q('direct').disabled)))
+      throw Error('header controls missing after mount');
   }
   window.setTimeout=(fn,ms)=>{pending.set(--id,{fn,ms});return id};
   window.clearTimeout=k=>pending.delete(k);

@@ -419,8 +419,15 @@
     for (const block of blocks) {
       jobs.push(() => {
         if (block !== figure || !artFailed) root.insertBefore(block, help);
+        if (block === header) void header.offsetHeight;
       });
-      if (block === header) appendLater(header, header.querySelector('.jr-tools'));
+      if (block === header) {
+        // 章名、時間與直讀鈕用的字型不同。先單獨排好章名，再掛其他控制項。
+        const title = header.querySelector('.jr-title');
+        appendLater(title, title.querySelector('.jr-time'));
+        if (direct) appendLater(title, direct);
+        appendLater(header, header.querySelector('.jr-tools'));
+      }
       if (block === figure && study) {
         // 首段只顯示問題。圖說、圖層、選景列、解說與並讀區各自讓出主執行緒。
         const question = figure.querySelector('.jr-question');
@@ -441,8 +448,8 @@
       jobs.push(() => {
         if (artFailed && (part === figure || part === list)) return;
         body.append(part);
-        // 先排好首次出現的經文，避免下一幀把金句、導言和繪製集中在同一個任務。
-        if (part === verse || part === diagram?.purpose) void part.offsetHeight;
+        // 先排好這一段，避免下一幀一次排版金句、導言及民 26 的多段引文。
+        if (part === verse || part === diagram?.purpose || part === diagram?.rules) void part.offsetHeight;
         if (part === verse && direct) direct.disabled = false;
       });
       if (part === verse) appendLater(verse, verse.lastElementChild);
@@ -467,13 +474,14 @@
         root.focus({ preventScroll: true });
       }
     });
-    function schedule() {
+    // 首段多留一個畫格，讓轉接器先收起入口、定位外框。後續仍一次掛一段。
+    function schedule(delay = 32) {
       if (!jobs.length || events.signal.aborted) return;
       stage = setTimeout(() => {
         if (events.signal.aborted) return;
         jobs.shift()();
-        schedule();
-      }, 8);
+        schedule(8);
+      }, delay);
     }
 
     function finish(next) {
