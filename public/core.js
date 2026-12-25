@@ -143,6 +143,17 @@
     const firstAvail = chapters.find(c => getChapter(c));
     return firstAvail || null;
   }
+  // 選的那一天「有可以讀的章」，但畫面下方載入的不是其中任何一章 → 日期卡和下面的內容不相符。
+  // 用途只有一個：決定要不要先把下面的內容收起來（2026-12-25，盲測兩輪都指出選了日期後下面仍是上一章）。
+  // 只算有內容的章（availChapters）；那一天沒有可以讀的章（休息日、內容還沒建）不算不相符，維持原樣。
+  function dayContentMismatch(availChapters, loadedChapter) {
+    if (loadedChapter == null || loadedChapter === '') return false;
+    // 使徒行傳的章代碼是數字，有時會被字串化（'10'），先統一成存檔用的代碼再比
+    const norm = c => (/^\d+$/.test(String(c)) ? `ACT${c}` : chapterKey(c));
+    const keys = (availChapters || []).map(norm);
+    if (!keys.length) return false;
+    return !keys.includes(norm(loadedChapter));
+  }
   // 今日章節：今天排程有內容就挑；沒有就退回最近一個有內容的過去日期；再沒有就第一章
   function todayChapterFor(today, completed) {
     const todays = getScheduleChapters(today).filter(c => getChapter(c));
@@ -558,7 +569,7 @@
     shouldShowVersionNotice, statHourFlags,
     chapterLabel, chapterFull, bookOfChapter,
     getScheduleChapters, findScheduleDate, isMakeupChapterOn,
-    isChapterDoneIn, bookProgress, pickDefaultChapterFrom, todayChapterFor,
+    isChapterDoneIn, bookProgress, pickDefaultChapterFrom, dayContentMismatch, todayChapterFor,
     STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
     totalDevotionDays, bestStreak, UNVERIFIED_ITEMS, currentItemVerse, verifiedItemVerse, equippedVerses,
     chapterType, reviewChapters, choiceEmoji,
