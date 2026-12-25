@@ -146,7 +146,9 @@ function exceptionFixture(t) {
   const file = n => path.join(dir, n);
   fs.writeFileSync(file('content.js'), changed);
   fs.copyFileSync(path.join(ROOT, 'schedule.js'), file('schedule.js'));
-  fs.copyFileSync(SNAPSHOT, file('snap.json'));
+  // 真快照裡 NUM36 自 2026-12-25 起有一筆還沒撤回的例外；樣本要從「沒有例外紀錄」開始，所以假快照只留建立基準那一筆 log
+  const { log, ...base } = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8'));
+  fs.writeFileSync(file('snap.json'), JSON.stringify({ ...base, log: log.slice(0, 1) }));
   const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'content-freeze.js'), '--content', file('content.js'), ...args],
     { encoding: 'utf8', env: { ...process.env, FREEZE_SNAPSHOT_FILE: file('snap.json') } });
   const snap = () => JSON.parse(fs.readFileSync(file('snap.json'), 'utf8'));
