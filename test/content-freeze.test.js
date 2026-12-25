@@ -10,7 +10,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { loadContent } = require('../scripts/validate-content.js');
-const { keyOf, SNAPSHOT } = require('../scripts/content-freeze.js');
+// 真護欄一律讀版本庫裡那一份快照。FREEZE_SNAPSHOT_FILE 只給下方例外通道的子行程用；
+// 跑測試的環境裡就算有這個變數，這裡也不理它（先清掉再載入模組，並且只用 REAL_SNAPSHOT）。
+delete process.env.FREEZE_SNAPSHOT_FILE;
+const { keyOf, REAL_SNAPSHOT: SNAPSHOT } = require('../scripts/content-freeze.js');
 const V = require('../tools/content-versioning/versioning.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -148,7 +151,8 @@ function exceptionFixture(t) {
     { encoding: 'utf8', env: { ...process.env, FREEZE_SNAPSHOT_FILE: file('snap.json') } });
   const snap = () => JSON.parse(fs.readFileSync(file('snap.json'), 'utf8'));
   const restore = () => fs.writeFileSync(file('content.js'), orig);
-  return { run, snap, restore, before: snapshot.chapters.NUM36 };
+  const again = () => fs.writeFileSync(file('content.js'), orig.slice(0, cut) + '測試用第二次改動。' + orig.slice(cut));
+  return { run, snap, restore, again, before: snapshot.chapters.NUM36 };
 }
 const OK_ARGS = ['--approved', 'James 2026-12-25（測試）', '--checked', '2026-12-25 14:10 一般玩家 0 人', '--reason', '測試用：例外通道'];
 
@@ -200,6 +204,31 @@ test('撤回例外：內容沒還原就拒絕；還原後指紋回到原樣；�
   assert.equal(s.log[s.log.length - 1].op, 'exception-withdraw');
   assert.equal(f.run('--check').status, 0);
   assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：不能撤回兩次').status, 1);
+});
+
+test('真護欄讀的是版本庫裡的快照，不受測試用環境變數影響', () => {
+  assert.equal(SNAPSHOT, path.join(ROOT, 'tools', 'content-versioning', 'frozen-snapshot.json'));
+  assert.equal(process.env.FREEZE_SNAPSHOT_FILE, undefined);
+});
+
+test('同一章連續記兩次例外：第二筆沿用原稿指紋，撤回時回到原稿', (t) => {
+  const f = exceptionFixture(t);
+  assert.equal(f.run('--exception', 'NUM36', ...OK_ARGS).status, 0);
+  f.again();
+  const r = f.run('--exception', 'NUM36', ...OK_ARGS);
+  assert.equal(r.status, 0, r.stderr);
+  const s = f.snap();
+  assert.deepEqual(s.log[s.log.length - 1].prev.NUM36, { choice: f.before.choice, refl: f.before.refl, interact: f.before.interact });
+  f.restore();
+  assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：還原成原稿').status, 0);
+  assert.deepEqual(f.snap().chapters.NUM36, f.before);
+});
+
+test('例外通道：旗標後面直接接另一個旗標，算沒填', (t) => {
+  const f = exceptionFixture(t);
+  const r = f.run('--exception', 'NUM36', '--approved', 'James 2026-12-25', '--checked', '2026-12-25 一般玩家 0 人', '--reason', '--approved');
+  assert.equal(r.status, 1);
+  assert.deepEqual(f.snap().chapters.NUM36, f.before);
 });
 
 test('測試用的快照位置只收暫存資料夾：指到版本庫裡一律拒絕（只用 --check，本來就不會寫檔）', () => {

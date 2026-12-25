@@ -35,9 +35,11 @@ const REAL_SNAPSHOT = path.join(ROOT, 'tools', 'content-versioning', 'frozen-sna
 const SNAPSHOT = (() => {
   const f = process.env.FREEZE_SNAPSHOT_FILE;
   if (!f) return REAL_SNAPSHOT;
-  const tmp = fs.realpathSync(require('os').tmpdir());
-  const dir = fs.realpathSync(path.dirname(path.resolve(f)));
-  if (dir !== tmp && !dir.startsWith(tmp + path.sep)) { console.error('✗ FREEZE_SNAPSHOT_FILE 只能指到暫存資料夾（測試用）'); process.exit(1); }
+  const refuse = () => { console.error('✗ FREEZE_SNAPSHOT_FILE 只能指到暫存資料夾（測試用），而且不能在版本庫裡'); process.exit(1); };
+  let tmp, dir, root;
+  try { tmp = fs.realpathSync(require('os').tmpdir()); dir = fs.realpathSync(path.dirname(path.resolve(f))); root = fs.realpathSync(ROOT); } catch (e) { refuse(); }
+  const under = (child, parent) => child === parent || child.startsWith(parent + path.sep);
+  if (!under(dir, tmp) || under(dir, root)) refuse();   // 版本庫本身放在暫存路徑底下時，也不准指回版本庫
   return path.join(dir, path.basename(f));
 })();
 
@@ -152,9 +154,10 @@ function main(argv) {
     const withdraw = has('--exception-withdraw');
     const flag = withdraw ? '--exception-withdraw' : '--exception';
     const keys = String(val(flag) || '').split(',').map(s => s.trim()).filter(Boolean);
-    const reason = String(val('--reason') || '').trim();
-    const approved = String(val('--approved') || '').trim();
-    const checked = String(val('--checked') || '').trim();
+    const text = f => { const v = String(val(f) || '').trim(); return v.startsWith('--') ? '' : v; };   // 後面直接接另一個旗標＝沒填
+    const reason = text('--reason');
+    const approved = text('--approved');
+    const checked = text('--checked');
     if (!keys.length || keys.some(k => k.startsWith('--'))) { console.error(`✗ ${flag} 要指名章節（例：${flag} NUM12,NUM13）；不提供「全部」`); process.exit(1); }
     if (new Set(keys).size !== keys.length) { console.error('✗ 章節重複指名'); process.exit(1); }
     if (reason.length < 6) { console.error('✗ 要用 --reason 寫清楚理由；PR 說明也要寫'); process.exit(1); }
@@ -169,16 +172,19 @@ function main(argv) {
     const pick = e => Object.fromEntries(V.FROZEN_PARTS.map(p => [p, e[p]]));
     const same = (x, y) => V.FROZEN_PARTS.every(p => x[p] === y[p]);
 
+    // 這一章「還沒撤回的例外」記下的原稿指紋；沒有就回 null。
+    // 同一章連續記兩次例外時，第二筆沿用第一筆的原稿指紋（見下方），所以最近一筆記的永遠是原稿。
+    const prevOf = k => {
+      for (let i = snap.log.length - 1; i >= 0; i--) {
+        const e = snap.log[i];
+        if (e.op === 'exception-withdraw' && (e.chapters || []).includes(k)) return null;
+        if (e.op === 'exception' && e.prev && e.prev[k]) return e.prev[k];
+      }
+      return null;
+    };
+
     if (withdraw) {
-      // 每一章都要找得到「最近一筆還沒撤回的例外」記下的原指紋，而且現在的內容必須回到那個指紋
-      const prevOf = k => {
-        for (let i = snap.log.length - 1; i >= 0; i--) {
-          const e = snap.log[i];
-          if (e.op === 'exception-withdraw' && (e.chapters || []).includes(k)) return null;
-          if (e.op === 'exception' && e.prev && e.prev[k]) return e.prev[k];
-        }
-        return null;
-      };
+      // 每一章都要找得到還沒撤回的例外記下的原稿指紋，而且現在的內容必須回到那個指紋
       const noPrev = keys.filter(k => !prevOf(k));
       if (noPrev.length) { console.error(`✗ ${noPrev.join(' ')} 沒有還沒撤回的例外紀錄`); process.exit(1); }
       const notRestored = keys.filter(k => !same(prevOf(k), entryFor(byKey.get(k))));
@@ -195,7 +201,7 @@ function main(argv) {
       const before = snap.chapters[k]; const after = entryFor(byKey.get(k));
       const parts = V.FROZEN_PARTS.filter(p => before[p] !== after[p]);
       if (!parts.length) return;
-      prev[k] = pick(before);
+      prev[k] = prevOf(k) || pick(before);   // 已有還沒撤回的例外：沿用當初的原稿指紋，不記中間狀態
       changed.push(`${k}(${parts.join('、')})`);
       snap.chapters[k] = after;
     });
@@ -211,4 +217,4 @@ function main(argv) {
 }
 
 if (require.main === module) main(process.argv);
-module.exports = { serialize, entryFor, keyOf, SNAPSHOT };
+module.exports = { REAL_SNAPSHOT, serialize, entryFor, keyOf, SNAPSHOT };
