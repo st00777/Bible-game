@@ -292,9 +292,9 @@
     "NUM9": {"rev":0,"choice":"770c93a64036a5f7","refl":"18f5f0428554d368","interact":"-"},
     "NUM10": {"rev":0,"choice":"531258419237fa15","refl":"9e027fd3a9e6409f","interact":"-"},
     "NUM11": {"rev":0,"choice":"40dd852ad7dd533f","refl":"727bb21520287488","interact":"-"},
-    "NUM12": {"rev":0,"choice":"80135c602abb4a18","refl":"deae57a6557ff44e","interact":"-"},
-    "NUM13": {"rev":0,"choice":"406c5a3b40722a16","refl":"204aabe07aeb492c","interact":"-"},
-    "NUM14": {"rev":0,"choice":"27037a20695d5e4f","refl":"62a62721ca5a1fe9","interact":"-"},
+    "NUM12": {"rev":0,"choice":"60c8445642fddbd8","refl":"a7cea37848c36a4f","interact":"-"},
+    "NUM13": {"rev":0,"choice":"417c3c9b2422f1f7","refl":"99d8515441c758ea","interact":"-"},
+    "NUM14": {"rev":0,"choice":"8ee7e4feb118991a","refl":"a49fc32515cdff9e","interact":"-"},
     "NUM15": {"rev":0,"choice":"bf4eb4a2dfffbb77","refl":"2035d0d8f75cd779","interact":"-"},
     "NUM16": {"rev":0,"choice":"c7a6a706a790cc2f","refl":"ce480bb7c83f8d66","interact":"-"},
     "NUM17": {"rev":0,"choice":"372784bbcb50d1e5","refl":"37f85788158f6337","interact":"-"},
@@ -636,6 +636,7 @@
     "NUM36": "cfdce55f1d45bed6"
   },
   "log": [
-    {"date":"2026-12-20","op":"init","chapters":315,"reason":"建立基準（rev0）：以這一刻 content.js 的凍結欄位為準"}
+    {"date":"2026-12-20","op":"init","chapters":315,"reason":"建立基準（rev0）：以這一刻 content.js 的凍結欄位為準"},
+    {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM12(choice、refl)","NUM13(choice、refl)","NUM14(choice、refl)"],"approved":"James 2026-12-25（審稿通過，同意 PR #300–#303 所列候選內容與凍結欄位具體修改範圍；非部署授權、非啟用 3.0）","checked":"2026-12-25 13:10 查雲端完成紀錄：NUM12、NUM13、NUM14 一般玩家完成 0 人","reason":"民數記內容簡化第一批（民 12–14）：題目、回應、默想引導精簡，刪去重複敘述與回應裡的功課；選項字母與立場未調換。舊→新原文見 PR #301","prev":{"NUM12":{"choice":"80135c602abb4a18","refl":"deae57a6557ff44e","interact":"-"},"NUM13":{"choice":"406c5a3b40722a16","refl":"204aabe07aeb492c","interact":"-"},"NUM14":{"choice":"27037a20695d5e4f","refl":"62a62721ca5a1fe9","interact":"-"}}}
   ]
 }

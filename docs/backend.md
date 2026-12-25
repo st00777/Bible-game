@@ -42,6 +42,8 @@
 | `scripts/ga4-realtime.js` | GA4 即時事件（npm run ga4:rt，測玩第 16 步驗事件有進） |
 | `scripts/validate-content.js` | Node 端內容自檢（錯誤 exit 1） |
 | `scripts/sync-shared.js` | 共用檔正本→三個部署單元複本（--check 只比對） |
+| `scripts/build-isolated-preview.sh`（＋`.js`、`iso-art-toggle.js`、`iso-out-guard.js`） | 隔離預覽產物：Firebase 換成假的、去 GA、加 CSP，連不到正式後端（`bash scripts/build-isolated-preview.sh both`，輸出在版本庫外、依分支分開；只清自己建過、有 `.iso-build-marker` 的資料夾）。來源有 `af1` 記號時加「新／舊」切換鈕。守門 `test/isolated-preview.test.js` |
+| `deploy.sh sync` | 只做部署前的同步（根目錄正本→`public/`，並補 shared 的三份複本），不部署 |
 
 其他根目錄檔案：`shared/feedback-schema.js`（曠野呼聲狀態機單一正本；npm run sync-shared 複製到 public/shared、admin/shared、functions/lib）、`public/`（Firebase hosting:main 上傳目錄，deploy.sh 從根目錄同步，不要直接改）、`test/`（npm test：內容自檢、core、feedback-schema、HTML 結構守門）、`.claude/agents/data-analyst.md`（數據分析 subagent，sonnet）、`docs/metric-changelog.md`（指標口徑變更紀錄）。
 

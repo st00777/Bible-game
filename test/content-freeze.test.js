@@ -10,7 +10,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { loadContent } = require('../scripts/validate-content.js');
-const { keyOf, SNAPSHOT } = require('../scripts/content-freeze.js');
+// 真護欄一律讀版本庫裡那一份快照。FREEZE_SNAPSHOT_FILE 只給下方例外通道的子行程用；
+// 跑測試的環境裡就算有這個變數，這裡也不理它（先清掉再載入模組，並且只用 REAL_SNAPSHOT）。
+delete process.env.FREEZE_SNAPSHOT_FILE;
+const { keyOf, REAL_SNAPSHOT: SNAPSHOT } = require('../scripts/content-freeze.js');
 const V = require('../tools/content-versioning/versioning.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -26,6 +29,9 @@ const HOW_TO = [
   '  B. 意思有變（換立場、改回應、換默想題目、改經文活動）：現在不能改。',
   '     要等版本管理上線（P1，須 James 另行同意）後，走「升 rev＋舊版封存」。',
   '  C. 不是故意的：把 content.js 這幾章改回原樣。',
+  '  D. 這幾章還沒有任何一般玩家完成，而且 James 已經對這一批的具體範圍核准（例外）：',
+  '       npm run freeze:snapshot -- --exception 章節KEY[,章節KEY] --approved "James YYYY-MM-DD" --checked "查詢時間與結果" --reason "……"',
+  '     發布前要重查完成紀錄；已有一般玩家完成的章把內容還原，再跑 --exception-withdraw。',
 ].join('\n');
 
 const PART_NAME = { choice: '選項／情境回應', refl: '默想題目（標題或引導）', interact: '經文活動（種類、題項或回饋文字）' };
@@ -121,4 +127,113 @@ test('新章不算失敗；刪章算；未上線前帶 rev 算', () => {
   assert.deepEqual(r1.added, ['GEN100']); assert.equal(r1.changed.length, 0);
   assert.deepEqual(V.compareToSnapshot([], snapOf([a])).removed, ['GEN99']);
   assert.equal(V.compareToSnapshot([Object.assign(base(), { rev: 1 })], snapOf([a])).revProblems.length, 1);
+});
+
+// ── 例外通道（2026-12-25）：還沒有一般玩家完成的章，James 逐批核准後才能改凍結欄位 ──
+// 全部在作業系統暫存資料夾裡用假內容、假快照跑，不碰真的 content.js 與快照檔。
+const os = require('os');
+const { spawnSync } = require('child_process');
+
+function exceptionFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freeze-exc-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const orig = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  const at = orig.indexOf("chapter:'NUM36'");
+  const r = orig.indexOf("reflection:'", at);
+  assert.ok(at > 0 && r > at, '找得到 NUM36 的默想引導');
+  const cut = r + "reflection:'".length;
+  const changed = orig.slice(0, cut) + '測試用改動。' + orig.slice(cut);
+  const file = n => path.join(dir, n);
+  fs.writeFileSync(file('content.js'), changed);
+  fs.copyFileSync(path.join(ROOT, 'schedule.js'), file('schedule.js'));
+  fs.copyFileSync(SNAPSHOT, file('snap.json'));
+  const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'content-freeze.js'), '--content', file('content.js'), ...args],
+    { encoding: 'utf8', env: { ...process.env, FREEZE_SNAPSHOT_FILE: file('snap.json') } });
+  const snap = () => JSON.parse(fs.readFileSync(file('snap.json'), 'utf8'));
+  const restore = () => fs.writeFileSync(file('content.js'), orig);
+  const again = () => fs.writeFileSync(file('content.js'), orig.slice(0, cut) + '測試用第二次改動。' + orig.slice(cut));
+  return { run, snap, restore, again, before: snapshot.chapters.NUM36 };
+}
+const OK_ARGS = ['--approved', 'James 2026-12-25（測試）', '--checked', '2026-12-25 14:10 一般玩家 0 人', '--reason', '測試用：例外通道'];
+
+test('例外通道：缺核准人、缺完成紀錄查詢、缺理由都拒絕，快照不動', (t) => {
+  const f = exceptionFixture(t);
+  const raw = JSON.stringify(f.snap());
+  for (const args of [
+    ['--exception', 'NUM36', '--checked', '2026-12-25 一般玩家 0 人', '--reason', '測試用：例外通道'],
+    ['--exception', 'NUM36', '--approved', '主編 2026-12-25', '--checked', '2026-12-25 一般玩家 0 人', '--reason', '測試用：例外通道'],
+    ['--exception', 'NUM36', '--approved', 'James 2026-12-25', '--reason', '測試用：例外通道'],
+    ['--exception', 'NUM36', '--approved', 'James 2026-12-25', '--checked', '2026-12-25 一般玩家 0 人'],
+    ['--exception', '--approved', 'James 2026-12-25', '--checked', '2026-12-25 一般玩家 0 人', '--reason', '測試用：例外通道'],
+  ]) {
+    const r = f.run(...args);
+    assert.equal(r.status, 1, args.join(' '));
+    assert.equal(JSON.stringify(f.snap()), raw);
+  }
+});
+
+test('例外通道：指名的章沒有真的改就拒絕；改了才記，紀錄寫明是例外、誰核准、查到什麼、改之前的指紋', (t) => {
+  const f = exceptionFixture(t);
+  assert.equal(f.run('--check').status, 1, '假內容改了 NUM36，護欄要先是紅的');
+  assert.equal(f.run('--exception', 'NUM36,NUM35', ...OK_ARGS).status, 1, 'NUM35 沒改，不能順便帶進例外');
+  assert.deepEqual(f.snap().chapters.NUM36, f.before);
+  const r = f.run('--exception', 'NUM36', ...OK_ARGS);
+  assert.equal(r.status, 0, r.stderr);
+  const s = f.snap(); const e = s.log[s.log.length - 1];
+  assert.equal(e.op, 'exception');
+  assert.match(e.kind, /例外/);
+  assert.doesNotMatch(e.kind, /勘誤/);
+  assert.match(e.approved, /^James 2026-12-25/);
+  assert.match(e.checked, /一般玩家 0 人/);
+  assert.deepEqual(e.chapters, ['NUM36(refl)']);
+  assert.deepEqual(e.prev.NUM36, { choice: f.before.choice, refl: f.before.refl, interact: f.before.interact });
+  assert.notEqual(s.chapters.NUM36.refl, f.before.refl);
+  assert.equal(f.run('--check').status, 0, '記下例外後護欄通過');
+});
+
+test('撤回例外：內容沒還原就拒絕；還原後指紋回到原樣；沒有例外紀錄的章不能撤回', (t) => {
+  const f = exceptionFixture(t);
+  assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：沒有例外紀錄').status, 1);
+  assert.equal(f.run('--exception', 'NUM36', ...OK_ARGS).status, 0);
+  assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：內容還沒還原').status, 1);
+  f.restore();
+  const r = f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：已有一般玩家完成，還原');
+  assert.equal(r.status, 0, r.stderr);
+  const s = f.snap();
+  assert.deepEqual(s.chapters.NUM36, f.before);
+  assert.equal(s.log[s.log.length - 1].op, 'exception-withdraw');
+  assert.equal(f.run('--check').status, 0);
+  assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：不能撤回兩次').status, 1);
+});
+
+test('真護欄讀的是版本庫裡的快照，不受測試用環境變數影響', () => {
+  assert.equal(SNAPSHOT, path.join(ROOT, 'tools', 'content-versioning', 'frozen-snapshot.json'));
+  assert.equal(process.env.FREEZE_SNAPSHOT_FILE, undefined);
+});
+
+test('同一章連續記兩次例外：第二筆沿用原稿指紋，撤回時回到原稿', (t) => {
+  const f = exceptionFixture(t);
+  assert.equal(f.run('--exception', 'NUM36', ...OK_ARGS).status, 0);
+  f.again();
+  const r = f.run('--exception', 'NUM36', ...OK_ARGS);
+  assert.equal(r.status, 0, r.stderr);
+  const s = f.snap();
+  assert.deepEqual(s.log[s.log.length - 1].prev.NUM36, { choice: f.before.choice, refl: f.before.refl, interact: f.before.interact });
+  f.restore();
+  assert.equal(f.run('--exception-withdraw', 'NUM36', '--reason', '測試用：還原成原稿').status, 0);
+  assert.deepEqual(f.snap().chapters.NUM36, f.before);
+});
+
+test('例外通道：旗標後面直接接另一個旗標，算沒填', (t) => {
+  const f = exceptionFixture(t);
+  const r = f.run('--exception', 'NUM36', '--approved', 'James 2026-12-25', '--checked', '2026-12-25 一般玩家 0 人', '--reason', '--approved');
+  assert.equal(r.status, 1);
+  assert.deepEqual(f.snap().chapters.NUM36, f.before);
+});
+
+test('測試用的快照位置只收暫存資料夾：指到版本庫裡一律拒絕（只用 --check，本來就不會寫檔）', () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'content-freeze.js'), '--check'],
+    { encoding: 'utf8', env: { ...process.env, FREEZE_SNAPSHOT_FILE: path.join(ROOT, 'test', '不存在的快照.json') } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /只能指到暫存資料夾/);
 });
