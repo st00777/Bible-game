@@ -109,8 +109,10 @@ test('頁面：說明元素接在日期卡後面；平常不顯示；收起時�
   const bar = html.indexOf('id="day-info-bar"'), note = html.indexOf('id="day-mismatch-note"'), verse = html.indexOf('id="verse-card"');
   assert.ok(bar > 0 && note > bar && verse > note, '順序：日期卡 → 說明 → 經文卡');
   assert.match(html, /<div class="day-mismatch-note" id="day-mismatch-note" role="status" aria-live="polite"><\/div>/);
-  assert.match(html, /\.day-mismatch-note\{display:none;/);
-  assert.match(html, /#page-devotion\.day-mismatch \.day-mismatch-note\{display:block;\}/);
+  // 平常：看不到也不佔位置（1px、裁掉），但不是 display:none——讀屏才會在說明出現時唸出來
+  assert.match(html, /\.day-mismatch-note\{position:absolute;width:1px;height:1px;[^}]*clip-path:inset\(50%\);[^}]*\}/);
+  assert.doesNotMatch(html, /\.day-mismatch-note\{[^}]*display:none/);
+  assert.match(html, /#page-devotion\.day-mismatch \.day-mismatch-note\{position:static;[^}]*clip-path:none;[^}]*\}/);
   assert.match(html, /#page-devotion\.day-mismatch #day-info-bar ~ \*:not\(#day-mismatch-note\)\{display:none !important;\}/);
 });
 

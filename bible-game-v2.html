@@ -268,8 +268,8 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .today-tag{position:absolute;top:-6px;left:50%;transform:translateX(-50%);background:var(--warm-ink);color:white;font-size:calc(7px * var(--fs-k));font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;}
 .day-info-bar{background:linear-gradient(135deg,#FFF8E7,#FFF3D4);border:2px solid var(--sand-dark);border-radius:16px;padding:13px 15px;margin-bottom:14px;display:flex;align-items:center;gap:11px;animation:popIn .35s var(--ease-out) backwards .18s;}
 /* 選的日期和下面載入的章不相符：先收起下面的內容（只收起，不清空，默想草稿還在），留一行說明 */
-.day-mismatch-note{display:none;font-size:calc(var(--fs-body) - 2px);line-height:1.7;color:var(--text);background:#FFF8E7;border:2px dashed var(--sand-dark);border-radius:14px;padding:12px 14px;margin-bottom:14px;}
-#page-devotion.day-mismatch .day-mismatch-note{display:block;}
+.day-mismatch-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}   /* 平常看不到、也不佔位置；不用 display:none，讀屏才會在文字出現時唸出來 */
+#page-devotion.day-mismatch .day-mismatch-note{position:static;width:auto;height:auto;margin:0 0 14px;padding:12px 14px;overflow:visible;clip-path:none;white-space:normal;font-size:calc(var(--fs-body) - 2px);line-height:1.7;color:var(--text);background:#FFF8E7;border:2px dashed var(--sand-dark);border-radius:14px;}
 #page-devotion.day-mismatch #day-info-bar ~ *:not(#day-mismatch-note){display:none !important;}
 .day-info-icon{font-size:26px;flex-shrink:0;}
 .day-info-date{font-size:calc(var(--fs-body) - 4px);color:var(--text-soft);margin-bottom:3px;}
