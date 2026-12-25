@@ -92,6 +92,11 @@ for (const mode of ['public', 'test']) {
 }
 
 test('public 產物不含假登入程式；test 產物才有', () => {
+  // 不只看固定位置那一份：公開產物裡任何檔案都不得有假登入程式，也不得夾帶另一份產物
+  const pubFiles = listFiles(need(path.join(BASE, 'public')));
+  assert.equal(pubFiles.filter(f => path.basename(f) === 'firebase-shim.js').length, 1, '公開產物裡的 shim 應該剛好一份');
+  assert.equal(pubFiles.filter(f => path.relative(path.join(BASE, 'public'), f).split(path.sep).some(seg => seg === 'test' || seg === 'public')).length, 0, '公開產物裡夾帶了另一份產物');
+  for (const f of pubFiles) { const body = fs.readFileSync(f, 'utf8'); for (const re of FAKE_LOGIN_CODE) assert.doesNotMatch(body, re, '公開產物含假登入程式：' + path.relative(BASE, f)); }
   const pub = fs.readFileSync(need(path.join(BASE, 'public/isolated/firebase-shim.js')), 'utf8');
   const tst = fs.readFileSync(need(path.join(BASE, 'test/isolated/firebase-shim.js')), 'utf8');
   for (const re of FAKE_LOGIN_CODE) {
@@ -429,6 +434,36 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     const built = path.join(tmp, 'built-public'); fs.mkdirSync(built); fs.writeFileSync(path.join(built, G.MARK), '');
     for (const nested of [path.join(built, 'test'), path.join(built, 'a', 'b', 'public')]) assert.match(G.outputProblem(nested, [ROOT]) || '', /不能巢狀建置/, nested);
     assert.equal(G.outputProblem(built, [ROOT]), null, '產物本身可以重建');
+    // 舊版工具建的產物沒有記號檔：一樣不能在裡面巢狀建置
+    const legacy = path.join(tmp, 'legacy-public'); fs.mkdirSync(path.join(legacy, 'isolated'), { recursive: true }); fs.writeFileSync(path.join(legacy, 'isolated', 'firebase-shim.js'), ''); fs.writeFileSync(path.join(legacy, 'bible-game-v2.html'), '');
+    for (const nested of [path.join(legacy, 'test'), path.join(legacy, 'public')]) assert.match(G.outputProblem(nested, [ROOT]) || '', /不能巢狀建置/, nested);
+    // 任何版本庫或工作樹裡都不行（不只自己這一個）
+    const other = path.join(tmp, 'other-worktree'); fs.mkdirSync(other); fs.writeFileSync(path.join(other, '.git'), 'gitdir: x');
+    assert.match(G.outputProblem(path.join(other, 'public'), [ROOT]) || '', /版本庫或工作樹裡/);
+    // 資料夾名字要和模式相同：test 產物不會落在叫 public 的資料夾
+    const named = path.join(tmp, 'named');
+    assert.equal(G.outputProblem(path.join(named, 'public'), [ROOT], 'public'), null);
+    assert.equal(G.outputProblem(path.join(named, 'test'), [ROOT], 'test'), null);
+    assert.match(G.outputProblem(path.join(named, 'public'), [ROOT], 'test') || '', /名字必須是「test」/);
+    assert.match(G.outputProblem(path.join(named, 'test'), [ROOT], 'public') || '', /名字必須是「public」/);
+    assert.match(G.outputProblem(path.join(named, 'whatever'), [ROOT], 'public') || '', /名字必須是「public」/);
+    // 上一層已有同名設定檔：只覆寫這支工具自己產生的那一種
+    const cfgOurs = path.join(tmp, 'cfg-ours'); fs.mkdirSync(cfgOurs);
+    fs.writeFileSync(path.join(cfgOurs, 'firebase.iso.json'), JSON.stringify({ hosting: { public: 'public', ignore: ['firebase.iso.json', '**/.*'] } }));
+    assert.equal(G.outputProblem(path.join(cfgOurs, 'public'), [ROOT], 'public'), null);
+    for (const foreign of ['{}', 'not json', JSON.stringify({ hosting: { public: 'dist' } }), JSON.stringify({ hosting: { public: 'public', ignore: ['firebase.iso.json'] }, functions: {} })]) {
+      fs.writeFileSync(path.join(cfgOurs, 'firebase.iso.json'), foreign);
+      assert.match(G.outputProblem(path.join(cfgOurs, 'public'), [ROOT], 'public') || '', /不是這支工具產生的/, foreign);
+      assert.equal(G.outputProblem(path.join(cfgOurs, 'test'), [ROOT], 'test'), null, '建 test 不寫設定檔，不必管它');
+    }
+    // 來源檔案：一般檔案才收；連結、路徑上有連結、資料夾、不存在都不收
+    const sroot = path.join(tmp, 'sroot'); fs.mkdirSync(path.join(sroot, 'img', 'real'), { recursive: true }); fs.writeFileSync(path.join(sroot, 'img', 'real', 'a.webp'), 'x'); fs.writeFileSync(path.join(tmp, 'outside.webp'), 'secret');
+    fs.symlinkSync(path.join(tmp, 'outside.webp'), path.join(sroot, 'img', 'leak.webp')); fs.symlinkSync(path.join(sroot, 'img', 'real'), path.join(sroot, 'img', 'alias'));
+    assert.equal(G.sourceFileProblem(sroot, 'img/real/a.webp'), null);
+    assert.match(G.sourceFileProblem(sroot, 'img/leak.webp') || '', /不是一般檔案/);
+    assert.match(G.sourceFileProblem(sroot, 'img/alias/a.webp') || '', /路徑上有連結/);
+    assert.match(G.sourceFileProblem(sroot, 'img/real') || '', /不是一般檔案/);
+    assert.match(G.sourceFileProblem(sroot, 'img/none.webp') || '', /不存在/);
     // 來源覆寫：版本庫本身、沒有記號檔的暫存資料夾、暫存資料夾以外，都不收；測試的假來源才收
     assert.match(G.sourceProblem(ROOT, ROOT, os.tmpdir()) || '', /只給測試用/);
     assert.match(G.sourceProblem(stray, ROOT, os.tmpdir()) || '', /只給測試用/);
@@ -436,7 +471,7 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     assert.equal(G.sourceProblem(stray, ROOT, os.tmpdir()), null);
     assert.match(G.sourceProblem(ROOT, ROOT, path.dirname(ROOT)) || '', /只給測試用|不能在這個版本庫裡/, '就算暫存資料夾被設成版本庫的上層，也不得拿版本庫當來源');
   } finally {
-    for (const l of ['link-to-repo', 'link-to-stray', 'link-to-repo-public', 'dangling', 'src-link', 'fake-mark-link/.iso-build-marker', 'cfg-base/firebase.iso.json']) { try { fs.unlinkSync(path.join(tmp, l)); } catch (e) {} }   // 連結先拆掉再清暫存資料夾
+    for (const l of ['link-to-repo', 'link-to-stray', 'link-to-repo-public', 'dangling', 'src-link', 'fake-mark-link/.iso-build-marker', 'cfg-base/firebase.iso.json', 'sroot/img/leak.webp', 'sroot/img/alias']) { try { fs.unlinkSync(path.join(tmp, l)); } catch (e) {} }   // 連結先拆掉再清暫存資料夾
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -452,7 +487,7 @@ test('輸出保護（實際建置，只用暫存資料夾）：別人的資料�
     assert.match(run(path.join(fx.src, 'out-inside-source')), /不能在 repo 或來源裡/);
     assert.match(run(path.dirname(fx.src)), /不能是 repo 或來源的上層/);
     assert.ok(fs.existsSync(path.join(fx.src, 'app.js')), '假來源被清掉了');
-    const own = path.join(fx.out, 'own');
+    const own = path.join(fx.out, 'own', 'public');
     assert.equal(run(own), '');
     assert.ok(fs.existsSync(path.join(own, '.iso-build-marker')));
     fs.writeFileSync(path.join(own, 'old.txt'), 'x');
@@ -461,6 +496,21 @@ test('輸出保護（實際建置，只用暫存資料夾）：別人的資料�
     // 把輸出誤設到既有產物裡面：拒絕，而且那份產物裡不會多出東西
     assert.match(run(path.join(own, 'test')), /不能巢狀建置/);
     assert.equal(fs.existsSync(path.join(own, 'test')), false);
+    // 名字和模式不同：拒絕，原本的公開產物原封不動
+    const runMode = (m, out) => { try { execFileSync(process.execPath, [BUILD, m, out], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: fx.src } }); return ''; } catch (e) { return String(e.stderr || 'failed'); } };
+    const before = fs.readFileSync(path.join(own, 'isolated/firebase-shim.js'), 'utf8');
+    assert.match(runMode('test', own), /名字必須是「test」/);
+    assert.equal(fs.readFileSync(path.join(own, 'isolated/firebase-shim.js'), 'utf8'), before, '公開產物被換成 test 版了');
+    // 單建 test：不產生部署設定
+    const solo = path.join(fx.out, 'solo', 'test');
+    assert.equal(runMode('test', solo), '');
+    assert.equal(fs.existsSync(path.join(fx.out, 'solo', 'firebase.iso.json')), false, '單建 test 不該寫部署設定');
+    // 來源圖片裡有連結：拒絕，而且既有產物不會被清空
+    fs.writeFileSync(path.join(path.dirname(fx.src), 'outside.webp'), 'secret');
+    fs.symlinkSync(path.join(path.dirname(fx.src), 'outside.webp'), path.join(fx.src, 'img/legacy-art/leak.webp'));
+    assert.match(run(own), /來源裡有連結/);
+    assert.ok(fs.existsSync(path.join(own, 'bible-game-v2.html')), '拒絕建置時不該先清空既有產物');
+    fs.unlinkSync(path.join(fx.src, 'img/legacy-art/leak.webp'));
   } finally { fx.done(); }
 });
 

@@ -24,7 +24,7 @@ const path = require('path');
 // REPO＝這支腳本所在的版本庫，輸出保護永遠以它為準。
 // ROOT＝來源根目錄，平常就是 REPO。ISO_SRC_ROOT 只給 test/isolated-preview.test.js 造「缺檔、雙樣式區塊」的案例用，
 // 只收測試的假來源（判斷在 scripts/iso-out-guard.js）。
-const { MARK, outputProblem, sourceProblem } = require('./iso-out-guard.js');
+const { MARK, outputProblem, sourceProblem, sourceFileProblem } = require('./iso-out-guard.js');
 const REPO = path.resolve(__dirname, '..');
 const refuse = msg => { console.error('✖ ' + msg); process.exit(1); };
 let ROOT = REPO;
@@ -37,7 +37,8 @@ const [mode, outArg] = process.argv.slice(2);
 if (!['public', 'test'].includes(mode) || !outArg) { console.error('用法：node scripts/build-isolated-preview.js <public|test> <輸出資料夾>'); process.exit(1); }
 const OUT = path.resolve(outArg);
 // 建置會先清空輸出資料夾：不得在版本庫或來源裡、不得是它們的上層、只清自己建過的（有記號檔）
-{ const why = outputProblem(OUT, [REPO, ROOT]); if (why) refuse(why); }
+// 名字要和模式相同（…/public、…/test），所以 test 產物不會落在公開資料夾
+{ const why = outputProblem(OUT, [REPO, ROOT], mode); if (why) refuse(why); }
 
 // 規格 §10.5 第 5 項，逐字（test/isolated-preview.test.js I2 會比對）
 const CSP = "default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'";
@@ -50,9 +51,11 @@ const MODULES = {
 };
 const { addArtToggle, hasArtFirst } = require('./iso-art-toggle.js');
 
-const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+// 來源一律要是版本庫裡的一般檔案、路徑上沒有連結
+const src = f => { const why = sourceFileProblem(ROOT, f); if (why) refuse(why); return path.join(ROOT, f); };
+const read = f => fs.readFileSync(src(f), 'utf8');
 const write = (f, s) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
-const copy = f => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), p); };
+const copy = f => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.copyFileSync(src(f), p); };
 
 // 每一處替換都必須剛好命中一次；正式程式改了位置就讓建置失敗，不默默漏改
 function swap(src, from, to, label) {
@@ -123,6 +126,22 @@ for (const [name, files] of Object.entries(MODULES)) {
   moduleFiles.push(...files);
 }
 
+// ── 要原樣複製的檔案：先列清單、逐一檢查，全部沒問題才開始清空與寫出 ──
+const copyFiles = ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', ...moduleFiles];
+// 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）；連結一律拒絕
+(function walk(rel) {
+  const dir = path.join(ROOT, rel);
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })) return;
+  if (!fs.lstatSync(dir).isDirectory()) refuse('來源資料夾是連結或不是資料夾，不帶進產物：' + rel);
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || (rel === 'img' && e.name === 'art')) continue;
+    const r = rel + '/' + e.name;
+    if (e.isSymbolicLink()) refuse('來源裡有連結，不帶進產物：' + r);
+    if (e.isDirectory()) walk(r); else if (/\.(png|jpe?g|webp|gif|svg)$/i.test(e.name)) copyFiles.push(r);
+  }
+})('img');
+for (const f of copyFiles) src(f);
+
 // ── 寫出 ──
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -131,18 +150,10 @@ write('app.js', app);
 write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);
-for (const f of ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js']) copy(f);
-for (const f of moduleFiles) copy(f);
-// 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）
-(function walk(rel) {
-  for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
-    if (e.name.startsWith('.') || (rel === 'img' && e.name === 'art')) continue;
-    const r = rel + '/' + e.name;
-    if (e.isDirectory()) walk(r); else if (/\.(png|jpe?g|webp|gif|svg)$/i.test(e.name)) copy(r);
-  }
-})('img');
+for (const f of copyFiles) copy(f);
 
-// Firebase Hosting 設定（只有 hosting、沒有 rewrites；同一條 CSP＋no-cache）。放在兩種產物的上一層，public 指向 public 產物
+// Firebase Hosting 設定（只有 hosting、沒有 rewrites；同一條 CSP＋no-cache）。放在產物的上一層，public 指向 public 產物。
+// 只有建公開版時才寫：單建 test 不產生部署設定，免得設定檔指向一個不是這次建的 public
 const cfg = {
   hosting: {
     public: 'public',
@@ -150,5 +161,5 @@ const cfg = {
     headers: [{ source: '**', headers: [{ key: 'Content-Security-Policy', value: CSP }, { key: 'Cache-Control', value: 'no-cache' }] }],
   },
 };
-fs.writeFileSync(path.join(path.dirname(OUT), 'firebase.iso.json'), JSON.stringify(cfg, null, 2) + '\n');
+if (mode === 'public') fs.writeFileSync(path.join(path.dirname(OUT), 'firebase.iso.json'), JSON.stringify(cfg, null, 2) + '\n');
 console.log(`✔ 隔離產物（${mode}）：${OUT}` + (process.env.ISO_SRC_ROOT ? `（來源：${ROOT}）` : ''));
