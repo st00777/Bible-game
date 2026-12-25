@@ -54,7 +54,8 @@ function outputProblem(out, guards) {
     if (names.length && !isPlainFile(path.join(OUT, MARK))) return `輸出資料夾已經有東西，而且不是這支工具建的（沒有 ${MARK}）。請換一個位置，或確認內容後自己清掉：` + OUT;
   }
   const cfg = path.join(path.dirname(OUT), 'firebase.iso.json');
-  if (fs.lstatSync(cfg, { throwIfNoEntry: false }) && !isPlainFile(cfg)) return '部署設定檔的位置已經有一個連結或資料夾，不覆寫它：' + cfg;
+  const cs = fs.lstatSync(cfg, { throwIfNoEntry: false });   // 只覆寫「單純的一般檔案」：連結、資料夾、和別的檔案共用內容的硬連結都不動
+  if (cs && (!cs.isFile() || cs.nlink > 1)) return '部署設定檔的位置已經有一個連結或資料夾（或是和別的檔案共用內容的硬連結），不覆寫它：' + cfg;
   return null;
 }
 

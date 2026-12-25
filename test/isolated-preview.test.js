@@ -413,6 +413,13 @@ test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大�
     // 上一層的部署設定檔位置是連結：不覆寫
     const cfgBase = path.join(tmp, 'cfg-base'); fs.mkdirSync(cfgBase); fs.writeFileSync(path.join(tmp, 'precious.json'), '{}'); fs.symlinkSync(path.join(tmp, 'precious.json'), path.join(cfgBase, 'firebase.iso.json'));
     assert.match(G.outputProblem(path.join(cfgBase, 'public'), [ROOT]) || '', /部署設定檔的位置/);
+    // 設定檔位置是硬連結（和別的檔案共用內容）、資料夾、壞掉的連結：都不覆寫
+    for (const make of [p => fs.linkSync(path.join(tmp, 'precious.json'), p), p => fs.mkdirSync(p), p => fs.symlinkSync(path.join(tmp, 'nowhere'), p)]) {
+      const base = fs.mkdtempSync(path.join(tmp, 'cfg-')); make(path.join(base, 'firebase.iso.json'));
+      assert.match(G.outputProblem(path.join(base, 'public'), [ROOT]) || '', /部署設定檔的位置/);
+      const st = fs.lstatSync(path.join(base, 'firebase.iso.json')); if (st.isSymbolicLink() || st.isFile()) fs.unlinkSync(path.join(base, 'firebase.iso.json'));
+    }
+    assert.equal(fs.readFileSync(path.join(tmp, 'precious.json'), 'utf8'), '{}');
     fs.unlinkSync(path.join(cfgBase, 'firebase.iso.json')); fs.writeFileSync(path.join(cfgBase, 'firebase.iso.json'), '{}');
     assert.equal(G.outputProblem(path.join(cfgBase, 'public'), [ROOT]), null, '設定檔是一般檔案時可以覆寫');
     // 來源覆寫：暫存資料夾裡的連結指到外面，不收
