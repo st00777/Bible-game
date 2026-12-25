@@ -23,25 +23,21 @@ const path = require('path');
 
 // REPO＝這支腳本所在的版本庫，輸出保護永遠以它為準。
 // ROOT＝來源根目錄，平常就是 REPO。ISO_SRC_ROOT 只給 test/isolated-preview.test.js 造「缺檔、雙樣式區塊」的案例用，
-// 而且只接受系統暫存資料夾底下的路徑，免得誤設後拿別的工作樹當來源。
+// 只收測試的假來源（判斷在 scripts/iso-out-guard.js）。
+const { MARK, outputProblem, sourceProblem } = require('./iso-out-guard.js');
 const REPO = path.resolve(__dirname, '..');
-const inside = (child, parent) => (child + path.sep).startsWith(parent + path.sep);
-const real = p => { try { return fs.realpathSync(p); } catch (e) { return path.resolve(p); } };
+const refuse = msg => { console.error('✖ ' + msg); process.exit(1); };
 let ROOT = REPO;
 if (process.env.ISO_SRC_ROOT) {
-  ROOT = real(process.env.ISO_SRC_ROOT);
-  if (!inside(ROOT, real(require('os').tmpdir()))) { console.error('✖ ISO_SRC_ROOT 只能指向系統暫存資料夾底下（測試用）：' + ROOT); process.exit(1); }
+  ROOT = path.resolve(process.env.ISO_SRC_ROOT);
+  const why = sourceProblem(ROOT, REPO, require('os').tmpdir());
+  if (why) refuse(why);
 }
 const [mode, outArg] = process.argv.slice(2);
 if (!['public', 'test'].includes(mode) || !outArg) { console.error('用法：node scripts/build-isolated-preview.js <public|test> <輸出資料夾>'); process.exit(1); }
 const OUT = path.resolve(outArg);
-// 建置會先清空輸出資料夾，所以輸出不得落在版本庫或來源裡（用實際路徑比，連結也算）
-{
-  const outReal = real(path.dirname(OUT)) + path.sep + path.basename(OUT);
-  for (const guard of new Set([REPO, real(REPO), ROOT])) {
-    if (inside(OUT, guard) || inside(outReal, guard) || OUT === guard || outReal === guard) { console.error('✖ 輸出資料夾不能在 repo 或來源裡（產物必須在版控外）：' + OUT); process.exit(1); }
-  }
-}
+// 建置會先清空輸出資料夾：不得在版本庫或來源裡、不得是它們的上層、只清自己建過的（有記號檔）
+{ const why = outputProblem(OUT, [REPO, ROOT]); if (why) refuse(why); }
 
 // 規格 §10.5 第 5 項，逐字（test/isolated-preview.test.js I2 會比對）
 const CSP = "default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'";
@@ -130,6 +126,7 @@ for (const [name, files] of Object.entries(MODULES)) {
 // ── 寫出 ──
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, MARK), '隔離預覽產物：由 scripts/build-isolated-preview.js 產生，下次建置會整個清掉重建。\n');   // 點開頭的檔案不會被部署（firebase.iso.json 的 ignore）
 write('app.js', app);
 write('bible-game-v2.html', html);
 write('index.html', index);

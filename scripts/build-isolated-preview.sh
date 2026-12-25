@@ -6,6 +6,7 @@
 # 用法：bash scripts/build-isolated-preview.sh <public|test|both>
 # 建完請跑：ISO_CHECK_DIR=<產物上一層> node --test test/isolated-preview.test.js（I1／I2 隔離檢查）
 set -euo pipefail
+unset ISO_SRC_ROOT   # 來源覆寫只給測試用，正式建置一律用這個版本庫
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-}"
 # 預設輸出位置依分支分開（2026-12-25）：只有 integration/reader 本身沿用 ~/bible-work/.reader-iso-build；

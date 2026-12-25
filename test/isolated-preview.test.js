@@ -256,6 +256,7 @@ function fixture(mutate) {
   for (const f of SRC_FILES) { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(src, f)); }
   fs.mkdirSync(path.join(src, 'img/legacy-art'), { recursive: true });
   fs.writeFileSync(path.join(src, 'img/legacy-art/camp.00000000.webp'), 'x');
+  fs.writeFileSync(path.join(src, '.iso-test-fixture'), '測試用的假來源\n');   // 建置工具只收有這個記號檔的覆寫來源
   // 頁面先還原成「沒有美術記號、沒有美術樣式區塊」，各案例再自己加，這樣在美術分支上跑也一樣
   const hp = path.join(src, 'bible-game-v2.html');
   fs.writeFileSync(hp, fs.readFileSync(hp, 'utf8').replace(/<html\b[^>]*>/i, '<html lang="zh-TW">').replace(/\n?<style id="af1-style">[\s\S]*?<\/style>/, ''));
@@ -371,19 +372,64 @@ test('deploy.sh sync：只同步、不呼叫 firebase', () => {
   assert.doesNotMatch(body, /firebase|deploy|channel/);
 });
 
-test('輸出保護：就算指定了測試用的來源，輸出也不得落在這個版本庫裡；來源也只能在系統暫存資料夾', () => {
-  const fx = fixture();
-  const probe = path.join(ROOT, '.iso-guard-probe');   // 版本庫裡一個不存在的資料夾：保護失效時最多多出這個資料夾，不會刪到任何東西
+test('輸出保護（只做判斷、不執行建置）：版本庫裡、換大小寫、上層、不是自己建的資料夾，一律不可以', () => {
+  const G = require('../scripts/iso-out-guard.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iso-guard-'));
   try {
-    let failed = false, log = '';
-    try { execFileSync(process.execPath, [BUILD, 'public', probe], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: fx.src } }); }
-    catch (e) { failed = true; log = String(e.stderr || ''); }
-    assert.equal(failed, true, '輸出在版本庫裡卻建置成功');
-    assert.match(log, /輸出資料夾不能在 repo 或來源裡/);
-    assert.equal(fs.existsSync(probe), false);
-    let refused = false;
-    try { execFileSync(process.execPath, [BUILD, 'public', path.join(fx.out, 'x')], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: ROOT } }); }
-    catch (e) { refused = /ISO_SRC_ROOT 只能指向系統暫存資料夾/.test(String(e.stderr || '')); }
-    assert.equal(refused, true, '拿版本庫本身當覆寫來源應該被拒絕');
-  } finally { fs.rmSync(probe, { recursive: true, force: true }); fx.done(); }
+    const none = path.join(tmp, 'new-out');
+    assert.equal(G.outputProblem(none, [ROOT]), null, '全新的位置應該可以');
+    // 在版本庫裡（資料夾存在或不存在都算）
+    for (const inRepo of [ROOT, path.join(ROOT, 'public'), path.join(ROOT, 'not-there', 'deeper')]) assert.match(G.outputProblem(inRepo, [ROOT]) || '', /不能在 repo 或來源裡/, inRepo);
+    // 大小寫不同的同一個版本庫（macOS 預設不分大小寫）：檔案系統認得才測
+    const flipped = path.join(path.dirname(ROOT), path.basename(ROOT).replace(/[a-zA-Z]/, c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
+    if (flipped !== ROOT && G.sameDir(flipped, ROOT)) assert.match(G.outputProblem(path.join(flipped, 'public'), [ROOT]) || '', /不能在 repo 或來源裡/, '換大小寫就繞過了');
+    // 走連結進版本庫
+    const link = path.join(tmp, 'link-to-repo'); fs.symlinkSync(ROOT, link);
+    assert.match(G.outputProblem(path.join(link, 'public'), [ROOT]) || '', /不能在 repo 或來源裡/);
+    // 上層
+    for (const up of [path.dirname(ROOT), path.dirname(path.dirname(ROOT)), path.parse(ROOT).root]) assert.match(G.outputProblem(up, [ROOT]) || '', /不能是 repo 或來源的上層/, up);
+    // 已經有東西、不是自己建的
+    const stray = path.join(tmp, 'stray'); fs.mkdirSync(stray); fs.writeFileSync(path.join(stray, 'keep.txt'), 'x');
+    assert.match(G.outputProblem(stray, [ROOT]) || '', /不是這支工具建的/);
+    fs.writeFileSync(path.join(stray, G.MARK), ''); assert.equal(G.outputProblem(stray, [ROOT]), null, '有記號檔＝自己建的，可以重建');
+    const empty = path.join(tmp, 'empty'); fs.mkdirSync(empty); assert.equal(G.outputProblem(empty, [ROOT]), null);
+    // 不是資料夾、或是指向別處的連結
+    const file = path.join(tmp, 'a-file'); fs.writeFileSync(file, 'x');
+    assert.match(G.outputProblem(file, [ROOT]) || '', /不是資料夾/);
+    const dirLink = path.join(tmp, 'link-to-stray'); fs.symlinkSync(stray, dirLink);
+    assert.match(G.outputProblem(dirLink, [ROOT]) || '', /不是資料夾/);
+    // 來源覆寫：版本庫本身、沒有記號檔的暫存資料夾、暫存資料夾以外，都不收；測試的假來源才收
+    assert.match(G.sourceProblem(ROOT, ROOT, os.tmpdir()) || '', /只給測試用/);
+    assert.match(G.sourceProblem(stray, ROOT, os.tmpdir()) || '', /只給測試用/);
+    fs.writeFileSync(path.join(stray, G.FIXTURE_MARK), '');
+    assert.equal(G.sourceProblem(stray, ROOT, os.tmpdir()), null);
+    assert.match(G.sourceProblem(ROOT, ROOT, path.dirname(ROOT)) || '', /只給測試用|不能在這個版本庫裡/, '就算暫存資料夾被設成版本庫的上層，也不得拿版本庫當來源');
+  } finally {
+    for (const l of ['link-to-repo', 'link-to-stray']) { try { fs.unlinkSync(path.join(tmp, l)); } catch (e) {} }   // 連結先拆掉再清暫存資料夾
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('輸出保護（實際建置，只用暫存資料夾）：別人的資料夾不清；自己建過的可以重建', () => {
+  const fx = fixture();
+  const stray = path.join(path.dirname(fx.out), 'stray');   // 假來源旁邊、同一個暫存資料夾裡
+  const run = out => { try { execFileSync(process.execPath, [BUILD, 'public', out], { stdio: 'pipe', env: { ...process.env, ISO_SRC_ROOT: fx.src } }); return ''; } catch (e) { return String(e.stderr || 'failed'); } };
+  try {
+    fs.mkdirSync(stray); fs.writeFileSync(path.join(stray, 'keep.txt'), '別人的檔案');
+    assert.match(run(stray), /不是這支工具建的/);
+    assert.equal(fs.readFileSync(path.join(stray, 'keep.txt'), 'utf8'), '別人的檔案');
+    assert.match(run(path.join(fx.src, 'out-inside-source')), /不能在 repo 或來源裡/);
+    assert.match(run(path.dirname(fx.src)), /不能是 repo 或來源的上層/);
+    assert.ok(fs.existsSync(path.join(fx.src, 'app.js')), '假來源被清掉了');
+    const own = path.join(fx.out, 'own');
+    assert.equal(run(own), '');
+    assert.ok(fs.existsSync(path.join(own, '.iso-build-marker')));
+    fs.writeFileSync(path.join(own, 'old.txt'), 'x');
+    assert.equal(run(own), '');
+    assert.equal(fs.existsSync(path.join(own, 'old.txt')), false, '重建時舊檔要清掉');
+  } finally { fx.done(); }
+});
+
+test('建置入口不吃外面設的來源覆寫', () => {
+  assert.match(fs.readFileSync(path.join(ROOT, 'scripts/build-isolated-preview.sh'), 'utf8'), /^unset ISO_SRC_ROOT\b/m);
 });
