@@ -267,6 +267,10 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .cal-day.cal-today .cal-dot{background:var(--purple);}
 .today-tag{position:absolute;top:-6px;left:50%;transform:translateX(-50%);background:var(--warm-ink);color:white;font-size:calc(7px * var(--fs-k));font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;}
 .day-info-bar{background:linear-gradient(135deg,#FFF8E7,#FFF3D4);border:2px solid var(--sand-dark);border-radius:16px;padding:13px 15px;margin-bottom:14px;display:flex;align-items:center;gap:11px;animation:popIn .35s var(--ease-out) backwards .18s;}
+/* 選的日期和下面載入的章不相符：先收起下面的內容（只收起，不清空，默想草稿還在），留一行說明 */
+.day-mismatch-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}   /* 平常看不到、也不佔位置；不用 display:none，讀屏才會在文字出現時唸出來 */
+#page-devotion.day-mismatch .day-mismatch-note{position:static;width:auto;height:auto;margin:0 0 14px;padding:12px 14px;overflow:visible;clip-path:none;white-space:normal;font-size:calc(var(--fs-body) - 2px);line-height:1.7;color:var(--text);background:#FFF8E7;border:2px dashed var(--sand-dark);border-radius:14px;}
+#page-devotion.day-mismatch #day-info-bar ~ *:not(#day-mismatch-note){display:none !important;}
 .day-info-icon{font-size:26px;flex-shrink:0;}
 .day-info-date{font-size:calc(var(--fs-body) - 4px);color:var(--text-soft);margin-bottom:3px;}
 .day-info-chapter{font-size:var(--fs-body);font-weight:900;}
@@ -1185,6 +1189,9 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
       <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
     </div>
 
+    <!-- 選的日期和下面的內容不相符時的說明（平常不顯示；app.js syncDayMismatch） -->
+    <div class="day-mismatch-note" id="day-mismatch-note" role="status" aria-live="polite"></div>
+
     <!-- Verse + Reading Steps card -->
     <div class="verse-card" id="verse-card">
       <div class="verse-lbl-row">
@@ -1303,6 +1310,16 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div style="margin-bottom:20px;">
       <div class="sheet-title" style="text-align:left;margin-bottom:4px;">📢 更新公告</div>
       <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);">靈修冒險的最新版本與功能更新</div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.25 · 民數記更好讀、申命記開始</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>申命記 1–2 章</span></div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>曠野呼聲表單加上求助提醒</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>民數記 12–36 章的導讀與回應改得更精簡好讀</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>在日曆選了別的日期時，下面不是那一天的內容會先收起來，避免讀錯章</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>使徒行傳 26 章、歌羅西書 4 章、利未記 19 章幾處文字更正</span></div>
     </div>
 
     <div class="log-entry">
