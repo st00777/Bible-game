@@ -179,5 +179,50 @@
   },
   "physicalPhoneVerified": false,
   "newBlindTest": false,
-  "formalIntegrationReviewed": false
+  "formalIntegrationReviewed": false,
+  "teamPreview": {
+    "version": 8,
+    "sourceMatches": true,
+    "versionMatches": true,
+    "accessUnchanged": true,
+    "envRevisionUnchanged": true,
+    "urlUnchanged": true,
+    "status": "succeeded",
+    "previous": 7,
+    "gameRevision": "44d9bad994e39ff678c4b350d8cd2ba9b03ff99a",
+    "projectedFilesMatched": 158,
+    "overrides": 12,
+    "updatedFiles": 10,
+    "artifactValidated": true,
+    "gateAndSealedBundleUnchanged": true,
+    "anonymous": {
+      "entry": 200,
+      "showsAccessForm": true,
+      "appScript": 403
+    },
+    "localSimulation": {
+      "chrome": "159.0.8154.113",
+      "duet": [
+        "390x844 md",
+        "500x980 md",
+        "320x568 lg",
+        "360x740 md",
+        "844x390 md"
+      ],
+      "oneSwipe": true,
+      "holdMs": 4500,
+      "optionalExample": true,
+      "readOnce": true,
+      "emptyNote": true,
+      "locked": true,
+      "bothItems": true,
+      "merged": true,
+      "accountSwitch": true,
+      "calendarNight": true,
+      "simulatedClipboard": true,
+      "fallbackThenDirect": true,
+      "errors": []
+    },
+    "liveAuthenticatedFlow": false
+  }
 }
