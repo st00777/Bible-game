@@ -4,8 +4,11 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "validate:content": "node scripts/validate-content.js",
+    "check:runway": "node scripts/check-runway.js",
     "verify:scripture": "node scripts/verify-scripture.js",
     "verify:cuv": "node scripts/verify-cuv.js",
+    "freeze:check": "node scripts/content-freeze.js --check",
+    "freeze:snapshot": "node scripts/content-freeze.js",
     "sync-shared": "node scripts/sync-shared.js",
     "analyze": "node scripts/analyze-feedback.js",
     "profiles": "node scripts/list-profiles.js",

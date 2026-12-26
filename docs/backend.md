@@ -17,8 +17,8 @@
 ## 數據分析指令
 
 - `npm run analyze` ── Firestore 6 區塊報告（feedback / users / 靈修進度 / 成就 / 章節品質 ①-④ / 裝備 ⑤ / 默想歷史 ⑥）
-- `npm run logs [天數]` ── aiReflection 呼叫量、AI 真實回應比、錯誤類型分布（預設過去 1 天）
-- `npm run line-logs [天數]` ── lineLogin 成功率、HTTP 失敗分布、錯誤類型、失敗時段（預設過去 1 天）
+- `npm run logs [天數]` ── aiReflection 呼叫量、AI 真實回應比、錯誤類型分布（預設過去 1 天；只算 POST，連線檢查與機器人另列）
+- `npm run line-logs [天數]` ── lineLogin 成功率、HTTP 失敗分布、錯誤類型、失敗時段（預設過去 1 天；只算 POST，連線檢查與機器人另列）
 - `npm run funnel [週數]` ── B1 事件流漏斗（人／人×章兩種口徑）、掉人最多章節、閱讀勳章來源 bible_com vs already（口徑漂移守門）、各段停留中位數（elapsedSec，2026-08-28 起）、終點儀式 finale_view/close
 - `npm run ga4:rt` ── GA4 即時事件（近 30 分鐘正式站事件清單＋核心流程命中數；測玩第 16 步用，同 SA 金鑰）
 - `npm run ga4` ── GA4 深度指標：活躍規模 MAU(30天)/WAU(7天)/DAU(昨天)、9 核心事件觸發人數、週 cohort 留存（對齊 data-insights 口徑）
@@ -42,6 +42,8 @@
 | `scripts/ga4-realtime.js` | GA4 即時事件（npm run ga4:rt，測玩第 16 步驗事件有進） |
 | `scripts/validate-content.js` | Node 端內容自檢（錯誤 exit 1） |
 | `scripts/sync-shared.js` | 共用檔正本→三個部署單元複本（--check 只比對） |
+| `scripts/build-isolated-preview.sh`（＋`.js`、`iso-art-toggle.js`、`iso-out-guard.js`） | 隔離預覽產物：Firebase 換成假的、去 GA、加 CSP，連不到正式後端（`bash scripts/build-isolated-preview.sh both`，輸出在版本庫外、依分支分開；只清自己建過、有 `.iso-build-marker` 的資料夾）。來源有 `af1` 記號時加「新／舊」切換鈕。守門 `test/isolated-preview.test.js` |
+| `deploy.sh sync` | 只做部署前的同步（根目錄正本→`public/`，並補 shared 的三份複本），不部署 |
 
 其他根目錄檔案：`shared/feedback-schema.js`（曠野呼聲狀態機單一正本；npm run sync-shared 複製到 public/shared、admin/shared、functions/lib）、`public/`（Firebase hosting:main 上傳目錄，deploy.sh 從根目錄同步，不要直接改）、`test/`（npm test：內容自檢、core、feedback-schema、HTML 結構守門）、`.claude/agents/data-analyst.md`（數據分析 subagent，sonnet）、`docs/metric-changelog.md`（指標口徑變更紀錄）。
 

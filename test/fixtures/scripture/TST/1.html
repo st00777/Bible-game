@@ -1,0 +1,7 @@
+<!-- 合成測試頁（非真實經文）：模擬和修版路徑的陷阱——title 有「新標點和合本」、版本選單 script 也有 CUNP1 字樣，
+     但 catalog 識別區塊是 RCUV1。正式 verify-scripture.js 只查 includes('CUNP1') && includes('新標點和合本') 會放行；嚴格版應拒。 -->
+<html><head><title>測試 1 新標點和合本(神) | 和合本網路聖經</title></head><body>
+<textarea name="bible" style="display:none;"><p><b>1</b><span>這是合成的測試句子。</span></p></textarea>
+<textarea name="catalog" style="display:none;">RCUV1|和合本2010 (和修) (神版)|測試</textarea>
+<script>window.biblelist=[["RCUV1", "x"], ["CUNP1", "y"]];</script>
+</body></html>

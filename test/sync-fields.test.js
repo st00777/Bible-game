@@ -40,8 +40,10 @@ test('SYNC_FIELDS 與 firestore-schema.md 主文件欄位一致（無漂移）',
   assert.deepEqual(documented, expected);
 });
 
-test('主文件的雲端寫入端只用 SYNC_FIELDS 這一張表', () => {
-  // set(data) 的 data 一律由 SYNC_FIELDS.forEach 組成；新增第三個寫入路徑時這裡會失衡。
-  const forEachWrites = (appJs.match(/SYNC_FIELDS\.forEach\(f => \{ data\[f\] = state\[f\]; \}\)/g) || []).length;
-  assert.equal(forEachWrites, 2, 'saveToFirestore／flushToFirestore 以外多了主文件寫入路徑，請同步 schema 與本測試');
+test('主文件的進度只有一個寫入端：交易裡先讀再寫，欄位只來自 SYNC_FIELDS', () => {
+  // 2026-12-22 起改為交易（_syncOnce）。任何直接 .set 整份進度的寫法都可能把雲端清空，新增時這裡會失衡。
+  assert.equal((appJs.match(/SYNC_FIELDS\.forEach\(f => \{ if \(m\.state\[f\] !== undefined\) doc\[f\] = m\.state\[f\]; \}\)/g) || []).length, 1);
+  assert.equal((appJs.match(/tx\.set\(ref, Object\.assign\(\{\}, plan\.doc,/g) || []).length, 1);
+  const direct = appJs.match(/collection\('users'\)\.doc\([^)]*\)\.(set|update)\([^\n]*/g) || [];
+  assert.deepEqual(direct.map(x => /fontSize/.test(x)), [true], '主文件除了字級，不准直接寫：' + direct.join(' | '));
 });

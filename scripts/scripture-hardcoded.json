@@ -1,0 +1,185 @@
+{
+ "about": "寫死在程式檔、已照 CUNP1 驗過的經文指紋（只有雜湊與出處，沒有經文）。由 verify-scripture.js --hardcoded --write-hardcoded 產生，不要手改。",
+ "entries": {
+  "ACHIEVEMENT:comeback": {
+   "ref": "路加福音 15:4",
+   "fp": "6321e6b29d846668"
+  },
+  "ACHIEVEMENT:early_bird": {
+   "ref": "詩篇 119:147",
+   "fp": "0098a1a3c02f94b3"
+  },
+  "ACHIEVEMENT:first_feedback": {
+   "ref": "馬可福音 1:3",
+   "fp": "69de356799922b73"
+  },
+  "ACHIEVEMENT:first_read": {
+   "ref": "約翰福音 5:39",
+   "fp": "00d86c43c0d20fb3"
+  },
+  "ACHIEVEMENT:first_reflection": {
+   "ref": "詩篇 1:2",
+   "fp": "b1131884e853d71e"
+  },
+  "ACHIEVEMENT:first_share": {
+   "ref": "馬太福音 5:16",
+   "fp": "742947baa9d2deb1"
+  },
+  "ACHIEVEMENT:first_step": {
+   "ref": "雅各書 1:22",
+   "fp": "02a18952818e3522"
+  },
+  "ACHIEVEMENT:full_outfit": {
+   "ref": "以弗所書 6:14-15",
+   "fp": "efa44ff8becd49b5"
+  },
+  "ACHIEVEMENT:library_1": {
+   "ref": "出埃及記 25:40",
+   "fp": "13920a99130be6f3"
+  },
+  "ACHIEVEMENT:library_3": {
+   "ref": "約翰一書 2:14",
+   "fp": "74dcfca6bff4f7e6"
+  },
+  "ACHIEVEMENT:night_owl": {
+   "ref": "詩篇 77:6",
+   "fp": "028a4f0f8ce380a8"
+  },
+  "ACHIEVEMENT:read_10": {
+   "ref": "提摩太後書 3:16-17",
+   "fp": "c39c2dd7c7b293ef"
+  },
+  "ACHIEVEMENT:read_30": {
+   "ref": "詩篇 119:9",
+   "fp": "4f57f3f824c69c3b"
+  },
+  "ACHIEVEMENT:reflect_10": {
+   "ref": "提摩太前書 4:15",
+   "fp": "ffaab6511f28dbd5"
+  },
+  "ACHIEVEMENT:reflect_30": {
+   "ref": "詩篇 38:15",
+   "fp": "e0d5b7ab9766ee83"
+  },
+  "ACHIEVEMENT:share_10": {
+   "ref": "羅馬書 10:15",
+   "fp": "5a29285968ab9693"
+  },
+  "ACHIEVEMENT:streak_14": {
+   "ref": "加拉太書 6:9",
+   "fp": "4e871be925c2e888"
+  },
+  "ACHIEVEMENT:streak_3": {
+   "ref": "詩篇 30:5",
+   "fp": "944d8f3ee808599f"
+  },
+  "ACHIEVEMENT:streak_30": {
+   "ref": "雅各書 1:4",
+   "fp": "c5f4b065aa2fc255"
+  },
+  "ACHIEVEMENT:streak_7": {
+   "ref": "歌羅西書 1:23",
+   "fp": "9a393ea5fdad8a8c"
+  },
+  "ACHIEVEMENT:total_10": {
+   "ref": "詩篇 119:105",
+   "fp": "d978e3e53be92eb8"
+  },
+  "ACHIEVEMENT:total_100": {
+   "ref": "提摩太後書 4:7",
+   "fp": "3e23a243ec159897"
+  },
+  "ACHIEVEMENT:total_30": {
+   "ref": "詩篇 23:1",
+   "fp": "7e2c33e522d1dcff"
+  },
+  "ACHIEVEMENT:wardrobe_20": {
+   "ref": "詩篇 21:2",
+   "fp": "17214cd813036953"
+  },
+  "ACHIEVEMENT:wardrobe_50": {
+   "ref": "羅馬書 11:33",
+   "fp": "e91ecb827ff83ee9"
+  },
+  "ACHIEVEMENT:wardrobe_80": {
+   "ref": "以弗所書 6:11",
+   "fp": "79802f763f7729ac"
+  },
+  "FEEDBACK:1": {
+   "ref": "彼得前書 5:7",
+   "fp": "814b2f02a135b702"
+  },
+  "FEEDBACK:2": {
+   "ref": "腓立比書 4:13",
+   "fp": "2255b731b66eaeec"
+  },
+  "FEEDBACK:3": {
+   "ref": "詩篇 119:105",
+   "fp": "d978e3e53be92eb8"
+  },
+  "FEEDBACK:4": {
+   "ref": "哥林多後書 12:9",
+   "fp": "90b54e5b1e757d1e"
+  },
+  "HTML:提摩太後書 4:7": {
+   "ref": "提摩太後書 4:7",
+   "fp": "3e23a243ec159897"
+  },
+  "STARTER:f.代禱的燈台": {
+   "ref": "路 15:8",
+   "fp": "ac5ca8c3259a67ec"
+  },
+  "STARTER:f.服事的外袍": {
+   "ref": "箴 31:10",
+   "fp": "8b4b8e626ee18bb5"
+  },
+  "STARTER:m.先知的斗篷": {
+   "ref": "王下 2:13",
+   "fp": "c453f07b7458abbb"
+  },
+  "STARTER:m.屬靈的寶劍": {
+   "ref": "弗 6:17",
+   "fp": "f30d93fd70f9ed85"
+  },
+  "STARTER:n.旅人的外衣": {
+   "ref": "來 11:13",
+   "fp": "23c9509460c7979b"
+  },
+  "TITLE:使者": {
+   "ref": "林後 5:20",
+   "fp": "17bac52d79142f6a"
+  },
+  "TITLE:同行者": {
+   "ref": "路 24:15",
+   "fp": "2f21355c5a971847"
+  },
+  "TITLE:啟程者": {
+   "ref": "創 12:1",
+   "fp": "2ba4405fe6c9ba1d"
+  },
+  "TITLE:守望者": {
+   "ref": "結 3:17",
+   "fp": "87285bc477a0680d"
+  },
+  "TITLE:客旅": {
+   "ref": "來 11:13",
+   "fp": "453d7b3b2757f51e"
+  },
+  "TITLE:牧者": {
+   "ref": "彼前 5:2",
+   "fp": "1ebfe6349819aabd"
+  },
+  "TITLE:見證人": {
+   "ref": "徒 1:8",
+   "fp": "27b7b114ac8dda6f"
+  },
+  "TITLE:走遍全書的人": {
+   "ref": "提後 3:16",
+   "fp": "cac02ed6a1fda035"
+  },
+  "TITLE:門徒": {
+   "ref": "約 8:31",
+   "fp": "8e948049fa21ba78"
+  }
+ }
+}
