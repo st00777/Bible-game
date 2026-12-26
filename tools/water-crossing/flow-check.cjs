@@ -45,6 +45,29 @@ async function main() {
     const step = async name => {
       assert.equal(await page.locator('.steps li').count(),4)
       assert.equal(await page.locator('.steps [aria-current]').innerText(),name)
+      assert.equal(await page.locator('.steps li:visible').count(),1)
+      assert.equal(await page.locator('.progressLine :is(button,a,[tabindex],[role="tab"],[data-do])').count(),0)
+      const i=['閱讀','回應','默想','裝備'].indexOf(name)+1
+      assert((await page.locator('.progressLine').innerText()).includes(i+' / 4'))
+    }
+    const verseInView=async()=>{
+      const verse=page.locator('#host .jr-verse, #host .verseStart')
+      await verse.waitFor()
+      const offset=await verse.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('#bar').getBoundingClientRect().bottom)
+      const room=await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight-scrollY)
+      assert(offset>=0&&(offset<=12||room<1&&offset<=60),'verse offset '+offset+' remaining '+room)
+      assert(await verse.evaluate(el=>el===document.activeElement))
+    }
+    const cloudFits=async scene=>{
+      const frame=page.locator(scene+' .jr-illustration[data-view="2"]')
+      await frame.waitFor()
+      assert(await frame.evaluate(el=>{
+        const box=el.getBoundingClientRect()
+        return ['.jr-pillar','.jr-callout'].every(selector=>{
+          const b=el.querySelector(selector).getBoundingClientRect()
+          return b.top>=box.top&&b.bottom<=box.bottom&&b.left>=box.left&&b.right<=box.right
+        })
+      }),'rising cloud cropped '+scene)
     }
     const y = ()=>page.evaluate(()=>Math.round(scrollY))
     const start = async (query='')=>{await page.goto(origin+'/'+query);await at('full').waitFor()}
@@ -62,7 +85,7 @@ async function main() {
       const issues=await page.evaluate(()=>{
         const bad=[]
         if(document.documentElement.scrollWidth>innerWidth+1)bad.push('width')
-        for(const el of document.querySelectorAll('#bar button,.landing button,.bookFoot button,.loot button,.confirmBar button,.newGear button')){
+        for(const el of document.querySelectorAll('#bar button,.landing button,.bookFoot button,.loot button,.confirmBar button,.newGear button,.tabs button,#detail button')){
           const b=el.getBoundingClientRect()
           if(b.width&&(b.right>innerWidth+1||b.left<0||(el.matches(".station")?el.querySelector("strong").scrollWidth>el.clientWidth+2:el.scrollWidth>el.clientWidth+2)))bad.push(el.innerText)
         }
@@ -103,6 +126,13 @@ async function main() {
         assert.match(await page.locator('#copyStatus').innerText(),/長按/)
       }
       await tap('close');assert.equal(await page.evaluate(()=>!!run.read),false)
+      await page.locator('.jr-choice[data-view="2"]').tap()
+      await wait(1050)
+      await cloudFits('.jr-stage')
+      if(width===500&&proof)await page.locator('.jr-stage .jr-illustration').screenshot({path:path.join(proof,'cloud.png')})
+      await page.locator('.jr-swap').tap()
+      await cloudFits('.jr-plates')
+      await page.locator('.jr-swap').tap()
       await page.locator('.jr-choice[data-view="1"]').tap()
       assert.equal(await page.locator('.jr-stage .jr-flame').evaluate(n=>getComputedStyle(n).opacity),'1')
       await recap('reader')
@@ -115,11 +145,18 @@ async function main() {
       await recap('question')
       assert.equal(await at('choice:B').getAttribute('aria-pressed'),'true')
       if(width===390)await shot('choice')
+      await tap('reviewReading');await read();await verseInView()
+      await tap('returnFromReading');await view('question')
+      assert.equal(await at('choice:B').getAttribute('aria-pressed'),'true')
       await tap('confirm');await view('response')
-      await tap('reviewReading');await read()
+      await tap('reviewReading');await read();await verseInView()
+      if(width===390||width===320)await shot('review-'+width)
+      assert.equal(await page.locator('.jr-choice[data-view="1"]').getAttribute('aria-pressed'),'true')
       await tap('back');await view('response')
       await recap('response')
-      await tap('reviewReading');await read();await recap('reader')
+      await tap('reviewReading');await read();await verseInView()
+      await page.evaluate(()=>scrollBy(0,150))
+      await recap('reader')
       await tap('returnFromReading');await view('response')
       await tap('back');await view('question')
       assert(await at('choice:A').isDisabled())
@@ -139,6 +176,8 @@ async function main() {
       const gear=page.locator('.loot [data-do^="try:"]')
       const initial=await page.evaluate(()=>[s.hat,s.bg,s.items.length])
       await gear.first().tap();await view('trial');await fits('trial')
+      await page.locator('.newGear button').nth(1).tap()
+      assert.equal(await page.locator('.newGear strong:has-text("未穿上")').count(),2)
       await tap('slot:hat');await tap('slot:bg')
       assert.deepEqual(await page.evaluate(()=>[s.hat,s.bg,s.items.length]),initial)
       await tap('home')
@@ -147,9 +186,13 @@ async function main() {
       await tap('back');await view('home')
       await tap('traveler')
       await tap('closet');await tap('slot:hat')
+      assert.match(await page.locator('.gear:has-text("相同外觀")').first().innerText(),/相同外觀使用中/)
       await page.locator('.gear:has-text("同歸一例")').tap()
+      await fits('wardrobe')
+      assert.match(await at('slot:hat').innerText(),/未穿上/)
       await tap('wear')
       if(await at('after:wardrobe').count())await tap('after:wardrobe')
+      assert.match(await at('slot:hat').innerText(),/使用中/)
       await tap('home');await view('home')
       await page.locator('.seal .actor .straw').waitFor()
       if(width===390)await shot('home-worn')
@@ -172,11 +215,22 @@ async function main() {
     await page.locator('.newGear button').nth(1).tap()
     await page.locator('.portrait .straw').evaluate(img=>img.decode())
     await shot('try')
+    const originalBg=await page.evaluate(()=>s.bg)
     for(const slot of ['hat','bg']){
       await tap('slot:'+slot);await tap('wear')
       if(await at('after:trial').count())await tap('after:trial')
+      if(slot==='hat'){
+        assert.deepEqual(await page.locator('.newGear strong').allTextContents(),['試穿中，未穿上','已穿上'])
+        assert.equal(await page.evaluate(()=>s.bg),originalBg)
+        await shot('one-worn')
+        await tap('back');await view('prize')
+        assert.equal(await page.locator('.loot:has-text("未穿上")').count(),1)
+        assert.equal(await page.locator('.loot:has-text("使用中")').count(),1)
+        await page.locator('.loot button').first().tap();await view('trial')
+      }
       assert(await page.evaluate(k=>s[k]===account.prize.loot.find(i=>i.slot===k).emoji,slot))
     }
+    assert.deepEqual(await page.locator('.newGear strong').allTextContents(),['已穿上','已穿上'])
     await tap('back');await view('prize')
     assert.equal(await page.locator('.loot:has-text("使用中")').count(),2)
     await tap('home');await page.locator('.seal .straw').waitFor()
@@ -202,6 +256,10 @@ async function main() {
     await recap('read','continue:NUM21')
     assert.equal(await at('feel:2').getAttribute('aria-pressed'),'true')
     await tap('back');await view('calendar')
+    await start('?who=E&day=4')
+    await tap('choose:NUM21');await tap('full');await tap('readnow');await view('read')
+    await tap('question');await tap('reviewReading');await view('read');await wait(300)
+    await verseInView();await tap('back');await view('question')
     await start('?who=E&day=3&ai=off')
     await begin();await next();await tap('choice:B');await tap('confirm');await tap('reflect')
     await tap('example');await tap('submit')
@@ -209,7 +267,7 @@ async function main() {
     await tap('back');await tap('completeNote');await view('prize')
     assert.equal(await page.evaluate(()=>!!account.notes.NUM9.aiResponse),false)
     assert.deepEqual(errors,[])
-    console.log(JSON.stringify({chrome:browser.version(),duet:runReport,oneSwipe:true,holdMs:4500,optionalExample:true,readOnce:true,emptyNote:true,locked:true,bothItems:true,merged:true,accountSwitch:true,calendarNight:true,simulatedClipboard:true,fallbackThenDirect:true,errors}))
+    console.log(JSON.stringify({chrome:browser.version(),duet:runReport,verseReview:true,cloudFits:true,partialWear:true,oneSwipe:true,holdMs:4500,optionalExample:true,readOnce:true,emptyNote:true,locked:true,bothItems:true,merged:true,accountSwitch:true,calendarNight:true,simulatedClipboard:true,fallbackThenDirect:true,errors}))
   } finally {await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

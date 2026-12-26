@@ -89,7 +89,7 @@ for (const file of list(crossing)) {
 for (const name of ['bridge.js','cover.css']) write(name, fs.readFileSync(path.join(__dirname, name)))
 git(dest, 'apply', '--no-index', path.join(__dirname, 'ui.patch'))
 
-// Pin both layers. Never apply the interaction changes to a different private baseline.
+// Pin each layer. Never apply the interaction changes to a different private baseline.
 function verifyBuild(expected) {
   const digest = createHash('sha256')
   const files = fs.readdirSync(dest, {recursive:true}).filter(f => fs.statSync(path.join(dest,f)).isFile()).sort()
@@ -104,4 +104,6 @@ function verifyBuild(expected) {
 verifyBuild(require('../../docs/integration/water-crossing-folio-2026-12-26.json'))
 git(dest, 'apply', '--no-index', path.join(__dirname, 'flow.patch'))
 verifyBuild(require('../../docs/integration/water-crossing-flow-2026-12-26.json'))
+git(dest, 'apply', '--no-index', path.join(__dirname, 'polish.patch'))
+verifyBuild(require('../../docs/integration/water-crossing-polish-2026-12-27.json'))
 console.log(dest)
