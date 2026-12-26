@@ -1,0 +1,228 @@
+{
+  "base": "0d6b750c845791962f7d3efa9ae95cb38ba3ac4d",
+  "files": 158,
+  "sha256": "2f75678a07f87331386a725f0be4e05fec58f3a8026330f6aea6b6618063b03b",
+  "clientBytesAndGzip": {
+    "app.js": {
+      "before": [
+        18379,
+        7949
+      ],
+      "after": [
+        21852,
+        9026
+      ]
+    },
+    "bridge.js": {
+      "before": [
+        3721,
+        2063
+      ],
+      "after": [
+        4194,
+        2333
+      ]
+    },
+    "chapters.js": {
+      "before": [
+        15959,
+        7919
+      ],
+      "after": [
+        16665,
+        8136
+      ]
+    },
+    "collection.js": {
+      "before": [
+        13041,
+        5576
+      ],
+      "after": [
+        14785,
+        6088
+      ]
+    },
+    "cover.css": {
+      "before": [
+        13213,
+        4052
+      ],
+      "after": [
+        15346,
+        4685
+      ]
+    },
+    "guide.js": {
+      "before": [
+        7871,
+        3789
+      ],
+      "after": [
+        7903,
+        3798
+      ]
+    },
+    "leaves.css": {
+      "before": [
+        17299,
+        5365
+      ],
+      "after": [
+        17652,
+        5426
+      ]
+    },
+    "leaves.js": {
+      "before": [
+        15493,
+        6435
+      ],
+      "after": [
+        16278,
+        6618
+      ]
+    },
+    "reader/reader.js": {
+      "before": [
+        27309,
+        9792
+      ],
+      "after": [
+        27094,
+        9721
+      ]
+    },
+    "settings.js": {
+      "before": [
+        9765,
+        4563
+      ],
+      "after": [
+        9783,
+        4569
+      ]
+    }
+  },
+  "privatePreview": {
+    "version": 7,
+    "privateOnly": true,
+    "commitMatches": true,
+    "versionMatches": true,
+    "archiveFiles": 159,
+    "teamUnchanged": true,
+    "deployStatus": "succeeded"
+  },
+  "baseline": {
+    "private": 6,
+    "team": 7,
+    "teamOverlayMatches": 8,
+    "privateFilesMatched": 158,
+    "duetBuildInferred": true
+  },
+  "matchedRebuild": 158,
+  "unchanged": 148,
+  "wrongHashRejected": true,
+  "node": "v24.18.0",
+  "unit": {
+    "passed": 293,
+    "failed": 0,
+    "skipped": 0
+  },
+  "regression": {
+    "chrome": "159.0.8154.113",
+    "headerCases": 24,
+    "guideSteps": 4,
+    "inbox": true,
+    "chapter": "NUM9",
+    "rewards": 2,
+    "wear": true,
+    "pairedDay": true,
+    "modes": 3,
+    "errors": []
+  },
+  "folio": {
+    "layout": 41,
+    "passed": [
+      "drag, undo, pause, keyboard, dressed traveler, one arrival",
+      "touch viewport, full drag, paired day, classic chapter",
+      "leave during reveal",
+      "broken art, slow art deadline, stale reply",
+      "canvas fallback",
+      "reader image fallback, reader module fallback",
+      "system and app reduced motion"
+    ],
+    "errors": []
+  },
+  "interaction": {
+    "chrome": "159.0.8154.113",
+    "duet": [
+      "390x844 md",
+      "500x980 md",
+      "320x568 lg",
+      "360x740 md",
+      "844x390 md"
+    ],
+    "oneSwipe": true,
+    "holdMs": 4500,
+    "optionalExample": true,
+    "readOnce": true,
+    "emptyNote": true,
+    "locked": true,
+    "bothItems": true,
+    "merged": true,
+    "accountSwitch": true,
+    "calendarNight": true,
+    "simulatedClipboard": true,
+    "fallbackThenDirect": true,
+    "errors": []
+  },
+  "physicalPhoneVerified": false,
+  "newBlindTest": false,
+  "formalIntegrationReviewed": false,
+  "teamPreview": {
+    "version": 8,
+    "sourceMatches": true,
+    "versionMatches": true,
+    "accessUnchanged": true,
+    "envRevisionUnchanged": true,
+    "urlUnchanged": true,
+    "status": "succeeded",
+    "previous": 7,
+    "gameRevision": "44d9bad994e39ff678c4b350d8cd2ba9b03ff99a",
+    "projectedFilesMatched": 158,
+    "overrides": 12,
+    "updatedFiles": 10,
+    "artifactValidated": true,
+    "gateAndSealedBundleUnchanged": true,
+    "anonymous": {
+      "entry": 200,
+      "showsAccessForm": true,
+      "appScript": 403
+    },
+    "localSimulation": {
+      "chrome": "159.0.8154.113",
+      "duet": [
+        "390x844 md",
+        "500x980 md",
+        "320x568 lg",
+        "360x740 md",
+        "844x390 md"
+      ],
+      "oneSwipe": true,
+      "holdMs": 4500,
+      "optionalExample": true,
+      "readOnce": true,
+      "emptyNote": true,
+      "locked": true,
+      "bothItems": true,
+      "merged": true,
+      "accountSwitch": true,
+      "calendarNight": true,
+      "simulatedClipboard": true,
+      "fallbackThenDirect": true,
+      "errors": []
+    },
+    "liveAuthenticatedFlow": false
+  }
+}

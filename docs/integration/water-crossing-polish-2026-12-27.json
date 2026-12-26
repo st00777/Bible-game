@@ -1,0 +1,125 @@
+{
+  "base": "84be2a81edf22f4564daa02a3659ac5580aa76d3",
+  "files": 158,
+  "sha256": "682e4c82cddd5ba86e904157964c39004c10a3cc4479a3a88daaf5bdd4905c25",
+  "clientBytesAndGzip": {
+    "app.js": {
+      "before": [
+        21852,
+        9026
+      ],
+      "after": [
+        22340,
+        9263
+      ]
+    },
+    "chapters.js": {
+      "before": [
+        16665,
+        8136
+      ],
+      "after": [
+        16709,
+        8145
+      ]
+    },
+    "collection.js": {
+      "before": [
+        14785,
+        6088
+      ],
+      "after": [
+        15390,
+        6270
+      ]
+    },
+    "cover.css": {
+      "before": [
+        15346,
+        4685
+      ],
+      "after": [
+        16135,
+        4883
+      ]
+    },
+    "reader/cloud.css": {
+      "before": [
+        9923,
+        3011
+      ],
+      "after": [
+        9923,
+        3010
+      ]
+    },
+    "reader/reader.js": {
+      "before": [
+        27094,
+        9721
+      ],
+      "after": [
+        27106,
+        9713
+      ]
+    }
+  },
+  "local": {
+    "check": {
+      "chrome": "159.0.8154.113",
+      "headerCases": 24,
+      "guideSteps": 4,
+      "inbox": true,
+      "chapter": "NUM9",
+      "rewards": 2,
+      "wear": true,
+      "pairedDay": true,
+      "modes": 3,
+      "errors": []
+    },
+    "folio-check": {
+      "layout": 41,
+      "passed": [
+        "drag, undo, pause, keyboard, dressed traveler, one arrival",
+        "touch viewport, full drag, paired day, classic chapter",
+        "leave during reveal",
+        "broken art, slow art deadline, stale reply",
+        "canvas fallback",
+        "reader image fallback, reader module fallback",
+        "system and app reduced motion"
+      ],
+      "errors": []
+    },
+    "flow-check": {
+      "chrome": "159.0.8154.113",
+      "duet": [
+        "390x844 md",
+        "500x980 md",
+        "320x568 lg",
+        "360x740 md",
+        "844x390 md"
+      ],
+      "verseReview": true,
+      "cloudFits": true,
+      "partialWear": true,
+      "oneSwipe": true,
+      "holdMs": 4500,
+      "optionalExample": true,
+      "readOnce": true,
+      "emptyNote": true,
+      "locked": true,
+      "bothItems": true,
+      "merged": true,
+      "accountSwitch": true,
+      "calendarNight": true,
+      "simulatedClipboard": true,
+      "fallbackThenDirect": true,
+      "errors": []
+    },
+    "unit": {
+      "pass": 293,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}

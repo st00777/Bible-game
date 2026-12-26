@@ -1,0 +1,173 @@
+diff --git a/app.js b/app.js
+--- a/app.js
++++ b/app.js
+@@ -12,3 +12,3 @@
+ const verse=d=>'<blockquote class="verse">'+E(d.verse)+'<cite>'+E(d.verseRef)+'</cite></blockquote>'
+-const steps=i=>'<ol class="steps">'+['閱讀','回應','默想','裝備'].map((t,j)=>'<li '+(i===j?'aria-current="step"':'')+'>'+t+'</li>').join('')+'</ol>'
++const steps=i=>'<div class="progressLine" style="--done:'+((i+1)*25)+'%"><span>靈修進度　'+(i+1)+' / 4</span><ol class="steps">'+['閱讀','回應','默想','裝備'].map((t,j)=>'<li '+(i===j?'aria-current="step"':'')+'>'+t+'</li>').join('')+'</ol></div>'
+ const navigation=()=>''
+@@ -60,3 +60,3 @@
+   if(ticket!==epoch)return
+-  if((place==='reader'&&!$('.jr-proceed')||place==='read'&&!$('#guide button'))&&count++<120)return requestAnimationFrame(settle)
++  if((place==='reader'&&!$(point.atVerse?'.jr-proceed + .jr-panel':'.jr-proceed')||place==='read'&&!$('#guide button'))&&count++<120)return requestAnimationFrame(settle)
+   if(point.still&&!$('.jr-cloud.jr-static'))$('.jr-swap')?.click()
+@@ -65,2 +65,11 @@
+   if(point.expanded)root.querySelectorAll('details').forEach((el,i)=>el.open=!!point.expanded[i])
++  if(point.atVerse){
++   const target=$('#host .jr-verse, #host .verseStart')
++   if(target){
++    target.tabIndex=-1
++    target.focus({preventScroll:true})
++    scrollBy(0,target.getBoundingClientRect().top-bar.getBoundingClientRect().bottom-10)
++    return
++   }
++  }
+   scrollTo(0,point.y)
+@@ -178,4 +187,4 @@
+  run.review=source
+- const point=run.reading
+- showReadingPoint(point)
++ // Explicit review targets the verse. Resume and Back keep the saved offset.
++ showReadingPoint({...run.reading,atVerse:true,y:0})
+ }
+diff --git a/chapters.js b/chapters.js
+--- a/chapters.js
++++ b/chapters.js
+@@ -109,5 +109,5 @@
+  const token=epoch
+- root.innerHTML='<article class="page reading" id="host">'+steps(0)+(run.review?other('returnFromReading',returnLabel()):'')+kicker(p.label)+'<h1>'+E(p.name)+'</h1>'+(run.calendar?fine('月曆 · '+compactDate(run.calendar)+' 排程　'+(s.completed[p.n]?'重讀':run.calendar<date()?'補讀':run.calendar>date()?'提前靈修':'今天')):'')+kicker('今日金句')+verse(p.d)+
+- '<div class="readmark"><a class="link" data-do="external" href="'+E(BIBLE_LINKS[p.d.chapter])+'" target="_blank" rel="noopener noreferrer">整章網址 '+ic('external',17)+'</a>'+
+- button('mark',run.read?'已記下閱讀':'我已讀完整章','smallBtn',run.read?'disabled':'')+'</div><div id="readingNote" role="status"></div>'+fine('完整經文在 Bible.com，試玩版只提供網址。已讀可獲經驗值（XP），不影響領裝備。')+kicker('導讀')+''+
++ root.innerHTML='<article class="page reading" id="host">'+steps(0)+(run.review?other('returnFromReading',returnLabel()):'')+kicker(p.label)+'<h1>'+E(p.name)+'</h1>'+(run.calendar?fine('月曆 · '+compactDate(run.calendar)+' 排程　'+(s.completed[p.n]?'重讀':run.calendar<date()?'補讀':run.calendar>date()?'提前靈修':'今天')):'')+'<div class="verseStart">'+kicker('今日金句')+verse(p.d)+'</div>'+
++ '<div class="readmark"><a class="link" data-do="external" href="'+E(BIBLE_LINKS[p.d.chapter])+'" target="_blank" rel="noopener noreferrer">取得整章網址 '+ic('external',17)+'</a>'+
++ button('mark',run.read?'已記下閱讀':'我已讀完整章','smallBtn',run.read?'disabled':'')+'</div><div id="readingNote" role="status"></div>'+fine('試玩版只提供 Bible.com 網址。讀完整章後可自行標記已讀，不影響領裝備。')+kicker('導讀')+''+
+  (s.completed[p.n]?fine('完成於 '+s.completed[p.n]+'　這次可以自由重讀。'):'')+
+@@ -120,3 +120,3 @@
+  $('#background').innerHTML=(view?'<section class="study">'+kicker(chapters[p.n][4])+((!settings.text&&['EXO14','NUM20','NUM21','NUM26','ROM11'].includes(p.n))?'<div class="land insetArt">'+painting(p)+'</div>':'')+view+(imagined?fine(artNote):'')+'</section>':'')
+- const failed=()=>{if(token===epoch)$('#guide').innerHTML=fine('導讀尚未載入。你可以繼續讀金句或開啟整章。')+primary('readnow','重試導讀') +other('home','回首頁')}
++ const failed=()=>{if(token===epoch)$('#guide').innerHTML=fine('導讀尚未載入。你可以繼續讀金句或複製整章網址。')+primary('readnow','重試導讀') +other('home','回首頁')}
+  const timer=setTimeout(failed,9000)
+@@ -178,3 +178,3 @@
+  button('example','用一段虛構範例試試','link',run.note?'hidden':'')+
+- primary('completeNote',run.note?.trim()?'完成靈修，領取裝備':'不寫默想，直接完成')+
++ primary('completeNote',run.note?.trim()?'完成靈修，領取裝備':'略過默想，下一步確認')+
+  button('submit','選看 AI 陪伴示範（預寫）','other',run.note?.trim()?'':'hidden')+other('response','回看剛才的回應'))
+@@ -184,3 +184,3 @@
+   $('[data-do="submit"]').hidden=!run.note.trim()
+-  $('[data-do="completeNote"]').textContent=run.note.trim()?'完成靈修，領取裝備':'不寫默想，直接完成'
++  $('[data-do="completeNote"]').textContent=run.note.trim()?'完成靈修，領取裝備':'略過默想，下一步確認'
+  }
+diff --git a/collection.js b/collection.js
+--- a/collection.js
++++ b/collection.js
+@@ -25,2 +25,6 @@
+ const previewIndex=part=>s.items.indexOf(trial[part])
++function wearLabel(i){
++ if(s[field[i.slot]]!==eqValue(i))return '未穿上'
++ return candidates(i.slot).length>1||worn()[i.slot]?.maybeFace?'相同外觀使用中':'已穿上'
++}
+ function lootLinks(){
+@@ -29,5 +33,6 @@
+   if(id<0)return ''
+-  const active=s[field[i.slot]]===eqValue(i)
++  const label=wearLabel(i)
++  const pending=label==='未穿上'&&trial[i.slot]===s.items[id]
+   const selected=picked===id
+-  return button('try:'+id,slots[i.slot]+' · '+E(i.name)+(active?'（使用中）':trial[i.slot]===s.items[id]?'（試穿中）':'（試穿）'),'other','aria-pressed="'+selected+'"')
++  return button('try:'+id,'<span>'+slots[i.slot]+' · '+E(i.name)+'</span><strong>'+(pending?'試穿中，未穿上':label)+'</strong>','other','aria-pressed="'+selected+'"')
+  }).join('')
+@@ -42,5 +47,6 @@
+ }
++const pendingSlots=()=>Object.keys(field).filter(k=>trial[k]&&s[field[k]]!==eqValue(trial[k]))
+ function dress(mode,keep=false){
+- const pending=Object.keys(field).filter(k=>trial[k]&&s[field[k]]!==eqValue(trial[k]))
+- const status=pending.length?'試穿中 · '+pending.map(k=>slots[k]).join('、')+'（尚未穿上）':'目前穿搭'
++ const pending=pendingSlots()
++ const status=pending.length?'尚未穿上 · '+pending.map(k=>slots[k]).join('、'):'目前穿搭'
+
+@@ -50,3 +56,3 @@
+   const i=s.items[g[0]],selected=value===eqValue(i),on=s[field[slot]]===eqValue(i)
+-  return button('pick:'+g[0],jewel(i)+'<span>'+E(g.length===1?i.name:i.emoji+' 相同外觀')+'<small>'+(g.length>1?g.length+' 件裝備共用':bookStamp(i))+(on?' · '+(g.length===1&&!worn()[slot]?.maybeFace?'穿戴中':'使用這個圖示'):'')+'</small></span>','gear','aria-pressed="'+(selected&&!browse||g.includes(picked))+'"')
++  return button('pick:'+g[0],jewel(i)+'<span>'+E(g.length===1?i.name:i.emoji+' 相同外觀')+'<small>'+(g.length>1?g.length+' 件裝備共用':bookStamp(i))+(on?' · '+wearLabel(i):selected&&!browse?' · 試穿中，未穿上':'')+'</small></span>','gear','aria-pressed="'+(selected&&!browse||g.includes(picked))+'"')
+  }).join('')
+@@ -59,6 +65,9 @@
+  const detail=it?'<section id="detail">'+(mark&&worn()[slot]?.maybeFace?fine('這件裝備與原來的角色使用同一個圖示，舊紀錄無法分辨。'):'')+(origins.length>1?'<p>'+E(it.emoji)+' 對應 '+origins.length+' 件收藏，共用同一外觀。以下是所有可能的來源。</p>':'')+
+- (!browse?primary('wear',mark?'已穿上此'+slots[slot]+'外觀':'穿上'+slots[slot]+' · '+E(it.name),!!mark):'')+origins.map(id=>info(s.items[id],id)).join('')+'</section>':''
++ (!browse?primary('wear',mark?wearLabel(it)+' · '+slots[slot]:'只穿上'+slots[slot]+' · '+E(it.name),!!mark):'')+origins.map(id=>info(s.items[id],id)).join('')+'</section>':''
+  show(mode,'<div class="closet">'+kicker(browse?'收藏依原章保留':mode==='trial'?'新裝備 · 每次穿上一件':'先試穿，再逐件穿上')+'<h1>'+(browse?'我的收藏':'我的衣櫃')+'</h1>'+
+- (browse?'':portrait(trial)+'<p class="tryStatus" role="status">'+status+'</p>')+
+- (mode==='trial'?'<div class="newGear">'+lootLinks()+'</div>':'')+'<div class="tabs">'+Object.keys(field).map(k=>toggle('slot:'+k,slots[k],k===slot)).join('')+'</div>'+
++ (browse?'':portrait(trial)+'<div class="tryStatus" role="status">'+status+(pending.length?fine('每次只穿上一件。離開衣櫃會取消試穿。'):'')+'</div>')+
++ (mode==='trial'?'<div class="newGear">'+lootLinks()+'</div>':'')+'<div class="tabs">'+Object.keys(field).map(k=>{
++  const state=mode==='wardrobe'&&trial[k]?(pending.includes(k)?'未穿上':worn()[k]?.maybeFace?'同圖':'使用中'):''
++  return toggle('slot:'+k,slots[k]+(state?'<small>'+state+'</small>':''),k===slot)
++ }).join('')+'</div>'+
+  detail+(!browse&&worn()[slot]&&!pending.includes(slot)?other('remove','卸下目前的'+slots[slot]):'')+'<div class="gearGrid">'+cards+'</div>'+(cards?'':fine('這個部位還沒有收藏。'))+
+@@ -74,3 +83,5 @@
+  if(badges.length)return celebrate(badges,false,mode)
+- dress(mode);flash(remove?'已卸下，收藏都還在':'已穿上，可在首頁「我的旅人」查看')
++ dress(mode)
++ const remaining=pendingSlots().map(k=>slots[k]).join('、')
++ flash((remove?'已卸下':'已穿上')+slots[slot]+(remaining?'，'+remaining+'仍在試穿':''))
+ }
+@@ -95,6 +106,6 @@
+   const id=s.items.findIndex(item=>itemIdentity(item)===itemIdentity(i))
+-  const active=s[field[i.slot]]===eqValue(i)
++  const label=wearLabel(i),active=label!=='未穿上'
+   const status=i.slot==='title'?'新稱號':slots[i.slot]
+-  return '<div class="loot">'+jewel(i)+'<div>'+kicker(status+' · '+(active?'已入袋 · 使用中':'已入袋'))+'<h3>'+E(i.name)+'</h3>'+fine(E(itemText(i)))+
+-   (id>=0&&i.slot!=='title'?primary('try:'+id,active?'查看穿搭':'試穿'+slots[i.slot]):'')+'</div></div>'
++  return '<div class="loot">'+jewel(i)+'<div>'+kicker(status+' · 已入袋 · '+(label==='已穿上'?'使用中':label))+'<h3>'+E(i.name)+'</h3>'+fine(E(itemText(i)))+
++   (id>=0&&i.slot!=='title'?primary('try:'+id,active?(label==='已穿上'?'已穿上 · 查看':'查看穿搭'):'試穿'+slots[i.slot]):'')+'</div></div>'
+  }).join('')+achievements+
+diff --git a/cover.css b/cover.css
+--- a/cover.css
++++ b/cover.css
+@@ -184,3 +184,8 @@
+ .readerHead{max-width:710px;margin:16px auto 0;padding:0 var(--pad)}
+-.readerHead .steps{margin-bottom:10px}
++.progressLine{display:flex;align-items:center;gap:.65em;margin:0 0 18px;color:var(--soft);font-size:var(--small);line-height:1.5;cursor:default}
++.readerHead .progressLine{margin-bottom:10px}
++.progressLine::after{content:"";flex:1;height:4px;border-radius:2px;background:linear-gradient(to right,var(--green) var(--done),var(--line) var(--done))}
++.progressLine .steps{margin:0}
++.progressLine .steps li{padding:0;border:0;white-space:nowrap}
++.progressLine .steps li:not([aria-current]){display:none}
+ #host .jr-root .jr-reading{flex:1 0 100%;text-align:left;margin:8px 0}
+@@ -201,3 +206,6 @@
+ .newGear{display:flex;flex-wrap:wrap;gap:4px}
+-.newGear .other{flex:1 1 132px;font-size:var(--small);margin:4px 0}
++.tryStatus .fine{margin:2px 0 8px;font-weight:400}
++.newGear .other{flex:1 1 126px;flex-direction:column;gap:3px;font-size:var(--small);margin:4px 0;padding:8px 4px}
++.newGear strong{color:var(--copper)}
++.newGear .other span{font-weight:500}
+ .newGear [aria-pressed=true]{background:var(--wash);border:2px solid var(--green)}
+@@ -205 +213,4 @@
+ .loot .primary{margin:8px 0 0}
++.closet .tabs .opt{flex-direction:column}
++.closet .tabs .opt::before{display:none}
++.closet .tabs small{margin:0;color:inherit;line-height:1.4;font-size:14px}
+diff --git a/reader/cloud.css b/reader/cloud.css
+--- a/reader/cloud.css
++++ b/reader/cloud.css
+@@ -67,3 +67,3 @@
+ .jr-root [data-view="1"] .jr-white-cloud { opacity:0; }
+-.jr-root [data-view="2"] .jr-pillar { transform:translateY(-46%) scale(.82); }
++.jr-root [data-view="2"] .jr-pillar { transform:translateY(-22%) scale(.72); }
+ .jr-root .jr-travellers { opacity:0; }
+@@ -93,5 +93,5 @@
+ .jr-root [data-view="1"] .jr-callout { background:#7c3618; }
+-.jr-root [data-view="2"] .jr-callout { transform:translateY(calc(-50% - 8cqw)); }
+-.jr-root [data-view="2"] .jr-callout::after { width:20cqw; }
+-.jr-root [data-view="2"] .jr-callout::before { left:calc(100% + 20cqw); }
++.jr-root [data-view="2"] .jr-callout { transform:translateY(calc(-50% - 6cqw)); }
++.jr-root [data-view="2"] .jr-callout::after { width:23cqw; }
++.jr-root [data-view="2"] .jr-callout::before { left:calc(100% + 23cqw); }
+ .jr-root .jr-choices { display:flex; gap:8px; padding:13px var(--jr-gutter) 0; }
+diff --git a/reader/reader.js b/reader/reader.js
+--- a/reader/reader.js
++++ b/reader/reader.js
+@@ -296,3 +296,3 @@
+     gain(ctx.xpReady !== false);
+-    box.append(el('h3','heading','完整經文'), el('p','optional','試玩版只提供外部網址，也可以用自己的聖經閱讀。'),link);
++    box.append(el('h3','heading','整章閱讀（站外）'), el('p','optional','請複製網址到瀏覽器讀整章，或用自己的聖經閱讀。'),link);
+     if (ctx.readDone) box.append(status('已讀'));

@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-26",
+  "base": "6203c47ec76d5a4dfda0690a2012c25b9946c945",
+  "files": 158,
+  "sha256": "7122694e3d1c0f8fd1ff756138b570b2e4f984414282b5c4c737d1ee3b11493d",
+  "changed": [
+    "leaves.css",
+    "leaves.js"
+  ],
+  "unchanged": 156,
+  "privatePreview": {
+    "version": 6,
+    "previous": 5,
+    "ownerOnly": true,
+    "matchedSource": true
+  },
+  "teamUpdated": false,
+  "physicalPhoneVerified": false,
+  "wrongHashRejected": true,
+  "node": "v24.18.0",
+  "unit": {
+    "passed": 293,
+    "failed": 0,
+    "skipped": 0
+  },
+  "mobileEmulation": {
+    "chrome": "159.0.8154.113",
+    "headerCases": 24,
+    "guideSteps": 4,
+    "inbox": true,
+    "chapter": "NUM9",
+    "rewards": 2,
+    "wear": true,
+    "pairedDay": true,
+    "modes": 3,
+    "errors": []
+  },
+  "folio": {
+    "layout": 41,
+    "passed": [
+      "drag, undo, pause, keyboard, dressed traveler, one arrival",
+      "touch viewport, full drag, paired day, classic chapter",
+      "leave during reveal",
+      "broken art, slow art deadline, stale reply",
+      "canvas fallback",
+      "reader image fallback, reader module fallback",
+      "system and app reduced motion"
+    ],
+    "errors": []
+  },
+  "clientBytes": {
+    "leaves.css": {
+      "previous": {
+        "bytes": 11869,
+        "gzip": 3860
+      },
+      "current": {
+        "bytes": 17299,
+        "gzip": 5365
+      }
+    },
+    "leaves.js": {
+      "previous": {
+        "bytes": 11729,
+        "gzip": 4670
+      },
+      "current": {
+        "bytes": 15493,
+        "gzip": 6435
+      }
+    }
+  }
+}

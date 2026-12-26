@@ -1,0 +1,798 @@
+diff --git a/app.js b/app.js
+index 26d27f2..0a30eb2 100644
+--- a/app.js
++++ b/app.js
+@@ -21,8 +21,9 @@ function flash(msg){
+ }
+ function drawBar(){
++ if(place==="home"&&!tour)return coverBar()
+  const front=place==='home'||place==='welcome'
+  const brand='<span class="brand">'+crest+'靈修冒險</span>'
+  const back=icon('back','返回上一頁','left')+(place==='setup'?'':icon('home','回到首頁','home'))
+- const help=button('help',ic('speak',19)+'求助','help'+(unread()?' unseen':''),unread()?'aria-label="求助，有未讀留言"':'')
++ const help=button('help',ic('speak',19)+'求助','help')
+  const accountButton=!account.member&&front?button('login','登入','login'):''
+  const dayButton=place==='home'?button('history',ic('lamp',20)+days()+' 天','lampBtn'+(lit()?' lit':''),'aria-label="累積 '+days()+' 天，旅程回顧"'):''
+@@ -50,31 +51,46 @@ function show(view,html,keep=false){
+  if(keep){if(focus)$('[data-do="'+focus+'"]')?.focus({preventScroll:true});scrollTo(0,y)}
+ }
++// The cover is the home view itself. Chapter and inventory come from the current P8 traveler.
++function coverBar(){
++ const name=account.member?E(s.name):'訪客'
++ const id=button('players',crest+'<span>靈修冒險<small>'+name+' · '+days()+' 天 '+ic('down',11)+'</small></span>','campBrand','aria-label="換旅人試玩，'+name+'，累積 '+days()+' 天"')
++ const help=button('help','求助','campHelp')
++ bar.innerHTML='<div class="barInner campBar">'+id+'<span class="space"></span>'+(account.member?'':button('login','登入'))+button('guide',ic('compass',18)+'遊戲說明','lead')+help+icon('settings','設定','settings')+'</div>'
++}
++// Session preference only. Saved travelers never contain display settings.
++let openingMode='full'
+ function home(){
+  activate('home')
+  if(!todayKeys().includes(chosen))chosen=today()
+  c=get(chosen)
+- const done=!!s.completed[c.n],others=todayKeys().filter(k=>!s.completed[k])
+- const resume=run.k===c.n&&!done&&(run.note||run.choice||run.confirmed)
+- const text=returning()?'歡迎回來，'+E(s.name)+'。從今天這一頁開始就好。':done?'你在 '+s.completed[c.n]+' 走過這一章。':c.caption
+- const a=settings.v==='A'
+- root.innerHTML='<div class="spread"><section class="cover '+(a?'tabletop':'')+'">'+
+- (a?'<div class="bookCover"><div>'+E(c.book.name)+'<b>'+c.short+'</b></div>'+painting(c)+'</div>':painting(c))+
+- '<div class="coverTag">'+ic(a?'desk':'book',17)+(a?'立體書桌':chapters[c.n]?.[4]||'旅途意象')+'</div>'+button('painting:'+c.n,ic('expand',18)+' 看畫','inspect')+'</section>'+
+- '<section class="folioText">'+
+- '<div class="homeTop"><span>最近七天　'+compactDate(date())+'</span>'+button('calendar',calendarIcon+'月曆補讀','link')+'</div>'+recentDays()+
+- (todayKeys().length>1?'<div class="siblings">'+todayKeys().map(k=>toggle('choose:'+k,label(k)+(s.completed[k]?' 已讀':''),k===chosen)).join('')+'</div>':'')+
+- groupLabel()+'<div class="titleBlock">'+kicker((done?'已完成':official&&!todayKeys().some(k=>getChapter(k))?'最近可讀章節':official?'今日靈修':who==='volume'?'完卷試玩':'今日選讀')+'　'+c.label)+'<h1>'+E(c.name)+'</h1><p>'+text+'</p></div>'+
+- (done?primary('story:'+chosen,'回顧這一章')+(others.length?other('choose:'+others[0],'同日另一章 · '+full(others[0])):day<6&&who!=='volume'?other('advance','試玩下一天'):'')+(day===6?other('recap','回看這七天'):'')+other('enter:'+chosen,'直接重讀'):
+- (resume?primary('continue','繼續剛才的靈修'):'')+
+- '<div class="readingWays">'+primary('full',ic('book',23)+(a?'從書桌翻開':official&&!todayKeys().some(k=>getChapter(k))?'翻開章畫':'翻開今日章畫')+ic('arrow',20))+
+- '<div class="two modes">'+button('fast',ic('fast',19)+'快速翻頁')+button('direct',ic('journal',18)+'直接閱讀')+'</div></div>')+
+- (!done?'<div class="sameVerse">同一章、同一節金句，換個讀法</div>':'')+'<nav class="dock">'+[['week','map','七日試玩'],['traveler','bag','我的旅人'],['history','journal','旅程回顧'],['guide','compass','帶我走']].map(([a,i,t])=>button(a,ic(i,22)+t)).join('')+'</nav>'+
+- '<div class="lab">'+button('welcome','回切換頁')+button('players','換旅人試玩')+(who==='guest'?button('save','留下試玩進度'):'')+button('resume','繼續上次試玩')+'</div>'+
+- fine('獨立實驗站 · 請使用虛構內容。'+(who==='guest'?'進度可手動留在本機。':'重整回到起點。'))+'</section></div>'
++ const done=!!s.completed[c.n],resume=run.k===c.n&&!done&&(run.note||run.choice||run.confirmed)
++ const previous=todayKeys().find(k=>k!==c.n)
++ const go=done?'story:'+chosen:resume?'continue':'full'
++ const labelText=done?'回顧這一章':resume?'繼續靈修':reduced()||openingMode==='read'?'開始靈修':'翻開手記'
++ const where=done?'已完成':official?'今日靈修':'今日選讀'
++ const intro=done?'你在 '+compactDate(s.completed[c.n])+' 走過這一章。':({NUM9:'等待和出發，都從抬頭開始。',NUM20:'在兩次告別之間，會眾和牲畜都喝了水。',NUM26:'讀到一長串人名，先把手指留在第 53 節。'})[c.n]||c.caption
++ const station=(a,img,sub,title)=>button(a,'<span class="seal"><img alt="" src="cover/'+img+'.webp"></span><span class="coord"><span>'+sub+'</span><strong>'+title+'</strong></span>','station')
++ const side=(a,t)=>button(a,t,'bypass')
++ const swap=previous?side('choose:'+previous,(s.completed[previous]?'✓ ':'')+'換讀 '+label(previous)):''
++ const links=done?side('enter:'+chosen,'重新閱讀')+(swap||(day<6&&who!=='volume'?side('advance','試玩下一天'):side('recap','七日回顧'))):swap
++ root.innerHTML='<section class="landing" aria-label="曠野行記首頁">'+
++ '<div class="vista"><img class="dawn" fetchpriority="high" src="cover/dawn.webp" alt=""><div class="haze"></div></div>'+
++ '<div id="coverCue"></div><div class="campText"><div class="logotype"><h1><img src="cover/wordmark.webp" alt="曠野行記"><span hidden>曠野行記</span></h1><div class="subtitle">水 與 曠 野</div></div>'+
++ '<section class="invite" aria-live="polite"><div class="chapterline"><i></i><span>'+where+'　'+E(c.label)+'</span><i></i></div>'+
++ '<h2>'+E(c.name)+'</h2><p>'+E(intro)+'</p><div class="'+(done?'revisit':'readingWays')+'">'+
++ '<div class="enterRow">'+button(go,ic('book',23)+labelText,'gold begin')+'</div>'+
++ (links?'<div class="shortcuts">'+links+'</div>':'')+'</div></section></div>'+
++ '<nav class="trailhead" aria-label="營地"><div class="road homeTop dock"><div class="pathline"></div>'+
++ station('calendar','icon-cloud',compactDate(date())+' · '+(lit()?'已讀':'試玩'),'月曆補讀')+station('week','icon-rock','第 '+(day+1)+' 天','七日選章')+station('history','icon-census','書卷與日記','旅程回顧')+station('traveler','avatar','換裝與成就','我的旅人')+'</div></nav></section>'
+  cue()
+ }
++function coverAction(action){
++ if(action==='plainRead'){classicRead();return true}
++ return false
++}
++
+ function week(){
+  show('week',kicker('獨立實驗站 · 試玩工具')+'<h1>七日試玩</h1><div class="two">'+toggle('path:0','跨卷選讀',!official)+toggle('path:1','原排程',official)+'</div>'+
+- row('recap','回看這七天','按實際完成日翻看收藏','journal')+fine('點下方日期可切換試玩日。跨卷選讀與教會原排程共用進度。想補讀而不換日，請用首頁的月曆。')+
++ recentDays()+row('painting:'+chosen,'看今日章畫',full(chosen),'expand')+row('recap','回看這七天','按實際完成日翻看收藏','journal')+fine('點下方日期可切換試玩日。跨卷選讀與教會原排程共用進度。想補讀而不換日，請用首頁的月曆。')+
+  visits.map((v,i)=>{
+   const keys=official?getScheduleChapters(v).map(chapterKey):route[i]
+@@ -93,5 +109,5 @@ function setup(){
+ function artPage(k){
+  c=get(k)
+- show('art',kicker(c.label)+'<h1>'+E(c.name)+'</h1><div class="land">'+painting(c)+'</div>'+fine(E(c.alt))+fine(artNote)+'<p>'+E(c.caption)+'</p>'+verse(c.d)+primary('enter:'+k,'直接閱讀')+other('home','回今天'))
++ show('art',kicker(c.label)+'<h1>'+E(c.name)+'</h1><div class="land">'+painting(c)+'</div>'+fine(E(c.alt))+fine(artNote)+'<p>'+E(c.caption)+'</p>'+verse(c.d)+primary('enter:'+k,'閱讀這一章')+other('home','回今天'))
+ }
+ // Confirmation is scoped to this opening. Back/continue reuse run; a fresh entry unlocks it.
+@@ -106,5 +122,5 @@ function enter(k,pace='read',origin=''){
+  if(pace==='read'||reduced())return read()
+  if(pace==='fast'&&Element.prototype.animate)return briefTurn()
+- openBook(false)
++ openBook()
+ }
+ function resumeRun(){
+@@ -115,5 +131,5 @@ function resumeRun(){
+ function back(){
+  if(tour)return guideBack()
+- if(place==='players')return welcome()
++ if(place==='players')return home()
+  if(place==='welcome')return
+  if(settingsPages.has(place)&&place!=='settings')return settingsBack()
+@@ -122,4 +138,5 @@ function back(){
+   const f=returnTo;returnTo=null;return f()
+  }
++ if(place==='reader')return run.calendar?calendar(run.calendar):home()
+  if(place==='read'&&run.calendar)return calendar(run.calendar)
+  const map={question:read,interact:read,response:run.choice?read:question,reflect:response,skipNote:reflect,reply:reflect,trial:prize,entry:diary,story:historyPage,locked:traveler,wardrobe:traveler,bag:traveler,people:traveler,awards:traveler,volume:books,diary:historyPage,setup:players,celebrate:prize}
+@@ -127,5 +144,5 @@ function back(){
+ }
+ function save(){
+- show('save','<h1>留下試玩進度</h1><p>這個瀏覽器可以記住一位試玩訪客的日期、完成章節、成就、統計和穿搭。收藏可能看出哪些章節有寫默想。</p>'+fine('不記錄姓名、選項、心情、默想、求助文字或 AI 回應。共用裝置可不儲存。若已存過，會取代上次進度。下次從首頁點「繼續上次試玩」。')+primary('remember','儲存這次的進度')+other('home','這次不存'))
++ show('save','<h1>留下試玩進度</h1><p>這個瀏覽器可以記住一位試玩訪客的日期、完成章節、成就、統計和穿搭。收藏可能看出哪些章節有寫默想。</p>'+fine('不記錄姓名、選項、心情、默想、求助文字或 AI 回應。共用裝置可不儲存。若已存過，會取代上次進度。下次從左上角換旅人，選「繼續上次留下的訪客進度」。')+primary('remember','儲存這次的進度')+other('home','這次不存'))
+ }
+ function bookmarkReply(data){
+@@ -142,5 +159,5 @@ addEventListener('message',e=>{
+ })
+ function act(action,el){
+- if(guideAction(action,el)||settingsAction(action,el))return
++ if(guideAction(action,el)||settingsAction(action,el)||coverAction(action,el))return
+
+  const [a,v,z]=action.split(':')
+@@ -153,5 +170,6 @@ function act(action,el){
+   if(old!=='book')while(root.firstChild)keep.append(root.firstChild)
+   returnTo=()=>{
+-   if(old==='book')return enter(c.n,'full')
++   if(old==='reader'){read();restoreReader(y);return}
++   if(old==='book')return enter(c.n,openingMode)
+    if(old==='prize'){prize();scrollTo(0,y);return}
+    if(old==='read'&&!keep.querySelector('[data-do="question"],[data-do^="story:"]')){read();scrollTo(0,y);return}
+@@ -164,5 +182,5 @@ function act(action,el){
+  }
+  case 'size':settings.size=v;return prefs(true)
+- case 'variant':settings.v=v;return prefs(true)
++ case 'opening':if(['full','fast','read'].includes(v))openingMode=v;return prefs(true)
+  case 'theme':settings.night=!settings.night;return prefs(true)
+  case 'reduce':case 'text':case 'fail':settings[a]=!settings[a];return prefs(true)
+@@ -189,5 +207,5 @@ function act(action,el){
+  case 'choose':chosen=v;return home()
+  case 'painting':return artPage(v)
+- case 'full':case 'fast':case 'direct':return enter(chosen,a==='direct'?'read':a)
++ case 'full':return enter(chosen,openingMode)
+  case 'enter':return enter(v)
+  case 'continue':return resumeRun()
+@@ -244,6 +262,7 @@ document.addEventListener('click',e=>{
+ })
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!voiceBox.open&&(tour||place!=='home'))back()})
+-const startAtGate=q.get('view')==='welcome'||!['who','view','day','schedule','v'].some(k=>q.has(k))
+-choose(q.get('who')||(startAtGate?'C':'guest'),Math.max(0,Math.min(6,(Number(q.get('day'))||1)-1)),q.get('schedule')==='on')
++const startAtGate=q.get('view')==='welcome'
++if(!['who','day','view','schedule'].some(k=>q.has(k))){q.set('who','E');q.set('day','3')}
++choose(q.get('who')||(startAtGate?'C':'guest'),Math.max(0,Math.min(6,(Math.floor(Number(q.get('day')))||1)-1)),q.get('schedule')==='on')
+ if(startAtGate)welcome()
+ else{
+diff --git a/care.js b/care.js
+index 6d1531f..bfb5b32 100644
+--- a/care.js
++++ b/care.js
+@@ -47,5 +47,5 @@ document.addEventListener('keydown',e=>{
+ },true)
+ function form(){
+- voiceView('曠野呼聲・求助與回饋','<p id="careLine">急需有人陪，請直接聯絡牧者或小組長</p><p>這不是即時服務。試玩只用虛構內容，不會傳送。</p>'+
++ voiceView('曠野呼聲・求助與回饋','<p id="careLine">急需有人陪，請直接聯絡牧者或小組長</p><p>預覽版不會真的送出。請只用虛構內容。</p>'+
+  fine('留言會附上目前的章節（'+c.label+'）。匿名不附姓名或帳號，自己也無法讀回或收到回覆。具名須登入，只有本人和管理者能閱讀。')+
+  (account.member?other('inbox',unread()?'我的留言 · 有未讀回覆':'我的留言'):'')+
+@@ -73,6 +73,4 @@ voiceBox.onclick=e=>{
+  if(a==='inbox'&&account.member){
+   seenMail.add(who)
+-  const help=$('[data-do="help"]',bar)
+-  help.classList.remove('unseen');help.removeAttribute('aria-label')
+   return voiceView('我的留言',fine('本次試玩的具名留言，重整即清除。')+(sampleMail()?'<div class="item"><b>遊戲體驗 · 示範回覆</b><p>想找衣櫃嗎？從首頁進入「我的旅人」就能找到。</p></div>':account.threads.length?'':fine('目前沒有留言。'))+account.threads.map(m=>'<div class="item"><b>'+E(m.chapter)+' · '+choices.category[m.category+1]+'</b><p>'+E(m.text||'沒有附上文字')+'</p>'+fine(m.reply?'不用回覆':'模擬等待回覆')+'</div>').join('')+other('form','回到表單'))
+  }
+diff --git a/chapters.js b/chapters.js
+index c66da4a..594dc61 100644
+--- a/chapters.js
++++ b/chapters.js
+@@ -104,5 +104,5 @@ function loadContent(p){
+  return loadedBooks.get(book)
+ }
+-function read(){
++function classicRead(){
+  const p=c
+  activate('read')
+@@ -114,4 +114,5 @@ function read(){
+  '<section id="background"></section><section id="guide">'+fine('導讀載入中…')+'</section></article>'
+  cue()
++ if(canReadScene(p))$('#background').insertAdjacentHTML('beforebegin',primary('readnow','打開圖文閱讀頁'))
+  const bundle=loadContent(p)
+  const view=visual(p.n)
+diff --git a/coach.js b/coach.js
+index 46e135a..d1ef668 100644
+--- a/coach.js
++++ b/coach.js
+@@ -63,5 +63,5 @@ function renderCoach(){
+  const side=matchMedia('(orientation:landscape) and (min-width:560px) and (max-height:620px)').matches||W>=940
+  lantern.classList.toggle('side',side)
+- const leftCol=$('.cover').getBoundingClientRect()
++ const leftCol={width:W*.49,left:currentTarget.getBoundingClientRect().left+currentTarget.getBoundingClientRect().width/2 < W/2 ? W*.51 : 0}
+  card.style.width=(side?Math.min(375,leftCol.width-20):Math.min(400,W-24))+'px'
+  const ch=card.offsetHeight,cw=card.offsetWidth
+@@ -69,5 +69,5 @@ function renderCoach(){
+  const gap=24
+  // Prefer the side opposite the target. Change scroll position only when needed.
+- const above=!side&&(r.top-top>=ch+gap+10||tour.step>=2)
++ const above=!side&&(r.top-top>=ch+gap+10||tour.step>=2||r.top>H*.5)
+  const minY=top+(above?ch+gap+10:12)
+  const maxY=H-r.height-(above||side?14:ch+gap+14)
+diff --git a/crossing.css b/crossing.css
+index 6700c00..db355bd 100644
+--- a/crossing.css
++++ b/crossing.css
+@@ -3,6 +3,4 @@
+ #bar .settingsBtn,#bar .login,.barInner button{white-space:nowrap;flex-shrink:0}
+ #bar .login{border:1px solid #fff4d477;border-radius:10px;padding:4px 9px}
+-.unseen{position:relative}
+-.unseen:after{content:"";position:absolute;top:3px;right:1px;width:9px;height:9px;background:#fa5c52;border:2px solid var(--navy);border-radius:100%}
+ @media(max-width:390px){.brand{font-size:17px;letter-spacing:0}.barInner{gap:0}.crest{width:25px}#bar .lampBtn .ico{display:none}}
+ @media(max-width:350px){.brand .crest,.settingsBtn .ico{display:none}#bar button{padding-inline:4px}}
+diff --git a/guide.js b/guide.js
+index aff49df..efa66f4 100644
+--- a/guide.js
++++ b/guide.js
+@@ -6,14 +6,6 @@ const landscape=(scene='hero')=>'<div class="horizon">'+picture('art/arrival-'+s
+ const guideName=()=>samples[who]?who+' · '+E(s.name):who==='new'&&account.created?E(s.name):scenarios[who]
+ const rule='<span class="flourish" aria-hidden="true">✦</span>'
+-function welcome(){
+- guiding=false
+- c=get(chosen)
+- show('welcome','<div class="arrival">'+landscape()+'<div class="invitation">'+rule+
+- '<h1>七日同行</h1><p>熟悉的旅程，換了新風景。</p>'+
+- button('players',mentor()+'<span><small>合成旅人 · 點此切換</small><b>'+guideName()+'</b></span>'+ic('chevron',20),'identity')+
+- primary('switchHome','切換到新版 '+ic('arrow',20))+
+- '<div class="alternates">'+(who==='visitor'?button('who:C','合成旅人 C','link'):button('who:visitor','有進度的訪客','link'))+button('who:new','建立新旅人','link')+'</div>'+
+- fine('獨立試玩 · 請使用虛構資料。<br>本機只自動記住各旅人看過的教學版本。')+'</div></div>')
+-}
++// Legacy invitations take the traveler straight to the same home and guide.
++function welcome(){return switchHome()}
+ async function switchHome(){
+  const seq=authSeq,token=++guideSeq,screen=epoch
+@@ -25,5 +17,5 @@ async function switchHome(){
+ function guideSteps(){
+  return [
+-  ['.readingWays','今日靈修','三種讀法都是同一章，趕時間就選「直接閱讀」。'],
++  ['.landing .begin','今日靈修','從這裡開始或回顧今天的章節。想改變翻頁方式，請到設定。'],
+   ['.homeTop [data-do="calendar"]','月曆補讀','想補讀或提前讀，從這裡選日期。'],
+   ['.dock [data-do="traveler"]','我的旅人','衣櫃、成就和人物冊都搬到這裡了。'],
+@@ -33,5 +25,6 @@ function guideSteps(){
+ function crosswalk(){
+  const rows=[
+-  ['開始靈修','首頁 → 翻開今日章畫、快速翻頁或直接閱讀'],
++  ['開始靈修','首頁 → 章名下方的金色按鈕'],
++  ['快速翻頁或直接閱讀','設定 → 開啟章節'],
+   ['補讀或看其他日期','首頁 → 月曆補讀'],
+   ['角色卡的衣櫃','我的旅人 → 我的衣櫃'],
+@@ -40,8 +33,8 @@ function crosswalk(){
+   ...(account.member?[['選單的靈修日記','旅程回顧 → 我的日記']]:[]),
+   ['選單的曠野呼聲','右上角 → 求助'],
+-  ...(account.member?[['選單的「我的留言」','求助 → 我的留言。「求助」有紅點，就是有新回覆。']]:[]),
++  ...(account.member?[['選單的「我的留言」','求助 → 我的留言，查看留言與回覆。']]:[]),
+   ['選單的字體大小','設定 → 字體大小'],
+   ['選單的明天約定','設定 → 明天約定'],
+-  ['選單的遊戲說明','首頁 → 帶我走'],
++  ['選單的遊戲說明','首頁 → 遊戲說明'],
+   ['選單的個人資料','設定 → 個人資料（登入後可填）'],
+   ['選單的更新公告','設定 → 更新公告'],
+@@ -143,5 +136,6 @@ function guideAction(action,el){
+ // First devotion. No target singles out an answer. Help and back remain reachable.
+ const firstTips={
+- home:['今日靈修','選一種讀法，從今天的經文開始。'],
++ home:['今日靈修','點章名下方的金色按鈕，從今天的經文開始。'],
++ reader:['圖文閱讀','跟著插畫讀經，也能直接往下回應。'],
+  read:['金句','先讀這一節，往下看導讀和背景。'],
+  question:['今日情境','沒有對錯，選最接近你此刻的一個。'],
+@@ -155,5 +149,5 @@ const firstTips={
+ function cue(){
+  $('#cue')?.remove()
+- const tip=firstTips[place],target=$('.folioText')||$('.page')
++ const tip=firstTips[place],target=$('#coverCue')||$('#readerCue')||$('.page')
+  if(!guiding||!tip||!target)return
+  target.insertAdjacentHTML('afterbegin','<aside id="cue" role="status">'+mentor()+'<span><b>'+tip[0]+'</b>'+tip[1]+'</span>'+button('dismiss',place==='prize'?'知道了':'略過')+'</aside>')
+diff --git a/index.html b/index.html
+index 4ece08d..e98345b 100644
+--- a/index.html
++++ b/index.html
+@@ -4,9 +4,10 @@
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+ <meta name="theme-color" content="#0e3040">
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+-<title>靈修冒險｜七日同行・旅人帶路第四版</title><link rel="icon" href="data:,">
++<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'">
++<link rel="preload" as="image" href="cover/dawn.webp" fetchpriority="high">
++<title>靈修冒險｜曠野行記・水與曠野</title><link rel="icon" href="data:,">
+ <link rel="preload" href="catalog.js" as="script"><link rel="stylesheet" href="leaves.css"><link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="crossing.css">
+-</head><body>
+-<header id="bar"></header>
++<link rel="stylesheet" href="reader/reader.css"><link rel="stylesheet" href="reader/cloud.css"><link rel="stylesheet" href="cover.css"></head><body>
++<div id="isolation">隔離試玩 · 無真實登入或雲端儲存 · 回覆為範例</div><header id="bar"></header>
+ <main id="app" tabindex="-1"><div class="page"><h1>靈修冒險</h1><p>正在翻開七日旅程…</p><p>若頁面停在這裡，請重新整理。</p></div></main>
+ <div id="shade" hidden><section id="voice" role="dialog" aria-modal="true" aria-labelledby="call"></section></div><div role="status" id="toast"></div>
+@@ -20,4 +21,4 @@
+ <script defer src="calendar.js"></script><script defer src="care.js"></script><script defer src="marks.js"></script><script defer src="storage.js"></script><script defer src="guide.js"></script>
+ <script defer src="coach.js"></script><script defer src="settings.js"></script>
+-<script defer src="app.js"></script>
++<script defer src="reader/scenes.js"></script><script defer src="reader/verses.js"></script><script defer src="reader/reader.js"></script><script defer src="bridge.js"></script><script defer src="app.js"></script>
+ </body></html>
+diff --git a/journal.css b/journal.css
+index c3b2700..0f1c5d4 100644
+--- a/journal.css
++++ b/journal.css
+@@ -258,2 +258,11 @@ body[data-view=calendar] .page{max-width:540px;padding-top:18px;padding-inline:c
+  .page{padding-top:16px}
+ }
++
++/* Keep the lower band on the hairline. The seated sprite is much wider for the same head. */
++.actor .ornament.crown {
++  width: 29%;
++  top: 3.8%;
++  transform-origin: 50% 96%;
++  transform: translate(-50%, -96%) rotate(-5deg);
++}
++:is(.sit0,.sit1) .ornament.crown { width: 26%; top: 6.5%; }
+diff --git a/leaves.css b/leaves.css
+index af8d3da..d4fdf34 100644
+--- a/leaves.css
++++ b/leaves.css
+@@ -109,2 +109,58 @@
+ .liveArt:has(.panorama[hidden]) .placeFigure{display:none}
+ .actor .lost{display:none}
++
++/* The book rests on dark cloth. No chapter imagery appears outside the leaf. */
++.folioView.deskView{--sheet:min(91vw,calc(100dvh - var(--bar) - var(--bottom) - 160px),590px);display:grid;grid-template-rows:1fr auto;align-items:center;background:radial-gradient(ellipse at 50% 38%,#3a5960,#142f3c 64%,#091e2b);padding:12px 0 calc(22px + var(--bottom));min-height:400px}
++.folioView .stage{position:relative;inset:auto;display:grid;place-items:center;background:none;min-height:0}
++.folioView .stage:before{background:repeating-linear-gradient(42deg,#edc7770a 0 1px,transparent 1px 4px);filter:none;pointer-events:none;opacity:.7;inset:-200%;transform:none;z-index:-1}
++.folioView .stage .bookStage{display:grid;position:relative;inset:auto;place-items:center;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
++.folioView .bookFoot{position:relative;inset:auto;width:min(100%,460px);margin:8px auto 0;align-self:center;min-height:86px}
++.folioView .bookFoot.leaving{display:block;opacity:0;pointer-events:none;transition:opacity .28s;visibility:hidden}
++.folioView #turnText{line-height:1.5;margin-top:10px;color:#faebce;text-wrap:balance}
++.folioView #turns{gap:9px}
++.folioView .gold{white-space:nowrap}
++.folioView .skipBook{position:relative;inset:auto;left:auto;transform:none;margin:4px auto 0;border:1px solid #dabc82}
++.folioView .folio{width:var(--sheet);height:var(--sheet);position:relative;aspect-ratio:auto;isolation:isolate;overflow:hidden;container-type:inline-size;
++ background:#1a3944;border:0;border-radius:3px 8px 6px 2px;box-shadow:0 1px 0 #a57640,0 3px #f4ddb2,0 4px #bc8b50,0 6px #ebcfa1,0 8px #604527,0 0 0 5px #73452e,0 0 0 6px #b5864d,0 18px 35px 6px #03121cd4}
++.folioView .folio.spreadOpen{width:min(calc(var(--sheet)*1.5),95vw);height:min(var(--sheet),63.38vw);transition:width .46s cubic-bezier(.23,1,.36,1),height .46s cubic-bezier(.23,1,.36,1)}
++.folioView .folio>.beneath,.folioExit .beneath{display:block;position:absolute;inset:0;width:100%;height:100%;background:#14333c;overflow:hidden}
++.folioView .beneath .artBox{border:0}
++.folioExit{position:fixed;left:0;right:0;pointer-events:none;z-index:12;overflow:hidden;background:repeating-linear-gradient(42deg,#edc77707 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 38%,#3a5960,#142f3c 64%,#091e2b)}
++.folioExit .beneath{border-radius:5px;box-shadow:0 0 0 5px #73452e,0 0 0 6px #b5864d,0 18px 35px 6px #03121cd4}
++.folioView .leafFront{background-color:#ffefcd;
++ background-image:linear-gradient(90deg,#66361473,transparent 3%,#ad784a22 4%,transparent 7%,transparent 96%,#80441228),radial-gradient(ellipse at 52% 44%,#fff7e5 2%,#ffefd158 55%,#bd772138 90%),var(--grain);
++ color:#224542;box-shadow:inset 0 0 22px #78441740;isolation:isolate}
++.folioView .folio .leafFront:after{display:none}
++.vellum{width:100%;height:100%;display:block;position:absolute;inset:0;color:#a36c33}
++.folioView .leafFront:before{content:"";position:absolute;top:0;left:12%;height:18%;width:7%;clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);z-index:1;
++ background:linear-gradient(90deg,#7b2d20 4%,#cc713e 5%,#9d351e 11%,#edaf58 13% 16%,#953e25 18%,#be5531 57%,#8e3220 82%,#fbc278 84% 87%,#862a18 89%)}
++.inscription{position:absolute;top:30%;bottom:32%;left:9%;right:9%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2cqw;font-family:var(--book);text-wrap:balance}
++.folioRef{font:600 clamp(14px,4.15cqw,22px)/1.3 var(--book);color:#84431c;letter-spacing:.13em}
++.inscription h1{font:700 clamp(20px,8cqw,48px)/1.25 var(--book);color:#153936;letter-spacing:.04em;margin:0}
++.inscription p{font:500 clamp(14px,4.2cqw,21px)/1.55 var(--book);letter-spacing:.03em;color:#573b24;margin:0}
++.penRule{height:1px;width:44%;background:linear-gradient(90deg,transparent,#b97739 32%,transparent 44% 56%,#b97739 68%,transparent);position:relative;flex:none;margin:.55cqw auto}
++.penRule:after{content:"";position:absolute;left:50%;top:50%;width:1.5cqw;height:1.5cqw;background:#9d5228;transform:translate(-50%,-50%) rotate(45deg)}
++.folioView .longTitle h1{font-size:clamp(18px,6.3cqw,38px)}
++.fs-lg .inscription h1{font-size:clamp(23px,9cqw,53px)}
++.fs-lg .longTitle h1{font-size:clamp(20px,7.1cqw,42px)}
++.fs-lg .inscription p,.fs-lg .folioRef{font-size:clamp(17px,5cqw,26px)}
++.folioView .roomy .rose{transform:translate(200px,53px) scale(.67)}
++.folioView .roomy .inscription{top:22%;bottom:31%;gap:1.25cqw}
++.folioView .roomy .landInk{transform:translateY(84px) scale(1,.78)}
++.folioView .roomy .inscription p{line-height:1.36}
++.folioView .roomy .penRule{display:none}
++.folioView .dense .landInk{display:none}
++.folioView .dense .inscription{bottom:9%;gap:1.1cqw}
++@media(max-width:355px){
++ .folioView .bookFoot{padding-inline:12px}
++ .folioView .gold{font-size:17px;padding-inline:10px}
++ .folioView #turns{gap:6px}
++}
++@media(orientation:landscape) and (max-height:610px){
++ .folioView.deskView{--sheet:min(48vw,max(238px,calc(100dvh - var(--bar) - var(--bottom) - 42px)));grid-template-rows:auto;grid-template-columns:54% 46%;min-height:276px;padding:10px 0 calc(14px + var(--bottom))}
++ .folioView .bookFoot{padding:0 14px}
++ .folioView #turnText{display:block;font-size:15px}
++ .folioView .gold{padding-inline:10px;font-size:16px}
++ .folioView .folio.spreadOpen{width:min(calc(var(--sheet)*1.5),52vw);height:min(var(--sheet),34.69vw)}
++}
++@media(prefers-reduced-motion:reduce){.folioView .folio.spreadOpen{transition:none}}
+diff --git a/leaves.js b/leaves.js
+index e720373..5780d1d 100644
+--- a/leaves.js
++++ b/leaves.js
+@@ -1,145 +1,197 @@
+-let bookLib,turnDesk=()=>{},deskSet=()=>{},stopTurn=()=>{}
+-function loadBook(){
+- if(window.Desk3D)return Promise.resolve(window.Desk3D)
+- if(!bookLib)bookLib=new Promise((yes,no)=>{const t=document.createElement('script');t.src=BASE+"desk.js";t.onload=()=>yes(window.Desk3D);t.onerror=()=>{bookLib=null;no(Error('load'))};document.head.append(t)})
+- return bookLib
+-}
++let turnDesk=()=>{},deskSet=()=>{},stopTurn=()=>{}
+ const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
+-function openBook(fast){
+- activate('book');const ticket=epoch,chapter=c,folio=settings.v==='B'
+- const src=i=>sceneSrc(chapter)
+- root.innerHTML='<section class="deskView '+(folio?'folioView':fast?'quick':'')+'">'+navigation()+'<div class="stage"><div class="bookStage" id="desk"><img class="pre" alt="'+E(pictureInfo(chapter)[2])+'" src="'+src(0)+'"></div><div class="deskEdge"></div></div>'+
+- (folio?'':'<nav class="deskTools" aria-label="桌上的物件">'+[['notes','手記','journal'],['bless','祝福','lamp'],['progress','進度','map'],['traveler','旅人','bag'],['painting:'+chapter.n,'章畫','expand']].map(([a,t,i])=>button(a,ic(i,17)+t)).join('')+'</nav>')+
+- '<div class="bookFoot"><div class="deskLabel">'+c.label+'　<span>✦</span>　'+c.name+'</div><div id="turns">'+icon('undo','向右翻回','left','outlineRound')+'<input aria-label="書頁翻動進度" min="0" max="1000" value="0" type="range" id="scrub">'+button('turn','翻頁入畫 '+ic('arrow',19),'gold')+'</div><p id="turnText" role="status">'+(folio?'向左翻開畫頁，也可以按下翻頁。':'點桌上物件，或向左翻開書頁。')+'</p></div>'+button('readnow','直接讀經 '+ic('chevron',15),'skipBook')+'</section>'
+- $('.stage').style.setProperty('--wood','url("'+src(0)+'")');const host=$('#desk'),timeline=$('#scrub'),pre=$('.pre'),hint=$('#turnText')
+- let p=0,model=null,destroyed=false,raf=0,auto=false,armed=false,fall=fast,grab=null,queued=false,frozen=false,revision=0
+- const cache=[],stale=()=>destroyed||ticket!==epoch||!host.isConnected
+- pre.onerror=()=>{if(stale()||model)return;hint.textContent='圖像未能載入，可直接閱讀。';pre.hidden=true}
+- const preload=new Image();preload.src=sceneSrc(chapter)
+- function warm(){}
+- function halt(){cancelAnimationFrame(raf);auto=false}
+- function suspend(){
+-  if(!document.hidden||stale())return
+-  grab=null;queued=false;halt();frozen=false;$('.through')?.remove();$('.bookFoot')?.classList.remove('leaving')
+-  showPage(p);hint.textContent='翻頁已停在這裡。點一下繼續，或往右翻回。'
++// The flyleaf is opaque. The only chapter painting stays behind it throughout the turn.
++function flyleaf(chapter){
++ const heading=chapter.name===chapter.label?'旅人手記':chapter.name
++ const long=heading.length>10?' longTitle':''
++ const corners=[0,90,180,270].map(a=>'<g transform="rotate('+a+' 200 200)"><path d="M16 58V29L29 16H58M22 43V33L33 22H43M26 26l9 9m-3-6 13-2-7 6m-9-1-2 13 6-7"/><path fill="currentColor" d="M36 36l8 3 4 9-9-4z"/></g>').join('')
++ const rays=Array.from({length:32},(_,i)=>'<path transform="rotate('+i*11.25+')" d="M0 -34v'+(i%4?3:7)+'"/>').join('')
++ const ornament=`<svg class="vellum" aria-hidden="true" viewBox="0 0 400 400" fill="none" stroke="currentColor">
++ <defs>
++  <pattern id="etch" width="4" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M1 0V5" stroke="#855029" opacity=".6"/></pattern>
++  <linearGradient id="hills" x2="0%" y2="100%"><stop stop-color="#c7904d"/><stop offset="1" stop-color="#edd2a0"/></linearGradient>
++  <radialGradient id="skyGlow"><stop stop-color="#f6b344" stop-opacity=".44"/><stop offset="1" stop-color="#efaa45" stop-opacity="0"/></radialGradient>
++ </defs>
++ <path d="M12 12H388V388H12Z" stroke-width="1.3"/>
++ <path d="M16 29 29 16H371L384 29V371L371 384H29L16 371Z" opacity=".75"/>
++ ${corners}
++ <g class="rose" transform="translate(200 75)">
++ <path d="M-104 0h65m78 0h65M-80 -3h33m94 0h33" opacity=".7"/>
++ <path fill="currentColor" d="m-110 0 6-3v6zM110 0l-6-3v6z"/>
++ <circle r="35"/><circle r="26" stroke-width=".6"/>${rays}
++ <g fill="#966225"><path d="M-20-20 0-7 20-20 7 0 20 20 0 7-20 20-7 0Z" fill="#ba8444"/>
++ <path d="M0-44 6-6 38 0 6 6 0 44-6 6-38 0-6-6Z" fill="#fff2cc"/>
++ <path d="M0 0V-44L6-6ZM0 0H38L6 6ZM0 0V44L-6 6ZM0 0H-38L-6-6Z" fill="#22514c"/>
++ <circle r="4" fill="#b26731"/></g></g>
++ <g class="landInk" stroke-linejoin="round">
++ <ellipse cx="224" cy="316" rx="114" ry="61" fill="url(#skyGlow)" stroke="none"/>
++ <circle cx="224" cy="314" r="20" fill="#e7ae51" stroke="#c28a40"/>
++ <g stroke="#b8823c" stroke-width=".8"><path d="M174 304h35m-70 6h81m24-11h24m-31 5h61m-35 4h24M95 293h29m-40 6h48m157-15h24m-31 4h42"/>
++ <path d="m154 286 6-2 6 3 4-4 6-1m-16-7 4-1 4 2 3-3 5-1m85 20 5-2 4 2 4-3 4 1" stroke="#614531" stroke-width="1.5"/></g>
++ <path fill="#efcf94" d="M16 335 70 309 87 314 116 302 133 305 144 299 170 311 181 309 208 320 227 313 254 317 281 306 331 325 384 311V355H16Z"/>
++ <path fill="url(#hills)" d="M16 295 35 284 49 289 54 286 79 302 89 300 134 322 159 321 204 336H16ZM223 333 268 319 288 307 303 306 323 290 331 293 348 278 368 293 384 290V342Z"/>
++ <path fill="url(#etch)" stroke="none" d="M16 303 35 284 28 302 40 299 56 313 91 323 120 332H16ZM244 333 288 307 277 319 323 290 301 316 348 278 340 304 367 293 384 301V340Z"/>
++ <path d="M36 285 53 304 65 307 89 319M54 288 68 301 78 305 90 312M89 301 102 314 121 319M349 280 355 301 360 306M348 281 327 313 312 320M323 292 313 309M138 330h51m-18 4h72m6-4h47" stroke-width=".9"/>
++ <path fill="#cf9955" d="M16 322Q53 311 100 329T185 339Q155 351 78 349L16 356ZM384 315Q360 316 330 326T242 338L384 363Z"/>
++ <path d="M16 340Q47 327 95 337T158 343M67 346Q122 349 147 345M287 339Q337 337 384 332M207 337Q159 341 213 348T144 383M227 338Q182 341 232 348T203 383"/>
++ <path fill="#986536" d="M16 351Q29 340 71 341T161 360L116 371 81 384H29L16 371ZM384 343Q346 333 299 351T234 384H371L384 371Z"/>
++ <path stroke="#f4d392" stroke-width=".9" d="M21 356Q72 334 148 360M21 362Q78 341 136 361M29 369Q80 349 129 365M43 377Q81 360 103 369M267 373Q345 333 380 348M281 375Q351 343 378 356M289 378Q359 350 381 362M318 378Q366 361 379 369"/>
++ <g stroke="#71492e" fill="#ffe9b9" stroke-width="1.35">
++ <path d="m76 344 22-23 37 5 20 21-48 3Z"/><path fill="url(#etch)" d="m98 321 37 5 20 21-39 2Z"/>
++ <path d="m71 347 27-26 20 30m-19-34-1 4-3-5M83 334l-16 8m51 7 5 4m30-7 10 4"/>
++ <path fill="#67432a" d="m93 346 5-25 5 27Z"/>
++ <path d="m278 346 13-14 19 1 12 12-23 3Z"/><path fill="#745038" d="m288 346 3-14 5 14Z"/>
++ </g></g></svg>`
++ return '<div class="leafFront'+long+'">'+ornament+'<div class="inscription">'+
++ '<div class="folioRef">'+E(chapter.label)+'</div><h1>'+E(heading)+'</h1>'+
++ '<div class="penRule" aria-hidden="true"></div><p>'+E(chapter.caption)+'</p></div></div>'
++}
++
++function openBook(){
++ activate('book')
++ const chapter=c,ticket=epoch
++ root.innerHTML='<section class="deskView folioView"><div class="stage"><div class="bookStage" id="desk">'+
++ '<div class="folio"><div class="beneath" aria-hidden="true">'+painting(chapter)+'</div>'+flyleaf(chapter)+
++ '<canvas aria-hidden="true"></canvas></div></div></div>'+
++ '<div class="bookFoot"><div id="turns">'+icon('undo','向右翻回','left','outlineRound')+
++ '<input aria-label="書頁翻動進度" min="0" max="1000" value="0" type="range" id="scrub">'+button('turn','翻頁入畫 '+ic('arrow',19),'gold')+
++ '</div><p id="turnText" role="status">向左翻開手記，或按「翻頁入畫」。</p></div></section>'
++ const host=$('#desk'),sheet=$('.folio',host),under=$('.beneath',sheet),face=$('.leafFront',sheet)
++ const timeline=$('#scrub'),hint=$('#turnText'),rail=$('.bookFoot'),photo=$('.panorama',under)
++ const model=createFolio(sheet,face)
++ let p=0,raf=0,auto=false,grab=null,opening=false,waiting=false,disposed=false,timer=0
++ const stale=()=>disposed||ticket!==epoch||!host.isConnected
++ const blocked=()=>modal.open||voiceBox.open||document.hidden
++ function halt(){
++  cancelAnimationFrame(raf);clearTimeout(timer)
++  auto=false;waiting=false;opening=false
++  sheet.classList.remove('spreadOpen');rail.classList.remove('leaving')
++ }
++ function showPage(value){
++  p=Math.max(0,Math.min(1,value))
++  timeline.value=Math.round(p*1000)
++  model.render(p)
++  under.setAttribute('aria-hidden',String(p===0))
++  face.setAttribute('aria-hidden',String(p===1))
++ }
++ function pause(){
++  if(stale())return
++  grab=null;halt()
++  hint.textContent='書頁已停下。輕點繼續，或往右翻回。'
++ }
++ function offerText(message){
++  if(stale())return
++  hint.textContent=message
++  if(!$('.skipBook',rail))rail.insertAdjacentHTML('beforeend',button('readnow','直接閱讀','skipBook'))
+  }
+- document.addEventListener('visibilitychange',suspend)
+- function showPage(v){
+-  p=Math.max(0,Math.min(v,1));timeline.value=Math.round(p*1000)
+-  if(model)model.render(p)
+-  else pre.style.transform='perspective(1500px) rotateY('+(-165*p)+'deg)'
++ function enterReader(){
++  if(stale()||blocked())return
++  if(reduced()||!photo?.naturalWidth||!sheet.animate)return read()
++  // Carry the same mounted painting across the route change without loading another copy.
++  const box=sheet.getBoundingClientRect(),stage=host.closest('.folioView').getBoundingClientRect()
++  const overlay=document.createElement('div')
++  overlay.className='folioExit';overlay.setAttribute('aria-hidden','true')
++  Object.assign(overlay.style,{top:stage.top+'px',height:stage.height+'px'})
++  Object.assign(under.style,{top:(box.top-stage.top)+'px',left:box.left+'px',width:box.width+'px',height:box.height+'px'})
++  overlay.append(under);document.body.append(overlay)
++  read()
++  const arrival=epoch
++  const fade=overlay.animate([{opacity:1},{opacity:0}],{delay:90,duration:440,easing:'ease-in-out',fill:'forwards'})
++  requestAnimationFrame(()=>{
++   if(epoch!==arrival){fade.cancel();return}
++   const target=$('#host .jr-stage, #host .jr-art')?.getBoundingClientRect()
++   if(!target||target.top<0||target.bottom>innerHeight||!target.height)return
++   const dy=(target.top+target.height/2)-(box.top+box.height/2)
++   const dx=(target.left+target.width/2)-(box.left+box.width/2)
++   const zoom=target.width/box.width
++   if(zoom>.8&&zoom<1.3)under.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px) scale('+zoom+')'}],{duration:470,easing:'ease-in-out',fill:'forwards'})
++  })
++  fade.finished.then(()=>overlay.remove(),()=>overlay.remove())
+  }
++ function reveal(){
++  if(stale()||blocked()||opening)return
++  clearTimeout(timer);waiting=false
++  if(reduced()||!photo?.naturalWidth)return read()
++  opening=true
++  sheet.classList.add('spreadOpen');rail.classList.add('leaving')
++  timer=setTimeout(enterReader,1250)
++ }
++ // Only wait after a completed turn. Navigation, undo and help cancel the pending handoff.
+  function cross(){
+-  if(stale()||frozen)return
+-  frozen=true;halt();showPage(1)
+-  if(reduced()){read();return}
+-  const page=document.createElement('div');page.className='through';page.innerHTML=painting(chapter);$('.stage').append(page)
+-  const shot=performance.now(),span=folio?290:fast?215:model?775:480
+-  const rail=$('.bookFoot');rail.classList.add('leaving')
+-  page.style.opacity='0'
+-  function push(now){
+-   if(stale())return
+-   if((modal.open||voiceBox.open)){page.remove();rail.classList.remove('leaving');frozen=false;model?.render(1);hint.textContent='再點一次，就能走進畫中。';return}
+-   const u=Math.max(0,Math.min(1,(now-shot)/span)),ease=u*u*(3-2*u)
+-   if(model)model.render(1,ease)
+-   const a=model?Math.max(0,(u-.54)/.46):ease
+-   page.style.opacity=String(a)
+-   if(!model)page.style.clipPath='inset('+[30,20,37,53].map(v=>v*(1-ease)+'%').join(' ')+')'
+-   if(u<1){raf=requestAnimationFrame(push);return}
+-   document.body.appendChild(page);page.style.cssText+=';position:fixed;z-index:12;pointer-events:none'
+-   read(chapter.illustrated?'scene':'text',true)
+-   const box=$("#host").getBoundingClientRect(),h=innerHeight,w=innerWidth
+-   const anim=page.animate([{clipPath:'inset(0px)',opacity:1},{clipPath:'inset('+[box.top,w-box.right,h-box.bottom,box.left].map(v=>Math.max(0,v)+'px').join(' ')+')',opacity:0}],{duration:fast?140:350,easing:'cubic-bezier(.23,1,.32,1)',fill:'both'})
+-   anim.finished.then(()=>page.remove(),()=>page.remove())
++  if(stale()||opening||waiting)return
++  halt();showPage(1)
++  if(reduced())return read()
++  const pending=[...under.querySelectorAll('img')].filter(i=>!i.complete)
++  if(!pending.length)return reveal()
++  waiting=true
++  offerText('正在展開章畫，也可以直接閱讀。')
++  timer=setTimeout(()=>{if(waiting)reveal()},2400)
++  for(const img of pending) {
++   const ready=()=>{if(waiting&&pending.every(i=>i.complete))reveal()}
++   img.addEventListener('load',ready,{once:true});img.addEventListener('error',ready,{once:true})
+   }
+-  raf=requestAnimationFrame(push)
+  }
+  function animate(target,ms){
+-  if(stale()||frozen)return
+-  if(!model&&!fall){queued=target===1&&!queued;hint.textContent=queued?'書頁正在展開，備妥就會入畫。再點一下可暫停。':'書頁停在這裡。';return}
+-  if(auto&&target===1){halt();hint.textContent='再按一次繼續，或往回翻。';return}
+-  halt();auto=true;let from=p
+-  if(!model&&fall)warm()
+-  if(reduced()||Math.abs(target-p)<.008){showPage(target);auto=false;if(target)cross();return}
+-  const t0=performance.now(),dt=(ms||(fast?420:1080))*Math.max(.25,Math.abs(target-from))
++  if(stale()||opening||blocked())return
++  if((auto||waiting)&&target===1)return pause()
++  halt()
++  const from=p
++  if(reduced()||Math.abs(target-p)<.008){showPage(target);if(target)cross();return}
++  auto=true
++  const t0=performance.now(),dt=(ms||1080)*Math.max(.25,Math.abs(target-from))
+   function step(t){
+    if(stale())return
+-   const u=Math.max(0,Math.min(1,(t-t0)/dt));showPage(from+(target-from)*u*u*(3-2*u))
+-   if(u<1)raf=requestAnimationFrame(step);else{auto=false;if(target)cross();else hint.textContent='再往左翻，就會走進畫裡。'}
++   const u=Math.max(0,Math.min(1,(t-t0)/dt))
++   showPage(from+(target-from)*u*u*(3-2*u))
++   if(u<1)raf=requestAnimationFrame(step)
++   else{auto=false;if(target)cross();else hint.textContent='再往左翻，就會走進畫裡。'}
+   }
+   raf=requestAnimationFrame(step)
+  }
+- turnDesk=()=>animate(1);deskSet=animate;stopTurn=()=>{armed=true;queued=false;halt();if(fast){$('.quick')?.classList.remove('quick');hint.textContent='輕點繼續翻頁。'}}
+- timeline.oninput=()=>{if(frozen)return;queued=false;halt();if(!model&&!fall)fallback();if(!model&&fall)warm();showPage(timeline.value/1000)}
+- timeline.onchange=()=>{if(!frozen&&+timeline.value>=990)cross()}
+- let tapped=null
+- host.onclick=()=>{if(tapped){const action=tapped;tapped=null;act(action)}}
++ turnDesk=()=>animate(1);deskSet=animate;stopTurn=pause
++ timeline.oninput=()=>{if(!opening){halt();showPage(timeline.value/1000)}}
++ timeline.onchange=()=>{if(!opening&&+timeline.value>=990)cross()}
+  host.onpointerdown=e=>{
+-  tapped=null
+-  if(frozen||!e.isPrimary||e.button>0)return
+-  if(fast){const moving=auto;stopTurn();auto=moving}
+-  const prev=auto;halt();grab={x:e.clientX,y:e.clientY,page:p,id:e.pointerId,prev,moved:false}
+-  host.setPointerCapture(e.pointerId);if(!model&&fall)warm()
++  if(opening||!e.isPrimary||e.button>0)return
++  const prev=auto;halt()
++  grab={x:e.clientX,page:p,id:e.pointerId,prev,moved:false}
++  host.setPointerCapture(e.pointerId)
+  }
+  host.onpointermove=e=>{
+-  if(!grab||grab.id!==e.pointerId||frozen)return
++  if(!grab||grab.id!==e.pointerId||opening)return
+   const dx=grab.x-e.clientX
+   if(Math.abs(dx)<5&&!grab.moved)return
+-  queued=false;if(!model&&!fall)fallback();grab.moved=true;showPage(grab.page+dx/(host.clientWidth*.54))
++  grab.moved=true;showPage(grab.page+dx/(sheet.clientWidth*.76))
+  }
+  host.onpointercancel=()=>{grab=null}
+  host.onpointerup=e=>{
+-  if(!grab||grab.id!==e.pointerId||frozen)return
++  if(!grab||grab.id!==e.pointerId||opening)return
+   const g=grab;grab=null
+-  if(!g.moved&&model&&!g.prev&&!p){
+-   const spot=model.hit(e.clientX,e.clientY)
+-   if(['notes','bless','progress'].includes(spot)){tapped=spot;return}
+-   if(spot==='painting'){tapped='painting:'+chapter.n;return}
+-   if(spot==='portrait'){tapped='traveler';return}
+-   if(spot==='pin'&&displayKey()){tapped='story:'+displayKey();return}
+-  }
+-  if(!g.moved){if(!g.prev)animate(1);else hint.textContent='翻頁已停下，再點書頁繼續。';return}
+-  if(p>=.83&&p>g.page-.01){animate(1,650);return}
+-  if(p<.07)animate(0,550)
++  if(!g.moved){if(!g.prev)animate(1);else pause();return}
++  if(p>=.83&&p>g.page-.01)animate(1,650)
++  else if(p<.07)animate(0,550)
+   else hint.textContent='書頁停在這裡。往左繼續，或往右翻回。'
+  }
+- const key=e=>{if((modal.open||voiceBox.open)||e.target===timeline)return;if(e.key==='ArrowRight')animate(1);if(e.key==='ArrowLeft')animate(0)}
++ const key=e=>{if(blocked()||e.target===timeline)return;if(e.key==='ArrowRight')animate(1);if(e.key==='ArrowLeft')animate(0)}
++ const visibility=()=>{if(document.hidden)pause()}
+  document.addEventListener('keydown',key)
+- function fallback(){
+-  if(stale()||fall)return;fall=true;++revision
+-  const prev=model;model=null;prev?.dispose();pre.hidden=false;warm();showPage(p);host.dataset.engine='leaf';host.style.backgroundImage='url('+sceneSrc(chapter)+')'
+-  hint.textContent=folio?'章畫未能載入，仍可翻頁或直接閱讀。':'即時 3D 未就緒，已換成單頁翻動。'
+-  if(queued&&!(modal.open||voiceBox.open)&&!document.hidden){queued=false;animate(1)}
+- }
+- dispose=()=>{destroyed=true;halt();document.removeEventListener('visibilitychange',suspend);document.removeEventListener('keydown',key);model?.dispose();model=null;cache.length=0;turnDesk=()=>{};deskSet=()=>{};stopTurn=()=>{}}
+- if(folio){
+-  try{
+-   model=createFolio(host,chapter,fallback);pre.hidden=true;host.dataset.engine='folio';model.render(p)
+-   $('.stage').style.setProperty('--position',host.querySelector('.artBox').style.getPropertyValue('--pos'))
+-  }catch{fallback()}
+- }else if(fast){
+-  host.dataset.engine='leaf';host.style.backgroundImage='url('+sceneSrc(chapter)+')';warm()
+-  Promise.race([Promise.allSettled(cache.map(x=>x.decode())),new Promise(resolve=>setTimeout(resolve,750))]).then(()=>{if(!stale()&&!grab&&!p&&!frozen&&!auto&&!armed)animate(1)})
+- }else{
+-  let r=revision
+-  const timeout=setTimeout(fallback,4000)
+-  loadBook().then(async lib=>{
+-   if(stale()||fall)return
+-   const seq=chapter.book.entries.map(chapterKey),start=Math.max(0,Math.min(seq.length-4,seq.indexOf(chapter.n)-1))
+-   const live=await lib.create(host,{...chapter,route:seq.slice(start,start+4)},asset,{medal:pinArt(spotlight()||chapter),wear:!!spotlight(),fit:true,name:s.name,visits:days(),done:s.completed})
+-   if(stale()||r!==revision){live.dispose();return}
+-   model=live;pre.hidden=true;host.dataset.engine='live';model.render(p)
+-   if(queued&&!(modal.open||voiceBox.open)&&!document.hidden){queued=false;animate(1)}
+-   live.renderer.domElement.addEventListener('webglcontextlost',()=>{if(!destroyed)fallback()},{once:true})
+-  }).catch(fallback).finally(()=>clearTimeout(timeout))
++ document.addEventListener('visibilitychange',visibility)
++ const failed=()=>offerText('章畫未能載入，仍可翻頁或直接閱讀。')
++ if(photo)photo.onerror=failed
++ if(!photo||(photo.complete&&!photo.naturalWidth))failed()
++ showPage(0)
++ dispose=()=>{
++  disposed=true;halt();model.dispose()
++  if(photo)photo.onerror=null
++  document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',visibility)
++  turnDesk=()=>{};deskSet=()=>{};stopTurn=()=>{}
+  }
+ }
+
+-
+ // A short hinged leaf shares its only illustration with the destination chapter.
+ // The route owns navigation. No animation event is required to start reading.
+ function briefTurn(){
+  activate('book');const ticket=epoch,chapter=c
+- root.innerHTML='<div class="leafView">'+navigation()+'<div class="swift"><div class="sheetArt">'+painting(chapter)+'</div><div class="turning"><div class="bookPrint">'+c.label+'<strong>'+c.name+'</strong></div></div></div>'+button('readnow','直接閱讀 '+ic('chevron',16),'skipBook')+'</div>'
++ root.innerHTML='<div class="leafView">'+navigation()+'<div class="swift"><div class="sheetArt">'+painting(chapter)+'</div><div class="turning"><div class="bookPrint">'+c.label+'<strong>'+c.name+'</strong></div></div></div>' + '</div>'
+  const bed=$('.swift'),leaf=$('.turning')
+  const flip=leaf.animate([{transform:'perspective(1400px) rotateY(0)',offset:0},{transform:'perspective(1400px) rotateY(-12deg)',offset:.12},{transform:'perspective(1400px) rotateY(-163deg)',offset:1}],{duration:540,fill:'both',easing:'cubic-bezier(.65,0,.35,1)'})
+@@ -163,22 +215,28 @@ function briefTurn(){
+ // A single printed sheet curls around a cylinder. Its reverse and cast shadow
+ // follow the same crease, so the gesture can stop or reverse at any position.
+-function createFolio(host,chapter,onError){
+- const layer=document.createElement('div');layer.className='folio'
+- layer.innerHTML='<div class="beneath">'+painting(chapter)+'<div class="folioCaption">'+E(chapter.label)+'<b>'+E(chapter.name)+'</b>'+ic('leaf',22)+'</div></div><div class="leafFront">'+painting(chapter)+'</div><canvas aria-hidden="true"></canvas>'
+- host.append(layer)
+- const canvas=$('canvas',layer),ctx=canvas.getContext('2d'),face=$('.leafFront',layer),under=$('.beneath',layer)
+- if(!ctx){layer.remove();throw Error('canvas')}
+- const photo=$('.panorama',face)
+- photo.onerror=onError
++function createFolio(layer,face){
++ const canvas=$('canvas',layer)
++ let ctx=null
++ try{ctx=canvas.getContext('2d')}catch{}
+  let progress=0
+- const ro=new ResizeObserver(()=>{
++ function measure(){
++  const ink=$('.inscription',face)
++  face.classList.remove('roomy','dense')
++  const fits=()=>ink.firstElementChild.offsetTop>=-1 && ink.lastElementChild.offsetTop+ink.lastElementChild.offsetHeight<=ink.clientHeight+1
++  if(!fits())face.classList.add('roomy')
++  if(!fits())face.classList.add('dense')
++  if(!ctx)return
+   const d=Math.min(window.devicePixelRatio||1,2)
+   canvas.width=Math.max(1,Math.round(layer.clientWidth*d))
+   canvas.height=Math.max(1,Math.round(layer.clientHeight*d))
+   render(progress)
+- })
+- ro.observe(layer)
+- function render(p,z=0){
++ }
++ const ro=typeof ResizeObserver==='function'?new ResizeObserver(measure):null
++ if(ro)ro.observe(layer)
++ else window.addEventListener('resize',measure)
++ measure()
++ function render(p){
+   progress=p
++  if(!ctx){face.style.clipPath='inset(0 '+(p*100)+'% 0 0)';return}
+   const w=canvas.width,h=canvas.height
+   ctx.clearRect(0,0,w,h)
+@@ -188,5 +246,4 @@ function createFolio(host,chapter,onError){
+   const start=edge-Math.max(0,w-crease-arc)
+   face.style.clipPath='inset(0 '+(100*(1-turn/w))+'% 0 0)'
+-  under.style.transform='scale('+(1+.06*z)+')'
+   if(p<=.001||p>=.999)return
+   const slope=.037*lift*w
+@@ -209,4 +266,4 @@ function createFolio(host,chapter,onError){
+   ctx.restore()
+  }
+- return {render,hit(){return null},dispose(){ro.disconnect();photo.onerror=null;layer.remove()}}
++ return {render,dispose(){ro?.disconnect();window.removeEventListener('resize',measure)}}
+ }
+diff --git a/marks.js b/marks.js
+index ae292e2..8ebc35f 100644
+--- a/marks.js
++++ b/marks.js
+@@ -9,5 +9,5 @@ let opening
+ function openMarks(){
+  if(!opening)opening=new Promise((resolve,reject)=>{
+-  const request=indexedDB.open('jr1:lab.crossing.20261223.r4',1)
++  const request=indexedDB.open('jr1:lab.water.20261225.private1',1)
+   request.onupgradeneeded=()=>{
+    for(const name of [...guestSamples,'members'])request.result.createObjectStore(name)
+diff --git a/settings.js b/settings.js
+index f91f1c2..8a02726 100644
+--- a/settings.js
++++ b/settings.js
+@@ -28,8 +28,10 @@ function prefs(keep=false){
+  '<h2>明天約定</h2>'+fine('完成靈修後，問問明天想在哪個時段再來。只在本頁示範，不會發通知。')+
+  '<div class="two">'+toggle('ask:on','問我',ask)+toggle('ask:off','不問',!ask)+'</div>'+
+- '<h2>閱讀方式</h2><div class="wrap">'+toggle('theme','夜間紙色',settings.night)+toggle('reduce','減少動態',reduced())+toggle('text','閱讀頁不放插圖',settings.text)+'</div>'+fine('開了「減少動態」，三種讀法都會直接打開文字頁。系統開啟減少動態時也一樣。')+
+- '<div class="two">'+toggle('variant:B','B 經文章畫',settings.v==='B')+toggle('variant:A','A 立體書桌',settings.v==='A')+'</div>'+
++ '<h2>開啟章節</h2><div class="wrap" role="group" aria-label="開啟章節">'+
++ [['full','章畫翻頁'],['fast','快速翻頁'],['read','直接閱讀']].map(([key,title])=>toggle('opening:'+key,title,openingMode===key)).join('')+'</div>'+
++ fine(reduced()?'已開啟減少動態，會略過翻頁。關閉後再使用所選方式。':'從首頁開始靈修時，'+({full:'向左翻開章畫，或按「翻頁入畫」。',fast:'自動快速翻過章畫，進入閱讀。',read:'略過章畫，直接進入閱讀。'})[openingMode]+'重新整理後恢復章畫翻頁。')+
++ '<h2>閱讀顯示</h2><div class="wrap">'+toggle('theme','夜間紙色',settings.night)+toggle('reduce','減少動態',reduced())+toggle('text','閱讀頁不放插圖',settings.text)+'</div>'+
+  primary('back','回到剛才的畫面')+
+- '<h2>試玩工具</h2>'+toggle('fail','模擬 AI 無法連線',settings.fail)+row('players','換旅人試玩','不同旅人的進度彼此分開','bag')+(who==='guest'?other('save','留下訪客試玩進度'):'')+other('welcome','回切換頁')+
++ '<h2>試玩工具</h2>'+toggle('fail','模擬 AI 無法連線',settings.fail)+row('players','換旅人試玩','不同旅人的進度彼此分開','bag')+(who==='guest'?other('save','留下訪客試玩進度'):'')+
+  '<section class="separateReset">'+row('reset','重置進度','只清你在這支手機上的資料，會再確認一次','settings')+'</section>',keep)
+ }
+@@ -59,5 +61,5 @@ function profile(){
+ function news(){
+  show('news',kicker('七日同行 · 第八階段')+'<h1>更新公告</h1>'+landscape()+
+- '<h2>從熟悉的地方出發</h2><p>章畫、快速翻頁和直接閱讀，都通往同一章。想補讀，從首頁打開月曆。</p><p>想再找一次新位置，回到首頁點「帶我走」。</p><p>右上角的「求助」隨時能用。'+(account.member?'有未讀回覆時會出現紅點。':'')+'</p>'+other('back','回設定'))
++ '<h2>從熟悉的地方出發</h2><p>從首頁翻開手記。想快速翻頁或直接閱讀，可在設定中選擇開啟方式。想補讀，從首頁打開月曆。</p><p>想再找一次新位置，回到首頁點「遊戲說明」。</p><p>右上角的「求助」隨時能用。'+(account.member?'點「我的留言」可查看回覆。':'')+'</p>'+other('back','回設定'))
+ }
+ function resetPage(){
+diff --git a/storage.js b/storage.js
+index acbb8f8..d8045c8 100644
+--- a/storage.js
++++ b/storage.js
+@@ -1,5 +1,5 @@
+ 'use strict'
+ // The unframed demo and the opaque frame share only this version's synthetic slots.
+-const labKey='jr1:lab.crossing.20261223.r4.'
++const labKey='jr1:lab.water.20261225.private1.'
+ const requests=new Map()
+ let serial=0
