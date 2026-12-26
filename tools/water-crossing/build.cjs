@@ -89,14 +89,19 @@ for (const file of list(crossing)) {
 for (const name of ['bridge.js','cover.css']) write(name, fs.readFileSync(path.join(__dirname, name)))
 git(dest, 'apply', '--no-index', path.join(__dirname, 'ui.patch'))
 
-const digest = createHash('sha256')
-const files = fs.readdirSync(dest, {recursive:true}).filter(f => fs.statSync(path.join(dest,f)).isFile()).sort()
-for (const file of files) {
-  const data = fs.readFileSync(path.join(dest, file))
-  if (file.endsWith('.js')) new vm.Script(data.toString(), {filename:file})
-  digest.update(file.replaceAll(path.sep, '/') + '\0' + createHash('sha256').update(data).digest('hex') + '\n')
+// Pin both layers. Never apply the interaction changes to a different private baseline.
+function verifyBuild(expected) {
+  const digest = createHash('sha256')
+  const files = fs.readdirSync(dest, {recursive:true}).filter(f => fs.statSync(path.join(dest,f)).isFile()).sort()
+  for (const file of files) {
+    const data = fs.readFileSync(path.join(dest, file))
+    if (file.endsWith('.js')) new vm.Script(data.toString(), {filename:file})
+    digest.update(file.replaceAll(path.sep, '/') + '\0' + createHash('sha256').update(data).digest('hex') + '\n')
+  }
+  assert.equal(files.length, expected.files)
+  assert.equal(digest.digest('hex'), expected.sha256)
 }
-const expected = require('../../docs/integration/water-crossing-folio-2026-12-26.json')
-assert.equal(files.length, expected.files)
-assert.equal(digest.digest('hex'), expected.sha256)
+verifyBuild(require('../../docs/integration/water-crossing-folio-2026-12-26.json'))
+git(dest, 'apply', '--no-index', path.join(__dirname, 'flow.patch'))
+verifyBuild(require('../../docs/integration/water-crossing-flow-2026-12-26.json'))
 console.log(dest)

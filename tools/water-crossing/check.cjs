@@ -97,6 +97,11 @@ async function main() {
     await tap('choose:NUM21')
     await tap('choose:NUM20')
     for (const mode of ['fast','read']) {
+      if (mode==='read') {
+        assert.equal(await at('continue').count(),1)
+        await page.reload() // independent fresh opening, not resume
+        await tap('week');await tap('day:3')
+      }
       await tap('settings')
       await tap('opening:' + mode)
       await tap('back')

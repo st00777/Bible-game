@@ -1,0 +1,728 @@
+diff --git a/app.js b/app.js
+index 0a30eb2..9dacbd1 100644
+--- a/app.js
++++ b/app.js
+@@ -12,3 +12,3 @@ const row=(a,t,d,id)=>button(a,ic(id,23)+'<span>'+t+'<small>'+d+'</small></span>
+ const verse=d=>'<blockquote class="verse">'+E(d.verse)+'<cite>'+E(d.verseRef)+'</cite></blockquote>'
+-const steps=i=>'<ol class="steps">'+['閱讀','回應','默想','收藏'].map((t,j)=>'<li '+(i===j?'aria-current="step"':'')+'>'+t+'</li>').join('')+'</ol>'
++const steps=i=>'<ol class="steps">'+['閱讀','回應','默想','裝備'].map((t,j)=>'<li '+(i===j?'aria-current="step"':'')+'>'+t+'</li>').join('')+'</ol>'
+ const navigation=()=>''
+@@ -25,3 +25,3 @@ function drawBar(){
+  const brand='<span class="brand">'+crest+'靈修冒險</span>'
+- const back=icon('back','返回上一頁','left')+(place==='setup'?'':icon('home','回到首頁','home'))
++ const back=button('back',ic('left',18)+'返回','navWord')+(place==='setup'?'':button('home',ic('home',18)+'首頁','navWord'))
+  const help=button('help',ic('speak',19)+'求助','help')
+@@ -36,3 +36,37 @@ function drawBar(){
+ }
++// Only keep unfinished views in this tab, scoped to the current synthetic account.
++const drafts=new Map()
++let draftOwner
++const readingPage=v=>v==='reader'||v==='read'
++const resumable=new Set(['read','reader','question','interact','response','reflect','skipNote','reply'])
++function rememberPage(){
++ if(draftOwner!==account){drafts.clear();draftOwner=account;return}
++ if(!resumable.has(place)||!run.k||run.k!==c.n||s.completed[run.k])return
++ const point={view:place,y:scrollY}
++ if(readingPage(place)){
++  point.still=!!$('.jr-cloud.jr-static')
++  point.cloud=$('.jr-choice[aria-pressed=true]')?.dataset.view
++  point.expanded=[...root.querySelectorAll('details')].map(el=>el.open)
++  point.spots=[...root.querySelectorAll('.jr-entry[aria-expanded=true]')].map(el=>el.dataset.idx)
++  run.reading=point
++ }
++ run.point=point
++ drafts.set(run.k,run)
++}
++function restorePoint(point){
++ const ticket=epoch
++ let count=0
++ function settle(){
++  if(ticket!==epoch)return
++  if((place==='reader'&&!$('.jr-proceed')||place==='read'&&!$('#guide button'))&&count++<120)return requestAnimationFrame(settle)
++  if(point.still&&!$('.jr-cloud.jr-static'))$('.jr-swap')?.click()
++  if(point.cloud!=null)root.querySelector('.jr-choice[data-view="'+point.cloud+'"]')?.click()
++  for(const id of point.spots||[])root.querySelector('.jr-entry[data-idx="'+id+'"]')?.click()
++  if(point.expanded)root.querySelectorAll('details').forEach((el,i)=>el.open=!!point.expanded[i])
++  scrollTo(0,point.y)
++ }
++ requestAnimationFrame(settle)
++}
+ function activate(view){
++ rememberPage()
+  if(!settingsPages.has(view))returnTo=null
+@@ -55,3 +89,3 @@ function coverBar(){
+  const name=account.member?E(s.name):'訪客'
+- const id=button('players',crest+'<span>靈修冒險<small>'+name+' · '+days()+' 天 '+ic('down',11)+'</small></span>','campBrand','aria-label="換旅人試玩，'+name+'，累積 '+days()+' 天"')
++ const id=button('players',crest+'<span>靈修冒險<small>'+name+' · 累積 '+days()+' 天 '+ic('down',11)+'</small></span>','campBrand','aria-label="換旅人試玩，'+name+'，累積 '+days()+' 天"')
+  const help=button('help','求助','campHelp')
+@@ -62,2 +96,3 @@ let openingMode='full'
+ function home(){
++ clearTimeout(toastTimer);$('#toast').textContent=''
+  activate('home')
+@@ -65,12 +100,14 @@ function home(){
+  c=get(chosen)
+- const done=!!s.completed[c.n],resume=run.k===c.n&&!done&&(run.note||run.choice||run.confirmed)
++ const done=!!s.completed[c.n],resume=!done&&drafts.has(c.n)
+  const previous=todayKeys().find(k=>k!==c.n)
+  const go=done?'story:'+chosen:resume?'continue':'full'
+- const labelText=done?'回顧這一章':resume?'繼續靈修':reduced()||openingMode==='read'?'開始靈修':'翻開手記'
+- const where=done?'已完成':official?'今日靈修':'今日選讀'
+- const intro=done?'你在 '+compactDate(s.completed[c.n])+' 走過這一章。':({NUM9:'等待和出發，都從抬頭開始。',NUM20:'在兩次告別之間，會眾和牲畜都喝了水。',NUM26:'讀到一長串人名，先把手指留在第 53 節。'})[c.n]||c.caption
+- const station=(a,img,sub,title)=>button(a,'<span class="seal"><img alt="" src="cover/'+img+'.webp"></span><span class="coord"><span>'+sub+'</span><strong>'+title+'</strong></span>','station')
++ const labelText=done?'回顧這一章':resume?'繼續靈修':'開始今日靈修'
++ const monthDay=d=>Number(d.slice(5,7))+'月'+Number(d.slice(-2))+'日'
++ const where=done?'已完成':'試玩 '+monthDay(date())
++ const intro=done?'試玩 '+monthDay(s.completed[c.n])+' 完成這一章。':({NUM9:'等待和出發，都從抬頭開始。',NUM20:'在兩次告別之間，會眾和牲畜都喝了水。',NUM26:'讀到一長串人名，先把手指留在第 53 節。'})[c.n]||c.caption
++ const station=(a,img,sub,title)=>button(a,'<span class="seal">'+(a==='traveler'?'<span class="sealPortrait" aria-hidden="true">'+painting(c,worn(),true)+'</span>':'<img alt="" src="cover/'+img+'.webp">')+'</span><span class="coord"><span>'+sub+'</span><strong>'+title+'</strong></span>','station')
+  const side=(a,t)=>button(a,t,'bypass')
+  const swap=previous?side('choose:'+previous,(s.completed[previous]?'✓ ':'')+'換讀 '+label(previous)):''
+- const links=done?side('enter:'+chosen,'重新閱讀')+(swap||(day<6&&who!=='volume'?side('advance','試玩下一天'):side('recap','七日回顧'))):swap
++ const pending=run.k!==c.n&&drafts.has(run.k)&&!todayKeys().includes(run.k)&&!s.completed[run.k]
++ const links=pending?side('continue:'+run.k,'繼續靈修 · '+label(run.k)):done?side('enter:'+chosen,'重新閱讀')+(swap||(day<6&&who!=='volume'?side('advance','試玩下一天'):side('recap','七日回顧'))):swap
+  root.innerHTML='<section class="landing" aria-label="曠野行記首頁">'+
+@@ -83,3 +120,3 @@ function home(){
+  '<nav class="trailhead" aria-label="營地"><div class="road homeTop dock"><div class="pathline"></div>'+
+- station('calendar','icon-cloud',compactDate(date())+' · '+(lit()?'已讀':'試玩'),'月曆補讀')+station('week','icon-rock','第 '+(day+1)+' 天','七日選章')+station('history','icon-census','書卷與日記','旅程回顧')+station('traveler','avatar','換裝與成就','我的旅人')+'</div></nav></section>'
++ station('calendar','icon-cloud',monthDay(date()),'月曆補讀')+station('week','icon-rock','試玩第 '+(day+1)+' 天','七日選章')+station('history','icon-census','書卷與日記','旅程回顧')+station('traveler','avatar','查看穿搭','我的旅人')+'</div></nav></section>'
+  cue()
+@@ -87,3 +124,3 @@ function home(){
+ function coverAction(action){
+- if(action==='plainRead'){classicRead();return true}
++ if(action==='plainRead'){rememberPage();run.illustration=run.reading;run.fromIllustration=true;classicRead();return true}
+  return false
+@@ -97,3 +134,3 @@ function week(){
+   return '<div class="dayrow">'+button('day:'+i,'<span class="daynum">'+(i+1)+'</span><span>'+keys.map(k=>label(k)+(s.completed[k]?' ✓':'')).join('、')+'<small>'+v.slice(5).replace('-','/')+'　'+keys.map(k=>chapters[k]?.[4]||get(k).name).join('、')+'</small></span>'+ic('chevron',17),'row',day===i?'aria-current="date"':'')+'</div>'
+- }).join('')+row('calendar','月曆補讀','依教會日期找章節，不改今天','map')+row('books','補讀或提前讀','不換日期，從書卷選章','book')+row('players','切換試玩玩家','保留各自本次試玩的進度','bag')+other('home','回到今天'))
++ }).join('')+row('calendar','月曆補讀','依教會日期找章節，不改今天','map')+row('books','補讀或提前讀','不換日期，從書卷選章','book')+row('players','切換試玩玩家','保留各自本次試玩的進度','bag')+other('home','回首頁'))
+ }
+@@ -102,3 +139,3 @@ function players(){
+  [['新版過渡',['C','D','E','F','300','visitor','A','new']],['其他試玩',['guest','member','volume','B']],['走過不同的日子',['7','30','100','return','done','all','catchup']]].map(([h,ids])=>'<h2>'+h+'</h2><div class="two">'+ids.map(id=>toggle('who:'+id,(samples[id]?id+' · ':'')+scenarios[id],id===who)).join('')+'</div>').join('')+
+- other('resume','繼續上次留下的訪客進度')+other('home','回到今天'))
++ other('resume','繼續上次留下的訪客進度')+other('home','回首頁'))
+ }
+@@ -110,13 +147,12 @@ function artPage(k){
+  c=get(k)
+- show('art',kicker(c.label)+'<h1>'+E(c.name)+'</h1><div class="land">'+painting(c)+'</div>'+fine(E(c.alt))+fine(artNote)+'<p>'+E(c.caption)+'</p>'+verse(c.d)+primary('enter:'+k,'閱讀這一章')+other('home','回今天'))
++ show('art',kicker(c.label)+'<h1>'+E(c.name)+'</h1><div class="land">'+painting(c)+'</div>'+fine(E(c.alt))+fine(artNote)+'<p>'+E(c.caption)+'</p>'+verse(c.d)+primary('enter:'+k,'閱讀這一章')+other('home','回首頁'))
+ }
+-// Confirmation is scoped to this opening. Back/continue reuse run; a fresh entry unlocks it.
++// Keep a separate reading bookmark for returning from a response or changing chapters.
+ function enter(k,pace='read',origin=''){
+  if(!getChapter(k))return
++ rememberPage()
+  c=get(k)
+- if(run.k!==c.n)run={k:c.n}
++ run=drafts.get(c.n)||{k:c.n}
+  run.calendar=origin
+- if(!s.completed[c.n]){
+-  for(const key of ['confirmed','choice','interact','seq','hint','pairs','left','responded','reply'])delete run[key]
+- }
++ if(run.point&&!s.completed[c.n])return resumeRun(c.n)
+  if(pace==='read'||reduced())return read()
+@@ -125,6 +161,33 @@ function enter(k,pace='read',origin=''){
+ }
+-function resumeRun(){
+- if(run.confirmed&&hasResponse())return reflect()
+- if(run.note||run.choice||run.seq||run.pairs||run.confirmed)return question()
+- read()
++function resumeRun(key=chosen){
++ c=get(key)
++ run=drafts.get(key)||{k:key}
++ const point=run.point
++ if(!point||s.completed[key])return read()
++ const views={reader:read,read:classicRead,question,interact,reflect,response,skipNote:submit,reply:submit}
++ views[point.view]()
++ restorePoint(point)
++}
++function showReadingPoint(point){
++ if(point?.view==='read')classicRead()
++ else read()
++ if(point)restorePoint(point)
++}
++function reviewReading(){
++ const source={view:place,y:scrollY}
++ run.review=source
++ const point=run.reading
++ showReadingPoint(point)
++}
++function returnLabel(){
++ return run.review?.view==='response'?'回到剛才的回應':run.review?.view==='interact'?'回到經文互動':'回到今日情境'
++}
++function returnFromReading(){
++ const point=run.review
++ delete run.review
++ delete run.fromIllustration
++ if(!point)return question()
++ if(point.view==='response')response()
++ else question()
++ restorePoint(point)
+ }
+@@ -139,5 +202,19 @@ function back(){
+  }
+- if(place==='reader')return run.calendar?calendar(run.calendar):home()
+- if(place==='read'&&run.calendar)return calendar(run.calendar)
+- const map={question:read,interact:read,response:run.choice?read:question,reflect:response,skipNote:reflect,reply:reflect,trial:prize,entry:diary,story:historyPage,locked:traveler,wardrobe:traveler,bag:traveler,people:traveler,awards:traveler,volume:books,diary:historyPage,setup:players,celebrate:prize}
++ if(readingPage(place)){
++  if(place==='read'&&run.fromIllustration){
++   delete run.fromIllustration
++   const target=run.illustration
++   read();if(target)restorePoint(target);return
++  }
++  if(run.review)return returnFromReading()
++  return run.calendar?calendar(run.calendar):home()
++ }
++ if(place==='question'||place==='interact'){
++  const point=run.reading
++  delete run.review
++  return showReadingPoint(point)
++ }
++ if(place==='response')return run.choice?question():read()
++ if(place==='celebrate'&&afterAward)return dress(afterAward)
++ const map={reflect:response,skipNote:reflect,reply:reflect,trial:prize,entry:diary,story:historyPage,locked:traveler,wardrobe:traveler,bag:traveler,people:traveler,awards:traveler,volume:books,diary:historyPage,setup:players,celebrate:prize}
+  ;(map[place]||home)()
+@@ -169,13 +246,12 @@ function act(action,el){
+   const old=place,y=scrollY,keep=document.createDocumentFragment()
+-  if(old!=='book')while(root.firstChild)keep.append(root.firstChild)
++  rememberPage()
++  if(old!=='book'&&!readingPage(old))while(root.firstChild)keep.append(root.firstChild)
+   returnTo=()=>{
+-   if(old==='reader'){read();restoreReader(y);return}
++   if(old==='reader'){read();restorePoint(run.reading||{y});return}
+    if(old==='book')return enter(c.n,openingMode)
+    if(old==='prize'){prize();scrollTo(0,y);return}
+-   if(old==='read'&&!keep.querySelector('[data-do="question"],[data-do^="story:"]')){read();scrollTo(0,y);return}
++   if(old==='read'){classicRead();restorePoint(run.reading||{y});return}
+    if(old==='home'||old==='welcome'){old==='home'?home():welcome();scrollTo(0,y);return}
+    activate(old);root.replaceChildren(keep);scrollTo(0,y)
+-   if(old==='read'&&!!keepText!==settings.text){read();scrollTo(0,y)}
+   }
+-  const keepText=settings.text
+   return prefs()
+@@ -210,3 +286,12 @@ function act(action,el){
+  case 'enter':return enter(v)
+- case 'continue':return resumeRun()
++ case 'continue':return resumeRun(v||chosen)
++ case 'question':delete run.fromIllustration;return question()
++ case 'reviewReading':return reviewReading()
++ case 'returnFromReading':return returnFromReading()
++ case 'readnow':{
++  const target=run.fromIllustration&&run.illustration
++  delete run.fromIllustration;read()
++  if(target)restorePoint(target)
++  return
++ }
+  case 'turn':return turnDesk()
+@@ -234,2 +319,8 @@ function act(action,el){
+  case 'submit':return submit()
++ case 'completeNote':
++  if(place!=='reflect')return
++  if(!run.note?.trim())return submit()
++  // Explicitly resolve the prototype's optional accompaniment stage without a reply.
++  run.responded=true;delete run.reply;delete run.fail
++  return act('claim')
+  case 'claim':{
+@@ -241,10 +332,17 @@ function act(action,el){
+   }
+-  r.calendar=origin
++  r.calendar=origin;drafts.delete(r.k)
+   chosen=today()
+-  return r.badges.length||r.volume?celebrate(r.badges,r.volume):prize()
++  return prize(true)
+  }
+- case 'after':return v==='prize'?prize():dress(v)
+- case 'try':return wardrobe('trial',+v)
+- case 'slot':slot=v;trial=worn();picked=-1;return dress(place)
+- case 'pick':picked=+v;trial=worn();if(!browse)trial[slot]=s.items[picked];dress(place);return
++ case 'after':afterAward=null;return v==='prize'?prize():dress(v)
++ case 'try':
++  if(place==='trial'){
++   picked=+v;slot=s.items[picked].slot;trial[slot]=s.items[picked]
++   return dress('trial')
++  }
++  return wardrobe('trial',+v)
++ case 'slot':
++  slot=v;picked=browse?-1:previewIndex(v)
++  return dress(place)
++ case 'pick':picked=+v;if(!browse)trial[slot]=s.items[picked];dress(place);return
+  case 'wear':case 'remove':return wear(a==='remove')
+diff --git a/bridge.js b/bridge.js
+index e12f9cf..16f8940 100644
+--- a/bridge.js
++++ b/bridge.js
+@@ -7,13 +7,3 @@ function canReadScene(p){
+ }
+-function closeReader(){ classicRead() }
+-function restoreReader(y){
+- const current=epoch
+- let count=0
+- const settle=()=>{
+-  if(current!==epoch||place!=='reader')return
+-  if(!$('.jr-proceed')&&count++<75)return requestAnimationFrame(settle)
+-  scrollTo(0,y)
+- }
+- requestAnimationFrame(settle)
+-}
++function closeReader(){ back() }
+ function read(){
+@@ -23,3 +13,3 @@ function read(){
+  const ticket=epoch,key=p.n,d=p.d
+- root.innerHTML='<div id="readerCue"></div><div id="host"><div class="page">'+kicker(p.label)+verse(d)+fine('正在翻開這一章…')+other('plainRead','改用文字閱讀')+'</div></div><div id="readerFoot"></div>'
++ root.innerHTML='<div class="readerHead">'+steps(0)+(run.review?other('returnFromReading',returnLabel()):'')+'</div><div id="readerCue"></div><div id="host"><div class="page">'+kicker(p.label)+verse(d)+fine('正在翻開這一章…')+other('plainRead','改用文字閱讀')+'</div></div><div id="readerFoot"></div>'
+  cue()
+@@ -34,3 +24,3 @@ function read(){
+   const done=!!s.completed[key],book=BOOK_INTRO[p.book.key],siblings=todayKeys().filter(k=>k!==key)
+-  const ctx={key,full:p.label,bookName:p.book.name,bookKey:p.book.key,bookIntro:book,
++  const ctx={key,nextText:run.review?returnLabel():done?'回顧這一章':run.confirmed?'回到我的回應':interactKind(d)==='none'?'下一步：今日情境':'下一步：經文互動',full:p.label,bookName:p.book.name,bookKey:p.book.key,bookIntro:book,
+    guide:d.guide,scene:settings.text?null:READER_SCENES[key],verses:READER_VERSES.verses[key]||{},
+@@ -49,3 +39,3 @@ function read(){
+    close(){if(live())closeReader()},
+-   proceed(){if(live())question()}
++   proceed(){if(live())returnFromReading()}
+   })
+@@ -53,3 +43,3 @@ function read(){
+   const status=run.calendar?fine('月曆 · '+compactDate(run.calendar)+' 排程')+other('calendarBack:'+run.calendar,'回到月曆'):''
+-  $('#readerFoot').innerHTML=status+other('plainRead','看章節筆記與心情選填')+other('home','回到封面')
++  $('#readerFoot').innerHTML=status
+  }).catch(fallback)
+@@ -62,3 +52,9 @@ document.addEventListener('click',e=>{
+  caller=link;originalScroll=scrollY
+- voiceView('閱讀完整章節','<p>試玩環境不會連到外部網站。可長按複製網址，另開瀏覽器閱讀。</p><p class="manualLink">'+E(link.href)+'</p>'+fine('讀完回來，請按已讀按鈕。'))
++ voiceView('完整經文 · 外部網址','<p>試玩版不會連外。請複製下方 Bible.com 網址，在瀏覽器開啟，或用自己的聖經閱讀。</p><p class="manualLink">'+E(link.href)+'</p><button type="button" class="primary" id="copyAddress">複製整章網址</button><p role="status" id="copyStatus"></p>'+fine('關閉後會回到原處，不會自動記為已讀。'))
++ const copy=$('#copyAddress'),status=$('#copyStatus')
++ copy.onclick=async()=>{
++  try{await navigator.clipboard.writeText(link.href);status.textContent='已複製，可在瀏覽器貼上。'}
++  catch{status.textContent='無法自動複製，請長按上方網址複製。'}
++ }
++ voiceBox.querySelector('[data-do="close"]').setAttribute('aria-label','關閉網址')
+ },true)
+diff --git a/chapters.js b/chapters.js
+index 594dc61..d7397a5 100644
+--- a/chapters.js
++++ b/chapters.js
+@@ -109,5 +109,5 @@ function classicRead(){
+  const token=epoch
+- root.innerHTML='<article class="page reading" id="host">'+steps(0)+kicker(p.label)+'<h1>'+E(p.name)+'</h1>'+(run.calendar?fine('月曆 · '+compactDate(run.calendar)+' 排程　'+(s.completed[p.n]?'重讀':run.calendar<date()?'補讀':run.calendar>date()?'提前靈修':'今天')):'')+verse(p.d)+
+- '<div class="readmark"><a class="link" data-do="external" href="'+E(BIBLE_LINKS[p.d.chapter])+'" target="_blank" rel="noopener noreferrer">讀整章 '+ic('external',17)+'</a>'+
+- button('mark',run.read?'已記下閱讀':'我已讀完整章','smallBtn',run.read?'disabled':'')+'</div><div id="readingNote" role="status"></div>'+
++ root.innerHTML='<article class="page reading" id="host">'+steps(0)+(run.review?other('returnFromReading',returnLabel()):'')+kicker(p.label)+'<h1>'+E(p.name)+'</h1>'+(run.calendar?fine('月曆 · '+compactDate(run.calendar)+' 排程　'+(s.completed[p.n]?'重讀':run.calendar<date()?'補讀':run.calendar>date()?'提前靈修':'今天')):'')+kicker('今日金句')+verse(p.d)+
++ '<div class="readmark"><a class="link" data-do="external" href="'+E(BIBLE_LINKS[p.d.chapter])+'" target="_blank" rel="noopener noreferrer">整章網址 '+ic('external',17)+'</a>'+
++ button('mark',run.read?'已記下閱讀':'我已讀完整章','smallBtn',run.read?'disabled':'')+'</div><div id="readingNote" role="status"></div>'+fine('完整經文在 Bible.com，試玩版只提供網址。已讀可獲經驗值（XP），不影響領裝備。')+kicker('導讀')+''+
+  (s.completed[p.n]?fine('完成於 '+s.completed[p.n]+'　這次可以自由重讀。'):'')+
+@@ -115,3 +115,3 @@ function classicRead(){
+  cue()
+- if(canReadScene(p))$('#background').insertAdjacentHTML('beforebegin',primary('readnow','打開圖文閱讀頁'))
++ if(canReadScene(p))$('#background').insertAdjacentHTML('beforebegin',other('readnow','回圖文導讀'))
+  const bundle=loadContent(p)
+@@ -120,3 +120,3 @@ function classicRead(){
+  $('#background').innerHTML=(view?'<section class="study">'+kicker(chapters[p.n][4])+((!settings.text&&['EXO14','NUM20','NUM21','NUM26','ROM11'].includes(p.n))?'<div class="land insetArt">'+painting(p)+'</div>':'')+view+(imagined?fine(artNote):'')+'</section>':'')
+- const failed=()=>{if(token===epoch)$('#guide').innerHTML=fine('導讀尚未載入。你可以繼續讀金句或開啟整章。')+primary('readnow','重試導讀')+other('home','回首頁')}
++ const failed=()=>{if(token===epoch)$('#guide').innerHTML=fine('導讀尚未載入。你可以繼續讀金句或開啟整章。')+primary('readnow','重試導讀') +other('home','回首頁')}
+  const timer=setTimeout(failed,9000)
+@@ -133,4 +133,4 @@ function classicRead(){
+    (hard.length?section('難處說明 · '+hard.length+' 則',hard.map(t=>'<p>'+E(t)+'</p>').join('')):'')+
+-   fine('金句取自《新標點和合本（神版）》。整章連到 Bible.com。')+
+-   (s.completed[p.n]?primary('story:'+p.n,'回顧這一章')+other('home','回首頁'):primary('question',run.confirmed&&run.choice?'回看已確認的回應':interactKind(p.d)==='none'?'走進今日情境':'走進經文互動')+other('home','先停在這裡'))+
++   fine('金句取自《新標點和合本（神版）》。')+
++   (s.completed[p.n]?primary('story:'+p.n,'回顧這一章') +other('home','回首頁'):primary(run.review?'returnFromReading':'question',run.review?returnLabel():run.confirmed?'回看已確認的回應':interactKind(p.d)==='none'?'下一步：今日情境':'下一步：經文互動') +other('home','回首頁'))+
+    (run.calendar?other('calendarBack:'+run.calendar,'回到月曆 · '+compactDate(run.calendar)):'')+
+@@ -141,4 +141,3 @@ function question(){
+  if(s.completed[c.n])return story(c.n)
+- if(run.confirmed&&hasResponse())return response()
+- run.confirmed=false
++ if(run.confirmed&&hasResponse()&&!run.choice)return response()
+  const d=c.d
+@@ -146,4 +145,5 @@ function question(){
+  show('question',steps(1)+kicker(c.label)+'<h1>今日情境</h1><p>'+E(d.scene)+'</p><h2>'+E(d.q)+'</h2>'+
+- '<div class="options">'+d.choices.map(x=>button('choice:'+x.k,'<b>'+x.k+'</b><span>'+E(x.text)+'</span>','answer','aria-pressed="'+(run.choice===x.k)+'"')).join('')+'</div>'+
+- fine('確認前可以改選。確認後，這一次就先定下來。')+primary('confirm','確認選擇',!run.choice)+other('readnow','回看經文'))
++ '<div class="options">'+d.choices.map(x=>button('choice:'+x.k,'<b>'+x.k+'</b><span>'+E(x.text)+'</span>','answer','aria-pressed="'+(run.choice===x.k)+'"'+(run.confirmed?' disabled':''))).join('')+'</div>'+
++ fine(run.confirmed?'已確認 '+run.choice+'，本次無法改選。':'沒有標準答案，確認前可以改選。')+
++ '<div class="confirmBar">'+(run.confirmed?primary('response','回到我的回應'):primary('confirm','確認選擇',!run.choice))+'</div>'+other('reviewReading','回看金句與導讀'))
+ }
+@@ -158,3 +158,3 @@ function interact(keep=false){
+  show('interact',steps(1)+kicker(c.label)+'<h1>'+(order?(c.n==='EXO14'?'海邊的先後':'經文的先後'):'配對線索')+'</h1><p>'+E(it.prompt)+'</p>'+
+- fine((order?'依序輕點，再點可取消。':'先點左邊，再點右邊。')+'不計分，也可以跳過。')+other('skip','先跳過')+body+(run.hint?fine(E(it.hint)):other('hint','看提示'))+primary('compare','對照經文',!ready)+other('retry','重新排列')+other('readnow','回看經文'),keep)
++ fine((order?'依序輕點，再點可取消。':'先點左邊，再點右邊。')+'不計分，也可以跳過。')+other('skip','先跳過')+body+(run.hint?fine(E(it.hint)):other('hint','看提示'))+primary('compare','對照經文',!ready)+other('retry','重新排列')+other('reviewReading','回看金句與導讀'),keep)
+ }
+@@ -168,4 +168,4 @@ function response(){
+   body=(run.interact.result==='done'?'<details><summary>我剛才的排列</summary><ol>'+mine.map(t=>'<li>'+E(t)+'</li>').join('')+'</ol></details>':'')+sequence(interactSummary(d).lines.map(i=>[i.ref,i.text]))+'<p>'+E(run.interact.result==='skip'?it.skipText:it.doneText)+'</p>'
+- }else body='<blockquote>'+E(d.choices.find(x=>x.k===run.choice).text)+'</blockquote><p>'+E(d.responses[run.choice])+'</p>'+other('readnow','回看經文')
+- show('response',steps(1)+kicker(c.label)+'<h1>'+(it?'回到經文':'回到這一幕')+'</h1>'+body+primary('reflect','留一點時間默想'))
++ }else body='<blockquote>'+E(d.choices.find(x=>x.k===run.choice).text)+'</blockquote><p>'+E(d.responses[run.choice])+'</p>'+other('reviewReading','回看金句與導讀')
++ show('response',steps(1)+kicker(c.label)+'<h1>'+(it?'經文對照':'給你的回應')+'</h1>'+fine('這裡的建議可以自由選擇，不影響完成靈修。')+body+(it?other('reviewReading','回看金句與導讀'):'')+primary('reflect','下一步：默想'))
+ }
+@@ -176,5 +176,6 @@ function reflect(){
+  '<label for="note">我的默想（選填）</label><textarea id="note" placeholder="試玩請用虛構文字" rows="5" autocomplete="off" spellcheck="false" autocorrect="off">'+E(run.note)+'</textarea>'+
+- fine('只在本頁模擬，不會傳送給 AI。'+(account.member?'領取後可在這次試玩的日記點開，重整即清除。':'訪客不保留默想原文。'))+
++ fine('不會傳送給 AI。'+(account.member?'完成後可在試玩日記點開，重整即清除。':'訪客不保留默想原文。'))+
+  button('example','用一段虛構範例試試','link',run.note?'hidden':'')+
+- primary('submit',run.note?.trim()?'看 AI 陪伴範例':'不寫默想，直接完成')+other('response','回看剛才的回應'))
++ primary('completeNote',run.note?.trim()?'完成靈修，領取裝備':'不寫默想，直接完成')+
++ button('submit','選看 AI 陪伴示範（預寫）','other',run.note?.trim()?'':'hidden')+other('response','回看剛才的回應'))
+  $('#note').oninput=e=>{
+@@ -182,3 +183,4 @@ function reflect(){
+   $('[data-do="example"]').hidden=!!run.note
+-  $('[data-do="submit"]').textContent=run.note.trim()?'看 AI 陪伴範例':'不寫默想，直接完成'
++  $('[data-do="submit"]').hidden=!run.note.trim()
++  $('[data-do="completeNote"]').textContent=run.note.trim()?'完成靈修，領取裝備':'不寫默想，直接完成'
+  }
+@@ -187,6 +189,6 @@ function submit(){
+  if(!run.confirmed||!hasResponse())return question()
+- if(!run.note?.trim())return show('skipNote',steps(2)+'<h1>今天就到這裡？</h1><p>直接完成會收到這一章的基本收藏。寫下默想會多收到一件。想寫的話，領取前都可以回到默想。</p>'+primary('claim','直接完成，領取收藏')+other('reflect','回去寫默想'))
++ if(!run.note?.trim())return show('skipNote',steps(2)+'<h1>今天就到這裡？</h1><p>直接完成會收到這一章的基本裝備。寫下默想會多收到一件。想寫的話，領取前都可以回到默想。</p>'+primary('claim','直接完成，領取裝備')+other('reflect','回去寫默想'))
+  run.responded=true;run.fail=settings.fail
+  run.reply=settings.fail?'謝謝你願意把心裡的話帶到神面前。祂看見了。':(chapters[c.n]?.[5]||'可以帶著剛剛那一個念頭，再安靜讀一次今天的金句。')
+- show('reply',steps(2)+kicker(c.label)+'<h1>留在心裡的一句話</h1>'+verse(c.d)+'<section class="focus"><b>'+ (settings.fail?'無法連線時的回應範例':'AI 陪伴 · 模擬')+'</b><p>'+E(run.reply)+'</p></section>'+fine('這是預寫範例，沒有傳出或分析你的文字。')+primary('claim','完成靈修，領取收藏')+other('reflect','回到默想'))
++ show('reply',steps(2)+kicker(c.label)+'<h1>今日金句</h1>'+verse(c.d)+'<section class="focus"><b>'+ (settings.fail?'無法連線時的回應範例':'AI 陪伴示範 · 預寫')+'</b><p>'+E(run.reply)+'</p></section>'+fine('這是預寫範例，沒有傳出或分析你的文字。')+primary('claim','完成靈修，領取裝備')+other('reflect','回到默想'))
+ }
+diff --git a/collection.js b/collection.js
+index d96fed9..32f8e09 100644
+--- a/collection.js
++++ b/collection.js
+@@ -11,3 +11,3 @@ function traveler(){
+  (last?row('story:'+last,featured()?'帶著這一頁':'最近讀過',full(last),'journal'):'')+
+- row('history','旅程回顧',trail.length+' 章 · 完走 '+booksDone()+' 卷','map')+row('awards','我的成就',Object.keys(account.unlocks).length+' 項','star')+row('people','人物冊','按相遇的章節翻閱','eye')+(account.member?row('diary','我的日記','點開才顯示內容','pen'):'')+other('home','回到今天'))
++ row('history','旅程回顧',trail.length+' 章 · 完走 '+booksDone()+' 卷','map')+row('awards','我的成就',Object.keys(account.unlocks).length+' 項','star')+row('people','人物冊','按相遇的章節翻閱','eye')+(account.member?row('diary','我的日記','點開才顯示內容','pen'):'')+other('home','回首頁'))
+ }
+@@ -23,2 +23,13 @@ function groups(slot){
+ }
++let afterAward=null
++const previewIndex=part=>s.items.indexOf(trial[part])
++function lootLinks(){
++ return account.prize.loot.filter(i=>i.slot!=='title').map(i=>{
++  const id=s.items.findIndex(item=>itemIdentity(item)===itemIdentity(i))
++  if(id<0)return ''
++  const active=s[field[i.slot]]===eqValue(i)
++  const selected=picked===id
++  return button('try:'+id,slots[i.slot]+' · '+E(i.name)+(active?'（使用中）':trial[i.slot]===s.items[id]?'（試穿中）':'（試穿）'),'other','aria-pressed="'+selected+'"')
++ }).join('')
++}
+ function wardrobe(mode='wardrobe',focus=-1){
+@@ -32,2 +43,5 @@ function wardrobe(mode='wardrobe',focus=-1){
+ function dress(mode,keep=false){
++ const pending=Object.keys(field).filter(k=>trial[k]&&s[field[k]]!==eqValue(trial[k]))
++ const status=pending.length?'試穿中 · '+pending.map(k=>slots[k]).join('、')+'（尚未穿上）':'目前穿搭'
++
+  const group=groups(slot),it=s.items[picked],origins=it?group.find(g=>g.includes(picked)):[]
+@@ -36,3 +50,3 @@ function dress(mode,keep=false){
+   const i=s.items[g[0]],selected=value===eqValue(i),on=s[field[slot]]===eqValue(i)
+-  return button('pick:'+g[0],jewel(i)+'<span>'+E(g.length===1?i.name:i.emoji+' 共用外觀')+'<small>'+(g.length>1?g.length+' 件來源':bookStamp(i))+(on?' · '+(g.length===1&&!worn()[slot]?.maybeFace?'穿戴中':'使用這個圖示'):'')+'</small></span>','gear','aria-pressed="'+(selected&&!browse||g.includes(picked))+'"')
++  return button('pick:'+g[0],jewel(i)+'<span>'+E(g.length===1?i.name:i.emoji+' 相同外觀')+'<small>'+(g.length>1?g.length+' 件裝備共用':bookStamp(i))+(on?' · '+(g.length===1&&!worn()[slot]?.maybeFace?'穿戴中':'使用這個圖示'):'')+'</small></span>','gear','aria-pressed="'+(selected&&!browse||g.includes(picked))+'"')
+  }).join('')
+@@ -40,3 +54,3 @@ function dress(mode,keep=false){
+   const starter=i.chapter==='starter',title=i.slot==='title',quote=itemText(i),key=keyOf(i.chapter)
+-  return '<section class="item">'+kicker(starter?'初始裝備':title?'稱號':full(key)+(quote?'':' · 舊收藏'))+'<h3>'+E(i.emoji)+' '+E(i.name)+'</h3>'+
++  return '<section class="item">'+kicker(starter?'初始裝備':title?'稱號':full(key)+(quote?'':' · 舊收藏'))+'<h3>'+E(i.name)+'</h3>'+
+   (quote?'<p>'+E(quote)+'</p>':'')+
+@@ -45,7 +59,7 @@ function dress(mode,keep=false){
+  const detail=it?'<section id="detail">'+(mark&&worn()[slot]?.maybeFace?fine('這件裝備與原來的角色使用同一個圖示，舊紀錄無法分辨。'):'')+(origins.length>1?'<p>'+E(it.emoji)+' 對應 '+origins.length+' 件收藏，共用同一外觀。以下是所有可能的來源。</p>':'')+
+- (!browse?primary('wear',mark?'目前使用這個外觀':'穿上這個外觀',!!mark):'')+origins.map(id=>info(s.items[id],id)).join('')+'</section>':''
+- show(mode,'<div class="closet">'+kicker(browse?'收藏依原章保留':mode==='trial'?'領獎試穿':'預覽後再穿上')+'<h1>'+(browse?'我的收藏':'我的衣櫃')+'</h1>'+
+- (browse?'':portrait(trial))+'<div class="tabs">'+Object.keys(field).map(k=>toggle('slot:'+k,slots[k],k===slot)).join('')+'</div>'+
+- (!browse&&trial[slot]?other('remove','卸下'+slots[slot]):'')+
+- detail+'<div class="gearGrid">'+cards+'</div>'+(cards?'':fine('這個部位還沒有收藏。'))+
++ (!browse?primary('wear',mark?'已穿上此'+slots[slot]+'外觀':'穿上'+slots[slot]+' · '+E(it.name),!!mark):'')+origins.map(id=>info(s.items[id],id)).join('')+'</section>':''
++ show(mode,'<div class="closet">'+kicker(browse?'收藏依原章保留':mode==='trial'?'新裝備 · 每次穿上一件':'先試穿，再逐件穿上')+'<h1>'+(browse?'我的收藏':'我的衣櫃')+'</h1>'+
++ (browse?'':portrait(trial)+'<p class="tryStatus" role="status">'+status+'</p>')+
++ (mode==='trial'?'<div class="newGear">'+lootLinks()+'</div>':'')+'<div class="tabs">'+Object.keys(field).map(k=>toggle('slot:'+k,slots[k],k===slot)).join('')+'</div>'+
++ detail+(!browse&&worn()[slot]&&!pending.includes(slot)?other('remove','卸下目前的'+slots[slot]):'')+'<div class="gearGrid">'+cards+'</div>'+(cards?'':fine('這個部位還沒有收藏。'))+
+  other(mode==='trial'?'prize':'traveler',mode==='trial'?'回到領獎':'回到旅人')+'</div>',keep)
+@@ -57,8 +71,9 @@ function wear(remove=false){
+  s[field[slot]]=remove?empty[slot]:eqValue(it)
+- trial=worn();if(remove)picked=-1
++ trial[slot]=worn()[slot];if(remove)picked=-1
+  const mode=place,badges=checkAwards()
+  if(badges.length)return celebrate(badges,false,mode)
+- dress(mode);flash(remove?'已卸下，收藏都還在':'已穿上，回到章畫也看得到')
++ dress(mode);flash(remove?'已卸下，收藏都還在':'已穿上，可在首頁「我的旅人」查看')
+ }
+ function celebrate(badges,volume=false,after='prize'){
++ afterAward=after
+  const confetti=Array.from({length:24},(_,i)=>'<i style="--i:'+i+';left:'+((i*13)%99)+'%;background:'+['#efc471','#dd996a','#8dccb8'][i%3]+'"></i>').join('')
+@@ -66,5 +81,5 @@ function celebrate(badges,volume=false,after='prize'){
+  '<h1>'+(volume?'走完了'+E(c.book.name):'旅程有了新記號')+'</h1>'+portrait(worn())+badges.map(b=>'<h2>'+E(b.emoji)+' '+E(b.name)+'</h2>').join('')+
+- (volume&&s.title?'<p>現在的稱號 · '+E(s.title)+'</p>':'')+primary('after:'+after,after==='prize'?'看看今天的收藏':'回到衣櫃')+'</div>')
++ (volume&&s.title?'<p>現在的稱號 · '+E(s.title)+'</p>':'')+primary('after:'+after,after==='prize'?'查看已領裝備':'回到衣櫃')+'</div>')
+ }
+-function prize(){
++function prize(first=false){
+  const a=account.prize
+@@ -73,10 +88,17 @@ function prize(){
+  const otherChapter=(a.calendar?dayInfo(a.calendar).keys:todayKeys()).find(k=>!s.completed[k])
+- const id=s.items.findIndex(i=>itemIdentity(i)===itemIdentity(a.loot[0]))
+- show('prize',steps(3)+kicker(c.label)+'<h1>今天的收藏</h1>'+
++ const celebration=first&&(a.badges.length||a.volume)?'<div class="rain" aria-hidden="true">'+Array.from({length:20},(_,i)=>'<i style="--i:'+i+';left:'+((i*17)%100)+'%;background:'+['#efc471','#dd996a','#8dccb8'][i%3]+'"></i>').join('')+'</div>':''
++ const achievements=a.badges.length?'<details class="badges"><summary>新成就 · '+a.badges.map(b=>E(b.name)).join('、')+'</summary>'+fine('依試玩旅人累積的紀錄解鎖。')+a.badges.map(b=>'<p>'+E(b.name)+' · '+E(b.desc)+'</p>').join('')+'</details>':''
++ show('prize',steps(3)+kicker(c.label)+'<h1>裝備已領取</h1>'+celebration+
+  '<div class="stamp">'+picture(asset(pinArt(c)),'章印')+'<div>已完成靈修<br>累積 '+days()+' 天 · +'+(a.bonus?35:20)+' XP</div></div>'+
+- a.loot.map(i=>'<div class="loot">'+jewel(i)+'<div>'+kicker(i.slot==='title'?'新稱號 · 已掛上':slots[i.slot]+' · 已入袋')+'<h3>'+E(i.name)+'</h3>'+fine(E(itemText(i)))+'</div></div>').join('')+
+- (id>=0?primary('try:'+id,'試穿新裝備'):'')+
++ (a.volume?'<h2>走完了'+E(c.book.name)+'</h2>'+(s.title?fine('現在的稱號 · '+E(s.title)):''):'')+
++ a.loot.map(i=>{
++  const id=s.items.findIndex(item=>itemIdentity(item)===itemIdentity(i))
++  const active=s[field[i.slot]]===eqValue(i)
++  const status=i.slot==='title'?'新稱號':slots[i.slot]
++  return '<div class="loot">'+jewel(i)+'<div>'+kicker(status+' · '+(active?'已入袋 · 使用中':'已入袋'))+'<h3>'+E(i.name)+'</h3>'+fine(E(itemText(i)))+
++   (id>=0&&i.slot!=='title'?primary('try:'+id,active?'查看穿搭':'試穿'+slots[i.slot]):'')+'</div></div>'
++ }).join('')+achievements+
+  '<div id="tomorrowBox">'+tomorrowBox()+'</div>'+
+  (otherChapter?other((a.calendar?'calendarRead:':'enter:')+otherChapter,'同日另一章 · '+full(otherChapter)):'')+
+- (a.calendar?other('calendarBack:'+a.calendar,'回到月曆 · '+compactDate(a.calendar)):day<6&&who!=='volume'?other('advance','試玩下一天 · 第 '+(day+2)+' 天'):(who==='volume'?other('history','翻開旅程回顧'):other('recap','回看這七天')))+other('home','回到今天'))
++ (a.calendar?other('calendarBack:'+a.calendar,'回到月曆 · '+compactDate(a.calendar)):day<6&&who!=='volume'?other('advance','試玩下一天'):(who==='volume'?other('history','翻開旅程回顧'):other('recap','回看這七天')))+other('home','回首頁'))
+ }
+@@ -97,3 +119,3 @@ function recap(){
+  }).join('')
+- show('recap',kicker('試玩期間 · '+daysSeen.size+' 天，'+trail.length+' 章')+'<h1>這七天走過的路</h1>'+fine('這裡只依完成日期排出章畫，旅人穿的是此刻的衣服。點章名就能回到那一頁。')+(tiles||fine('這幾天還沒有完成紀錄。其他日子都留在旅程回顧裡。'))+primary('history','翻看全部旅程')+other('home','回到今天'))
++ show('recap',kicker('試玩期間 · '+daysSeen.size+' 天，'+trail.length+' 章')+'<h1>這七天走過的路</h1>'+fine('這裡只依完成日期排出章畫，旅人穿的是此刻的衣服。點章名就能回到那一頁。')+(tiles||fine('這幾天還沒有完成紀錄。其他日子都留在旅程回顧裡。'))+primary('history','翻看全部旅程')+other('home','回首頁'))
+ }
+@@ -135,3 +157,3 @@ function story(k){
+  primary('enter:'+k,at?'重讀這一章':'閱讀這一章')+
+- (pos>=0?'<div class="two">'+(pos>0?other('story:'+list[pos-1],'上一站'):'')+(pos<list.length-1?other('story:'+list[pos+1],'下一站'):'')+'</div>':'')+other('history','回到旅程')+other('home','回到今天'))
++ (pos>=0?'<div class="two">'+(pos>0?other('story:'+list[pos-1],'上一站'):'')+(pos<list.length-1?other('story:'+list[pos+1],'下一站'):'')+'</div>':'')+other('history','回到旅程')+other('home','回首頁'))
+ }
+diff --git a/cover.css b/cover.css
+index 9c4f546..6af35d0 100644
+--- a/cover.css
++++ b/cover.css
+@@ -106,4 +106,4 @@
+ }
+-/* The P8 sticky bar already provides help at every scroll position. Keep the extra button at the end of the approved module. */
+-#host .jr-root .jr-help{position:static}
++/* The persistent top bar is available even with reading tools collapsed. */
++#host .jr-root .jr-help,#host .jr-root .jr-tools{display:none}
+ #host .jr-root blockquote{border-left:none;white-space:normal}
+@@ -173 +173,33 @@
+ }
++
++/* The cover remains full bleed. Only the traveler's circular portrait is live. */
++.sealPortrait{position:absolute;inset:3px;overflow:hidden;border-radius:50%;border:1px solid var(--honey);background:var(--camp)}
++.sealPortrait .artLayer{transform:translateX(-50%) scale(1.25);transform-origin:center 15%}
++.sealPortrait .artBox.missing:after{content:'旅人';font-size:12px}
++.sealPortrait .artBox.missing .artLayer{display:block}
++.sealPortrait .artBox.missing:has(.actor):after{display:none}
++#bar .campBrand small{max-width:148px;letter-spacing:0}
++#bar .navWord{width:auto;font-size:16px}
++@media(max-width:380px){#bar .navWord svg,#bar .campBrand .crest{display:none}#bar .navWord{padding:5px 6px}#bar .campBrand small{max-width:112px;font-size:11px}}
++.readerHead{max-width:710px;margin:16px auto 0;padding:0 var(--pad)}
++.readerHead .steps{margin-bottom:10px}
++#host .jr-root .jr-reading{flex:1 0 100%;text-align:left;margin:8px 0}
++#host .jr-root .jr-reading .jr-link,#host .jr-root .jr-reading .jr-already{background:none;color:var(--jr-sea);font-size:var(--jr-small);margin-top:4px;padding:6px 10px}
++#host .jr-root .jr-reading .jr-link{border:0;text-decoration:underline;width:auto;padding-left:0}
++#host .jr-root .jr-reading .jr-already{flex-direction:column}
++#host .jr-root .jr-reading .jr-optional{display:block}
++#host .jr-root .jr-verse{scroll-margin-top:calc(86px + var(--top))}
++#host .jr-root .jr-moving[data-view="1"] *{transition:none}
++#host .jr-root .jr-moving[data-view="0"] *{transition:none}
++#host .jr-root .jr-panel{margin-top:12px}
++.confirmBar{position:sticky;bottom:0;padding:6px 0 max(8px,var(--bottom));background:var(--paper);z-index:3}
++.confirmBar .primary{margin:0}
++body[data-view=question] .answer{scroll-margin-bottom:95px}
++body[data-view=prize] .page{position:relative}
++.jewel .mini:not([hidden])+span{display:none}
++.tryStatus{text-align:center;color:var(--green);font-weight:700;margin:6px 0}
++.newGear{display:flex;flex-wrap:wrap;gap:4px}
++.newGear .other{flex:1 1 132px;font-size:var(--small);margin:4px 0}
++.newGear [aria-pressed=true]{background:var(--wash);border:2px solid var(--green)}
++.loot>div{flex:1}
++.loot .primary{margin:8px 0 0}
+diff --git a/guide.js b/guide.js
+index efa66f4..e50d187 100644
+--- a/guide.js
++++ b/guide.js
+@@ -54,3 +54,3 @@ function guideCard(){
+  (tour.upgrade?'<dl class="counts">'+stats.map(([k,n,u])=>'<div><dt>'+k+'</dt><dd><b>'+n+'</b> '+u+'</dd></div>').join('')+'</dl>':
+- '<p>我陪你讀今天的經文，走到領取第一件收藏。途中隨時可以略過。</p>')+
++ '<p>我陪你讀今天的經文，走到領取第一件裝備。途中隨時可以略過。</p>')+
+  '<div class="equal">'+button('startTour',tour.upgrade?(tour.automatic?'看看東西搬到哪':'帶我看一遍'):'陪我走一遍')+button('dismiss','我自己走走')+'</div>'+
+@@ -59,2 +59,3 @@ function guideCard(){
+ function beforeAccountChange(){
++ drafts.clear();afterAward=null
+  authSeq++;guideSeq++
+@@ -144,4 +145,4 @@ const firstTips={
+  reflect:['留點時間','想寫就寫，也可以留白。試玩請用虛構文字。'],
+- skipNote:['收藏','按下領取才會完成今天的靈修。'],
+- reply:['收藏','按下領取才會完成今天的靈修。'],
++ skipNote:['裝備','按下領取才會完成今天的靈修。'],
++ reply:['裝備','按下領取才會完成今天的靈修。'],
+  prize:['首次裝備','看看這一章的裝備，也可以直接試穿。']
+diff --git a/leaves.css b/leaves.css
+index d4fdf34..daf78fc 100644
+--- a/leaves.css
++++ b/leaves.css
+@@ -10,3 +10,3 @@
+ .bookFoot{position:absolute;inset:auto 0 calc(62px + var(--bottom));padding:0 var(--pad);width:min(100%,520px);margin:auto;z-index:3;text-align:center}
+-.bookFoot.leaving{display:none}.deskLabel{font:600 1.12rem var(--serif);margin-bottom:10px;text-shadow:1px 1px 6px #223}.deskLabel span{color:var(--gold)}
++.bookFoot.leaving{display:block}.deskLabel{font:600 1.12rem var(--serif);margin-bottom:10px;text-shadow:1px 1px 6px #223}.deskLabel span{color:var(--gold)}
+ #turns{display:flex;gap:10px;align-items:center}#turns button{border:1px solid var(--gold)}
+@@ -117,3 +117,8 @@
+ .folioView .bookFoot{position:relative;inset:auto;width:min(100%,460px);margin:8px auto 0;align-self:center;min-height:86px}
+-.folioView .bookFoot.leaving{display:block;opacity:0;pointer-events:none;transition:opacity .28s;visibility:hidden}
++.folioView .bookFoot.leaving #scrub,.folioView .bookFoot.leaving [data-do=undo]{display:none}
++.folioView .bookFoot.leaving #turns{justify-content:center}
++.folioView #turns .skipBook{font-size:16px;white-space:nowrap;min-height:46px;margin:0;padding:6px 10px}
++.folioView #turns .gold{font-size:17px;padding-inline:10px}
++.folioView #turnText{font-size:15px}
++@media(max-width:355px){.folioView #turns .skipBook,.folioView #turns .gold{padding-inline:6px;font-size:15px}}
+ .folioView #turnText{line-height:1.5;margin-top:10px;color:#faebce;text-wrap:balance}
+diff --git a/leaves.js b/leaves.js
+index 5780d1d..6c685a4 100644
+--- a/leaves.js
++++ b/leaves.js
+@@ -56,4 +56,4 @@ function openBook(){
+  '<div class="bookFoot"><div id="turns">'+icon('undo','向右翻回','left','outlineRound')+
+- '<input aria-label="書頁翻動進度" min="0" max="1000" value="0" type="range" id="scrub">'+button('turn','翻頁入畫 '+ic('arrow',19),'gold')+
+- '</div><p id="turnText" role="status">向左翻開手記，或按「翻頁入畫」。</p></div></section>'
++ '<input aria-label="拖動翻頁，放手暫停" min="0" max="1000" value="0" type="range" id="scrub">'+button('turn','翻頁看畫','gold')+button('readnow','直接閱讀','skipBook')+
++ '</div><p id="turnText" role="status">左滑翻頁，拖動滑桿可停在半途。</p></div></section>'
+  const host=$('#desk'),sheet=$('.folio',host),under=$('.beneath',sheet),face=$('.leafFront',sheet)
+@@ -61,3 +61,3 @@ function openBook(){
+  const model=createFolio(sheet,face)
+- let p=0,raf=0,auto=false,grab=null,opening=false,waiting=false,disposed=false,timer=0
++ let viewing=false,p=0,raf=0,auto=false,grab=null,opening=false,waiting=false,disposed=false,timer=0
+  const stale=()=>disposed||ticket!==epoch||!host.isConnected
+@@ -66,4 +66,5 @@ function openBook(){
+   cancelAnimationFrame(raf);clearTimeout(timer)
+-  auto=false;waiting=false;opening=false
++  auto=false;waiting=false;opening=false;viewing=false
+   sheet.classList.remove('spreadOpen');rail.classList.remove('leaving')
++  rail.querySelector('[data-do="turn"]').textContent='翻頁看畫'
+  }
+@@ -84,3 +85,2 @@ function openBook(){
+   hint.textContent=message
+-  if(!$('.skipBook',rail))rail.insertAdjacentHTML('beforeend',button('readnow','直接閱讀','skipBook'))
+  }
+@@ -116,3 +116,5 @@ function openBook(){
+   sheet.classList.add('spreadOpen');rail.classList.add('leaving')
+-  timer=setTimeout(enterReader,1250)
++  hint.textContent='稍後自動進入閱讀。想多看一會兒嗎？'
++  rail.querySelector('[data-do="turn"]').textContent='停留看畫'
++  timer=setTimeout(enterReader,4200)
+  }
+@@ -138,4 +140,5 @@ function openBook(){
+   const from=p
+-  if(reduced()||Math.abs(target-p)<.008){showPage(target);if(target)cross();return}
++  if(reduced()||Math.abs(target-p)<.008){showPage(target);if(target===1)cross();return}
+   auto=true
++  rail.querySelector('[data-do="turn"]').textContent='暫停翻頁'
+   const t0=performance.now(),dt=(ms||1080)*Math.max(.25,Math.abs(target-from))
+@@ -146,3 +149,3 @@ function openBook(){
+    if(u<1)raf=requestAnimationFrame(step)
+-   else{auto=false;if(target)cross();else hint.textContent='再往左翻，就會走進畫裡。'}
++   else{auto=false;if(target===1)cross();else{hint.textContent='左滑翻頁，拖動滑桿可停在半途。';rail.querySelector('[data-do="turn"]').textContent='翻頁看畫'}}
+   }
+@@ -150,3 +153,10 @@ function openBook(){
+  }
+- turnDesk=()=>animate(1);deskSet=animate;stopTurn=pause
++ turnDesk=()=>{
++  if(!opening)return animate(1)
++  if(viewing){halt();showPage(0);hint.textContent='左滑翻頁，拖動滑桿可停在半途。';return}
++  clearTimeout(timer)
++  hint.textContent='章畫已停留，按「直接閱讀」繼續。'
++  rail.querySelector('[data-do="turn"]').textContent='翻回扉頁'
++  viewing=true
++ };deskSet=animate;stopTurn=pause
+  timeline.oninput=()=>{if(!opening){halt();showPage(timeline.value/1000)}}
+@@ -156,3 +166,3 @@ function openBook(){
+   const prev=auto;halt()
+-  grab={x:e.clientX,page:p,id:e.pointerId,prev,moved:false}
++  grab={x:e.clientX,y:e.clientY,time:performance.now(),page:p,id:e.pointerId,prev,moved:false}
+   host.setPointerCapture(e.pointerId)
+@@ -163,2 +173,3 @@ function openBook(){
+   if(Math.abs(dx)<5&&!grab.moved)return
++  if(!grab.moved&&Math.abs(e.clientY-grab.y)>Math.abs(dx)){grab=null;return}
+   grab.moved=true;showPage(grab.page+dx/(sheet.clientWidth*.76))
+@@ -170,5 +181,6 @@ function openBook(){
+   if(!g.moved){if(!g.prev)animate(1);else pause();return}
+-  if(p>=.83&&p>g.page-.01)animate(1,650)
+-  else if(p<.07)animate(0,550)
+-  else hint.textContent='書頁停在這裡。往左繼續，或往右翻回。'
++  const dx=g.x-e.clientX,fast=performance.now()-g.time<300
++  const pass=Math.abs(dx)>=Math.min(sheet.clientWidth*.19,80)||(fast&&Math.abs(dx)>=32)
++  if(pass)animate(dx>0?1:0,550)
++  else showPage(g.page)
+  }
+diff --git a/reader/reader.js b/reader/reader.js
+index c296fae..11cf516 100644
+--- a/reader/reader.js
++++ b/reader/reader.js
+@@ -286,7 +286,3 @@
+     const box = el('section', 'reading');
+-    if (ctx.readDone) {
+-      box.append(status('已讀 🏅'));
+-      return { box, gain() {} };
+-    }
+-    const link = el('a', 'link', '前往閱讀完整章節', el('span', 'duration', '約' + ctx.readTime + '分鐘 →'));
++    const link = el('a', 'link', '取得整章網址 · Bible.com');
+     link.href = ctx.bibleLink;
+@@ -295,11 +291,10 @@
+     link.dataset.act = 'bible_com';
+-    if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
+-    const reward = el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'), hint = el('small', 'hint');
+-    function gain(on) {   // 已完成或已領過：不再承諾 +15
+-      reward.style.display = on ? '' : 'none';
+-      hint.textContent = on ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀';
++    const hint = el('small', 'hint');
++    function gain(on) {
++      hint.textContent = on ? '記為已讀可得 15 XP（經驗值），不影響領裝備。' : '這章不重複加分。';
+     }
+     gain(ctx.xpReady !== false);
+-    box.append(reward, el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
+-      button('already', 'already', '✅ 我已經讀過這章了', hint));
++    box.append(el('h3','heading','完整經文'), el('p','optional','試玩版只提供外部網址，也可以用自己的聖經閱讀。'),link);
++    if (ctx.readDone) box.append(status('已讀'));
++    else box.append(button('already', 'already', '我已讀完整章', hint));
+     return { box, gain };
+@@ -317,5 +312,5 @@
+       el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
+-      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級')));
++      el('div', 'tools'));
+     const body = el('div', 'body');
+-    const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
++    const verse = el('blockquote', 'verse', el('strong','heading','今日金句'), el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
+     const figure = el('figure', 'figure');
+@@ -331,3 +326,3 @@
+     }
+-    if (guide.intro) body.append(el('p', 'intro', guide.intro));
++    if (guide.intro) body.append(el('h3','heading','導讀'),el('p', 'intro', guide.intro));
+     if (diagram) body.append(diagram.rules, diagram.after);
+@@ -341,3 +336,3 @@
+       // 自由略過：頁首「直讀金句」跳過整個圖區
+-      const direct = button('direct', 'direct', '直讀金句 ↓');
++      const direct = button('direct', 'direct', '看金句');
+       header.querySelector('.jr-title').append(direct);
+@@ -385,3 +380,3 @@
+     const { box: read, gain } = reading(ctx);
+-    body.append(read);
++    header.append(read);
+     if (ctx.merged) {
+@@ -398,4 +393,9 @@
+     body.append(doneLine);
+-    body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
+-    if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
++    body.append(button('proceed', 'proceed', ctx.nextText));
++    const more = el('details', 'panel', el('summary','summary','更多閱讀選項'));
++    if (ctx.bookIntro) more.append(button('book', 'book', '書卷介紹'));
++    const notes = el('button','book','章節筆記與心情選填');
++    notes.dataset.do='plainRead';
++    more.append(notes,button('font','book','調整字級'));
++    body.append(more);
+     // 先確定閱讀順序。保留原節點，讓 update 在排程途中也能改到即將顯示的兩行字。
+@@ -548,3 +548,3 @@
+           message.tabIndex = -1;
+-          read.replaceChildren(message);
++          control.replaceWith(message);
+           message.focus({ preventScroll: true });
+diff --git a/settings.js b/settings.js
+index 8a02726..25e7ef8 100644
+--- a/settings.js
++++ b/settings.js
+@@ -31,3 +31,3 @@ function prefs(keep=false){
+  [['full','章畫翻頁'],['fast','快速翻頁'],['read','直接閱讀']].map(([key,title])=>toggle('opening:'+key,title,openingMode===key)).join('')+'</div>'+
+- fine(reduced()?'已開啟減少動態，會略過翻頁。關閉後再使用所選方式。':'從首頁開始靈修時，'+({full:'向左翻開章畫，或按「翻頁入畫」。',fast:'自動快速翻過章畫，進入閱讀。',read:'略過章畫，直接進入閱讀。'})[openingMode]+'重新整理後恢復章畫翻頁。')+
++ fine(reduced()?'已開啟減少動態，會略過翻頁。關閉後再使用所選方式。':'從首頁開始靈修時，'+({full:'向左滑或按「翻頁看畫」，隨時可直接閱讀。',fast:'自動快速翻過章畫，進入閱讀。',read:'略過章畫，直接進入閱讀。'})[openingMode]+'重新整理後恢復章畫翻頁。')+
+  '<h2>閱讀顯示</h2><div class="wrap">'+toggle('theme','夜間紙色',settings.night)+toggle('reduce','減少動態',reduced())+toggle('text','閱讀頁不放插圖',settings.text)+'</div>'+
+@@ -62,3 +62,3 @@ function news(){
+  show('news',kicker('七日同行 · 第八階段')+'<h1>更新公告</h1>'+landscape()+
+- '<h2>從熟悉的地方出發</h2><p>從首頁翻開手記。想快速翻頁或直接閱讀，可在設定中選擇開啟方式。想補讀，從首頁打開月曆。</p><p>想再找一次新位置，回到首頁點「遊戲說明」。</p><p>右上角的「求助」隨時能用。'+(account.member?'點「我的留言」可查看回覆。':'')+'</p>'+other('back','回設定'))
++ '<h2>從熟悉的地方出發</h2><p>從首頁開始今日靈修。想快速翻頁或直接閱讀，可在設定中選擇開啟方式。想補讀，從首頁打開月曆。</p><p>想再找一次新位置，回到首頁點「遊戲說明」。</p><p>右上角的「求助」隨時能用。'+(account.member?'點「我的留言」可查看回覆。':'')+'</p>'+other('back','回設定'))
+ }
