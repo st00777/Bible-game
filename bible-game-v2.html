@@ -274,10 +274,10 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 #chapter-load{padding:12px 14px;margin-bottom:14px;color:var(--text);background:var(--sand-light,#FFF8E7);border-radius:12px;line-height:1.6;}
 #chapter-load button{margin-left:8px;min-height:44px;}
 #page-devotion.day-mismatch #day-info-bar ~ #chapter-load:not([hidden]){display:block!important;}
-#page-devotion #chapter-load:not([hidden]) ~ #day-mismatch-note,
-#page-devotion.chapter-empty #chapter-load ~ *,
-#page-devotion.index-pending > :not(#chapter-load),
-#main-app:has(.index-pending) .nav-tabs{display:none!important;}
+#page-devotion #chapter-load:not([hidden]) ~ #day-mismatch-note{display:none!important;}
+#page-devotion.chapter-empty #chapter-load ~ *{display:none!important;}
+#page-devotion.index-pending > :not(#chapter-load){display:none!important;}
+#main-app.index-pending .nav-tabs{display:none!important;}
 .day-info-icon{font-size:26px;flex-shrink:0;}
 .day-info-date{font-size:calc(var(--fs-body) - 4px);color:var(--text-soft);margin-bottom:3px;}
 .day-info-chapter{font-size:var(--fs-body);font-weight:900;}
@@ -1691,6 +1691,17 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <!-- 純邏輯先就緒，目錄與分卷失敗時由載入器回退整包。 -->
 <script src="core.js"></script>
+<script>
+  // 在 defer 腳本執行前準備失敗狀態。載入器缺檔時，登入與首頁都能走既有的重新整理流程。
+  // 目錄會提供實際公告資料，載入器初始化完成才接手；回退版則直接讀整包。
+  globalThis.GAME_VERSION = '';
+  globalThis.SUPPRESS_VERSION_POPUP = true;
+  globalThis.ContentStore = {
+    available: () => typeof CHAPTERS !== 'undefined',
+    ready: Promise.resolve({ ok: false, reason: 'network' }),
+    load() { return this.ready; }
+  };
+</script>
 <script src="schedule.js" defer></script>
 <script src="content/index.js" defer></script>
 <script src="content-loader.js" defer></script>

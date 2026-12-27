@@ -18,7 +18,7 @@ test('公開版本庫不可追蹤分卷產物，頁面只引用目錄，保留�
   assert.ok(html.indexOf('src="core.js"') < html.indexOf('src="content/index.js"'));
 });
 
-function lab({ index = true, partial = false, payload, fail = false, fallback = true, wrongHash = false } = {}) {
+function lab({ legacy = false, index = true, partial = false, payload, fail = false, fallback = true, wrongHash = false } = {}) {
   const calls = [];
   const rows = [7, 8].map(chapter => ({ chapter, vol: 'BOOK-2', sceneEmoji: '+', reflectionTitle: '', baseItem: {}, bonusItem: {} }));
   const full = rows.map(({ chapter }) => ({ chapter, verse: 'v' + chapter }));
@@ -46,6 +46,7 @@ function lab({ index = true, partial = false, payload, fail = false, fallback = 
     } : {}),
   });
   vm.runInContext(read('core.js'), ctx);
+  if (legacy) vm.runInContext('Object.hasOwn = undefined', ctx);
   const store = vm.runInContext(read('content-loader.js') + '\nContentStore', ctx);
   return { ctx, store, calls, full };
 }
@@ -180,3 +181,65 @@ test('失敗只顯示重試，失效的重試不把先前的心情帶到別人�
   assert.equal(loads, 1);
   assert.deepEqual(t.calls, []);
 });
+
+test('沒有 Object.hasOwn 時，仍可由目錄選出今日章並載入該卷', async () => {
+  const { ctx, store, calls } = lab({ legacy: true });
+  const today = ctx.todayChapterFor('day', {});
+  assert.equal(today, 7);
+  assert.ok((await store.load(today)).ok);
+  assert.equal(ctx.getChapter(today).verse, 'v7');
+  assert.deepEqual(calls, [['content/vol/BOOK-2.json', 'default']]);
+});
+
+test('不認得 :has() 而丟棄整組選擇器後，四處收起規則仍有效', () => {
+  const css = read('bible-game-v2.html').match(/<style>([\s\S]*?)<\/style>/)[1];
+  const rules = [...css.matchAll(/([^{}]+)\{\s*display:\s*none\s*!important;\s*\}/g)]
+    .map(m => m[1]).filter(group => !group.includes(':has(')).join('\n');
+  for (const selector of ['#page-devotion #chapter-load:not([hidden]) ~ #day-mismatch-note',
+    '#page-devotion.chapter-empty #chapter-load ~ *', '#page-devotion.index-pending > :not(#chapter-load)',
+    '#main-app.index-pending .nav-tabs']) {
+    assert.ok(rules.includes(selector), selector);
+  }
+});
+
+for (const withIndex of [true, false]) {
+  test('載入器失敗' + (withIndex ? '，目錄存在' : '且目錄失敗') + '：開機有提示、按鈕可重試', async () => {
+    const html = read('bible-game-v2.html'), app = read('app.js');
+    const page = new Set(), main = new Set();
+    const element = classes => ({ classList: {
+      add(k) { classes.add(k); }, remove(k) { classes.delete(k); },
+      toggle(k, on) { if (on) classes.add(k); else classes.delete(k); },
+    } });
+    const span = {}, button = {}, notice = { querySelector: sel => sel === 'span' ? span : button };
+    let retries = 0;
+    const ctx = vm.createContext({
+      document: { getElementById(id) {
+        if (id === 'chapter-load') return notice;
+        if (id === 'login-busy') return null;
+        if (id === 'page-devotion') return element(page);
+        if (id === 'main-app') return element(main);
+        return null;
+      } },
+      location: { reload() { retries++; } },
+      selectedChapter: null, _draftOwnerNow: () => 'guest',
+      renderAvatar() { assert.fail('載入器未就緒，不得進入一般開章流程'); },
+    });
+    // 同步標籤先執行，之後依序模擬 defer 的目錄、載入器缺檔、app 啟動。
+    const tags = html.slice(html.indexOf('<script src="core.js"'), html.indexOf('<script src="app.js"'));
+    for (const m of tags.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(m[1], ctx);
+    if (withIndex) Object.assign(ctx, { GAME_VERSION: '1', CHAPTER_INDEX: [{ chapter: 7 }] });
+    vm.runInContext(app.slice(app.indexOf('let _openSeq'), app.indexOf('function selectChapter(ch)')), ctx);
+    vm.runInContext(app.slice(app.indexOf('function initApp()'), app.indexOf('\n}', app.indexOf('function initApp()')) + 2), ctx);
+    ctx.initApp();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(page.has('chapter-empty') && page.has('index-pending'));
+    assert.ok(main.has('index-pending'));
+    assert.equal(notice.hidden, false);
+    assert.match(span.textContent, /載入.*再試/);
+    assert.equal(button.hidden, false);
+    assert.equal(vm.runInContext('typeof GAME_VERSION', ctx), 'string');
+    assert.equal(vm.runInContext('ContentStore.available()', ctx), false);
+    button.onclick();
+    assert.equal(retries, 1);
+  });
+}
