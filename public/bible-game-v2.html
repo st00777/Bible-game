@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
+<link rel="preload" as="script" href="app.js?v=9df8510d1a">
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
@@ -271,6 +272,13 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .day-mismatch-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}   /* 平常看不到、也不佔位置；不用 display:none，讀屏才會在文字出現時唸出來 */
 #page-devotion.day-mismatch .day-mismatch-note{position:static;width:auto;height:auto;margin:0 0 14px;padding:12px 14px;overflow:visible;clip-path:none;white-space:normal;font-size:calc(var(--fs-body) - 2px);line-height:1.7;color:var(--text);background:#FFF8E7;border:2px dashed var(--sand-dark);border-radius:14px;}
 #page-devotion.day-mismatch #day-info-bar ~ *:not(#day-mismatch-note){display:none !important;}
+#chapter-load{padding:12px 14px;margin-bottom:14px;color:var(--text);background:var(--sand-light,#FFF8E7);border-radius:12px;line-height:1.6;}
+#chapter-load button{margin-left:8px;min-height:44px;}
+#page-devotion.day-mismatch #day-info-bar ~ #chapter-load:not([hidden]){display:block!important;}
+#page-devotion #chapter-load:not([hidden]) ~ #day-mismatch-note{display:none!important;}
+#page-devotion.chapter-empty #chapter-load ~ *{display:none!important;}
+#page-devotion.index-pending > :not(#chapter-load){display:none!important;}
+#main-app.index-pending .nav-tabs{display:none!important;}
 .day-info-icon{font-size:26px;flex-shrink:0;}
 .day-info-date{font-size:calc(var(--fs-body) - 4px);color:var(--text-soft);margin-bottom:3px;}
 .day-info-chapter{font-size:var(--fs-body);font-weight:900;}
@@ -1199,6 +1207,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
       <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
     </div>
 
+    <div id="chapter-load" role="status" aria-live="polite" hidden><span></span><button type="button" class="day-info-btn" hidden>重試</button></div>
     <!-- 選的日期和下面的內容不相符時的說明（平常不顯示；app.js syncDayMismatch） -->
     <div class="day-mismatch-note" id="day-mismatch-note" role="status" aria-live="polite"></div>
 
@@ -1681,13 +1690,24 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-<!-- 讀經進度（期 2 章日拆開）：schedule.js 必須在 content.js 之前（content.js 載完即跑 validateContent 會讀 SCHEDULE）；defer 依出現順序執行 -->
+<!-- 純邏輯先就緒，目錄與分卷失敗時由載入器回退整包。 -->
+<script src="core.js?v=a65cf99463"></script>
+<script>
+  // 在 defer 腳本執行前準備失敗狀態。載入器缺檔時，登入與首頁都能走既有的重新整理流程。
+  // 目錄會提供實際公告資料，載入器初始化完成才接手；回退版則直接讀整包。
+  globalThis.GAME_VERSION = '';
+  globalThis.SUPPRESS_VERSION_POPUP = true;
+  globalThis.ContentStore = {
+    available: () => typeof CHAPTERS !== 'undefined',
+    ready: Promise.resolve({ ok: false, reason: 'network' }),
+    load() { return this.ready; }
+  };
+</script>
 <script src="schedule.js" defer></script>
 <script src="content.js" defer></script>
-<!-- 純邏輯層（issue #6）：零 DOM 依賴的規則函式掛成全域，Node 可測；正本在根目錄，deploy.sh 同步到 public/ -->
-<script src="core.js"></script>
+<script src="content-loader.js?v=dcbd5678e1" data-mode="whole" defer></script>
 <!-- 曠野呼聲狀態機／容錯讀取單一正本（issue #5）：正本在 repo 根 shared/，public/ 複本由 scripts/sync-shared.js 同步 -->
-<script src="shared/feedback-schema.js"></script>
+<script src="shared/feedback-schema.js?v=d945d72e8c"></script>
 
 <!-- Month picker -->
 <div class="month-picker-overlay" id="month-picker-overlay">
@@ -1728,7 +1748,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <button class="sky-btn" onclick="switchPage('changelog');closeVersionNotice()">查看完整更新公告</button>
   </div>
 </div>
-<script src="app.js" defer></script>
+<script src="app.js?v=9df8510d1a" defer></script>
 
 <!-- ══ E1: Profile / 個人資料 sheet ══ -->
 <div class="overlay" id="profile-overlay">

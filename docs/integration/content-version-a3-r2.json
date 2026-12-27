@@ -1,0 +1,49 @@
+{
+  "base": "5d212d9afa57537a0ee17889b70374ae985ca759",
+  "node": "v24.18.0",
+  "chrome": "159.0.8154.113",
+  "synthetic": true,
+  "localOnly": true,
+  "tests": {
+    "beforeFailed": 3,
+    "restoredOldIntegrityFailed": 3,
+    "targetedPassed": 32,
+    "pass": 355,
+    "fail": 0,
+    "skipped": 0
+  },
+  "initialGzipBytes": 294105,
+  "cases": {
+    "reopen": {
+      "fixed": true,
+      "restoredOldIntegrity": false,
+      "legacyPageWithUpdatedLoader": true,
+      "requests": [
+        "content/index.js",
+        "content.js"
+      ]
+    },
+    "unseen": {
+      "fixed": true,
+      "restoredOldIntegrity": false,
+      "legacyPageWithUpdatedLoader": true,
+      "requests": [
+        "content/index.js",
+        "content/vol/NUM.json",
+        "content/vol/DEU.json",
+        "content/vol/DEU.json",
+        "content.js"
+      ]
+    },
+    "extra": {
+      "fixed": true,
+      "restoredOldIntegrity": false,
+      "legacyPageWithUpdatedLoader": true,
+      "requests": [
+        "content/index.js",
+        "content/vol/NUM.json",
+        "content/extra.js"
+      ]
+    }
+  }
+}

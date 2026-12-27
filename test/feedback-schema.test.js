@@ -95,7 +95,10 @@ test('三端都走共用檔：沒有殘留本地 normalize 複本、頁面有載
     const s = read(f);
     assert.ok(!/function normalizeFeedbackStatus\s*\(/.test(s), `${f} 仍有本地 normalizeFeedbackStatus`);
     assert.ok(!/function normalizeUnread\s*\(/.test(s), `${f} 仍有本地 normalizeUnread`);
-    assert.ok(s.includes('<script src="shared/feedback-schema.js"></script>'), `${f} 沒載入 shared/feedback-schema.js`);
+    const file = 'shared/feedback-schema.js';
+    const hash = require('node:crypto').createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
+    const src = f === 'bible-game-v2.html' ? file + '?v=' + hash : file;
+    assert.deepEqual(s.match(/<script src="shared\/feedback-schema\.js[^"]*"><\/script>/g), ['<script src="' + src + '"></script>'], f);
   }
   const fn = read('functions/index.js');
   assert.ok(fn.includes("require('./lib/feedback-schema')"));

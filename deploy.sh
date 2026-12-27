@@ -13,7 +13,7 @@ CMD="${1:-}"
 sync_public() {
   mkdir -p public
   node scripts/sync-shared.js
-  cp -f index.html bible-game-v2.html app.js schedule.js content.js core.js public/
+  cp -f index.html bible-game-v2.html app.js schedule.js content.js content-loader.js core.js public/
   # A1 圖片（封面／人物立繪）正本在根目錄 img/a1/，跟著同步；rsync --delete 讓刪圖也同步、不留孤兒
   mkdir -p img/a1 public/img
   rsync -a --delete --exclude art img/ public/img/
@@ -44,6 +44,14 @@ check_fallback_text() {
   echo "▶ fallback 文案一致 ✓（${a}）"
 }
 
+# 分卷產物（content/）怎麼對外供應還沒核准（介面卡 A2 第 2.1 節）：頁面已經引用、public/ 卻沒有，就不准部署。
+# 核准後要改的是這一段和 test/hosting-allowlist.test.js，不要只刪檢查。
+check_content_supply() {
+  if grep -q 'src="content/index.js' public/bible-game-v2.html && [ ! -f public/content/index.js ]; then
+    echo "✖ 頁面要讀分卷目錄，但 public/ 沒有分卷產物（供應方式待 James 核准），中止部署"; exit 1
+  fi
+}
+
 echo "== 分支 / HEAD =="
 git rev-parse --abbrev-ref HEAD
 git rev-parse --short HEAD
@@ -58,6 +66,7 @@ case "$CMD" in
     ;;
   hosting)
     sync_public
+    check_content_supply
     echo "▶ 固定測試站：firebase deploy --only hosting:main  (→ bible-game-bcb84.web.app)"
     firebase deploy --only hosting:main 2>&1 | tee deploy.log
     ;;
@@ -65,6 +74,7 @@ case "$CMD" in
     CH="${2:-dev}"
     EXP="${3:-30d}"
     sync_public
+    check_content_supply
     # ⚠️ 紀律：channel:deploy 用 --only main（不是 hosting:main）
     echo "▶ Preview channel '$CH' (expires $EXP)：firebase hosting:channel:deploy $CH --only main --expires $EXP"
     firebase hosting:channel:deploy "$CH" --only main --expires "$EXP" 2>&1 | tee deploy.log

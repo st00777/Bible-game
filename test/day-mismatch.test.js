@@ -33,6 +33,7 @@ function setup(loaded) {
     document: { getElementById: id => ({ 'page-devotion': page, 'day-mismatch-note': note, 'day-info-btn': btn, 'refl-text': refl }[id] || null) },
     selectedChapter: loaded,
     getScheduleChapters: ds => SCHEDULE[ds] || [],
+    getChapterInfo: c => (HAS.has(c) ? { chapter: c } : null),
     getChapter: c => (HAS.has(c) ? { chapter: c } : null),
     findScheduleDate: c => Object.keys(SCHEDULE).find(d => SCHEDULE[d].includes(c)) || null,
     chapterFull: c => `〔${c}〕`,

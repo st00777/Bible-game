@@ -107,6 +107,9 @@ html = swap(html, /(<div class="overlay" id="feedback-overlay">\n  <div class="s
 html = swap(html, /<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-app-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-auth-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-firestore-compat\.js"><\/script>\n/,
   '<script defer src="isolated/firebase-shim.js"></script>   <!-- 隔離預覽：取代三支 Firebase SDK -->\n', 'Firebase SDK → shim');
 
+// 分卷產物不公開（介面卡 A2 第 2.1 節）：隔離預覽改回直接載整包，等於這一包的回退方式；分卷載入只在本機測試站驗（tools/reliability/build.sh）
+if (html.includes('content/index.js')) html = swap(html, '<script src="content/index.js" defer></script>\n<script src="content-loader.js" defer></script>', '<script src="content.js" defer></script>', '分卷 → 整包');
+
 // ── index.html（轉址頁）：只加 CSP ──
 let index = read('index.html');
 index = swap(index, '<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`, 'index CSP');
@@ -126,8 +129,9 @@ for (const [name, files] of Object.entries(MODULES)) {
   moduleFiles.push(...files);
 }
 
+// 整包過渡版（A4）頁面仍要載入器，跟著帶；分卷頁在上面已改回直接載整包，不需要
 // ── 要原樣複製的檔案：先列清單、逐一檢查，全部沒問題才開始清空與寫出 ──
-const copyFiles = ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', ...moduleFiles];
+const copyFiles = [...(html.includes('src="content-loader.js') ? ['content-loader.js'] : []), 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', ...moduleFiles];
 // 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）；連結一律拒絕
 (function walk(rel) {
   const dir = path.join(ROOT, rel);
