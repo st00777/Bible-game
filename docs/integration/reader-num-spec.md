@@ -330,6 +330,8 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 
 ### 7.5 經文小檔 `ui/reader/verses.js`：誰產生、誰載入、怎麼交給模組（第二版新增）
 
+> **2026-12-27 起（James）**：經文授權確認前，`verses.js` 不進公開版本庫，用 `npm run build:reader-verses` 在本機產生；fixture 只留佔位字，不再從 `verses.js` 複製。`integration/reader` 的 `deploy.sh` 會直接中止。本節和這一條不同時，以這一條為準。
+
 **問題**：第一版寫「模組從 `verses.json` 讀出」，但第 10.1 節禁止模組 `fetch`；讀 JSON 檔不用 `fetch` 就做不到。第二版把這條路徑定死如下，模組全程不碰網路。
 
 | 步驟 | 誰 | 做法 |
