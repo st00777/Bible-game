@@ -1,0 +1,247 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { gzipSync } = require('node:zlib');
+const { generate } = require('../scripts/build-content.js');
+
+const root = path.resolve(__dirname, '..');
+const script = path.join(root, 'scripts/build-content.js');
+const tables = ['GAME_VERSION', 'SUPPRESS_VERSION_POPUP', 'AI_FALLBACK_TEXT', 'VERSION_NOTES',
+  'BIBLE_LINKS', 'BOOK_INTRO', 'BOOKS', 'CHARACTERS'];
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+function temp(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-build-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function run(args, failure) {
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.equal(result.status, failure ? 1 : 0, result.stderr);
+  if (failure) assert.match(result.stderr, failure);
+  return result.stderr;
+}
+
+function snapshot(dir) {
+  return fs.readdirSync(dir, { recursive: true }).sort().map(file => {
+    const full = path.join(dir, file);
+    const stat = fs.lstatSync(full);
+    return [file, stat.mtimeMs, stat.isFile() ? sha(fs.readFileSync(full)) : null];
+  });
+}
+
+test('兩次產生逐位元組相同，--check 不寫入', t => {
+  const a = temp(t);
+  const b = path.join(temp(t), 'new', 'out');
+  run(['--out', a]);
+  run(['--out', b]);
+  const before = snapshot(a);
+  assert.deepEqual(before.map(x => x[0]), snapshot(b).map(x => x[0]));
+  for (const [name, , hash] of before) {
+    if (hash) assert.ok(fs.readFileSync(path.join(a, name)).equals(fs.readFileSync(path.join(b, name))), name);
+  }
+  run(['--check', a]);
+  assert.deepEqual(snapshot(a), before);
+});
+
+test('從落盤的目錄與分卷獨立還原，八表及章節逐欄逐型別相等', t => {
+  const dir = temp(t);
+  run(['--out', dir]);
+  const ctx = vm.createContext({});
+  vm.runInContext(read('schedule.js'), ctx);
+  vm.runInContext(read('content.js'), ctx);
+  const original = structuredClone(vm.runInContext('({CHAPTERS,SCHEDULE,' + tables.join(',') + '})', ctx));
+
+  const index = fs.readFileSync(path.join(dir, 'index.js'), 'utf8');
+  const names = [...tables, 'CHAPTER_INDEX', 'CONTENT_VOLUMES'];
+  assert.deepEqual(index.trimEnd().split('\n').map(line => line.match(/^globalThis\.(\w+) = .+;$/)?.[1]), names);
+  assert.doesNotMatch(index, /\bCHAPTERS\b/);
+  const globals = {};
+  vm.runInNewContext(index, globals);
+  const parsed = structuredClone(globals);
+  assert.deepEqual(Object.keys(parsed), names);
+  for (const key of tables) assert.deepEqual(parsed[key], original[key], key);
+
+  const { CHAPTER_INDEX: rows, CONTENT_VOLUMES: volumes } = parsed;
+  const records = new Map();
+  const owner = new Map();
+  for (const book of original.BOOKS) {
+    for (const id of book.entries) owner.set(id, book.key);
+  }
+  const expectedFiles = ['index.js', 'vol'];
+  for (const [vol, meta] of Object.entries(volumes)) {
+    assert.equal(meta.file, 'vol/' + vol + '.json');
+    expectedFiles.push(meta.file);
+    const bytes = fs.readFileSync(path.join(dir, meta.file));
+    const file = JSON.parse(bytes);
+    assert.equal(file.vol, vol);
+    assert.ok(file.chapters.length);
+    const ids = file.chapters.map(c => c.chapter);
+    assert.deepEqual(meta, { file: meta.file, sha256: sha(bytes), chapters: ids });
+    const key = vol.replace(/-\d+$/, '');
+    for (const chapter of file.chapters) {
+      const id = chapter.chapter;
+      assert.equal(owner.get(id), key);
+      assert.ok(!records.has(id), '重複章節 ' + id);
+      records.set(id, { vol, chapter });
+    }
+  }
+  assert.deepEqual(fs.readdirSync(dir, { recursive: true }).map(f => f.split(path.sep).join('/')).sort(),
+    expectedFiles.sort());
+  assert.equal(records.size, original.CHAPTERS.length);
+  assert.equal(rows.length, original.CHAPTERS.length);
+  for (const book of original.BOOKS) {
+    const ids = original.CHAPTERS.map(c => c.chapter).filter(id => owner.get(id) === book.key);
+    const actual = [...records.keys()].filter(id => owner.get(id) === book.key);
+    assert.deepEqual(actual, ids, book.key);
+  }
+  const restored = rows.map((row, i) => {
+    const { chapter, sceneEmoji, reflectionTitle, baseItem, bonusItem } = original.CHAPTERS[i];
+    const entry = records.get(row.chapter);
+    assert.deepEqual(row, { chapter, sceneEmoji, reflectionTitle, baseItem, bonusItem, vol: entry.vol });
+    return entry.chapter;
+  });
+  assert.deepEqual(restored, original.CHAPTERS);
+  for (const id of Object.values(original.SCHEDULE).flat()) assert.ok(records.has(id), String(id));
+});
+
+test('目錄後能載入整包，原先定義的函式會改讀整包的宣告', t => {
+  const dir = temp(t);
+  run(['--out', dir]);
+  const ctx = vm.createContext({});
+  vm.runInContext(read('schedule.js'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), ctx);
+  const before = vm.runInContext('() => BOOKS', ctx);
+  assert.equal(before(), ctx.BOOKS);
+  assert.equal(vm.runInContext('typeof CHAPTERS', ctx), 'undefined');
+  vm.runInContext(read('content.js'), ctx);
+  assert.notEqual(before(), ctx.BOOKS);
+  assert.equal(before(), vm.runInContext('BOOKS', ctx));
+  assert.equal(vm.runInContext('CHAPTERS.length', ctx), ctx.CHAPTER_INDEX.length);
+});
+
+test('--check 拒絕改字、改型別、刪章、移卷、改公告、多檔、缺檔，並列出檔名', t => {
+  const dir = temp(t);
+  run(['--out', dir]);
+  const index = fs.readFileSync(path.join(dir, 'index.js'), 'utf8');
+  const { CONTENT_VOLUMES: volumes, VERSION_NOTES: notes } = vm.runInNewContext(index + '\n;globalThis');
+  const list = Object.values(volumes);
+  const a = list.find(v => v.chapters.some(id => typeof id === 'number'));
+  const b = list.find(v => v !== a);
+  const first = fs.readFileSync(path.join(dir, a.file));
+  const second = fs.readFileSync(path.join(dir, b.file));
+  function reject(files) {
+    const before = snapshot(dir);
+    const error = run(['--check', dir], /不符|多出|缺檔/);
+    for (const file of files) assert.ok(error.includes(file), file);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  for (const mutate of [
+    c => { c[0].verse = 'X' + c[0].verse.slice(1); },
+    c => { const item = c.find(x => typeof x.chapter === 'number'); item.chapter = String(item.chapter); },
+    c => { c.pop(); },
+    (c, other) => { other.push(c.shift()); },
+  ]) {
+    const one = JSON.parse(first);
+    const two = JSON.parse(second);
+    mutate(one.chapters, two.chapters);
+    fs.writeFileSync(path.join(dir, a.file), JSON.stringify(one) + '\n');
+    fs.writeFileSync(path.join(dir, b.file), JSON.stringify(two) + '\n');
+    reject(two.chapters.length === b.chapters.length ? [a.file] : [a.file, b.file]);
+  }
+  fs.writeFileSync(path.join(dir, a.file), first);
+  fs.writeFileSync(path.join(dir, b.file), second);
+  const changed = index.replace(JSON.stringify(notes), JSON.stringify(['X', ...notes.slice(1)]));
+  fs.writeFileSync(path.join(dir, 'index.js'), changed);
+  reject(['index.js']);
+  fs.writeFileSync(path.join(dir, 'index.js'), index);
+  fs.writeFileSync(path.join(dir, 'vol/extra.json'), '{}');
+  reject(['vol/extra.json']);
+  fs.unlinkSync(path.join(dir, 'vol/extra.json'));
+  fs.unlinkSync(path.join(dir, a.file));
+  reject([a.file]);
+});
+
+function fixture() {
+  const row = { sceneEmoji: '', reflectionTitle: '', baseItem: {}, bonusItem: {} };
+  return {
+    GAME_VERSION: '0', SUPPRESS_VERSION_POPUP: false, AI_FALLBACK_TEXT: '', VERSION_NOTES: [],
+    BIBLE_LINKS: {}, BOOK_INTRO: {}, CHARACTERS: {},
+    BOOKS: [{ key: 'AB', entries: [7, 'XYZ', 'future'] }, { key: 'CD', entries: ['other'] }],
+    CHAPTERS: [{ ...row, chapter: 7 }, { ...row, chapter: 'XYZ' }],
+    SCHEDULE: { day: [7, 'XYZ'] },
+  };
+}
+
+test('按 entries 歸卷，忽略預填章，超限時固定切點且章序、型別不變', () => {
+  const data = fixture();
+  assert.deepEqual([...generate(data).keys()], ['vol/AB.json', 'index.js']);
+  for (const c of data.CHAPTERS) {
+    c.text = Array.from({ length: 2000 }, (_, i) => sha(String(c.chapter) + '-' + i)).join('');
+  }
+  const files = generate(data);
+  assert.deepEqual(files, generate(data));
+  const ctx = {};
+  vm.runInNewContext(files.get('index.js').toString(), ctx);
+  const { CONTENT_VOLUMES: volumes, CHAPTER_INDEX: rows } = structuredClone(ctx);
+  assert.deepEqual(Object.keys(volumes), ['AB-1', 'AB-2']);
+  rows.forEach(({ vol }, i) => {
+    assert.equal(vol, 'AB-' + (i + 1));
+    const meta = volumes[vol];
+    const bytes = files.get(meta.file);
+    assert.ok(gzipSync(bytes).length <= 100000);
+    assert.equal(meta.sha256, sha(bytes));
+    assert.deepEqual(meta.chapters, [data.CHAPTERS[i].chapter]);
+    assert.deepEqual(JSON.parse(bytes), { vol, chapters: [data.CHAPTERS[i]] });
+  });
+  data.CHAPTERS[0].text += data.CHAPTERS[1].text;
+  assert.throws(() => generate(data), /單章.*7/);
+});
+
+test('失真值列出章和欄位，孤兒、跨卷重複、重複內容、排程型別不符都拒絕', () => {
+  for (const value of [undefined, NaN, Infinity, -0, () => {}, 1n, Symbol(), new Date()]) {
+    const data = fixture();
+    data.CHAPTERS[1].extra = [{ value }];
+    assert.throws(() => generate(data), /CHAPTERS\[XYZ\]\.extra\.0\.value/);
+  }
+  const orphan = fixture();
+  orphan.BOOKS[0].entries.shift();
+  assert.throws(() => generate(orphan), /無所屬.*7/);
+  const duplicate = fixture();
+  duplicate.BOOKS[1].entries.push(7);
+  assert.throws(() => generate(duplicate), /重複收錄 7/);
+  const repeated = fixture();
+  repeated.CHAPTERS.push(repeated.CHAPTERS[0]);
+  assert.throws(() => generate(repeated), /章節重複 7/);
+  const wrong = fixture();
+  wrong.SCHEDULE.day[0] = '7';
+  assert.throws(() => generate(wrong), /排程.*7/);
+});
+
+test('--out 必填，拒絕非空、庫內、經連結回庫與失效連結，拒絕時不寫檔', t => {
+  const dir = temp(t);
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(repo);
+  fs.writeFileSync(path.join(repo, '.git'), 'gitdir: test');
+  const link = path.join(dir, 'link');
+  fs.symlinkSync(repo, link, 'dir');
+  fs.symlinkSync(path.join(repo, 'absent'), path.join(dir, 'broken'), 'dir');
+  const before = snapshot(dir);
+  for (const args of [[], ['--out'], ['--out', dir, 'extra'], ['--other', dir]]) run(args, /用法/);
+  run(['--out', root], /版本庫/);
+  run(['--out', dir], /空的/);
+  run(['--out', path.join(repo, 'new', 'dir')], /版本庫/);
+  run(['--out', path.join(link, 'new')], /版本庫/);
+  run(['--out', path.join(dir, 'broken', 'new')], /ENOENT/);
+  assert.deepEqual(snapshot(dir), before);
+});
