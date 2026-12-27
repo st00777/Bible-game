@@ -13,6 +13,7 @@ const between = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); ass
 const SRC = [
   between('const SYNC_FIELDS = [', 'function safeAvatarImg('),
   between('async function saveChapterRecord(', '// ── 章節完成紀錄暫存與補送'),
+  between('// 新成就：手機寫不進', 'let achievementQueue = [];'),
   between('function _runSettle(', '// Handle LINE OAuth callback'),
   between('function loadState() {', 'let state = loadState();'),
   between('function canResetProgress() {', '// ══ OVERLAY HELPERS'),
@@ -32,6 +33,10 @@ const SRC = [
 ].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;');
 globalThis.SCHEDULE = globalThis.SCHEDULE || {};   // core.js 的補讀判斷會讀
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
+// 沒存好會一直自動再試（2026-12-27）：測完把還排著的計時器清掉，測試程式才會結束
+const timers = new Set(); let over = false;
+const later = (f, ms) => { if (over) return 0; const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; };
+test.after(() => { over = true; timers.forEach(clearTimeout); });
 const clone = v => JSON.parse(JSON.stringify(v));
 
 // merge:true 的語意照真的 Firestore（模擬器實測）：undefined 丟錯、空物件整個蓋掉、陣列整份換掉
@@ -51,14 +56,14 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
   const store = givenStore || new Map(Object.entries({ ...(local ? { bible_state: JSON.stringify(local) } : {}), ...(owner ? { bible_state_owner: owner } : {}), ...flags }));
   const net = { up: true, reject: false, slow: 0, hold: null, writes: 0, cache: {} };
   const els = {};
-  const el = id => els[id] || (els[id] = { value: '', style: {}, children: [], appendChild(c) { this.children.push(c); }, remove() {}, textContent: '', classList: { add() {}, remove() {}, contains: () => false } });
+  const el = id => els[id] || (els[id] = { value: '', dataset: {}, style: {}, children: [], appendChild(c) { this.children.push(c); }, remove() {}, textContent: '', classList: { add() {}, remove() {}, contains: () => false } });
   const mk = () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {}, classList: { add() {}, remove() {}, contains: () => false } });
   const core = require('../core.js');
   const calls = [], records = [], stats = {};
   const read = async () => { await tick(net.slow); if (!net.up) throw Object.assign(new Error('offline'), { code: 'unavailable' }); };
   const snap = id => ({ exists: !!C.docs[id], data: () => clone(C.docs[id]) });
   const w = {
-    ...core, console: { warn() {}, log() {}, error() {} }, setTimeout, clearTimeout, Promise, JSON, Object, Error, Date, Set, Math,
+    ...core, console: { warn() {}, log() {}, error() {} }, setTimeout: later, clearTimeout, Promise, JSON, Object, Error, Date, Set, Math,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     document: { getElementById: el, querySelector: el, querySelectorAll: () => [], createElement: mk, body: mk() }, history: { replaceState() {} }, URLSearchParams,
     LINE_FUNCTION_URL: 'line', LINE_REDIRECT_URI: 'r', AI_FUNCTION_URL: 'ai', AI_FALLBACK_TEXT: 'fallback', reflSubmitted: false, pendingChoice: null, choiceConfirmed: false, _reflEditStart: null, profileCache: null, renderGroupChip() {}, loadProfile: null, updateAuthUI() {},
@@ -91,7 +96,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
-    _readChapterPending: () => [], _writeChapterPending: (uid, list) => { records.push(...list.map(e => ({ uid, ...clone(e) }))); return true; }, flushChapterPending: async () => true, flushReflPending: async () => {},
+    _chMem: {}, _sendOnce: (n, f) => f(), _chapterInPhone: () => true, CHAPTER_SAVE_TIMEOUT_MS: 150, _readChapterPending: () => [], _writeChapterPending: (uid, list) => { records.push(...list.map(e => ({ uid, ...clone(e) }))); return true; }, flushChapterPending: async () => true, flushReflPending: async () => {},
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
@@ -275,14 +280,15 @@ test('手機上已有這個帳號自己的進度：斷網也能登入先玩，�
   x.net.up = true; await x.w.eval('flushToFirestore()'); assert.deepEqual(x.keys('u1'), ['GEN1', 'GEN2', 'NUM5']);
 });
 
-test('寫入逾時、期間又完成一章：不必等玩家再操作，會自動再試補上；一直失敗時最多三次', async () => {
+test('寫入逾時、期間又完成一章：不必等玩家再操作，會自動再試補上；一直失敗就一直試到存好', async () => {
   const x = world({ local: player([]), owner: 'u1', cloud: { u1: player([]) } }); await x.login('u1');
   let go; x.net.hold = new Promise(r => { go = r; });
   x.add('NUM4'); x.w.eval('saveState()'); const p = x.w.eval('flushToFirestore()'); await tick(20); x.add('NUM5'); const q = x.w.eval('flushToFirestore()');
   assert.equal(await p, false); x.net.hold = null; go(); await q; await tick(350);
   assert.deepEqual(x.keys('u1'), ['NUM4', 'NUM5']);
-  x.net.reject = true; x.add('NUM6'); x.w.eval('saveState()'); await x.w.eval('flushToFirestore()'); const n = x.net.writes; await tick(1100);
-  assert.equal(x.net.writes - n, 3);
+  x.net.reject = true; x.add('NUM6'); x.w.eval('saveState()'); await x.w.eval('flushToFirestore()'); const n = x.net.writes; await tick(1500);
+  assert.ok(x.net.writes - n >= 4 && x.net.writes - n <= 8, '原本只試 3 次；雲端壞久一點就再也不補');   // 200ms×4，之後拉長
+  x.net.reject = false; await tick(500); assert.deepEqual(x.keys('u1'), ['NUM4', 'NUM5', 'NUM6'], '雲端恢復後不必玩家操作就補齊');
 });
 
 test('沒有新進度就不重複讀寫', async () => {

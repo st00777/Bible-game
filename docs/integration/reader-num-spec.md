@@ -330,6 +330,8 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 
 ### 7.5 經文小檔 `ui/reader/verses.js`：誰產生、誰載入、怎麼交給模組（第二版新增）
 
+> **2026-12-27 起（James）**：經文授權確認前，`verses.js` 不進公開版本庫，用 `npm run build:reader-verses` 在本機產生；fixture 只留佔位字，不再從 `verses.js` 複製。`integration/reader` 的 `deploy.sh` 會直接中止。本節和這一條不同時，以這一條為準。
+
 **問題**：第一版寫「模組從 `verses.json` 讀出」，但第 10.1 節禁止模組 `fetch`；讀 JSON 檔不用 `fetch` 就做不到。第二版把這條路徑定死如下，模組全程不碰網路。
 
 | 步驟 | 誰 | 做法 |
@@ -453,6 +455,8 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 | 5 | `<head>` 加 `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'">` | **瀏覽器層的保險**：就算程式漏改，任何連往外部網域的請求（資料庫、AI、GA4、Google 字型）都會被瀏覽器擋下 |
 | 6 | 頁面頂端固定一條橫幅：「預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。」 | 試讀者知道這不是正式遊戲 |
 | 7 | 字型改用系統字型（拿掉 `fonts.googleapis.com`） | 配合第 5 項；版面差異列入「沒驗到的」 |
+
+> **2026-12-27 起停用**：James 決定授權確認前，新版只給他私人試玩、要真的限制存取。`reader-iso` 已刪除（三個檔案實測 404）。**不要重新部署**；本機隔離驗收照舊：`bash scripts/build-isolated-preview.sh both` 後只綁 `127.0.0.1` 開 `test` 產物。下面是停用前的寫法。
 
 **部署位置**：Firebase Hosting 預覽頻道 `reader-iso`（網址形如 `bible-game-bcb84--reader-iso-xxxx.web.app`），只放靜態檔。
 

@@ -117,7 +117,7 @@ test('頁面：說明元素接在日期卡後面；平常不顯示；收起時�
 });
 
 test('app.js：selectChapter 換章後會同步一次；同步函式裡沒有換章、存檔、埋點、清草稿', () => {
-  assert.match(appjs, /selectedChapter = ch;\n  syncDayMismatch\(\);/);
+  assert.match(appjs, /selectedChapter = ch;\n  restoreReflDraft\(\);\n  syncDayMismatch\(\);/);
   const fn = slice('function syncDayMismatch() {', 'function renderDayInfoBar(ds, d) {');
   for (const banned of ['selectChapter(', 'resetSessionState(', 'saveState(', 'track(', 'refl-text', 'localStorage', 'state.', 'innerHTML'])
     assert.ok(!fn.includes(banned), `syncDayMismatch 不該出現 ${banned}`);
