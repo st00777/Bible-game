@@ -98,7 +98,11 @@ write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);
 for (const f of ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js',
-  'ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js']) copy(f);
+  'ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js']) copy(f);
+// 經文小檔不在版本庫裡（授權確認前）：用本機產生的，或由 READER_VERSES_FILE 指定（測試用佔位檔）
+const versesFile = process.env.READER_VERSES_FILE || path.join(ROOT, 'ui/reader/verses.js');
+if (!fs.existsSync(versesFile)) { console.error('✖ 缺 ui/reader/verses.js，請先跑 CUNP1_CACHE=~/bible-work/.cunp1-cache npm run build:reader-verses'); process.exit(1); }
+write('ui/reader/verses.js', fs.readFileSync(versesFile, 'utf8'));
 // 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）
 (function walk(rel) {
   for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {

@@ -117,7 +117,7 @@ function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
     function markAsRead(s) { read.push(s); }
   `, ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/scenes.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/verses.js'), 'utf8'), ctx);
+  vm.runInContext(require('./helpers-reader-verses').versesSource(), ctx);
   vm.runInContext(m[1], ctx);
   ctx.READER_CHAPTERS = list;
   return ctx;

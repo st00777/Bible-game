@@ -29,7 +29,9 @@ if (process.env.ISO_CHECK_DIR) {
   BASE = path.resolve(process.env.ISO_CHECK_DIR.replace(/^~(?=\/)/, os.homedir()));
 } else {
   BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-iso-'));
-  for (const m of ['public', 'test']) execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.js'), m, path.join(BASE, m)], { stdio: 'pipe' });
+  const versesFile = path.join(BASE, 'verses-for-test.js');
+  fs.writeFileSync(versesFile, require('./helpers-reader-verses').versesSource());
+  for (const m of ['public', 'test']) execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.js'), m, path.join(BASE, m)], { stdio: 'pipe', env: { ...process.env, READER_VERSES_FILE: versesFile } });
   test.after(() => fs.rmSync(BASE, { recursive: true, force: true }));   // 只刪本測試自己建的暫存資料夾
 }
 const need = p => {
