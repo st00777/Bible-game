@@ -290,6 +290,18 @@ test('新頁面只在舊主程式開機前暫停一次，等整包後才繼續',
   }
 });
 
+test('備援整包與附表即使 onload 成功，空章節或缺其中一表仍判失敗', async () => {
+  const { ctx, store } = lab();
+  ctx.document.head.appendChild = script => script.onload();
+  ctx.CHAPTERS = [];
+  assert.equal((await store.loadWhole()).ok, false);
+  ctx.BOOK_INTRO = {};
+  assert.equal((await store.loadExtra()).ok, false);
+  delete ctx.BOOK_INTRO;
+  ctx.CHARACTERS = {};
+  assert.equal((await store.loadExtra()).ok, false);
+});
+
 test('閒置與開書共用請求，載入失敗後可重試，整包已到不再取附表', async () => {
   const { ctx, store, calls } = lab();
   let idle;
@@ -302,7 +314,7 @@ test('閒置與開書共用請求，載入失敗後可重試，整包已到不�
   const first = store.loadExtra();
   assert.equal(scripts.length, 1);
   assert.equal(scripts[0].src, 'content/extra.js?v=1234567890');
-  assert.equal(scripts[0].integrity, 'sha256-test');
+  assert.equal(scripts[0].integrity, undefined); // 即使舊頁面還傳入 extraIntegrity
   scripts[0].onerror();
   assert.equal((await first).ok, false);
   const retry = store.loadExtra();

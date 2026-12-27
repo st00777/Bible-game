@@ -317,8 +317,9 @@ test('A3 庫外頁面可重建，靜態標籤與動態備援只用本站相對�
   assert.ok(html.indexOf('globalThis.ContentStore =') < html.indexOf('src="content/index.js?'));
   for (const file of ['content.js', 'content/extra.js']) {
     assert.ok(html.includes(file + '?v=' + sha(bytes(file)).slice(0, 10)));
-    assert.ok(html.includes(integrity(file)));
+    assert.ok(!html.includes(integrity(file)));
   }
+  assert.doesNotMatch(html, /data-(whole|extra)-integrity=/);
   const again = temp(t);
   run(['--site', again]);
   assert.ok(bytes('bible-game-v2.html').equals(fs.readFileSync(path.join(again, 'bible-game-v2.html'))));
@@ -337,4 +338,85 @@ test('首次下載按每檔 gzip 與最大卷計，300000 提醒、320000 擋下
   for (const [size, level] of [[299999, 'ok'], [300000, 'warn'], [319999, 'warn'], [320000, 'fail']]) {
     assert.equal(budget(files, b => b === files.get('app.js') ? size : 0).level, level);
   }
+});
+
+// 模擬同一路徑只回最新版。頁面、載入器的 data 屬性與目錄都取自實際建置。
+function cachedPage(updatedAtBoot = false) {
+  const { siteFiles } = require('../scripts/build-content.js');
+  const data = fixture();
+  data.BOOKS = [{ key: 'AB', entries: [7] }, { key: 'CD', entries: ['XYZ'] }];
+  const old = siteFiles(generate(data));
+  const html = old.get('bible-game-v2.html').toString();
+  const tag = file => html.split('<script src="' + file + '?v=')[1].split('>')[0];
+  const dataset = {};
+  for (const [, key, value] of tag('content-loader.js').matchAll(/data-([a-z-]+)="([^"]+)"/g)) {
+    dataset[key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+  }
+  for (const row of data.CHAPTERS) row.reflectionTitle = 'updated';
+  data.BOOK_INTRO.AB = { summary: 'new intro' };
+  data.CHARACTERS.person = { name: 'new character' };
+  const latest = siteFiles(generate(data));
+  latest.set('content.js', Buffer.from('const CHAPTERS = ' + JSON.stringify(data.CHAPTERS)));
+  let files = updatedAtBoot ? latest : old;
+  const calls = [];
+  const get = url => {
+    const file = url.split('?')[0];
+    calls.push(file);
+    return files.get(file);
+  };
+  const matches = (bytes, integrity) => !integrity ||
+    integrity === 'sha256-' + createHash('sha256').update(bytes).digest('base64');
+  const ctx = vm.createContext({
+    SCHEDULE: data.SCHEDULE, setTimeout, clearTimeout, AbortController, TextDecoder,
+    crypto: require('node:crypto').webcrypto,
+    fetch: async url => new Response(get(url)),
+    document: {
+      currentScript: { dataset }, createElement: () => ({}),
+      head: { appendChild(script) {
+        const bytes = get(script.src);
+        if (!matches(bytes, script.integrity)) return script.onerror();
+        vm.runInContext(bytes.toString(), ctx);
+        script.onload();
+      } },
+    },
+  });
+  vm.runInContext(read('core.js'), ctx);
+  const index = get('content/index.js');
+  const integrity = tag('content/index.js').match(/integrity="([^"]+)"/)[1];
+  if (matches(index, integrity)) vm.runInContext(index.toString(), ctx);
+  vm.runInContext(read('content-loader.js'), ctx);
+  return { ctx, store: ctx.ContentStore, calls, update() { files = latest; } };
+}
+
+test('舊頁面配新檔重新開啟，目錄指紋不符後用新整包開今日章', async () => {
+  const { ctx, store, calls } = cachedPage(true);
+  assert.ok((await store.ready).ok);
+  assert.equal(ctx.CHAPTER_INDEX, undefined);
+  const today = ctx.todayChapterFor('day', {});
+  assert.equal(today, 7);
+  assert.ok((await store.load(today)).ok);
+  assert.equal(ctx.getChapter(today).reflectionTitle, 'updated');
+  assert.deepEqual(calls, ['content/index.js', 'content.js']);
+});
+
+test('舊分頁更新後打開未載過的卷，兩次指紋不符後改讀新整包', async () => {
+  const { ctx, store, calls, update } = cachedPage();
+  assert.ok((await store.load(7)).ok);
+  assert.equal(store.status('XYZ'), 'listed');
+  update();
+  assert.ok((await store.load('XYZ')).ok);
+  assert.equal(ctx.getChapter('XYZ').reflectionTitle, 'updated');
+  assert.deepEqual(calls, ['content/index.js', 'content/vol/AB.json',
+    'content/vol/CD.json', 'content/vol/CD.json', 'content.js']);
+});
+
+test('舊分頁更新後能載入新版書卷導讀與人物冊，不必退回整包', async () => {
+  const { ctx, store, calls, update } = cachedPage();
+  assert.ok((await store.load(7)).ok);
+  assert.equal(store.extraReady(), false);
+  update();
+  assert.ok((await store.loadExtra()).ok);
+  assert.equal(ctx.BOOK_INTRO.AB.summary, 'new intro');
+  assert.equal(ctx.CHARACTERS.person.name, 'new character');
+  assert.deepEqual(calls, ['content/index.js', 'content/vol/AB.json', 'content/extra.js']);
 });

@@ -188,8 +188,8 @@ function versionPage(html, files, scripts = STATIC) {
     if (file === 'content/index.js') attrs += ' integrity="' + integrity + '"';
     if (file === 'content-loader.js') {
       for (const [name, path] of [['whole', 'content.js'], ['extra', 'content/extra.js']]) {
-        const item = asset(path);
-        attrs += ' data-' + name + '="' + item.url + '" data-' + name + '-integrity="' + item.integrity + '"';
+        // 同一路徑可能已換版，最後備援與附表只帶版本網址，讓舊頁面也能接收新檔。
+        attrs += ' data-' + name + '="' + asset(path).url + '"';
       }
     }
     html = html.replace(token, attrs);

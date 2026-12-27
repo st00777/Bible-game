@@ -34,14 +34,13 @@ globalThis.ContentStore = (() => {
   }
 
   const assets = document.currentScript?.dataset || {};
-  // 動態載入的兩份 JS 和目錄一樣由瀏覽器在執行前核對完整的 SHA-256。
-  function inject(url, integrity, timeout, check) {
+  // 整包與附表可能比頁面新。即使舊頁面帶有舊指紋，也由各自的結構檢查判斷。
+  function inject(url, timeout, check) {
     return new Promise(resolve => {
       const script = document.createElement('script');
       const timer = setTimeout(() => { script.remove(); resolve(failure); }, timeout);
       script.onload = () => { clearTimeout(timer); resolve(check() ? success : failure); };
       script.onerror = () => { clearTimeout(timer); resolve(failure); };
-      if (integrity) script.integrity = integrity;
       script.src = url;
       document.head.appendChild(script);
     }).catch(() => failure);
@@ -51,7 +50,7 @@ globalThis.ContentStore = (() => {
   function loadWhole() {
     if (wholeReady()) return Promise.resolve(success);
     if (!wholeRequest) {
-      wholeRequest = inject(assets.whole || 'content.js', assets.wholeIntegrity, 20000, () => {
+      wholeRequest = inject(assets.whole || 'content.js', 20000, () => {
         if (!wholeReady()) return false;
         resetChapterIndex();
         return true;
@@ -65,7 +64,7 @@ globalThis.ContentStore = (() => {
   function loadExtra() {
     if (extraReady()) return Promise.resolve(success);
     if (!extraRequest) {
-      extraRequest = inject(assets.extra || 'content/extra.js', assets.extraIntegrity, 8000, extraReady)
+      extraRequest = inject(assets.extra || 'content/extra.js', 8000, extraReady)
         .finally(() => { extraRequest = null; });
     }
     return extraRequest;
