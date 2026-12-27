@@ -1,0 +1,102 @@
+// 存檔修復版（2026-12-27）：手機與雲端都存失敗時照實顯示、一直補送；默想領取時存最後一版。
+// 這裡用假的手機儲存與假雲端跑 app.js 真正的函式；完整流程另有 tools/reliability/harness.html S20–S37。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const core = require('../core.js');
+const ROOT = path.join(__dirname, '..');
+const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8');
+const between = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); assert.ok(i >= 0 && j > i, `app.js 找不到區段：${a}`); return app.slice(i, j); };
+const SRC = [
+  between('const CHAPTER_SAVE_TIMEOUT_MS', '// 一章一次交易'), between('// 新成就：手機寫不進', 'let achievementQueue = [];'),
+  between('const REFL_SAVE_TIMEOUT_MS', '// 寫一篇到 reflections'), between('// ── 默想的每一版', '// ══ COMPLETE'),
+  between('let _finalizing = null;', 'async function _finalizeOnce('),
+].join('\n');
+const wait = (ms = 0) => new Promise(r => setTimeout(r, ms));
+
+function world({ uid = 'u1' } = {}) {
+  const store = new Map(), net = { full: false, fail: false, docs: {} }, els = {}, calls = [];
+  const el = id => (els[id] ||= { id, value: '', hidden: true, textContent: '', dataset: {}, readOnly: false });
+  const w = {
+    ...core, console: { warn() {} }, setTimeout: () => 1, clearTimeout() {}, Promise, JSON, Object, Map, Set, Math, Date, String,
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { if (net.full) throw new Error('quota'); store.set(k, String(v)); }, removeItem: k => store.delete(k) },
+    document: { getElementById: el }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
+    currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
+    unlockedAchievements: {}, stateBelongsToCurrentUser: () => true, lastReflId: null, lastReflKey: null, _retryDelay: () => 1, SYNC_RETRY_MS: 1, _withTimeout: p => p, isChapterDone: () => false,
+    flushReflPending: async () => {}, flushChapterPending: async () => {}, db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async d => { if (net.fail) throw new Error('denied'); net.ach = d; } }) }) }) }) },
+  };
+  vm.createContext(w); vm.runInContext(SRC, w);
+  const run = s => vm.runInContext(s, w);
+  w._writeReflDoc = async (u, p) => { await wait(); if (net.fail) throw new Error('denied'); (net.docs[p.key] ||= {})[p.id] = p.text; run('_reflCloud').add(`${u}|${p.key}|${p.id}`); };
+  return { w, run, net, store, els, calls, texts: k => Object.values(net.docs[k] || {}) };
+}
+const entry = (key, extra) => ({ key, opId: 'op' + key, date: '2026-12-27', hasReflection: false, statsInc: { totalDays: 1 }, ...extra });
+
+test('同樣的字重按、改了又改回去：沿用同一個識別碼，雲端只有一篇；改過字才多一篇', async () => {
+  const x = world(); const a = await x.run("saveReflVersion('甲')"), id = x.w.lastReflId;
+  assert.equal(a, 'cloud'); await x.run("saveReflVersion('乙')"); assert.notEqual(x.w.lastReflId, id);
+  await x.run("saveReflVersion('甲')"); assert.equal(x.w.lastReflId, id, '日記要記回這一版');
+  assert.deepEqual(x.texts('NUM4'), ['甲', '乙']);
+});
+test('兩邊都失敗：回 false、不留在待送；恢復後同樣的字只多一篇', async () => {
+  const x = world(); x.net.full = x.net.fail = true;
+  for (let i = 0; i < 3; i++) assert.equal(await x.run("saveReflVersion('甲')"), false);
+  assert.equal(x.run("_readReflPending('u1')").length, 0); x.net.fail = false;
+  assert.equal(await x.run("saveReflVersion('甲')"), 'cloud'); assert.deepEqual(x.texts('NUM4'), ['甲']);
+});
+test('雲端失敗、手機正常：留在待送；默想滿 50 篇時不丟舊的，改說存不進', async () => {
+  const x = world(); x.net.fail = true; assert.equal(await x.run("saveReflVersion('甲')"), 'phone'); assert.equal(x.run("_readReflPending('u1')").length, 1);
+  x.run("_writeReflPending('u1', Array.from({ length: 50 }, (_, i) => ({ key: 'GEN1', id: 'q' + i, text: 't', ts: 1 })))");
+  assert.equal(await x.run("saveReflVersion('乙')"), false); assert.equal(x.run("_readReflPending('u1')").length, 50);
+});
+test('識別碼維持時間字串（歷史照它排序），同一毫秒存兩版也不會撞號', () => {
+  const x = world(); x.w.Date = { now: () => 1767000000000 };
+  const ids = x.run('[_newReflId(), _newReflId(), _newReflId()].join()'); assert.equal(ids, '1767000000000,1767000000001,1767000000002');
+});
+test('章紀錄：手機寫不進就留在記憶體、照帳號分開；有空間後寫回手機；滿 200 筆不丟舊的', () => {
+  const x = world(); x.net.full = true; const put = (u, e) => x.run(`_writeChapterPending('${u}', upsertChapterPending(_readChapterPending('${u}'), ${JSON.stringify(e)}))`);
+  assert.equal(put('u1', entry('NUM4')), false); assert.deepEqual([x.run("_readChapterPending('u1').length"), x.run("_readChapterPending('u2').length"), x.run("_chapterInPhone('u1','NUM4')")], [1, 0, false]);
+  x.net.full = false; assert.equal(put('u1', entry('NUM5')), true); assert.equal(x.run("_chapterInPhone('u1','NUM4') && _chapterInPhone('u1','NUM5')"), true);
+  x.net.full = true; x.run("_writeChapterPending('u1', removeChapterPending(_readChapterPending('u1'), 'NUM4', 'opNUM4'))");
+  assert.equal(x.run("_readChapterPending('u1').map(p => p.key).join()"), 'NUM5', '送達了但手機刪不掉：這一頁不再當成待送');
+  x.net.full = false; x.run("_writeChapterPending('u1', Array.from({ length: 200 }, (_, i) => ({ key: 'K' + i, opId: 'o' + i, date: 'd', statsInc: {} })))");
+  assert.equal(put('u1', entry('NEW')), false); assert.deepEqual([x.run("_readChapterPending('u1').length"), x.run("_chapterInPhone('u1','K0')"), x.run("_chapterInPhone('u1','NEW')")], [201, true, false]);
+});
+test('存好了沒：逐項判定、取最差的一項；只在記憶體也算還沒存好', () => {
+  const x = world(), s = () => x.run('saveStateNow()'); assert.equal(s(), null);
+  x.run("watchChapterSave('NUM4', 'r1')"); x.run(`_writeChapterPending('u1', [${JSON.stringify(entry('NUM4'))}]); _writeReflPending('u1', [{ key: 'NUM4', id: 'r1', text: 't', ts: 1 }])`);
+  assert.equal(s(), 'phone'); x.w._mainSaved = { uid: 'u1', keys: new Set(['NUM4']) }; assert.equal(s(), 'phone', '只有主進度好了不能說全部存好');
+  x.run("_writeChapterPending('u1', []); _markSaved('u1', 'NUM4')"); assert.equal(s(), 'phone', '默想還沒到');
+  x.run("_writeReflPending('u1', []); _reflCloud.add('u1|NUM4|r1'); _saveWatch.checking = 1"); assert.equal(s(), 'checking', '新成就還沒判定完');
+  x.run('_saveWatch.checking = 0'); assert.equal(s(), 'saved');
+  x.w._mainSaved = { uid: 'u1', keys: new Set() }; x.w._localKept = false; assert.equal(s(), 'unsaved'); x.w._localKept = true; x.w._ownerVolatile = true; assert.equal(s(), 'unsaved', '進度寫進手機、但沒記住是誰的，不算');
+});
+test('提示跟著帳號走：換人就看不到；訪客不說等待同步、不說已存好', () => {
+  const x = world(); x.run("watchChapterSave('NUM4', null)"); x.w.currentUser = { uid: 'u2' }; assert.equal(x.run('saveStateNow()'), null);
+  const g = world({ uid: null }); g.run("watchChapterSave('NUM4', 'guest'); renderSaveState()"); const t = g.els['save-state'].textContent;
+  assert.match(t, /已存在這支手機/); assert.match(t, /默想不會保存/); assert.doesNotMatch(t, /補上|已存好/);
+  g.w._localKept = false; g.run('renderSaveState()'); assert.match(g.els['save-bar'].textContent, /還沒存好/); assert.equal(g.els['save-bar'].hidden, false);
+});
+test('文字不得承諾「關掉也不會遺失」；存在手機的不能說已存好', () => {
+  const T = world().run('SAVE_TEXT'); assert.match(T.unsaved, /先別關掉/); for (const k of ['unsaved', 'phone', 'guest', 'checking']) assert.doesNotMatch(T[k], /已存好|不會遺失|不會不見/);
+});
+test('成就：手機寫不進照樣送雲端；雲端失敗留著，之後補上才清掉', async () => {
+  const x = world(); x.net.full = true; x.w.unlockedAchievements = { first_step: 't1' }; x.run("saveUnlocked(['first_step'])"); await wait(5);
+  assert.equal(x.net.ach.unlockedAt.first_step, 't1'); assert.equal(x.run("Object.keys(_achPending.u1).length"), 0);
+  x.net.fail = true; x.w.unlockedAchievements.streak_3 = 't2'; x.run("saveUnlocked(['streak_3'])"); await wait(5); assert.equal(x.run("Object.keys(_achPending.u1).join()"), 'streak_3');
+  x.net.fail = false; await x.run('flushAchPending()'); assert.equal(x.run("Object.keys(_achPending.u1).length"), 0);
+});
+test('別的分頁換了帳號：這一頁有只在記憶體裡的東西就先擋下，沒有才重新整理', () => {
+  const x = world(); x.run('reloadForOwner()'); assert.deepEqual(x.calls, ['reload']);
+  x.net.full = true; x.run(`_writeChapterPending('u1', [${JSON.stringify(entry('NUM4'))}]); reloadForOwner()`); assert.deepEqual(x.calls, ['reload', 'busy:drift']);
+  x.net.full = false; x.run('reloadForOwner()'); assert.equal(x.calls.at(-1), 'reload', '有空間了：先寫回手機再重新整理'); assert.equal(x.run("_phoneChapters('u1').length"), 1);
+});
+test('領取上鎖：同一次開章連點只跑一次；跑完或取消都解鎖，等待中不能改字', async () => {
+  const x = world(); let go, n = 0; x.w._finalizeOnce = () => { n++; return new Promise(r => { go = r; }); };
+  const p = x.run('finalizeCompletion()'); assert.equal(await x.run('finalizeCompletion()'), false); assert.equal(n, 1); assert.equal(x.els['refl-text'].readOnly, true);
+  go(false); assert.equal(await p, false); assert.equal(x.els['refl-text'].readOnly, false); x.run('finalizeCompletion()'); assert.equal(n, 2);
+});
+test('頁面：領獎畫面與頁面底部都有讀屏聽得到的狀態列', () => {
+  for (const id of ['save-state', 'save-bar']) assert.match(html, new RegExp(`<div class="${id}" id="${id}" role="status" aria-live="polite" hidden></div>`));
+  assert.ok(html.indexOf('id="save-bar"') > html.indexOf('id="reward-overlay"'));
+});

@@ -411,6 +411,11 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .complete-btn{width:100%;background:var(--green-btn);border:none;border-radius:17px;padding:17px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:calc(15px * var(--fs-k));font-weight:900;letter-spacing:.08em;cursor:pointer;box-shadow:0 6px 20px rgba(76,175,80,.45);transition:background .3s,border-color .3s,color .3s,box-shadow .3s,transform .3s;display:flex;align-items:center;justify-content:center;gap:8px;animation:popIn .35s var(--ease-out) backwards .3s;}
 .complete-btn:disabled{background:#DDD;color:#5F5F5F;box-shadow:none;cursor:not-allowed;transform:none;}
 .complete-btn.done{background:linear-gradient(135deg,#1976D2,#1565C0);color:white;}
+.save-state{margin:2px 0 10px;text-align:center;font-size:calc(13px * var(--fs-k));line-height:1.6;color:var(--text-soft);}
+.save-state[data-s="unsaved"]{padding:8px 12px;border-radius:10px;background:#FFF1E0;color:#7A3B00;font-weight:700;}
+.save-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:90;padding:11px 14px;border-radius:12px;background:#FFF8E7;border:2px solid var(--sand-dark);color:var(--text);font-size:calc(14px * var(--fs-k));font-weight:700;line-height:1.6;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18);}
+.save-bar[data-s="unsaved"]{background:#FFF1E0;border-color:#C9782B;color:#7A3B00;}
+.save-state[hidden],.save-bar[hidden],.refl-claim-hint[hidden]{display:none;}
 .refl-claim-hint{margin-top:16px;margin-bottom:10px;text-align:center;font-size:calc(var(--fs-body) - 2px);font-weight:400;line-height:1.6;color:var(--text-soft);}
 
 /* Already done banner */
@@ -1071,6 +1076,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   <div class="modal">
     <div class="rw-attend" id="rw-attend"><div class="rw-fire">🔥 今天出席了</div><div class="rw-fire-sub" id="rw-fire-sub"></div></div>
     <div class="sheet-title" id="reward-title">裝備獲得！</div>
+    <!-- 這次完成存好了沒（甲案，app.js renderSaveState）：存好、存在手機、還沒存好，三種照實顯示 -->
+    <div class="save-state" id="save-state" role="status" aria-live="polite" hidden></div>
     <div class="reward-av" id="reward-av">
       <span class="r-hat" id="r-hat"></span>
       <span id="r-body">🧑</span>
@@ -1086,6 +1093,9 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <button class="sky-btn" onclick="closeReward()">繼續明天的旅程 →</button>
   </div>
 </div>
+
+<!-- 還沒存好時，關掉領獎畫面後仍要一直看得到 -->
+<div class="save-bar" id="save-bar" role="status" aria-live="polite" hidden></div>
 
 <!-- Confirm prompt -->
 <div class="overlay center" id="confirm-overlay">

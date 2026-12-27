@@ -42,14 +42,14 @@ users/{userId}/chapters/{chapterKey}     ← 每章完成記錄（如 ACT10, ROM
   aiIsFallback:   false                  // AI 是否回 fallback（v2.9.x，2026-04-29 新增）
   mood:           '今天還不錯/想要一點力量/...'  // 情緒2.0 起點心情（v2.16 新增；玩家本人回顧用，null＝「先不說」時不寫此欄）
   interact:       { kind: 'order'|'match', result: 'done'|'skip', hintUsed: false }  // 經文互動（2026-10-11 試驗）；一般章與舊紀錄無此欄；不存玩家排的順序／配對內容（紅線 4：不算答對率）；choiceSelected 在這類章為 ''
-  // 注意：本文件用 .set() 寫入會覆蓋；保留最後一次默想用，歷史請查 reflections 子集合
+  // 注意：寫入走交易（core.js planChapterWrite）：雲端沒有才建立；已有但沒默想、這次有才補默想；其餘不動，先到的那篇留著。默想的文字還沒到就先不寫。歷史請查 reflections 子集合
 
 users/{userId}/chapters/{chapterKey}/reflections/{timestampId}   ← 默想歷史（v2.9.x 新增）
   reflectionText: '...'                  // 該次寫的默想文字
   aiResponse:     '...'                  // 該次 AI 回應
   aiIsFallback:   false                  // AI 是否回 fallback（v2.9.x，2026-04-29 新增）
   completedAt:    Timestamp              // 此次寫入時間
-  // doc id 用 Date.now() 字串，以時間排序；玩家每次完成靈修並寫默想都會新增一筆，不會覆蓋
+  // doc id 用 Date.now() 字串，以時間排序；送出後、領取前改過字會再多一筆（2026-12-27 起），同樣的字重送沿用同一個 id，不會多
 
 users/{userId}/stats/data                ← 累計統計
   totalDays:       12                    // 累計完成天數
