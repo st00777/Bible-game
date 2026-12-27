@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
+    "build:content": "node scripts/build-content.js --out",
+    "check:content-build": "node scripts/build-content.js --check",
     "validate:content": "node scripts/validate-content.js",
     "check:runway": "node scripts/check-runway.js",
     "verify:scripture": "node scripts/verify-scripture.js",

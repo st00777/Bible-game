@@ -53,7 +53,10 @@ async function ready(f) {
   await sleep(700);   // 等登入狀態解算、雲端載入
   // 機器忙的時候 700 毫秒不夠：有登入的就等到判定完、第一次同步也跑完（最多 12 秒；斷網與擋板情境會提早結束）
   await waitFor(() => f.contentWindow.eval("!localStorage.getItem('__fakeuser') || (!!currentUser && (typeof _syncJob === 'undefined' || !_syncJob)) || !!document.getElementById('login-busy')"), 12000);
+  await f.contentWindow.eval(`typeof ContentStore === 'undefined' ? 0 : Promise.all(${JSON.stringify(PRELOAD)}.map(c => ContentStore.load(c)))`);
 }
+// 分卷版：情境會直接叫 selectChapter 開這幾章，先把那幾卷載好（分卷載入本身由 S42–S45 與 content-split 測試驗）
+const PRELOAD = ['NUM4', 'GEN1', 'ROM1'];
 async function reload(f) { f.contentWindow.__old = true; f.contentWindow.location.reload(); await sleep(100); await ready(f); }
 const W = f => f.contentWindow;
 const E = (f, code) => W(f).eval(code);
@@ -504,6 +507,12 @@ async function submitted(f, ch, t) {
   return waitFor(() => claimBtn(f), 25000);
 }
 async function start(name = '甲', who = 'A') { const a = await openFrame('A'); await login(a, who); await setup(a, name); await sleep(1700); return a; }
+// 整包版（A4）：內容一次到齊，沒有「某一卷還沒載到」。S42、S43 改驗：抓檔全被擋住時重置，仍馬上開第一章（不是今天的章，照舊先顯示日期提示）、進度清空、草稿不留、沒有發出分卷請求
+const whole = a => !!W(a).document.querySelector('script[data-mode="whole"]');
+async function resetWhole(a, n, first) {
+  E(a, "window.__vol=0;window.fetch=()=>{window.__vol++;return Promise.reject(new Error('x'))};doReset('progress')"); await sleep(500);
+  record(n, '整包版：進度清空、馬上開第一章、草稿不留、分卷請求 0 次', eq(Object.keys(L(a).completed), []) && E(a, 'selectedChapter') === first && !D(a, 'page-devotion').classList.contains('chapter-empty') && D(a, 'chapter-load').hidden && !D(a, 'refl-text').value && E(a, 'window.__vol') === 0, { c: L(a).completed, ch: E(a, 'selectedChapter'), first, page: D(a, 'page-devotion').className, note: D(a, 'chapter-load').hidden, draft: D(a, 'refl-text').value, vol: E(a, 'window.__vol') });
+}
 Object.assign(SCN, {
   async S20_bothFailThenBack() {
     const n = 'S20 手機與雲端都存失敗，不關頁、雲端 3 秒後恢復（沒有恢復連線事件）';
@@ -712,6 +721,48 @@ Object.assign(SCN, {
     record(n, '草稿還在', D(a, 'refl-text').value === '同一段字', D(a, 'refl-text').value);
     E(a, "sessionChoice='A'; choiceConfirmed=true; completeDevotional()"); await waitFor(() => claimBtn(a), 9000); claimBtn(a).click(); await waitFor(() => rewardOn(a), 9000); await settled(a, 'test-A');
     record(n, '默想歷史仍只有一篇，日記有字', eq(refls('test-A', 'NUM4'), ['同一段字']) && chapterOf('test-A', 'NUM4').reflectionText === '同一段字', JSON.stringify(refls('test-A', 'NUM4')));
+  },
+  // ── 分卷載入 × 重置、登入（2026-12-27 A2，CC 專責三件）；沒有分卷的版本只跑得到 S42 的前半 ──
+  async S42_resetSlowVolume() {
+    const n = 'S42 重置時第一章那一卷還沒載到';
+    const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(200); await setup(a, '訪客'); await complete(a, 'NUM4', ''); await sleep(600); closeR(a);
+    E(a, "selectChapter('NUM5')"); typeIn(a, '寫到一半'); const first = E(a, 'allChapterInfo()[0].chapter');
+    if (whole(a)) return resetWhole(a, n, first);
+    record(n, '（前提）第一章還沒載到', E(a, `ContentStore.status(${JSON.stringify(first)})`) === 'listed', first);
+    E(a, "window.__f=fetch;window.fetch=(u,o)=>new Promise(r=>setTimeout(()=>r(__f(u,o)),String(u).includes('vol/')?2500:0));doReset('progress')"); await sleep(500);
+    const hid = id => !D(a, id).offsetWidth;
+    record(n, '等待中：進度已清空、舊章收起、按不到完成', eq(Object.keys(L(a).completed), []) && hid('verse-card') && hid('complete-btn') && !D(a, 'chapter-load').hidden, { c: L(a).completed, v: hid('verse-card') });
+    const ok = await waitFor(() => E(a, 'selectedChapter') === first && !hid('verse-card') || E(a, 'selectedChapter') === first, 8000);
+    record(n, '載到後開第一章；草稿不留', ok && !D(a, 'refl-text').value && (E(a, "selectChapter('NUM5')"), !D(a, 'refl-text').value), [E(a, 'selectedChapter'), D(a, 'refl-text').value]);
+  },
+  async S43_resetVolumeFails() {
+    const n = 'S43 重置時第一章那一卷與整包都載不到';
+    const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(200); await setup(a, '訪客'); await complete(a, 'NUM4', ''); await sleep(600); closeR(a);
+    if (whole(a)) return resetWhole(a, n, E(a, 'allChapterInfo()[0].chapter'));
+    E(a, "window.__f=fetch;window.fetch=(u,o)=>String(u).includes('vol/')?Promise.reject(new Error('x')):__f(u,o);window.__h=document.head.appendChild;document.head.appendChild=s=>{setTimeout(()=>s.onerror(),50);return s};doReset('progress')");
+    const btn = () => D(a, 'chapter-load').querySelector('button'); await waitFor(() => !btn().hidden, 8000);
+    record(n, '有說明與重試；完成不了、進度仍是 0', !btn().hidden && !D(a, 'verse-card').offsetWidth && !D(a, 'complete-btn').offsetWidth && !Object.keys(L(a).completed).length, D(a, 'chapter-load').textContent);
+    E(a, 'window.fetch=__f'); btn().click(); const ok = await waitFor(() => E(a, 'selectedChapter===allChapterInfo()[0].chapter') && D(a, 'chapter-load').hidden, 8000);
+    record(n, '恢復後按重試：開第一章', ok, E(a, 'selectedChapter'));
+  },
+  async S44_loginIndexSlow() {
+    const n = 'S44 目錄壞、整包慢慢來時登入';
+    const s = await start(); await complete(s, 'NUM4', '一'); await settled(s, 'test-A'); await sleep(1800); const xp0 = E(s, 'state.xp');
+    localStorage.setItem('dev:A:__whole', '4000'); W(s).__old = true; W(s).location.href = 'noindex.html?device=A';
+    await waitFor(() => !W(s).__old && D(s, 'login-busy'), 3500, 50); record(n, '整包還沒到：擋著，不給空白可操作的畫面', !!D(s, 'login-busy'), '');
+    await waitFor(() => W(s).document.readyState === 'complete' && E(s, 'ContentStore.available()') && !D(s, 'login-busy') && E(s, 'selectedChapter') != null, 15000);
+    record(n, '整包到了：照常登入、開今日章，進度一樣', !D(s, 'login-busy') && E(s, 'selectedChapter') != null && E(s, 'state.xp') === xp0 && consistent(S(s, 'test-A'), 1), brief(S(s, 'test-A')));
+    await complete(s, 'NUM5', '二'); await settled(s, 'test-A'); await sleep(1800); record(n, '之後照常完成下一章', consistent(S(s, 'test-A'), 2), brief(S(s, 'test-A')));
+  },
+  async S45_loginNoContent() {
+    const n = 'S45 目錄與整包都載不到時登入';
+    const s = await start(); await complete(s, 'NUM4', '一'); await settled(s, 'test-A'); await sleep(1800); const c0 = brief(S(s, 'test-A')), l0 = W(s).__fake.realLS.getItem('dev:A:bible_state');
+    localStorage.setItem('dev:A:__whole', 'fail'); W(s).__old = true; W(s).location.href = 'noindex.html?device=A';
+    const ok = await waitFor(() => !W(s).__old && D(s, 'login-busy-reload'), 15000, 100); await sleep(2500);
+    record(n, '停在「登入比平常久」，有重新整理', ok && D(s, 'login-busy').textContent.includes('登入比平常久'), D(s, 'login-busy') && D(s, 'login-busy').textContent);
+    record(n, '雲端與手機的進度都沒動', eq(brief(S(s, 'test-A')), c0) && W(s).__fake.realLS.getItem('dev:A:bible_state') === l0, brief(S(s, 'test-A')));
+    localStorage.removeItem('dev:A:__whole'); W(s).__old = true; W(s).location.href = 'index.html?device=A'; await sleep(300); await ready(s);
+    record(n, '恢復後重開：進度完整', !D(s, 'login-busy') && consistent(S(s, 'test-A'), 1), brief(S(s, 'test-A')));
   },
   async S37_lateSuccess() {
     const n = 'S37 手機存不進、雲端逾時後才送達';

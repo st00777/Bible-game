@@ -78,6 +78,15 @@ for (const mode of ['public', 'test']) {
     assert.match(shim, new RegExp(`var MODE = '${mode}' === 'test'`));
   });
 
+  // A4 起頁面要載入器：清單漏了它，預覽版會整個打不開，其他檢查卻全部照過
+  test(`I1（${mode}）：頁面引用的每一支本站腳本都在產物裡`, () => {
+    const dir = need(path.join(BASE, mode));
+    const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
+    const own = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="(?!https?:|data:|#)([^"?]+\.js)/g)].map(m => m[1]);
+    assert.ok(own.includes('content.js') && own.includes('app.js'));
+    assert.deepEqual(own.filter(f => !fs.existsSync(path.join(dir, f))), []);
+  });
+
   test(`I2（${mode}）：CSP meta 存在且與 §10.5 第 5 項逐字相同`, () => {
     const dir = need(path.join(BASE, mode));
     for (const f of ['bible-game-v2.html', 'index.html']) {
@@ -252,7 +261,7 @@ test('shim 和真的 Firebase 一樣嚴格：任何一層 undefined 整筆拒絕
 // ── 共用化（2026-12-25，phase8-handoff 8.1 準備②）──
 const BUILD = path.join(ROOT, 'scripts/build-isolated-preview.js');
 const READER = ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js'];
-const SRC_FILES = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', 'isolated/firebase-shim.js'];
+const SRC_FILES = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'content-loader.js', 'core.js', 'shared/feedback-schema.js', 'isolated/firebase-shim.js'];
 
 // 造一份「假的來源根目錄」：複製建置會讀的檔案，再交給 mutate 改。回傳 { src, out, build() }
 function fixture(mutate) {
