@@ -454,6 +454,8 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 | 6 | 頁面頂端固定一條橫幅：「預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。」 | 試讀者知道這不是正式遊戲 |
 | 7 | 字型改用系統字型（拿掉 `fonts.googleapis.com`） | 配合第 5 項；版面差異列入「沒驗到的」 |
 
+> **2026-12-27 起停用**：James 決定授權確認前，新版只給他私人試玩、要真的限制存取。`reader-iso` 已刪除（三個檔案實測 404）。**不要重新部署**；本機隔離驗收照舊：`bash scripts/build-isolated-preview.sh both` 後只綁 `127.0.0.1` 開 `test` 產物。下面是停用前的寫法。
+
 **部署位置**：Firebase Hosting 預覽頻道 `reader-iso`（網址形如 `bible-game-bcb84--reader-iso-xxxx.web.app`），只放靜態檔。
 
 - 為什麼不用實驗站（`st00777.github.io/bible-game-lab`）：它和正式站 `st00777.github.io/Bible-game` **同一個網域來源**，瀏覽器的本機儲存是共用的——試讀頁會讀到、甚至覆寫試讀者手機上正式遊戲的訪客紀錄（`bible_state` 等）。預覽頻道是獨立網域來源，本機儲存與正式站完全分開。
