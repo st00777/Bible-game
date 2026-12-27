@@ -400,6 +400,23 @@ test('planChapterWrite：雲端已有但沒默想、這次有 → upgrade，只�
   assert.equal(p.profileInc, 0);
 });
 
+test('planChapterWrite：知道是哪一篇默想但文字還沒到 → wait，不建立「有默想但沒有字」的紀錄', () => {
+  const e = { key: 'NUM4', opId: 'x', date: 'd', hasReflection: true, reflId: 'r1', statsInc: { totalDays: 1, reflectionCount: 1 } };
+  for (const existing of [null, { hasReflection: false }]) { const p = core.planChapterWrite(existing, e); assert.equal(p.op, 'wait'); assert.deepEqual([p.chapterData, p.statsInc, p.profileInc], [null, {}, 0]); }
+  assert.equal(core.planChapterWrite(null, { ...e, reflectionText: '到了' }).op, 'create');
+  assert.equal(core.planChapterWrite({ hasReflection: false }, { ...e, reflectionText: '到了' }).op, 'upgrade');
+  assert.equal(core.planChapterWrite({ hasReflection: true, reflectionText: '先到的' }, e).op, 'noop', '別支手機那篇先到：不蓋、也不一直重試');
+  assert.equal(core.planChapterWrite(null, { ...e, reflId: undefined }).op, 'create', '改版前留下、沒記是哪一篇的舊待送：照舊送出，不會卡住');
+});
+test('待送滿了：純規則不丟掉任何一筆（要不要放手機由 app.js 決定）', () => {
+  let q = Array.from({ length: core.REFL_PENDING_MAX }, (_, i) => ({ key: 'NUM1', id: String(i), text: 't', ts: 1 }));
+  assert.equal(core.addReflPending(q, { key: 'NUM2', id: 'x', text: 'n', ts: 2 }).length, core.REFL_PENDING_MAX + 1);
+  assert.equal(core.addReflPending(q, { ...q[0], ts: 9 }).length, core.REFL_PENDING_MAX, '同一篇重存不算新增');
+  let c = Array.from({ length: core.CHAPTER_PENDING_MAX }, (_, i) => ({ key: 'K' + i, opId: 'o' + i, date: 'd', statsInc: { totalDays: 1 } }));
+  c = core.upsertChapterPending(c, { key: 'NEW', opId: 'n', date: 'd', statsInc: { totalDays: 1 } });
+  assert.equal(c.length, core.CHAPTER_PENDING_MAX + 1); assert.equal(c[0].key, 'K0');
+});
+
 test('chapter_pending：同章只留一筆、依帳號分 key、可移除；壞資料讀成空', () => {
   assert.notEqual(core.chapterPendingKey('A'), core.chapterPendingKey('B'));
   const a = { key: 'NUM4', opId: '1', date: 'd', hasReflection: false, statsInc: { totalDays: 1 } };
@@ -409,10 +426,11 @@ test('chapter_pending：同章只留一筆、依帳號分 key、可移除；壞�
   assert.equal(l.length, 1);
   assert.equal(l[0].reflId, 'r1');                 // 只記是哪一篇默想
   assert.equal(l[0].reflectionText, undefined);    // 不存正文（正文只在默想佇列／雲端）
-  assert.equal(l[0].opId, '1');
+  assert.equal(l[0].opId, '2');                    // 補上默想就換新的識別碼：舊的那次送達後清不到這一筆（2026-12-27）
+  assert.equal(core.removeChapterPending(l, 'NUM4', '1').length, 1);
   assert.equal(l[0].hasReflection, true);
   assert.equal(l[0].statsInc.reflectionCount, 1);
-  assert.equal(core.removeChapterPending(l, 'NUM4', '1').length, 0);
+  assert.equal(core.removeChapterPending(l, 'NUM4', '2').length, 0);
   assert.deepEqual(core.parseChapterPending('not json'), []);
   assert.deepEqual(core.parseChapterPending(JSON.stringify([{ key: 'x' }])), []);
 });

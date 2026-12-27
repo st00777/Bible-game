@@ -16,7 +16,7 @@ function setup(owner = 'guest') {
   const ctx = vm.createContext({
     document: { getElementById: el }, owner, done: new Set(), selectedChapter: null,
     pendingChoice: null, choiceConfirmed: false, reflSubmitted: false, lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false,
-    sessionChoice: null, sessionHasRead: false, sessionMood: null, _reflEditStart: null, interactState: null, sessionInteract: null,
+    sessionChoice: null, sessionHasRead: false, sessionMood: null, _reflEditStart: null, interactState: null, sessionInteract: null, _reflVersions: new Map(), _reflSentText: null, _claimEls: [],
     chapterKey: core.chapterKey, getChapter: c => (c === 'NOPE' ? null : { chapter: /^\d+$/.test(c) ? Number(c) : c }),
   });
   vm.runInContext('function getStateOwner(){return owner} function isChapterDone(c){return c!=null&&done.has(chapterKey(c))}', ctx);
