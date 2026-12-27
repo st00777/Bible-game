@@ -103,9 +103,8 @@ test('民 26 名單依原節序，利未另計，分地四節只存出處', () =
   assert.equal(roster.reduce((sum, row) => sum + row[1], 0), total.n);
   assert.deepEqual(total, { n: 601730, ref: '民 26:51' });
   assert.deepEqual(Object.keys(fixture.verses).sort(), refs);
-  if (!fs.existsSync(bundleFile)) {
-    for (const ref of refs) assert.equal(fixture.verses[ref], '（經文待產生：' + ref + '）');
-  }
+  // 版本庫裡的 fixture 只留節號（授權確認前不放經文），真經文由本機 verses.js 提供
+  for (const ref of refs) assert.equal(fixture.verses[ref], '（經文待產生：' + ref + '）');
 });
 
 test('民 26 用途與名單先於金句、插畫與導言，規則與交界隨後', () => {
@@ -125,7 +124,7 @@ test('CC 經文小檔的參照指紋與 fixture 一致', t => {
     return value;
   });
   assert.equal(bundle.src, createHash('sha256').update(all.sort().join('')).digest('hex').slice(0, 8));
-  assert.deepEqual(bundle.verses.NUM26, fixture.verses);
+  assert.deepEqual(Object.keys(bundle.verses.NUM26).sort(), refs);
   assert.deepEqual(Object.keys(bundle.verses.NUM9).sort(), READER_SCENES.NUM9.spots.map(s => s.cite.ref.slice(2)).sort());
 });
 

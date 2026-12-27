@@ -40,7 +40,8 @@ test('public/ 只含白名單檔案（img/ 下只准圖片）', () => {
   const files = listFiles(path.join(ROOT, 'public'));
   const imgs = files.filter(f => f.startsWith(PUBLIC_IMG_DIR));
   const rest = files.filter(f => !f.startsWith(PUBLIC_IMG_DIR));
-  assert.deepEqual(rest.sort(), [...PUBLIC_ALLOW].sort());
+  // verses.js 授權確認前不進版本庫，也不得出現在 public/（本機產物只放 ui/reader/）
+  assert.deepEqual(rest.sort(), PUBLIC_ALLOW.filter(f => f !== 'ui/reader/verses.js').sort());
   for (const f of imgs) assert.match(f, IMG_EXT, `public/${f} 不是圖片檔，不該公開`);
 });
 
@@ -51,6 +52,16 @@ test('deploy.sh 只同步新閱讀頁五個檔，不同步 ui/reader/dev/', () =
   assert.doesNotMatch(fn.replace(/^\s*#.*$/gm, ''), /ui\/reader\/dev|(^|\s)ui\/reader\/?(\*|\s|$)|rsync[^\n]*ui\//m);
   // 圖檔 img/reader/*.webp 由既有 img/ rsync 涵蓋
   assert.match(fn, /rsync -a --delete --exclude art img\/ public\/img\//);
+});
+
+// 經文授權確認前（James 2026-12-27）：經文小檔不進版本庫，這條分支的部署在同步前就中止。授權後這兩條要一起改。
+test('新閱讀頁經文未放行：verses.js 不受版控、部署一開始就中止', () => {
+  const tracked = require('node:child_process').execFileSync('git', ['ls-files', 'ui/reader', 'public/ui/reader'], { cwd: ROOT, encoding: 'utf8' });
+  assert.doesNotMatch(tracked, /verses\.js/);
+  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
+  const fn = sh.slice(sh.indexOf('sync_public() {'));
+  assert.ok(fn.indexOf('return 1') > 0 && fn.indexOf('return 1') < fn.indexOf('mkdir -p public'), '同步公開檔案前要先中止');
+  assert.match(sh, /^set -euo pipefail$/m);
 });
 
 test('admin/ 只含白名單檔案', () => {

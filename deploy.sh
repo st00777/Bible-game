@@ -11,6 +11,8 @@ CMD="${1:-}"
 # 每次部署前強制從根目錄同步，確保 public/ 版本不會落後、preview 不會驗到舊版。
 # 共用純邏輯正本在 shared/（issue #5），由 scripts/sync-shared.js 複製到 public/shared、admin/shared、functions/lib。
 sync_public() {
+  # 新閱讀頁的經文授權確認前，這條分支一律不部署（James 2026-12-27）；授權後連同這段一起改
+  echo "✖ 新閱讀頁經文尚未放行，這個版本不可部署。" >&2; return 1
   mkdir -p public
   node scripts/sync-shared.js
   cp -f index.html bible-game-v2.html app.js schedule.js content.js core.js public/
