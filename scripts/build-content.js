@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+'use strict';
+
+// A1 只供離線驗證。用 --out <庫外空目錄> 產生，--check <目錄> 唯讀比對。
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { gzipSync } = require('node:zlib');
+const { createHash } = require('node:crypto');
+
+const ROOT = path.resolve(__dirname, '..');
+const TABLES = ['GAME_VERSION', 'SUPPRESS_VERSION_POPUP', 'AI_FALLBACK_TEXT',
+  'VERSION_NOTES', 'BIBLE_LINKS', 'BOOK_INTRO', 'BOOKS', 'CHARACTERS'];
+const FIELDS = ['chapter', 'sceneEmoji', 'reflectionTitle', 'baseItem', 'bonusItem'];
+const encode = value => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+
+// 在 JSON.stringify 靜默省略欄位或轉成 null 之前，指出正本中的位置。
+// vm 的物件有自己的原型，不能直接和本檔的 Object.prototype 比。
+function assertJson(value, at, ancestors = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+  if (Number.isFinite(value) && !Object.is(value, -0)) return;
+  if (typeof value !== 'object' || ancestors.has(value)) throw Error(at + ' 無法無損轉為 JSON');
+  const array = Array.isArray(value);
+  const proto = Object.getPrototypeOf(value);
+  if ((!array && proto && Object.getPrototypeOf(proto)) || typeof value.toJSON === 'function') {
+    throw Error(at + ' 不是純 JSON 資料');
+  }
+  ancestors.add(value);
+  if (array && Object.keys(value).length !== value.length) throw Error(at + ' 陣列有空缺或額外欄位');
+  for (const key of Reflect.ownKeys(value)) {
+    if (array && key === 'length') continue;
+    const prop = Object.getOwnPropertyDescriptor(value, key);
+    const label = at + '.' + String(key);
+    if (typeof key !== 'string' || !prop.enumerable || !('value' in prop) ||
+        (array && (!Number.isInteger(+key) || +key < 0 || +key >= value.length || String(+key) !== key))) {
+      throw Error(label + ' 無法無損轉為 JSON');
+    }
+    assertJson(prop.value, label, ancestors);
+  }
+  ancestors.delete(value);
+}
+
+function source() {
+  const ctx = vm.createContext({});
+  for (const filename of ['schedule.js', 'content.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, filename), 'utf8'), ctx, { filename });
+  }
+  return vm.runInContext('({SCHEDULE, CHAPTERS,' + TABLES.join(',') + '})', ctx);
+}
+
+function groupChapters({ BOOKS, CHAPTERS, SCHEDULE }) {
+  const owners = new Map();
+  const groups = new Map();
+  for (const { key, entries } of BOOKS) {
+    if (typeof key !== 'string' || !/^[A-Z0-9_]+$/.test(key) || groups.has(key)) {
+      throw Error('書卷代碼不合法或重複 ' + key);
+    }
+    groups.set(key, []);
+    for (const id of entries) {
+      if (owners.has(id)) throw Error('書卷重複收錄 ' + id);
+      owners.set(id, key);
+    }
+  }
+  // entries 可能預填到全卷結束，只有實際提供的章節才產生分卷。
+  const seen = new Set();
+  for (const chapter of CHAPTERS) {
+    const id = chapter.chapter;
+    assertJson(chapter, 'CHAPTERS[' + String(id) + ']');
+    if (seen.has(id)) throw Error('章節重複 ' + id);
+    if (!owners.has(id)) throw Error('章節無所屬書卷或型別錯誤 ' + id);
+    seen.add(id);
+    groups.get(owners.get(id)).push(chapter);
+  }
+  for (const [date, ids] of Object.entries(SCHEDULE)) {
+    for (const id of ids) {
+      if (!seen.has(id)) throw Error(date + ' 排程缺章或型別錯誤 ' + id);
+    }
+  }
+  return groups;
+}
+
+// 先試整卷。切開時，連同實際卷號與 JSON 外層一起量測。
+function split(key, chapters) {
+  const parts = [];
+  function append(list, whole) {
+    const vol = whole ? key : key + '-' + (parts.length + 1);
+    const bytes = Buffer.from(encode({ vol, chapters: list }) + '\n');
+    if (gzipSync(bytes).length <= 100000) {
+      parts.push({ vol, bytes, chapters: list.map(c => c.chapter) });
+      return;
+    }
+    if (list.length === 1) throw Error('單章超過 100000 B ' + list[0].chapter);
+    const mid = Math.ceil(list.length / 2);
+    append(list.slice(0, mid), false);
+    append(list.slice(mid), false);
+  }
+  if (chapters.length) append(chapters, true);
+  return parts;
+}
+
+function generate(data) {
+  const files = new Map();
+  const volumes = Object.create(null);
+  const locations = new Map();
+  for (const key of TABLES) assertJson(data[key], key);
+  for (const [key, list] of groupChapters(data)) {
+    for (const { vol, bytes, chapters } of split(key, list)) {
+      const file = 'vol/' + vol + '.json'; // 相對於 index.js
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      files.set(file, bytes);
+      volumes[vol] = { file, sha256, chapters };
+      for (const id of chapters) locations.set(id, vol);
+    }
+  }
+  const rows = data.CHAPTERS.map(c => {
+    const row = {};
+    for (const key of FIELDS) {
+      if (!Object.hasOwn(c, key)) throw Error('CHAPTERS[' + c.chapter + '] 缺少 ' + key);
+      row[key] = c[key];
+    }
+    row.vol = locations.get(c.chapter);
+    return row;
+  });
+  const globals = Object.fromEntries(TABLES.map(k => [k, data[k]]));
+  globals.CHAPTER_INDEX = rows;
+  globals.CONTENT_VOLUMES = volumes;
+  const index = Object.entries(globals).map(([k, v]) => 'globalThis.' + k + ' = ' + encode(v) + ';');
+  files.set('index.js', Buffer.from(index.join('\n') + '\n'));
+  return files;
+}
+
+// 逐段解析現存的連結，先查完最近的祖先，再建立任何目錄。
+// 不能直接 resolve(raw)，否則 link/.. 可能先被字串正規化吃掉。
+function outputPath(raw) {
+  const full = path.isAbsolute(raw) ? raw : process.cwd() + path.sep + raw;
+  const root = path.parse(full).root;
+  let dir = root;
+  for (const part of full.slice(root.length).split(path.sep)) {
+    if (!part || part === '.') continue;
+    const next = path.join(dir, part);
+    const info = fs.lstatSync(next, { throwIfNoEntry: false });
+    dir = info ? fs.realpathSync.native(next) : next;
+    if (info && !fs.statSync(dir).isDirectory()) throw Error('不是資料夾 ' + dir);
+  }
+  for (let p = dir; ; p = path.dirname(p)) {
+    if (p === ROOT || fs.existsSync(path.join(p, '.git'))) throw Error('拒絕輸出到版本庫 ' + dir);
+    if (p === path.dirname(p)) break;
+  }
+  if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw Error('輸出資料夾必須是空的 ' + dir);
+  return dir;
+}
+
+function check(dir, files) {
+  const errors = [];
+  const missing = new Set(files.keys());
+  function visit(prefix) {
+    for (const entry of fs.readdirSync(path.join(dir, prefix), { withFileTypes: true })) {
+      const name = prefix + entry.name;
+      if (name === 'vol' && entry.isDirectory()) visit('vol/');
+      else if (!entry.isFile() || !missing.delete(name)) errors.push('多出或非一般檔 ' + name);
+      else if (!files.get(name).equals(fs.readFileSync(path.join(dir, name)))) errors.push('內容不符 ' + name);
+    }
+  }
+  visit('');
+  for (const file of missing) errors.push('缺檔 ' + file);
+  if (errors.length) throw Error(errors.join('\n'));
+}
+
+function main(args) {
+  const [flag, raw] = args;
+  if (args.length !== 2 || !['--out', '--check'].includes(flag) || !raw || raw.startsWith('--')) {
+    throw Error('用法 node scripts/build-content.js (--out | --check) <資料夾>');
+  }
+  const dir = flag === '--out' ? outputPath(raw) : raw;
+  const data = source();
+  const files = generate(data);
+  if (flag === '--check') check(dir, files);
+  else {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'vol'));
+    for (const [name, bytes] of files) fs.writeFileSync(path.join(dir, name), bytes, { flag: 'wx' });
+  }
+  console.log(flag === '--out' ? '產生完成' : '比對通過', data.CHAPTERS.length, '章，', files.size - 1, '分卷');
+}
+
+if (require.main === module) {
+  try { main(process.argv.slice(2)); }
+  catch (err) { console.error(err.message); process.exitCode = 1; }
+}
+module.exports = { generate };
