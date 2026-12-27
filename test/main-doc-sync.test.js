@@ -96,7 +96,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
-    _chMem: {}, _chapterInPhone: () => true, CHAPTER_SAVE_TIMEOUT_MS: 150, _readChapterPending: () => [], _writeChapterPending: (uid, list) => { records.push(...list.map(e => ({ uid, ...clone(e) }))); return true; }, flushChapterPending: async () => true, flushReflPending: async () => {},
+    _chMem: {}, _sendOnce: (n, f) => f(), _chapterInPhone: () => true, CHAPTER_SAVE_TIMEOUT_MS: 150, _readChapterPending: () => [], _writeChapterPending: (uid, list) => { records.push(...list.map(e => ({ uid, ...clone(e) }))); return true; }, flushChapterPending: async () => true, flushReflPending: async () => {},
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
@@ -287,7 +287,7 @@ test('寫入逾時、期間又完成一章：不必等玩家再操作，會自�
   assert.equal(await p, false); x.net.hold = null; go(); await q; await tick(350);
   assert.deepEqual(x.keys('u1'), ['NUM4', 'NUM5']);
   x.net.reject = true; x.add('NUM6'); x.w.eval('saveState()'); await x.w.eval('flushToFirestore()'); const n = x.net.writes; await tick(1500);
-  assert.ok(x.net.writes - n >= 4, '原本只試 3 次；雲端壞久一點就再也不補');   // 200ms×4，之後拉長
+  assert.ok(x.net.writes - n >= 4 && x.net.writes - n <= 8, '原本只試 3 次；雲端壞久一點就再也不補');   // 200ms×4，之後拉長
   x.net.reject = false; await tick(500); assert.deepEqual(x.keys('u1'), ['NUM4', 'NUM5', 'NUM6'], '雲端恢復後不必玩家操作就補齊');
 });
 

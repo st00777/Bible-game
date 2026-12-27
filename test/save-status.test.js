@@ -71,6 +71,30 @@ test('存好了沒：逐項判定、取最差的一項；只在記憶體也算�
   x.run('_saveWatch.checking = 0'); assert.equal(s(), 'saved');
   x.w._mainSaved = { uid: 'u1', keys: new Set() }; x.w._localKept = false; assert.equal(s(), 'unsaved'); x.w._localKept = true; x.w._ownerVolatile = true; assert.equal(s(), 'unsaved', '進度寫進手機、但沒記住是誰的，不算');
 });
+test('舊的那次送達、補了默想的新版還在待送：不說已存好；雲端是沒有文字的舊紀錄：照實說日記看不到', () => {
+  const x = world(), s = () => x.run('saveStateNow()'); x.w._mainSaved = { uid: 'u1', keys: new Set(['NUM4']) };
+  x.run(`watchChapterSave('NUM4', 'r1'); _reflCloud.add('u1|NUM4|r1'); _markSaved('u1', 'NUM4', 'create'); _writeChapterPending('u1', [${JSON.stringify(entry('NUM4', { hasReflection: true, reflId: 'r1' }))}])`);
+  assert.equal(s(), 'phone'); x.run("_writeChapterPending('u1', [])"); assert.equal(s(), 'saved');
+  x.run("_saveWatch.saved.clear(); _markSaved('u1', 'NUM4', 'noop-notext')"); assert.equal(s(), 'partial'); assert.match(x.run('SAVE_TEXT.partial'), /日記裡看不到/);
+});
+test('斷網時同一筆不重複排隊；默想超過上限時，減少仍寫得進去', async () => {
+  const x = world(); let n = 0, go; const send = () => { n++; return new Promise(r => { go = r; }); }; x.w.send = send;
+  x.run("_sendOnce('a', send); _sendOnce('a', send); _sendOnce('b', send)"); assert.equal(n, 2); go(); await wait(); x.run("_sendOnce('b', send)"); assert.equal(n, 3);
+  x.store.set('refl_pending_v1:u1', JSON.stringify(Array.from({ length: 52 }, (_, i) => ({ key: 'G', id: 'q' + i, text: 't', ts: 1 }))));
+  assert.equal(x.run("_writeReflPending('u1', removeReflPending(_readReflPending('u1'), 'G', 'q0'))"), true); assert.equal(x.run("_readReflPending('u1').length"), 51);
+});
+test('擋板：歸屬變回自己就收起來並重跑登入處理；都存好了就重新整理', async () => {
+  const x = world(); let drifted = true; const settle = []; Object.assign(x.w, { _ownerDrifted: () => drifted, _runSettle: async u => { settle.push(u.uid); } });
+  x.net.full = true; x.run(`_writeChapterPending('u1', [${JSON.stringify(entry('NUM4'))}]); reloadForOwner()`); assert.deepEqual(x.calls, ['busy:drift']);
+  x.run('_checkDrift()'); assert.deepEqual(x.calls, ['busy:drift'], '還沒存好、也還不是自己的：繼續擋');
+  drifted = false; x.run('_checkDrift()'); assert.deepEqual([x.calls.at(-1), settle.join()], ['busy:null', 'u1']);
+  drifted = true; x.run("reloadForOwner(); _chMem.u1 = []; _checkDrift()"); assert.equal(x.calls.at(-1), 'reload');
+});
+test('登出與 LINE 登入前都先查「只在記憶體裡的進度」', () => {
+  const src = between('async function _askLogout(', 'let _lineLoginPending = false;');
+  assert.equal((src.match(/_askLogout\(/g) || []).length, 3); assert.equal((src.match(/auth\.signOut\(\)/g) || []).length, 1, '登出只有這一個出口');
+  assert.ok(src.indexOf('_onlyInMemory() && !confirm(') < src.indexOf('location.href =')); assert.match(src, /await resendNow\(\)/);
+});
 test('提示跟著帳號走：換人就看不到；訪客不說等待同步、不說已存好', () => {
   const x = world(); x.run("watchChapterSave('NUM4', null)"); x.w.currentUser = { uid: 'u2' }; assert.equal(x.run('saveStateNow()'), null);
   const g = world({ uid: null }); g.run("watchChapterSave('NUM4', 'guest'); renderSaveState()"); const t = g.els['save-state'].textContent;

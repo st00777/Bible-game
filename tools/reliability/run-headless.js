@@ -39,11 +39,12 @@ if (require.main === module) (async () => {
   let pass = 0, fail = 0, obs = 0; const q = names.slice();
   await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) {
     const n = q.shift(), b = await open(`${base}?only=${n}`).catch(() => open(`${base}?only=${n}`)), t0 = Date.now();
+    for (let i = 0; i < 40 && !(await b.ev('Array.isArray(window.__results)')); i++) { if (i === 20) await b.cmd('Page.navigate', { url: `${base}?only=${n}` }); await sleep(500); }   // 分頁偶爾整個沒載入：重開一次
     while (!(await b.ev('window.__done === true')) && Date.now() - t0 < 300000) await sleep(500);
     const rs = JSON.parse(await b.ev('JSON.stringify({ done: window.__done, r: window.__results })')); await b.close();
     if (!rs.done) { fail++; console.log(`✖ ${n}：逾時沒跑完`); }
     for (const r of rs.r || []) { if (r.ok === null) { obs++; console.log(`· 觀察 ${r.scn}｜${r.check}：${String(r.actual).slice(0, 160)}`); } else if (r.ok) pass++; else { fail++; console.log(`✖ ${r.scn}｜${r.check}\n    ${JSON.stringify(r.actual).slice(0, 400)}`); } }
-    console.log(`${n}：${rs.r.filter(r => r.ok).length}/${rs.r.filter(r => r.ok !== null).length}（${Math.round((Date.now() - t0) / 1000)} 秒）`);
+    rs.r = rs.r || []; console.log(`${n}：${rs.r.filter(r => r.ok).length}/${rs.r.filter(r => r.ok !== null).length}（${Math.round((Date.now() - t0) / 1000)} 秒）`);
   } }));
   if (pass + fail === 0) { fail++; console.log('✖ 一項都沒跑到'); }
   console.log(`\n通過 ${pass}、失敗 ${fail}、觀察 ${obs}`); srv.close(); process.exit(fail ? 1 : 0);

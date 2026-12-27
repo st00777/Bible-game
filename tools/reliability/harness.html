@@ -27,10 +27,10 @@ function observe(scn, check, actual) {
 const cloudDoc = path => (JSON.parse(localStorage.getItem('__fakedb') || '{}'))[path] || null;
 async function openOld(dev) {
   const f = await openFrame(dev);
-  W(f).location.href = `base/index.html?device=${dev}`; await sleep(300); await ready(f);
+  W(f).__old = true; W(f).location.href = `base/index.html?device=${dev}`; await sleep(300); await ready(f);
   return f;
 }
-async function toNew(f, dev) { W(f).location.href = `../index.html?device=${dev}`; await sleep(300); await ready(f); }
+async function toNew(f, dev) { W(f).__old = true; W(f).location.href = `../index.html?device=${dev}`; await sleep(300); await ready(f); }
 function resetAll() {
   const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
   ks.forEach(k => { if (!k.startsWith('sheepfold')) localStorage.removeItem(k); });
@@ -49,10 +49,12 @@ async function openFrame(dev, tag) {
   return f;
 }
 async function ready(f) {
-  await waitFor(() => f.contentWindow && f.contentWindow.document.readyState === 'complete' && f.contentWindow.eval("typeof finalizeCompletion==='function' && typeof state!=='undefined'"), 20000);
+  await waitFor(() => f.contentWindow && f.contentWindow.document.readyState === 'complete' && !f.contentWindow.__old && f.contentWindow.eval("typeof finalizeCompletion==='function' && typeof state!=='undefined' && !!window.__fake"), 40000);
   await sleep(700);   // 等登入狀態解算、雲端載入
+  // 機器忙的時候 700 毫秒不夠：有登入的就等到判定完、第一次同步也跑完（最多 12 秒；斷網與擋板情境會提早結束）
+  await waitFor(() => f.contentWindow.eval("!localStorage.getItem('__fakeuser') || (!!currentUser && (typeof _syncJob === 'undefined' || !_syncJob)) || !!document.getElementById('login-busy')"), 12000);
 }
-async function reload(f) { f.contentWindow.location.reload(); await sleep(100); await ready(f); }
+async function reload(f) { f.contentWindow.__old = true; f.contentWindow.location.reload(); await sleep(100); await ready(f); }
 const W = f => f.contentWindow;
 const E = (f, code) => W(f).eval(code);
 async function login(f, k) { await W(f).__fake.login(k); await sleep(900); }
@@ -257,13 +259,13 @@ const SCN = {
     const n = 'S7 從舊版升級（同一台手機）';
     // 乙先在舊版建好雲端進度；甲在舊版玩過、沒登出
     const b = await openFrame('B');
-    W(b).location.href = 'base/index.html?device=B'; await sleep(300); await ready(b);
+    W(b).__old = true; W(b).location.href = 'base/index.html?device=B'; await sleep(300); await ready(b);
     await login(b, 'B'); await setup(b, '乙'); await complete(b, 'NUM5', ''); await sleep(2500);
     const a = await openFrame('A');
-    W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a);
+    W(a).__old = true; W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a);
     await login(a, 'A'); await sleep(1200); await setup(a, '甲'); await complete(a, 'NUM4', ''); await sleep(2500);
     // 換成新版（甲仍登入、本機資料沒有歸屬標記＝legacy）
-    W(a).location.href = '../index.html?device=A'; await sleep(300); await ready(a); await sleep(1500);
+    W(a).__old = true; W(a).location.href = '../index.html?device=A'; await sleep(300); await ready(a); await sleep(1500);
     record(n, '升級後甲照常：進度在、歸屬標成甲', L(a).owner === 'test-A' && JSON.stringify(L(a).completed) === '["NUM4"]', local(a));
     await complete(a, 'NUM6', ''); await settled(a, 'test-A'); await sleep(1700);
     let sa = S(a, 'test-A');
@@ -271,7 +273,7 @@ const SCN = {
     // 模擬「舊版登出後留在本機」：清掉歸屬標記，再登入已有進度的乙
     await logout(a);
     E(a, "localStorage.setItem('bible_state', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('bible_state_stash_v1'))['test-A'].state))); localStorage.removeItem('bible_state_owner')");
-    await login(a, 'B'); await sleep(1800);
+    await login(a, 'B'); await waitFor(() => L(a).name === '乙', 12000); await sleep(1500);
     const sb = S(a, 'test-B');
     record(n, '舊資料（不知道是誰）＋登入已有進度的乙：用乙的雲端，不併入甲', L(a).name === '乙' && JSON.stringify(L(a).completed) === '["NUM5"]' && sb.mainCompleted === 1 && sb.mainName === '乙', local(a) + ' ' + brief(sb));
   },
@@ -435,10 +437,10 @@ const SCN = {
   async S15_offlineWornKept() {
     const n = 'S15 斷網開啟時換裝，恢復後保留';
     const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲'); await complete(a, 'NUM4', ''); await settled(a, 'test-A'); await sleep(1700);
-    W(a).__fake.setMode('offline'); await reload(a);
+    W(a).__fake.setMode('offline'); await reload(a); await waitFor(() => E(a, '!!currentUser'), 8000);   // 登入判定完成前換裝會被雲端舊值蓋回：既有問題，另列
     const it = E(a, "JSON.stringify(state.items.find(i=>i.chapter==='NUM4'))"), item = JSON.parse(it), f = item.slot === 'hand' ? 'item' : item.slot;
     E(a, `openWardrobe(); equipItem('${item.slot}','${item.emoji}'); saveWardrobe();`); await sleep(1800);
-    W(a).__fake.setMode('ok'); await sleep(3000);
+    W(a).__fake.setMode('ok'); await waitFor(() => (cloudDoc('users/test-A') || {})[f] === item.emoji, 6000);
     record(n, '換的裝備沒被雲端舊值蓋回去，也上了雲端', E(a, `state.${f}`) === item.emoji && cloudDoc('users/test-A')[f] === item.emoji, `${f}=${E(a, `state.${f}`)} 雲端=${cloudDoc('users/test-A')[f]}`);
   },
   async S16_isolation() {
@@ -638,8 +640,9 @@ Object.assign(SCN, {
     const n = 'S33 舊的那次送達，不清掉剛補上默想的新版';
     const a = await start(); W(a).__fake.latency = 1500;
     E(a, `_writeChapterPending('test-A', [{ key: 'NUM4', opId: 'old', date: '2026-12-18', hasReflection: false, hasRead: false, statsInc: { totalDays: 1 }, ts: 1, tries: 0 }]); flushChapterPending()`); await sleep(400);
-    E(a, `_writeReflPending('test-A', [{ key: 'NUM4', id: 'r4', text: '補上的默想', ts: 1 }]); _writeChapterPending('test-A', upsertChapterPending(_readChapterPending('test-A'), { key: 'NUM4', opId: 'new', date: '2026-12-18', hasReflection: true, hasRead: false, reflId: 'r4', statsInc: { totalDays: 1, reflectionCount: 1 }, ts: 2, tries: 0 }))`);
+    E(a, `watchChapterSave('NUM4', 'r4'); _writeReflPending('test-A', [{ key: 'NUM4', id: 'r4', text: '補上的默想', ts: 1 }]); _writeChapterPending('test-A', upsertChapterPending(_readChapterPending('test-A'), { key: 'NUM4', opId: 'new', date: '2026-12-18', hasReflection: true, hasRead: false, reflId: 'r4', statsInc: { totalDays: 1, reflectionCount: 1 }, ts: 2, tries: 0 }))`);
     await sleep(1800); const kept = S(a, 'test-A').pendingChapters; W(a).__fake.latency = 30;
+    record(n, '這時畫面不能說已存好', E(a, 'saveStateNow()') !== 'saved' && kept === 1, E(a, 'saveStateNow()'));
     record(n, '舊的送達後，新的還在待送', kept === 1 && chapterOf('test-A', 'NUM4').hasReflection === false, kept);
     await settled(a, 'test-A'); await sleep(500); const s = S(a, 'test-A');
     record(n, '接著補上：日記有字、統計天數 1、默想 1', chapterOf('test-A', 'NUM4').reflectionText === '補上的默想' && s.statsTotalDays === 1 && s.statsReflection === 1, brief(s));
@@ -656,6 +659,22 @@ Object.assign(SCN, {
     r.setItem('dev:A:bible_state_owner', 'test-A'); W(a).__fake.failPath = null; await login(a, 'A');
     const ok = await waitFor(() => consistent(S(a, 'test-A'), 2), 45000, 300); record(n, '登入回原本的帳號：接著存好，擋板收起來', ok && !D(a, 'login-busy'), brief(S(a, 'test-A')));
     record(n, '乙的雲端什麼都沒有', !Object.keys(W(a).__fake.dump('users/test-B')).length, '');
+  },
+  async S38_logoutUnsaved() {
+    const n = 'S38 還沒存好就按登出';
+    const a = await start(); let asked = []; W(a).confirm = m => { asked.push(m); return false; };
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a);
+    E(a, 'handleAuthClick()'); await waitFor(() => asked.length, 12000);
+    record(n, '先再存一次；仍不行就說清楚，不說進度會留著', asked.length === 1 && /還沒存好/.test(asked[0]) && !/留在這個帳號/.test(asked[0]) && !!E(a, 'currentUser'), asked.join('｜'));
+    W(a).__fake.failPath = null; asked = []; E(a, 'handleAuthClick()'); await waitFor(() => asked.length, 12000);
+    record(n, '這時已經存得進：先存好，再照平常問', asked.length === 1 && /留在這個帳號/.test(asked[0]) && consistent(S(a, 'test-A'), 1), asked.join('｜') + brief(S(a, 'test-A')));
+  },
+  async S39_driftRelease() {
+    const n = 'S39 擋板：登入通知比歸屬變更先到';
+    const a = await start(); await complete(a, 'NUM9', ''); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a); const r = W(a).__fake.realLS, tell = v => { r.setItem('dev:A:bible_state_owner', v); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state_owner', newValue: '${v}' }))`); };
+    tell('test-B'); await sleep(400); await login(a, 'A'); record(n, '（前提）擋著', !!D(a, 'login-busy'), ''); W(a).__fake.failPath = null; tell('test-A');
+    const ok = await waitFor(() => !D(a, 'login-busy') && consistent(S(a, 'test-A'), 2), 40000, 300); record(n, '歸屬變回自己：擋板收起、接著存好', ok, brief(S(a, 'test-A')));
   },
   async S35_achievements() {
     const n = 'S35 成就';
