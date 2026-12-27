@@ -318,7 +318,19 @@
     "NUM35": {"rev":0,"choice":"b5fbb7fd33eecc75","refl":"023cc1a8f0084bc5","interact":"-"},
     "NUM36": {"rev":0,"choice":"44c45cf13f75a543","refl":"66824079b0342489","interact":"-"},
     "DEU1": {"rev":0,"choice":"b703700a17c35bb8","refl":"2de7f704c93bcc55","interact":"-"},
-    "DEU2": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"595d71059e8ea462","interact":"2fa451c29dc312f7"}
+    "DEU2": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"595d71059e8ea462","interact":"2fa451c29dc312f7"},
+    "DEU3": {"rev":0,"choice":"82397691933545c1","refl":"5b218fdbe50dc29f","interact":"-"},
+    "DEU4": {"rev":0,"choice":"20e9b328006ad8dc","refl":"3a714855d248ca37","interact":"-"},
+    "DEU5": {"rev":0,"choice":"7afcac29b9dfb7f2","refl":"3357cfc7cd3f4311","interact":"-"},
+    "DEU6": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"47bb41187516cad6","interact":"fc5e8c3bcf593525"},
+    "DEU7": {"rev":0,"choice":"f77ea3e6e5afc947","refl":"f61db86ad3fa20fa","interact":"-"},
+    "DEU8": {"rev":0,"choice":"79b72667f733127d","refl":"14585f471c97b89a","interact":"-"},
+    "DEU9": {"rev":0,"choice":"9270b9ce3f92b7fb","refl":"20943f5ef923a002","interact":"-"},
+    "DEU10": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"7459b74bb9c0c65a","interact":"0519f6981cf7781c"},
+    "DEU11": {"rev":0,"choice":"1294439f0958116f","refl":"e2e90ff94892ed4f","interact":"-"},
+    "DEU12": {"rev":0,"choice":"9cb691df00912a09","refl":"829d224666852d82","interact":"-"},
+    "DEU13": {"rev":0,"choice":"2625d0ed8dc9ce31","refl":"58de14debf9669be","interact":"45a63e89f22635db"},
+    "DEU14": {"rev":0,"choice":"407540501d3bffc6","refl":"2fe4d2c219187fa8","interact":"-"}
   },
   "items": {
     "ACT10": "0b89a54f23a01c5f",
@@ -637,7 +649,19 @@
     "NUM35": "5b72cff48e59171e",
     "NUM36": "cfdce55f1d45bed6",
     "DEU1": "2b014e00ee3027c8",
-    "DEU2": "b6bb0ce7525f6dbe"
+    "DEU2": "b6bb0ce7525f6dbe",
+    "DEU3": "dfa34e18cb1d69ab",
+    "DEU4": "3acf0757377585f3",
+    "DEU5": "cdddc046757978f1",
+    "DEU6": "a64a38b20bfcf4b7",
+    "DEU7": "d9e765e18b103068",
+    "DEU8": "5b4617db94294501",
+    "DEU9": "de05545611925d96",
+    "DEU10": "d077c9faa0b54d71",
+    "DEU11": "82e4a51b87829329",
+    "DEU12": "70bf08274467426c",
+    "DEU13": "dfed0b3814c5b193",
+    "DEU14": "90afa0b7ed273108"
   },
   "log": [
     {"date":"2026-12-20","op":"init","chapters":315,"reason":"建立基準（rev0）：以這一刻 content.js 的凍結欄位為準"},
@@ -646,6 +670,7 @@
     {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM20(choice、refl)","NUM21(choice、refl)","NUM22(choice、refl)","NUM23(choice、refl)","NUM24(refl)","NUM25(refl)","NUM26(choice、refl)"],"approved":"James 2026-12-25（第三批民 20–26 凍結欄位修改全部核准，含民 26 代禱調整；範圍＝PR #310 變更清單 28 處）","checked":"2026-12-25 14:41 查雲端完成紀錄：民 20–26 一般玩家 0 人；民 25 有 1 筆 2026-12-11 管理員預覽紀錄（James 先前同意納入、原紀錄保留）","reason":"內容簡化：題目（民 26）、四則回應（民 20–23、26）、默想引導（七章）改寫；選項一字未改，字母與立場沒有調換，默想主題、金句、裝備、互動題未動","prev":{"NUM20":{"choice":"bbb098913f23dc66","refl":"dbb110a5179ec21e","interact":"-"},"NUM21":{"choice":"57316a0e1f9fb35b","refl":"dca00d98c6a4a3a1","interact":"-"},"NUM22":{"choice":"e08bb0f1297d9701","refl":"a571a93501e9ebf4","interact":"-"},"NUM23":{"choice":"bbac0bc85a0aad9b","refl":"1eb0f96b372a63d6","interact":"-"},"NUM24":{"choice":"2625d0ed8dc9ce31","refl":"1c4e5a4a2b514a6b","interact":"4538ba0530690968"},"NUM25":{"choice":"2625d0ed8dc9ce31","refl":"c93cf4e854db1ee4","interact":"08cff3991079e996"},"NUM26":{"choice":"2a91920a80d7746c","refl":"f186f940eb8ebbd6","interact":"-"}}},
     {"date":"2026-12-25","op":"exception","kind":"例外（意思有改；尚無一般玩家完成）","chapters":["NUM27(choice、refl)","NUM28(choice、refl)","NUM29(choice、refl)","NUM30(choice、refl)","NUM31(choice、refl)","NUM32(choice、refl)","NUM33(choice、refl)","NUM34(choice、refl)","NUM35(choice、refl)","NUM36(choice、refl)"],"approved":"James 2026-12-25（第四批民 27–36 凍結欄位修改全部核准；範圍＝PR #313 變更清單 55 處）","checked":"2026-12-25 14:41 查雲端完成紀錄：民 27–36 一般玩家 0 人、無任何紀錄","reason":"內容簡化：題目（民 27、28、29、35、36）、四則回應與默想引導（十章）改寫；選項一字未改，字母與立場沒有調換，默想主題、金句、裝備、回顧章欄位未動","prev":{"NUM27":{"choice":"e6a1637d53b5e5dd","refl":"d44a9c3895451478","interact":"-"},"NUM28":{"choice":"3ebf131546176364","refl":"b8bf7f9b3c19f0bc","interact":"-"},"NUM29":{"choice":"26ef70172a396905","refl":"6abf52f0993b8eaa","interact":"-"},"NUM30":{"choice":"236b047e85d56f1c","refl":"65d41919b200b1df","interact":"-"},"NUM31":{"choice":"53805206716f4213","refl":"e8ed6fa55979c9a6","interact":"-"},"NUM32":{"choice":"e6ddfe1296e3b545","refl":"cc531016313f9f76","interact":"-"},"NUM33":{"choice":"93862d2302dfc9bd","refl":"8097cc94d735ea4b","interact":"-"},"NUM34":{"choice":"f117333e0d3558bc","refl":"8d054fbbe8637baa","interact":"-"},"NUM35":{"choice":"987c7074ca431714","refl":"62ab77713c32d637","interact":"-"},"NUM36":{"choice":"932e9c8cb6e8b787","refl":"2f8bd7a57afc4fba","interact":"-"}}},
     {"date":"2026-12-25","op":"add-new","chapters":["DEU1","DEU2"],"reason":"申命記 1–2 納入凍結（隨 2026.12.27 上正式站，James 2026-12-25、12-27 同意）"},
-    {"date":"2026-12-27","op":"exception-withdraw","kind":"撤回例外（凍結欄位還原為原稿）","chapters":["NUM14"],"reason":"發布前重查（2026-12-27 08:16）：民 14 已有 2 位一般玩家於 12/27 完成，題目、選項、回應、默想引導還原為原稿；導讀、焦點、難處、場景的改善保留"}
+    {"date":"2026-12-27","op":"exception-withdraw","kind":"撤回例外（凍結欄位還原為原稿）","chapters":["NUM14"],"reason":"發布前重查（2026-12-27 08:16）：民 14 已有 2 位一般玩家於 12/27 完成，題目、選項、回應、默想引導還原為原稿；導讀、焦點、難處、場景的改善保留"},
+    {"date":"2026-12-27","op":"add-new","chapters":["DEU3","DEU4","DEU5","DEU6","DEU7","DEU8","DEU9","DEU10","DEU11","DEU12","DEU13","DEU14"],"reason":"申命記 3–14 納入凍結（隨 2026.12.27 第二次發布上正式站，James 2026-12-27 審稿通過並同意放行）"}
   ]
 }
