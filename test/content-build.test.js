@@ -235,13 +235,55 @@ test('--out 必填，拒絕非空、庫內、經連結回庫與失效連結，�
   fs.writeFileSync(path.join(repo, '.git'), 'gitdir: test');
   const link = path.join(dir, 'link');
   fs.symlinkSync(repo, link, 'dir');
+  fs.mkdirSync(path.join(repo, 'child'));
+  fs.symlinkSync(path.join(repo, 'child'), path.join(dir, 'sub'), 'dir');
   fs.symlinkSync(path.join(repo, 'absent'), path.join(dir, 'broken'), 'dir');
   const before = snapshot(dir);
   for (const args of [[], ['--out'], ['--out', dir, 'extra'], ['--other', dir]]) run(args, /用法/);
   run(['--out', root], /版本庫/);
+  run(['--out', path.join(dir, 'sub', 'new')], /版本庫/);
   run(['--out', dir], /空的/);
   run(['--out', path.join(repo, 'new', 'dir')], /版本庫/);
   run(['--out', path.join(link, 'new')], /版本庫/);
   run(['--out', path.join(dir, 'broken', 'new')], /ENOENT/);
   assert.deepEqual(snapshot(dir), before);
+});
+
+// PR #333 審查留項
+test('附表的 __proto__、數字與字串重複章、目錄缺欄都拒絕', () => {
+  const proto = fixture();
+  proto.BIBLE_LINKS = JSON.parse('{"__proto__":"x"}');
+  assert.throws(() => generate(proto), /BIBLE_LINKS.*__proto__/);
+  const dup = fixture();
+  dup.BOOKS[0].entries.push('7');
+  dup.CHAPTERS.push({ ...dup.CHAPTERS[0], chapter: '7' });
+  assert.throws(() => generate(dup), /重複.*7/);
+  const missing = fixture();
+  delete missing.CHAPTERS[0].bonusItem;
+  assert.throws(() => generate(missing), /7.*bonusItem/);
+});
+
+test('行分隔與段落分隔字元逐字保留，目錄仍一行一個全域', () => {
+  const data = fixture();
+  data.CHAPTERS[0].reflectionTitle = 'a\u2028b\u2029c';
+  const files = generate(data);
+  const index = files.get('index.js').toString();
+  assert.doesNotMatch(index, /[\u2028\u2029]/);
+  const ctx = {};
+  vm.runInNewContext(index, ctx);
+  assert.equal(ctx.CHAPTER_INDEX[0].reflectionTitle, data.CHAPTERS[0].reflectionTitle);
+  assert.deepEqual(JSON.parse(files.get('vol/AB.json')).chapters, data.CHAPTERS);
+});
+
+test('gzip 恰好 100000 B 不切，100001 B 要切', () => {
+  // 用可控的量尺只測臨界運算，另有真 gzipSync 的超限分卷測試。
+  const src = fs.readFileSync(script, 'utf8');
+  for (const size of [100000, 100001]) {
+    const mod = { exports: {} };
+    const mock = id => id === 'node:zlib' ? {
+      gzipSync: bytes => ({ length: JSON.parse(bytes).chapters.length > 1 ? size : 50000 }),
+    } : require(id);
+    vm.runInNewContext(src, { require: mock, module: mod, __dirname: path.dirname(script), Buffer });
+    assert.equal(mod.exports.generate(fixture()).size, size === 100000 ? 2 : 3);
+  }
 });

@@ -1346,13 +1346,13 @@ function renderBookDetail(bookKey) {
   html += '</div></div>';
 
   // ②-b 這卷的裝備（PR ③a 2026-08-29）：逐章列 baseItem／bonusItem，已入袋顯示、未入袋灰色剪影。
-  //    只讀 state.items，不寫狀態；測試假 DOM 沒有 getChapter／CHAPTERS 時整段不輸出（無內容即無區塊）。
-  if (typeof getChapter === 'function' && Array.isArray(state.items)) {
+  //    只讀 state.items，不寫狀態；測試假 DOM 沒有 getChapterInfo／CHAPTERS 時整段不輸出（無內容即無區塊）。
+  if (typeof getChapterInfo === 'function' && Array.isArray(state.items)) {
     const owned = new Set(state.items.map(i => i.emoji + '|' + (i.name || '')));  // emoji 會撞（🌿 初始外衣 vs 橄欖葉子），連名稱一起比
     const gender = state.gender || 'n';
     const cells = [];
     book.entries.forEach(ch => {
-      const data = getChapter(ch);
+      const data = getChapterInfo(ch);
       if (!data) return;
       for (const raw of [data.baseItem, data.bonusItem]) {
         const it = resolveItem(raw, gender);
@@ -1814,6 +1814,33 @@ let interactState = null;    // 經文互動（2026-10-11 試驗）：本章進�
 let sessionInteract = null;  // 互動結果 { kind, result:'done'|'skip', hintUsed }，saveChapterRecord 寫進章紀錄；一般章維持 null
 
 function initApp() {
+  const page = document.getElementById('page-devotion');
+  const newOwner = selectedChapter == null || _reflDraftOwner !== _draftOwnerNow();
+  page.classList.toggle('chapter-empty', newOwner);
+  const seq = ++_openSeq;
+  const owner = _draftOwnerNow();
+  // 登入流程也會在擋板撤下前呼叫 initApp。只延後初始化，既有章節操作不排隊。
+  if (document.getElementById('login-busy')) {
+    const observer = new MutationObserver(() => {
+      if (document.getElementById('login-busy')) return;
+      observer.disconnect();
+      if (seq === _openSeq && owner === _draftOwnerNow()) initApp();
+    });
+    observer.observe(document.body, { childList: true });
+    return;
+  }
+  if (typeof ContentStore !== 'undefined' && !ContentStore.available()) {
+    page.classList.add('index-pending');
+    chapterNotice('正在翻開這一章…');
+    ContentStore.ready.then(result => {
+      if (seq !== _openSeq || owner !== _draftOwnerNow()) return;
+      if (result.ok) initApp();
+      else chapterNotice('這章還沒載入，請再試一次', () => location.reload());
+    });
+    return;
+  }
+  page.classList.remove('index-pending');
+  chapterNotice();
   renderAvatar();
   // Init calendar to today
   calYear  = calToday.getFullYear();
@@ -1827,7 +1854,23 @@ function initApp() {
   renderAttendance();
   // Auto-load today's chapter content below
   const todayCh = getTodayChapter();
-  if (todayCh) selectChapter(todayCh);
+  if (todayCh) {
+    const opening = openChapter(todayCh);
+    const initial = _openSeq;
+    // 首次登入通知可能晚於首頁，訪客的 legacy 也會在這時換成 guest。
+    opening.then(status => {
+      if (status !== 'stale' || !newOwner) return;
+      const sameHome = () => initial === _openSeq && owner === _draftOwnerNow() &&
+        _finalizing == null && !document.getElementById('login-busy') &&
+        document.getElementById('main-app').style.display !== 'none';
+      if (!sameHome()) return;
+      // 只重用已載好的內容。發生故障時不能因登入通知再多發一輪請求。
+      if (getChapter(todayCh)) openChapter(todayCh);
+      else chapterNotice('這章還沒載入，請再試一次', () => {
+        if (sameHome()) openChapter(todayCh);
+      });
+    });
+  }
 }
 
 // ── PR ② 焦點模式／日曆收合／出席燈／完成短畫面（2026-08-29）──
@@ -2153,7 +2196,7 @@ function renderCalGrid() {
     } else {
       const ds = calDateStr(calYear, calMonth, d);
       const chapters = getScheduleChapters(ds);
-      const availChapters = chapters.filter(c => getChapter(c));
+      const availChapters = chapters.filter(c => getChapterInfo(c));
       const hasContent = availChapters.length > 0;
       const doneCount = availChapters.filter(c => isChapterDone(c)).length;
       const allDone = hasContent && doneCount === availChapters.length;
@@ -2219,7 +2262,7 @@ function syncDayMismatch() {
   const page = document.getElementById('page-devotion');
   const note = document.getElementById('day-mismatch-note');
   if (!page || !note) return;
-  const avail = _dayBarDate ? getScheduleChapters(_dayBarDate).filter(c => getChapter(c)) : [];
+  const avail = _dayBarDate ? getScheduleChapters(_dayBarDate).filter(c => getChapterInfo(c)) : [];
   const on = dayContentMismatch(avail, selectedChapter);
   page.classList.toggle('day-mismatch', on);
   if (!on) { note.textContent = ''; return; }
@@ -2232,9 +2275,10 @@ function syncDayMismatch() {
   note.textContent = `下面的內容先收起來了：它是${chapterFull(selectedChapter)}，不是這一天的。${how}${back}`;
 }
 function renderDayInfoBar(ds, d) {
+  if (_openingDate !== ds) { ++_openSeq; _openingDate = ds; chapterNotice(); }
   const bar = document.getElementById('day-info-bar');
   const chapters = getScheduleChapters(ds);
-  const availChapters = chapters.filter(c => getChapter(c));
+  const availChapters = chapters.filter(c => getChapterInfo(c));
   const todayFlag = calIsToday(calYear, calMonth, d);
   const isFuture = new Date(calYear, calMonth, d) > new Date(calToday.getFullYear(), calToday.getMonth(), calToday.getDate());
   const weekdays = ['日','一','二','三','四','五','六'];
@@ -2245,7 +2289,7 @@ function renderDayInfoBar(ds, d) {
   if (availChapters.length >= 2) {
     bar.classList.add('merged');
     const cardsHtml = availChapters.map(c => {
-      const data = getChapter(c);
+      const data = getChapterInfo(c);
       const done = isChapterDone(c);
       return `
         <div class="merged-day-card ${done ? 'done' : ''}" onclick="selectMergedDayChapter('${c}')">
@@ -2270,7 +2314,7 @@ function renderDayInfoBar(ds, d) {
     bar.innerHTML = SINGLE_DAY_BAR_HTML;
   }
   const ch = availChapters[0] || chapters[0];
-  const chapterData = ch ? getChapter(ch) : null;
+  const chapterData = ch ? getChapterInfo(ch) : null;
   const hasContent = !!chapterData;
   const done = hasContent ? isChapterDone(ch) : false;
 
@@ -2342,13 +2386,17 @@ function proceedToChapter() {
   const pick = _pendingChapterPick;
   _pendingChapterPick = null;
   if (!pick) return;
-  selectChapter(pick);          // 注意：selectChapter 重置區會把 sessionMood 歸 null…
-  sessionMood = _pendingMood;   // …故必須在 selectChapter 之後才賦值本次心情
+  const mood = _pendingMood;
   _pendingMood = null;
-  enterFocusMode(pick);         // PR ②：主動開始靈修 → 焦點模式
-  setTimeout(() => {
-    document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
-  }, 200);
+  return openChapter(pick, () => {
+    sessionMood = mood; // selectChapter 重置後才放回這一次的心情
+    enterFocusMode(pick);
+    const session = _chapterSession;
+    setTimeout(() => {
+      if (session === _chapterSession && document.body.classList.contains('focus-mode'))
+        document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
+    }, 200);
+  });
 }
 function pickMood(mood) {
   _pendingMood = mood;
@@ -2364,7 +2412,7 @@ function skipMood() {            // 先不說：不存 mood、不留痕（紅線
 function confirmDaySelection() {
   if (!calSelectedDate) return;
   const chapters = getScheduleChapters(calSelectedDate);
-  const availChapters = chapters.filter(c => getChapter(c));
+  const availChapters = chapters.filter(c => getChapterInfo(c));
   if (availChapters.length === 0) return;
   // 單章日：直接載入；合併日：載入預設章（第一個未完成 / 第一可用）
   // 合併日玩家通常從雙卡點，這條 fallback 給「日曆框被點 → confirmDaySelection 間接觸發」場景
@@ -2452,6 +2500,47 @@ function resetSessionState() {
   document.getElementById('refl-text').value = ''; document.getElementById('refl-text').readOnly = false;
   document.getElementById('ai-resp').classList.remove('show');
   document.getElementById('choice-feedback').style.display = 'none';
+}
+
+// 載入期間不變更選章或草稿。日期、登入世代、歸屬與完成狀態在提交畫面前再次確認。
+let _openSeq = 0, _openingDate = null;
+function chapterNotice(message = '', retry) {
+  const note = document.getElementById('chapter-load');
+  note.hidden = !message;
+  note.querySelector('span').textContent = message;
+  const button = note.querySelector('button');
+  button.hidden = !retry;
+  button.onclick = retry || null;
+}
+
+async function openChapter(ch, after) {
+  if (_finalizing != null || document.getElementById('login-busy')) return 'stale';
+  const request = ++_openSeq, authSeq = _authSeq, owner = getStateOwner();
+  const date = _dayBarDate, session = _chapterSession;
+  const live = () => request === _openSeq && date === _dayBarDate && session === _chapterSession &&
+    authSeq === _authSeq && owner === getStateOwner() && _finalizing == null &&
+    !document.getElementById('login-busy');
+  chapterNotice();
+  if (!getChapterInfo(ch)) return 'none';
+  if (!getChapter(ch)) {
+    chapterNotice('正在翻開這一章…');
+    const result = await ContentStore.load(ch);
+    if (!live()) {
+      if (request === _openSeq) chapterNotice();
+      return 'stale';
+    }
+    if (!result.ok || !getChapter(ch)) {
+      chapterNotice('這章還沒載入，請再試一次', () => {
+        if (live()) openChapter(ch, after);
+      });
+      return 'failed';
+    }
+  }
+  chapterNotice();
+  selectChapter(ch);
+  document.getElementById('page-devotion').classList.remove('chapter-empty');
+  if (after) after();
+  return 'opened';
 }
 
 function selectChapter(ch) {
@@ -3510,7 +3599,7 @@ function openDevMode() {
 function unlockAllItems() {
   const allItems = [];
   const g = state.gender || 'n';
-  CHAPTERS.forEach(ch => {
+  allChapterInfo().forEach(ch => {
     allItems.push({...resolveItem(ch.baseItem, g), chapter: ch.chapter});
     allItems.push({...resolveItem(ch.bonusItem, g), chapter: ch.chapter});
   });
@@ -3859,7 +3948,7 @@ function renderDiaryList(entries) {
   for (const [book, items] of Object.entries(groups)) {
     html += `<div class="diary-book-group"><div class="diary-book-title">${book}</div>`;
     items.forEach(e => {
-      const ch = getChapter(e.key);
+      const ch = getChapterInfo(e.key);
       const title = ch?.reflectionTitle || '';
       const chLabel = chapterFull(ch?.chapter || e.key);
       const preview = e.reflectionText ? escapeHtmlMyMsg(e.reflectionText.slice(0, 60)) + (e.reflectionText.length > 60 ? '...' : '') : '（有填寫默想，但文字未保存）';   // 2026-08-31 加固（issue #76 B6）
@@ -3879,7 +3968,7 @@ function filterDiary() {
   const q = document.getElementById('diary-search').value.trim().toLowerCase();
   if (!q) { renderDiaryList(diaryData); return; }
   const filtered = diaryData.filter(e => {
-    const ch = getChapter(e.key);
+    const ch = getChapterInfo(e.key);
     const chLabel = chapterFull(ch?.chapter || e.key).toLowerCase();
     const text = (e.reflectionText || '').toLowerCase();
     const title = (ch?.reflectionTitle || '').toLowerCase();
@@ -3893,12 +3982,42 @@ function showDiaryDetail(key) {
   if (!entry) return;
   // 追蹤：玩家點某筆日記看詳情（含當天 AI 回應）— 比 diary_open 更深一層的回顧行為
   track('diary_detail', { chapter: key });
-  const ch = getChapter(key);
-  const chLabel = chapterFull(ch?.chapter || key);
-  const title = ch?.reflectionTitle || '';
-  const prompt = ch?.reflection || '';
-  const choiceText = ch && entry.choiceSelected ? ch.choices?.find(c => c.k === entry.choiceSelected)?.text || '' : '';
-  const responseText = ch && entry.choiceSelected ? ch.responses?.[entry.choiceSelected] || '' : '';
+  const info = getChapterInfo(key);
+  const chLabel = chapterFull(info?.chapter || key);
+  const title = info?.reflectionTitle || '';
+  function details(ch) {
+    let detail = '';
+    const prompt = ch?.reflection || '';
+    const choiceText = ch && entry.choiceSelected ? ch.choices?.find(c => c.k === entry.choiceSelected)?.text || '' : '';
+    const responseText = ch && entry.choiceSelected ? ch.responses?.[entry.choiceSelected] || '' : '';
+    if (choiceText) {
+      detail += `<div class="diary-detail-section">
+        <div class="diary-detail-label">🎭 你的選擇</div>
+        <div class="diary-detail-choice">${entry.choiceSelected}. ${choiceText}</div>
+      </div>`;
+    }
+    if (responseText) {
+      detail += `<div class="diary-detail-section">
+        <div class="diary-detail-label">💬 情境回應</div>
+        <div class="diary-detail-ai">${responseText}</div>
+      </div>`;
+    }
+    // 經文互動（2026-10-11 試驗）：有 interact 紀錄的章改列經文對照；跳過與否只在當下成立、不留長期提醒（規格第五節）
+    const iaSum = ch && entry.interact ? interactSummary(ch) : null;
+    if (iaSum) {
+      detail += `<div class="diary-detail-section">
+        <div class="diary-detail-label">${iaSum.title}</div>
+        <div class="diary-detail-ai">${iaSum.lines.map(l => `${escapeHtmlMyMsg(l.text)}（${escapeHtmlMyMsg(l.ref)}）`).join('<br>')}</div>
+      </div>`;
+    }
+    if (title) {
+      detail += `<div class="diary-detail-section">
+        <div class="diary-detail-label">💭 默想主題：${title}</div>
+        <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.7;margin-bottom:8px;">${prompt.replace(/\\n/g, '<br>')}</div>
+      </div>`;
+    }
+    return detail;
+  }
   const timeLabel = { morning:'🌅 清晨', afternoon:'☀️ 下午', evening:'🌆 傍晚', night:'🌙 深夜' }[entry.timeOfDay] || '';
 
   let html = `<div style="text-align:center;margin-bottom:14px;">
@@ -3906,32 +4025,9 @@ function showDiaryDetail(key) {
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:4px;">${entry.date || ''} ${timeLabel}</div>
   </div>`;
 
-  if (choiceText) {
-    html += `<div class="diary-detail-section">
-      <div class="diary-detail-label">🎭 你的選擇</div>
-      <div class="diary-detail-choice">${entry.choiceSelected}. ${choiceText}</div>
-    </div>`;
-  }
-  if (responseText) {
-    html += `<div class="diary-detail-section">
-      <div class="diary-detail-label">💬 情境回應</div>
-      <div class="diary-detail-ai">${responseText}</div>
-    </div>`;
-  }
-  // 經文互動（2026-10-11 試驗）：有 interact 紀錄的章改列經文對照；跳過與否只在當下成立、不留長期提醒（規格第五節）
-  const iaSum = ch && entry.interact ? interactSummary(ch) : null;
-  if (iaSum) {
-    html += `<div class="diary-detail-section">
-      <div class="diary-detail-label">${iaSum.title}</div>
-      <div class="diary-detail-ai">${iaSum.lines.map(l => `${escapeHtmlMyMsg(l.text)}（${escapeHtmlMyMsg(l.ref)}）`).join('<br>')}</div>
-    </div>`;
-  }
-  if (title) {
-    html += `<div class="diary-detail-section">
-      <div class="diary-detail-label">💭 默想主題：${title}</div>
-      <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.7;margin-bottom:8px;">${prompt.replace(/\\n/g, '<br>')}</div>
-    </div>`;
-  }
+  const ch = getChapter(key);
+  const waiting = !ch && info;
+  html += waiting ? '<div role="status" class="diary-detail-section">正在翻開這一章…</div>' : details(ch);
   if (entry.reflectionText) {
     html += `<div class="diary-detail-section">
       <div class="diary-detail-label">✍️ 你的默想</div>
@@ -3948,6 +4044,17 @@ function showDiaryDetail(key) {
 
   document.getElementById('diary-detail-content').innerHTML = html;
   openOverlay('diary-detail-overlay');
+  if (!waiting) return;
+  const slot = document.querySelector('#diary-detail-content [role="status"]');
+  if (_finalizing != null) { slot.textContent = '暫時無法載入'; return; }
+  const seq = _authSeq, owner = getStateOwner();
+  ContentStore.load(key).then(result => {
+    if (seq !== _authSeq || owner !== getStateOwner() || !slot.isConnected ||
+        !document.getElementById('diary-detail-overlay').classList.contains('show') ||
+        document.getElementById('login-busy') || !diaryData.includes(entry)) return;
+    if (result.ok) slot.outerHTML = details(getChapter(key));
+    else slot.textContent = '暫時無法載入';
+  });
 }
 
 // ── My Messages (曠野呼聲 v2 多輪對話) ────────────────────

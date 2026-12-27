@@ -31,7 +31,7 @@ function assertJson(value, at, ancestors = new Set()) {
     if (array && key === 'length') continue;
     const prop = Object.getOwnPropertyDescriptor(value, key);
     const label = at + '.' + String(key);
-    if (typeof key !== 'string' || !prop.enumerable || !('value' in prop) ||
+    if (key === '__proto__' || typeof key !== 'string' || !prop.enumerable || !('value' in prop) ||
         (array && (!Number.isInteger(+key) || +key < 0 || +key >= value.length || String(+key) !== key))) {
       throw Error(label + ' 無法無損轉為 JSON');
     }
@@ -62,11 +62,13 @@ function groupChapters({ BOOKS, CHAPTERS, SCHEDULE }) {
     }
   }
   // entries 可能預填到全卷結束，只有實際提供的章節才產生分卷。
-  const seen = new Set();
+  const seen = new Set(), aliases = new Set();
   for (const chapter of CHAPTERS) {
     const id = chapter.chapter;
     assertJson(chapter, 'CHAPTERS[' + String(id) + ']');
-    if (seen.has(id)) throw Error('章節重複 ' + id);
+    const alias = typeof id === 'number' || /^\d+$/.test(id) ? 'ACT' + id : id;
+    if (aliases.has(alias)) throw Error('章節重複 ' + id);
+    aliases.add(alias);
     if (!owners.has(id)) throw Error('章節無所屬書卷或型別錯誤 ' + id);
     seen.add(id);
     groups.get(owners.get(id)).push(chapter);

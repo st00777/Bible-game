@@ -49,14 +49,13 @@ test('SCHEDULE 只宣告在 schedule.js，content.js 不再有', () => {
   assert.ok(!/^\s*(const|let|var)\s+SCHEDULE\b/m.test(read('content.js')), 'content.js 仍宣告 SCHEDULE');
 });
 
-test('bible-game-v2.html：schedule.js 以 defer 載入，且排在 content.js 之前、app.js 之前', () => {
+test('bible-game-v2.html：schedule.js 以 defer 載入，依序載入目錄、載入器與 app.js', () => {
   const html = read('bible-game-v2.html');
   const tags = [...html.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)>/g)].map(m => ({ src: m[2], defer: /\bdefer\b/.test(m[1] + m[3]) }));
-  const idx = s => tags.findIndex(t => t.src === s);
-  assert.ok(idx('schedule.js') >= 0, '沒載入 schedule.js');
-  assert.ok(tags[idx('schedule.js')].defer && tags[idx('content.js')].defer, 'schedule.js／content.js 都要 defer');
-  assert.ok(idx('schedule.js') < idx('content.js'), 'schedule.js 要在 content.js 之前（content.js 載完即跑自檢）');
-  assert.ok(idx('content.js') < idx('app.js'));
+  const order = ['schedule.js', 'content/index.js', 'content-loader.js', 'app.js'];
+  assert.deepEqual(tags.filter(t => order.includes(t.src)), order.map(src => ({ src, defer: true })));
+  assert.equal(tags.some(t => t.src.split('?')[0] === 'content.js'), false);
+  assert.ok(read('content-loader.js').includes("script.src = 'content.js'"));
 });
 
 test('部署：deploy.sh 會把 schedule.js 同步到 public/', () => {
