@@ -11,6 +11,9 @@ if grep -q 'src="content/index.js' "$OUT/bible-game-v2.html"; then
   if [ "$REV" = WORKTREE ]; then cp "$S/content-loader.js" "$OUT/"; else git -C "$S" show "$REV:content-loader.js" > "$OUT/content-loader.js"; fi
   cmp -s "$S/content.js" "$OUT/content.js" && cmp -s "$S/schedule.js" "$OUT/schedule.js" || { echo "✖ 分卷只能從目前工作樹的內容產生，和 $REV 的內容不同"; exit 1; }
   node "$S/scripts/build-content.js" --out "$OUT/content"
+# 整包過渡版（A4）：有載入器、直接讀 content.js，不產生分卷
+elif grep -q 'src="content-loader.js' "$OUT/bible-game-v2.html"; then
+  if [ "$REV" = WORKTREE ]; then cp "$S/content-loader.js" "$OUT/"; else git -C "$S" show "$REV:content-loader.js" > "$OUT/content-loader.js"; fi
 fi
 cp -R "$S/img" "$OUT/"; cp "$R/fake-firebase.js" "$R/harness.html" "$OUT/" 2>/dev/null || cp "$R/fake-firebase.js" "$OUT/"
 python3 - "$OUT/bible-game-v2.html" "$OUT/index.html" <<'PY'
@@ -25,9 +28,9 @@ assert n==3, n
 s=s.replace('<head>','<head>\n<!-- 隔離測試副本：Firebase 換成 fake-firebase.js，不連正式資料庫 -->\n<script src="fake-firebase.js"></script>',1)
 assert 'gstatic.com/firebasejs' not in s and 'googletagmanager' not in s
 open(sys.argv[2],'w',encoding='utf-8').write(s)
-# 目錄壞掉的版本（S44、S45）：拿掉目錄標籤；localStorage 的 __whole 決定整包怎麼來（數字＝慢幾毫秒，fail＝載不到）
-tag='<script src="content/index.js" defer></script>\n'
-if tag in s:
+# 第一次載不到的版本（S44、S45）：分卷版拿掉目錄標籤、整包版拿掉 content.js 標籤；localStorage 的 __whole 決定整包怎麼來（數字＝慢幾毫秒，fail＝載不到）
+tag=next((t for t in ['<script src="content/index.js" defer></script>\n','<script src="content.js" defer></script>\n'] if t in s),None)
+if tag and 'src="content-loader.js' in s:
     hook='''<script>(()=>{const f=Node.prototype.appendChild;Node.prototype.appendChild=function(n){if(n.tagName==='SCRIPT'&&n.getAttribute('src')==='content.js'){const w=localStorage.getItem('__whole');if(w==='fail')n.src='no-such-file.js';else if(+w){setTimeout(()=>f.call(this,n),+w);return n}}return f.call(this,n)}})()</script>'''
     open(sys.argv[2].replace('index.html','noindex.html'),'w',encoding='utf-8').write(s.replace(tag,'').replace('<head>','<head>'+hook,1))
 PY

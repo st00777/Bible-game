@@ -507,6 +507,12 @@ async function submitted(f, ch, t) {
   return waitFor(() => claimBtn(f), 25000);
 }
 async function start(name = '甲', who = 'A') { const a = await openFrame('A'); await login(a, who); await setup(a, name); await sleep(1700); return a; }
+// 整包版（A4）：內容一次到齊，沒有「某一卷還沒載到」。S42、S43 改驗：抓檔全被擋住時重置，仍馬上開第一章（不是今天的章，照舊先顯示日期提示）、進度清空、草稿不留、沒有發出分卷請求
+const whole = a => !!W(a).document.querySelector('script[data-mode="whole"]');
+async function resetWhole(a, n, first) {
+  E(a, "window.__vol=0;window.fetch=()=>{window.__vol++;return Promise.reject(new Error('x'))};doReset('progress')"); await sleep(500);
+  record(n, '整包版：進度清空、馬上開第一章、草稿不留、分卷請求 0 次', eq(Object.keys(L(a).completed), []) && E(a, 'selectedChapter') === first && !D(a, 'page-devotion').classList.contains('chapter-empty') && D(a, 'chapter-load').hidden && !D(a, 'refl-text').value && E(a, 'window.__vol') === 0, { c: L(a).completed, ch: E(a, 'selectedChapter'), first, page: D(a, 'page-devotion').className, note: D(a, 'chapter-load').hidden, draft: D(a, 'refl-text').value, vol: E(a, 'window.__vol') });
+}
 Object.assign(SCN, {
   async S20_bothFailThenBack() {
     const n = 'S20 手機與雲端都存失敗，不關頁、雲端 3 秒後恢復（沒有恢復連線事件）';
@@ -721,6 +727,7 @@ Object.assign(SCN, {
     const n = 'S42 重置時第一章那一卷還沒載到';
     const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(200); await setup(a, '訪客'); await complete(a, 'NUM4', ''); await sleep(600); closeR(a);
     E(a, "selectChapter('NUM5')"); typeIn(a, '寫到一半'); const first = E(a, 'allChapterInfo()[0].chapter');
+    if (whole(a)) return resetWhole(a, n, first);
     record(n, '（前提）第一章還沒載到', E(a, `ContentStore.status(${JSON.stringify(first)})`) === 'listed', first);
     E(a, "window.__f=fetch;window.fetch=(u,o)=>new Promise(r=>setTimeout(()=>r(__f(u,o)),String(u).includes('vol/')?2500:0));doReset('progress')"); await sleep(500);
     const hid = id => !D(a, id).offsetWidth;
@@ -731,6 +738,7 @@ Object.assign(SCN, {
   async S43_resetVolumeFails() {
     const n = 'S43 重置時第一章那一卷與整包都載不到';
     const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(200); await setup(a, '訪客'); await complete(a, 'NUM4', ''); await sleep(600); closeR(a);
+    if (whole(a)) return resetWhole(a, n, E(a, 'allChapterInfo()[0].chapter'));
     E(a, "window.__f=fetch;window.fetch=(u,o)=>String(u).includes('vol/')?Promise.reject(new Error('x')):__f(u,o);window.__h=document.head.appendChild;document.head.appendChild=s=>{setTimeout(()=>s.onerror(),50);return s};doReset('progress')");
     const btn = () => D(a, 'chapter-load').querySelector('button'); await waitFor(() => !btn().hidden, 8000);
     record(n, '有說明與重試；完成不了、進度仍是 0', !btn().hidden && !D(a, 'verse-card').offsetWidth && !D(a, 'complete-btn').offsetWidth && !Object.keys(L(a).completed).length, D(a, 'chapter-load').textContent);

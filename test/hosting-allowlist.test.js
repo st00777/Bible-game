@@ -55,6 +55,15 @@ test('分卷產物不進 public/：版本庫沒有追蹤、部署腳本不複製
   }
 });
 
+// 過渡組合（介面卡 A4）：公開的頁面直接讀整包，不能引用分卷；要的每一支腳本 public/ 都有，而且和根目錄正本相同
+test('public/ 的頁面只引用 public/ 有的腳本，內容和正本相同', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/bible-game-v2.html'), 'utf8');
+  const own = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="(?!https?:|data:|#)([^"?]+\.js)/g)].map(m => m[1]);
+  assert.ok(own.includes('content.js') && !own.some(f => f.startsWith('content/')));
+  for (const f of ['bible-game-v2.html', ...new Set(own)])
+    assert.ok(fs.readFileSync(path.join(ROOT, 'public', f)).equals(fs.readFileSync(path.join(ROOT, f))), f + ' 和正本不同，請跑 bash deploy.sh sync');
+});
+
 test('admin/ 只含白名單檔案', () => {
   assert.deepEqual(listFiles(path.join(ROOT, 'admin')).sort(), [...ADMIN_ALLOW].sort());
 });

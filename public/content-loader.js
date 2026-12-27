@@ -1,4 +1,4 @@
-// 分卷只提供內容。目錄由前一個 defer script 提供，整包回退後一律讀整包。
+// 前一個 defer script 提供整包或目錄。整包模式與回退後都只讀整包。
 globalThis.ContentStore = (() => {
   'use strict';
   const pending = new Map();
@@ -10,7 +10,7 @@ globalThis.ContentStore = (() => {
     if (!Array.isArray(globalThis.CHAPTER_INDEX) || !CHAPTER_INDEX.length ||
         !globalThis.CONTENT_VOLUMES || !Array.isArray(globalThis.BOOKS) ||
         !['GAME_VERSION', 'SUPPRESS_VERSION_POPUP', 'AI_FALLBACK_TEXT', 'VERSION_NOTES',
-          'BIBLE_LINKS', 'BOOK_INTRO', 'CHARACTERS'].every(k => globalThis[k] != null)) return false;
+          'BIBLE_LINKS'].every(k => globalThis[k] != null)) return false;
     const ids = new Set();
     for (const row of CHAPTER_INDEX) {
       if (!row || row.chapter == null || ids.has(row.chapter) ||
@@ -33,27 +33,69 @@ globalThis.ContentStore = (() => {
     return expected.size === ids.size;
   }
 
+  const assets = document.currentScript?.dataset || {};
+  const wholeMode = assets.mode === 'whole';
+  // 整包與附表可能比頁面新。即使舊頁面帶有舊指紋，也由各自的結構檢查判斷。
+  function inject(url, timeout, check) {
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      const timer = setTimeout(() => { script.remove(); resolve(failure); }, timeout);
+      script.onload = () => { clearTimeout(timer); resolve(check() ? success : failure); };
+      script.onerror = () => { clearTimeout(timer); resolve(failure); };
+      script.src = url;
+      document.head.appendChild(script);
+    }).catch(() => failure);
+  }
+
   let wholeRequest;
   function loadWhole() {
     if (wholeReady()) return Promise.resolve(success);
     if (!wholeRequest) {
-      wholeRequest = new Promise(resolve => {
-        const script = document.createElement('script');
-        const timer = setTimeout(() => resolve(failure), 20000);
-        script.onload = () => {
-          clearTimeout(timer);
-          if (wholeReady()) resetChapterIndex();
-          resolve(wholeReady() ? success : failure);
-        };
-        script.onerror = () => { clearTimeout(timer); resolve(failure); };
-        script.src = 'content.js';
-        document.head.appendChild(script);
-      }).catch(() => failure);
+      wholeRequest = inject(assets.whole || 'content.js', 20000, () => {
+        if (!wholeReady()) return false;
+        resetChapterIndex();
+        return true;
+      });
     }
     return wholeRequest;
   }
 
-  const indexed = validIndex();
+  const extraReady = () => typeof BOOK_INTRO !== 'undefined' && typeof CHARACTERS !== 'undefined';
+  let extraRequest, idleScheduled = false;
+  function loadExtra() {
+    if (extraReady()) return Promise.resolve(success);
+    if (wholeMode) return Promise.resolve(failure);
+    if (!extraRequest) {
+      extraRequest = inject(assets.extra || 'content/extra.js', 8000, extraReady)
+        .finally(() => { extraRequest = null; });
+    }
+    return extraRequest;
+  }
+
+  function deferExtra() {
+    if (wholeMode || idleScheduled || extraReady()) return;
+    idleScheduled = true;
+    const start = () => { if (!extraReady() && !extraRequest) loadExtra(); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
+    else setTimeout(start, 1000);
+  }
+
+  // 舊 app 在 DOMContentLoaded 同步取整包。只攔下混版的那一次，資料到齊才交給舊開機流程。
+  document.addEventListener?.('DOMContentLoaded', event => {
+    if (globalThis.SPLIT_APP || wholeReady() || typeof initApp !== 'function') return;
+    event.stopImmediatePropagation();
+    loadWhole().then(result => {
+      if (result.ok) document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+      else {
+        const retry = document.createElement('button');
+        retry.textContent = '這章還沒載入，請再試一次';
+        retry.onclick = () => location.reload();
+        document.body.prepend(retry);
+      }
+    });
+  }, { capture: true, once: true });
+
+  const indexed = !wholeMode && validIndex();
   if (!indexed && !wholeReady()) {
     // 目錄缺失時，既有開機公告佇列不能取用不存在的版號。整包的 const 會接手。
     globalThis.GAME_VERSION = '';
@@ -72,7 +114,7 @@ globalThis.ContentStore = (() => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch('content/' + meta.file, {
+      const response = await fetch('content/' + meta.file + '?v=' + meta.sha256.slice(0, 10), {
         signal: controller.signal, cache: retry ? 'reload' : 'default'
       });
       if (!response.ok) return false;
@@ -104,7 +146,7 @@ globalThis.ContentStore = (() => {
     if (!available() && !(await ready).ok) return failure;
     if (getChapter(ch)) return success;
     const info = getChapterInfo(ch);
-    if (!info) return { ok: false, reason: 'none' };
+    if (wholeMode || !info) return { ok: false, reason: 'none' };
     const vol = info.vol;
     if (!pending.has(vol)) {
       pending.set(vol, fetchVolume(vol).finally(() => pending.delete(vol)));
@@ -113,5 +155,5 @@ globalThis.ContentStore = (() => {
     return getChapter(ch) ? success : failure;
   }
 
-  return { status, load, loadWhole, ready, available };
+  return { status, load, loadWhole, ready, available, extraReady, loadExtra, deferExtra };
 })();

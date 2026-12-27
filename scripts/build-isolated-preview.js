@@ -129,8 +129,9 @@ for (const [name, files] of Object.entries(MODULES)) {
   moduleFiles.push(...files);
 }
 
+// 整包過渡版（A4）頁面仍要載入器，跟著帶；分卷頁在上面已改回直接載整包，不需要
 // ── 要原樣複製的檔案：先列清單、逐一檢查，全部沒問題才開始清空與寫出 ──
-const copyFiles = ['schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', ...moduleFiles];
+const copyFiles = [...(html.includes('src="content-loader.js') ? ['content-loader.js'] : []), 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js', ...moduleFiles];
 // 圖片：同 deploy.sh（img/ 全部、排除 art/ 與隱藏檔）；連結一律拒絕
 (function walk(rel) {
   const dir = path.join(ROOT, rel);
