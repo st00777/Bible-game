@@ -55,7 +55,10 @@ test('打不開的章：什麼都不動，正在寫的還在', () => {
 });
 test('重置進度：草稿不留；草稿函式不寫手機、不寫雲端、不送埋點', () => {
   const t = setup(); t.open('NUM14'); t.text = '甲'; t.run('_reflDraftOwner = null'); t.open('NUM1'); t.open('NUM14'); assert.equal(t.text, '');
-  assert.match(appjs, /_reflDraftOwner = null;[^\n]*\n    selectChapter\(CHAPTERS\[0\]\.chapter\);/);
+  // 第一章那一卷可能還沒載到：先收起舊章、作廢等待中的完成，再走 openChapter（2026-12-27 A2）
+  const reset = slice('async function doReset(type) {', '// ══ OVERLAY HELPERS');
+  assert.match(reset, /_reflDraftOwner = null;[^\n]*\n    _chapterSession\+\+; _finalizing = null;[^\n]*\n    [^\n]*classList\.add\('chapter-empty'\);[^\n]*\n    const first = allChapterInfo\(\)\[0\];\n    if \(first\) openChapter\(first\.chapter\);/);
+  assert.doesNotMatch(reset, /\bCHAPTERS\b|selectChapter\(/);
   const fn = slice('const _reflDrafts = new Map();', 'let _chapterSession = 0;');
   for (const banned of ['localStorage', 'saveState', 'track(', 'db.', 'fetch(', 'console.']) assert.ok(!fn.includes(banned), banned);
 });

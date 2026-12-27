@@ -107,6 +107,9 @@ html = swap(html, /(<div class="overlay" id="feedback-overlay">\n  <div class="s
 html = swap(html, /<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-app-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-auth-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-firestore-compat\.js"><\/script>\n/,
   '<script defer src="isolated/firebase-shim.js"></script>   <!-- 隔離預覽：取代三支 Firebase SDK -->\n', 'Firebase SDK → shim');
 
+// 分卷產物不公開（介面卡 A2 第 2.1 節）：隔離預覽改回直接載整包，等於這一包的回退方式；分卷載入只在本機測試站驗（tools/reliability/build.sh）
+if (html.includes('content/index.js')) html = swap(html, '<script src="content/index.js" defer></script>\n<script src="content-loader.js" defer></script>', '<script src="content.js" defer></script>', '分卷 → 整包');
+
 // ── index.html（轉址頁）：只加 CSP ──
 let index = read('index.html');
 index = swap(index, '<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`, 'index CSP');

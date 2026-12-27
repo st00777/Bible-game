@@ -6,6 +6,7 @@ set -e
 OUT=$1; R=$(cd "$(dirname "$0")" && pwd); S=$(cd "$R/../../.." && pwd)   # 取腳本所在的這份 repo
 rm -rf "$OUT"; mkdir -p "$OUT/shared"
 for f in app.js core.js content.js schedule.js shared/feedback-schema.js bible-game-v2.html; do cp "$S/$f" "$OUT/$f"; done
+if grep -q 'src="content/index.js' "$OUT/bible-game-v2.html"; then cp "$S/content-loader.js" "$OUT/"; node "$S/scripts/build-content.js" --out "$OUT/content"; fi   # 分卷只在這個庫外資料夾產生
 cp -R "$S/img" "$OUT/"; cp "$R/emu-helper.js" "$OUT/"
 python3 - "$OUT" <<'PY'
 import sys,re

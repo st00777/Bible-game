@@ -25,19 +25,39 @@
   }
 
   // 章節查表唯一入口（issue #3）：接受三種形態 10（數字）、'10'（字串化數字）、'ACT10' / 'ROM3'（存檔 key）。
-  // 索引在第一次查詢時才建（content.js 是 defer 載入，core.js 載入當下 CHAPTERS 還不在）。
-  let CHAPTERS_BY_KEY = null;
-  function getChapter(ch) {
-    if (!CHAPTERS_BY_KEY) {
-      CHAPTERS_BY_KEY = new Map();
-      CHAPTERS.forEach(c => {
-        CHAPTERS_BY_KEY.set(String(c.chapter), c);      // 10 → '10'；'ROM3' → 'ROM3'
-        CHAPTERS_BY_KEY.set(chapterKey(c.chapter), c);  // 10 → 'ACT10'（字串 key 兩者相同，覆寫無害）
-      });
+  // 目錄永遠不能當作整章。整包備援的 const CHAPTERS 優先於分卷。
+  let fullIndex = null, infoIndex = null, whole = null;
+  function addRows(index, rows) {
+    for (const row of rows) {
+      index.set(String(row.chapter), row);
+      index.set(chapterKey(row.chapter), row);
     }
-    return CHAPTERS_BY_KEY.get(String(ch)) || null;
+    return index;
   }
-  function resetChapterIndex() { CHAPTERS_BY_KEY = null; }  // 測試換表／內容熱更新時用
+  function allChapterInfo() {
+    if (whole) return whole;
+    if (typeof CHAPTERS !== 'undefined') return CHAPTERS;
+    return typeof CHAPTER_INDEX !== 'undefined' ? CHAPTER_INDEX : [];
+  }
+  function getChapterInfo(ch) {
+    if (whole || typeof CHAPTERS !== 'undefined') return getChapter(ch);
+    if (!infoIndex) infoIndex = addRows(new Map(), allChapterInfo());
+    return infoIndex.get(String(ch)) || null;
+  }
+  function registerChapters(list) {
+    if (whole || typeof CHAPTERS !== 'undefined') return;
+    fullIndex = addRows(fullIndex || new Map(), list);
+  }
+  function getChapter(ch) {
+    if (!fullIndex && typeof CHAPTERS !== 'undefined') fullIndex = addRows(new Map(), CHAPTERS);
+    return fullIndex?.get(String(ch)) || null;
+  }
+  function resetChapterIndex() {
+    // 整包是稍後注入的全域詞法宣告，回退時直接重建，避免沿用載入前的查詢結果。
+    whole = typeof CHAPTERS !== 'undefined' ? CHAPTERS : null;
+    fullIndex = whole ? addRows(new Map(), whole) : null;
+    infoIndex = null;
+  }
 
   // ── 日期與日曆 ────────────────────────────────────────────
   function dateStr(d) {
@@ -138,9 +158,9 @@
   function pickDefaultChapterFrom(chapters, completed) {
     if (!chapters || chapters.length === 0) return null;
     // v2.12 hotfix: 同 selectChapter 的型別寬鬆化處理
-    const undone = chapters.find(c => !isChapterDoneIn(c, completed) && getChapter(c));
+    const undone = chapters.find(c => !isChapterDoneIn(c, completed) && getChapterInfo(c));
     if (undone) return undone;
-    const firstAvail = chapters.find(c => getChapter(c));
+    const firstAvail = chapters.find(c => getChapterInfo(c));
     return firstAvail || null;
   }
   // 選的那一天「有可以讀的章」，但畫面下方載入的不是其中任何一章 → 日期卡和下面的內容不相符。
@@ -156,18 +176,18 @@
   }
   // 今日章節：今天排程有內容就挑；沒有就退回最近一個有內容的過去日期；再沒有就第一章
   function todayChapterFor(today, completed) {
-    const todays = getScheduleChapters(today).filter(c => getChapter(c));
+    const todays = getScheduleChapters(today).filter(c => getChapterInfo(c));
     const pick = pickDefaultChapterFrom(todays, completed);
     if (pick) return pick;
     const availableDates = Object.keys(SCHEDULE)
-      .filter(d => d <= today && getScheduleChapters(d).some(c => getChapter(c)))
+      .filter(d => d <= today && getScheduleChapters(d).some(c => getChapterInfo(c)))
       .sort();
     if (availableDates.length > 0) {
       const lastChapters = getScheduleChapters(availableDates[availableDates.length - 1])
-        .filter(c => getChapter(c));
-      return pickDefaultChapterFrom(lastChapters, completed) || CHAPTERS[0].chapter;
+        .filter(c => getChapterInfo(c));
+      return pickDefaultChapterFrom(lastChapters, completed) || allChapterInfo()[0]?.chapter;
     }
-    return CHAPTERS[0].chapter;
+    return allChapterInfo()[0]?.chapter;
   }
 
   // ── 初始裝備（建角色時依性別入袋；2026-12-22 自 app.js 搬來，經文照 CUNP1 重引）──────
@@ -299,7 +319,7 @@
       const s = [].concat(...Object.values(STARTER_ITEMS)).find(same);
       return s ? { desc: s.desc, id: '' } : null;
     }
-    const c = item.chapter == null ? null : getChapter(item.chapter);
+    const c = item.chapter == null ? null : getChapterInfo(item.chapter);
     if (!c) return null;
     for (const [field, data] of [['base', c.baseItem], ['bonus', c.bonusItem]]) {
       // 依性別給不同裝備的格式（resolveItem）目前沒有章節使用，仍一併查
@@ -351,14 +371,14 @@
   function reviewChapters(data, completed) {
     const keys = data && Array.isArray(data.reviewOf) ? data.reviewOf : [];
     return keys.map(k => {
-      const ch = getChapter(k);
+      const ch = getChapterInfo(k);
       if (!ch) return null;
       return { key: ch.chapter, emoji: ch.sceneEmoji || '📖', label: chapterLabel(ch.chapter), done: isChapterDoneIn(ch.chapter, completed || {}) };
     }).filter(Boolean);
   }
   // 選項若帶 ref（指回某一章），回該章的場景 emoji，讓回顧章的四格看得出各指哪一幕；沒有 ref 回空字串。
   function choiceEmoji(choice) {
-    const ch = choice && choice.ref ? getChapter(choice.ref) : null;
+    const ch = choice && choice.ref ? getChapterInfo(choice.ref) : null;
     return ch && ch.sceneEmoji ? ch.sceneEmoji : '';
   }
 
@@ -568,7 +588,7 @@
   }
 
   return {
-    chapterKey, getChapter, resetChapterIndex,
+    chapterKey, getChapter, resetChapterIndex, getChapterInfo, allChapterInfo, registerChapters,
     dateStr, calDateStr, calWeekOfMonth, calWeeksInMonth, timeOfDay, formatThreadTime,
     shouldShowVersionNotice, statHourFlags,
     chapterLabel, chapterFull, bookOfChapter,

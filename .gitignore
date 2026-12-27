@@ -105,3 +105,4 @@ public/img/art/
 
 # 分卷產物僅在版本庫外產生及驗收
 /content/
+/public/content/

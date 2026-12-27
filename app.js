@@ -1460,12 +1460,22 @@ auth.onAuthStateChanged(async user => {
 
 function _runSettle(user, seq) {
   let stuck = false;   // 連畫面都打不開（例：網路差，內容檔沒載到）→ 不能停在沒有按鈕的「讀取中」，要給重新整理
-  const p = _settleOwnerForUser(user, seq).catch(e => {
+  const settle = () => _settleOwnerForUser(user, seq).catch(e => {
     console.warn('Settle error:', e);
     if (seq !== _authSeq || !currentUser) return;
     try { if (state.setup) showMainAppScreen(); else showSetupScreen(); }   // 出什麼錯都不能留下空白畫面
     catch (e2) { stuck = true; console.warn('Screen error:', e2); }
-  }).then(() => { if (seq === _authSeq) _loginBusy(stuck ? 'slow' : null); });
+  });
+  // 內容目錄還沒就緒（只有目錄檔沒載到、正在改載整包時才會）：先等，再判定歸屬、決定畫面；等不到就停在「登入比平常久」。
+  // 沒判定歸屬之前，本機進度不會寫上雲端（stateBelongsToCurrentUser），重新整理後從頭來，不會掉資料。
+  const waiting = typeof ContentStore !== 'undefined' && !ContentStore.available();
+  if (waiting) _loginBusy('loading');
+  const work = !waiting ? settle() : ContentStore.ready.then(r => {
+    if (seq !== _authSeq) return;
+    if (r.ok) return settle();
+    stuck = true;
+  });
+  const p = work.then(() => { if (seq === _authSeq) _loginBusy(stuck ? 'slow' : null); });
   _ownerSettled = p;
   return p;
 }
@@ -3649,7 +3659,10 @@ async function doReset(type) {
     renderAvatar();
     renderChapterGrid();
     _reflDraftOwner = null;   // 重置進度：寫到一半的默想也不留
-    selectChapter(CHAPTERS[0].chapter);
+    _chapterSession++; _finalizing = null;   // 還在等的「完成」一律作廢，不能算進重置後的進度
+    document.getElementById('page-devotion').classList.add('chapter-empty');   // 第一章那一卷可能還沒載到：先收起舊的那一章，開好了由 openChapter 放回
+    const first = allChapterInfo()[0];
+    if (first) openChapter(first.chapter);
     showToast('✅ 進度已重置');
   }
 }
