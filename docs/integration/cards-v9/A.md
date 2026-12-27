@@ -25,13 +25,15 @@
 | 檔案 | 範圍 | PR |
 |---|---|---|
 | `scripts/build-content.js`（新） | 從 `content.js`＋`schedule.js` 產生全部產物；`--check` 只比對不寫檔。格式以 `A1.md` 第 4 節為準 | A1 |
-| `content/index.js`、`content/vol/*.json`（新，產物） | 只由腳本產生，不手改；衝突時重新產生。**A1 不提交產物**，第一次進版本庫在 A2 | A2 |
+| `content/index.js`、`content/vol/*.json`（新，產物） | 只由腳本產生，不手改。**A1、A2、A3 都不提交**（版本庫公開，推分支就等於公開）；怎麼供應，上線前由 James 核准 | 上線時 |
 | `content-loader.js`（新） | 第 4 節的 `ContentStore` | A2 |
 | `core.js` | `getChapter`、`resetChapterIndex`、`pickDefaultChapterFrom`、`todayChapterFor`、`findCurrentItem`、`reviewChapters`、`choiceEmoji`；新增 `getChapterInfo`、`allChapterInfo`、`registerChapters` 並匯出 | A2 |
 | `app.js` | `initApp`、`proceedToChapter`、`renderCalGrid`、`syncDayMismatch`、`renderDayInfoBar`、`confirmDaySelection`、`renderBookDetail`、`unlockAllItems`、`renderDiaryList`、`filterDiary`、`showDiaryDetail`；`selectChapter` 前新增 `openChapter` | A2 |
 | `bible-game-v2.html` | 搜尋 `<!-- 載入外部內容檔案 -->` 起的外部 `<script>` 標籤；日期卡下方一個等待說明；對應的一段樣式 | A2、A3 |
 | `package.json` | 加 `build:content`、`check:content-build` | A2 |
 | `test/content-split.test.js`（新）、第 6 節列出的斷言 | — | 各自 |
+
+**產物公開這件事（12/27 查清）**：拆分檔是 `content.js` 的另一種排法，沒有新文字；`content.js` 本來就在公開版本庫和正式站上。但它仍是**多一份公開副本**，而且裡面有還在等授權的經文，也更容易被單獨抓走。James 給 A1 的原則是「不得額外公開尚未取得放行的內容」，A2、A3 照同一條。上線時的選項（CC 屆時附評估，James 決定）：①核准把產物放進 `main` ②改由發布流程現場產生、版本庫不留 ③先不上 A。
 
 ## 3. 不可以動
 
@@ -143,7 +145,7 @@
 ## 7. 關閉、失敗、回退
 
 - 這一包沒有開關。回退＝頁面的標籤改回整份 `content.js`；產物留著，已開的分頁還讀得到。不搬資料，不必處理玩家資料。上線前要實際演練一次。
-- 每週內容流程多一步 `npm run build:content`，和 `content.js` 同一個 PR；忘了做，`npm test` 會失敗。**這一步從 A2 合進 `dev` 起生效，CC 負責**；只合 A1 時每週內容流程不變。
+- 每週內容流程要不要多一步重產，等上線時的供應方式定案再寫。定案前流程不變。
 
 ## 8. 交件
 
