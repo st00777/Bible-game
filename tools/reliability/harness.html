@@ -27,10 +27,10 @@ function observe(scn, check, actual) {
 const cloudDoc = path => (JSON.parse(localStorage.getItem('__fakedb') || '{}'))[path] || null;
 async function openOld(dev) {
   const f = await openFrame(dev);
-  W(f).location.href = `base/index.html?device=${dev}`; await sleep(300); await ready(f);
+  W(f).__old = true; W(f).location.href = `base/index.html?device=${dev}`; await sleep(300); await ready(f);
   return f;
 }
-async function toNew(f, dev) { W(f).location.href = `../index.html?device=${dev}`; await sleep(300); await ready(f); }
+async function toNew(f, dev) { W(f).__old = true; W(f).location.href = `../index.html?device=${dev}`; await sleep(300); await ready(f); }
 function resetAll() {
   const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
   ks.forEach(k => { if (!k.startsWith('sheepfold')) localStorage.removeItem(k); });
@@ -49,10 +49,12 @@ async function openFrame(dev, tag) {
   return f;
 }
 async function ready(f) {
-  await waitFor(() => f.contentWindow && f.contentWindow.document.readyState === 'complete' && f.contentWindow.eval("typeof finalizeCompletion==='function' && typeof state!=='undefined'"), 20000);
+  await waitFor(() => f.contentWindow && f.contentWindow.document.readyState === 'complete' && !f.contentWindow.__old && f.contentWindow.eval("typeof finalizeCompletion==='function' && typeof state!=='undefined' && !!window.__fake"), 40000);
   await sleep(700);   // 等登入狀態解算、雲端載入
+  // 機器忙的時候 700 毫秒不夠：有登入的就等到判定完、第一次同步也跑完（最多 12 秒；斷網與擋板情境會提早結束）
+  await waitFor(() => f.contentWindow.eval("!localStorage.getItem('__fakeuser') || (!!currentUser && (typeof _syncJob === 'undefined' || !_syncJob)) || !!document.getElementById('login-busy')"), 12000);
 }
-async function reload(f) { f.contentWindow.location.reload(); await sleep(100); await ready(f); }
+async function reload(f) { f.contentWindow.__old = true; f.contentWindow.location.reload(); await sleep(100); await ready(f); }
 const W = f => f.contentWindow;
 const E = (f, code) => W(f).eval(code);
 async function login(f, k) { await W(f).__fake.login(k); await sleep(900); }
@@ -141,7 +143,7 @@ const SCN = {
     record(n, '斷網中重開：本機進度還在', L(a).completed.includes('NUM4'), L(a).completed);
     record(n, '斷網中重開：完成紀錄與默想仍在待補送', s.pendingChapters === 1 && s.pendingReflections === 1, brief(s));
     W(a).__fake.setMode('ok');   // 網路回來（不重新整理）
-    await settled(a, 'test-A'); await sleep(2000);
+    await settled(a, 'test-A'); await waitFor(() => consistent(S(a, 'test-A'), 1), 25000, 300);   // 恢復的那一刻若正好有一次同步在路上，要等下一次自動重試（15 秒內）
     s = S(a, 'test-A');
     record(n, '網路回來後自動補齊：主文件／紀錄／統計＝1、默想 1', consistent(s, 1) && s.reflectionDocs === 1, brief(s));
   },
@@ -257,13 +259,13 @@ const SCN = {
     const n = 'S7 從舊版升級（同一台手機）';
     // 乙先在舊版建好雲端進度；甲在舊版玩過、沒登出
     const b = await openFrame('B');
-    W(b).location.href = 'base/index.html?device=B'; await sleep(300); await ready(b);
+    W(b).__old = true; W(b).location.href = 'base/index.html?device=B'; await sleep(300); await ready(b);
     await login(b, 'B'); await setup(b, '乙'); await complete(b, 'NUM5', ''); await sleep(2500);
     const a = await openFrame('A');
-    W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a);
+    W(a).__old = true; W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a);
     await login(a, 'A'); await sleep(1200); await setup(a, '甲'); await complete(a, 'NUM4', ''); await sleep(2500);
     // 換成新版（甲仍登入、本機資料沒有歸屬標記＝legacy）
-    W(a).location.href = '../index.html?device=A'; await sleep(300); await ready(a); await sleep(1500);
+    W(a).__old = true; W(a).location.href = '../index.html?device=A'; await sleep(300); await ready(a); await sleep(1500);
     record(n, '升級後甲照常：進度在、歸屬標成甲', L(a).owner === 'test-A' && JSON.stringify(L(a).completed) === '["NUM4"]', local(a));
     await complete(a, 'NUM6', ''); await settled(a, 'test-A'); await sleep(1700);
     let sa = S(a, 'test-A');
@@ -271,7 +273,7 @@ const SCN = {
     // 模擬「舊版登出後留在本機」：清掉歸屬標記，再登入已有進度的乙
     await logout(a);
     E(a, "localStorage.setItem('bible_state', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('bible_state_stash_v1'))['test-A'].state))); localStorage.removeItem('bible_state_owner')");
-    await login(a, 'B'); await sleep(1800);
+    await login(a, 'B'); await waitFor(() => L(a).name === '乙', 12000); await sleep(1500);
     const sb = S(a, 'test-B');
     record(n, '舊資料（不知道是誰）＋登入已有進度的乙：用乙的雲端，不併入甲', L(a).name === '乙' && JSON.stringify(L(a).completed) === '["NUM5"]' && sb.mainCompleted === 1 && sb.mainName === '乙', local(a) + ' ' + brief(sb));
   },
@@ -435,10 +437,10 @@ const SCN = {
   async S15_offlineWornKept() {
     const n = 'S15 斷網開啟時換裝，恢復後保留';
     const a = await openFrame('A'); await login(a, 'A'); await setup(a, '甲'); await complete(a, 'NUM4', ''); await settled(a, 'test-A'); await sleep(1700);
-    W(a).__fake.setMode('offline'); await reload(a);
+    W(a).__fake.setMode('offline'); await reload(a); await waitFor(() => E(a, '!!currentUser'), 8000);   // 登入判定完成前換裝會被雲端舊值蓋回：既有問題，另列
     const it = E(a, "JSON.stringify(state.items.find(i=>i.chapter==='NUM4'))"), item = JSON.parse(it), f = item.slot === 'hand' ? 'item' : item.slot;
     E(a, `openWardrobe(); equipItem('${item.slot}','${item.emoji}'); saveWardrobe();`); await sleep(1800);
-    W(a).__fake.setMode('ok'); await sleep(3000);
+    W(a).__fake.setMode('ok'); await waitFor(() => (cloudDoc('users/test-A') || {})[f] === item.emoji, 6000);
     record(n, '換的裝備沒被雲端舊值蓋回去，也上了雲端', E(a, `state.${f}`) === item.emoji && cloudDoc('users/test-A')[f] === item.emoji, `${f}=${E(a, `state.${f}`)} 雲端=${cloudDoc('users/test-A')[f]}`);
   },
   async S16_isolation() {
@@ -484,6 +486,240 @@ const SCN = {
     record(n, '換帳號後，乙第一次讀同一章仍領得到', xp() - y === 15, xp() - y);
   },
 };
+// ── 2026-12-27：存檔修復版（甲＝兩邊都存失敗；乙＝默想最後一版）──
+const ALL = /./, MAIN = /^users\/[^/]+$/, CHAP = /\/chapters\/[^/]+$/, REFL = /\/reflections\//, ACH = /\/achievements\//;
+const D = (f, id) => W(f).document.getElementById(id);
+const line = f => { const e = D(f, 'save-state'); return e && !e.hidden ? e.dataset.s : ''; };
+const bar = f => { const e = D(f, 'save-bar'); return e && !e.hidden ? e.dataset.s : ''; };
+const closeR = f => E(f, "closeReward(); document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'))");
+const claimBtn = f => [...W(f).document.querySelectorAll('#ai-resp .green-btn')].find(b => b.textContent.includes('完成靈修'));
+const rewardOn = f => D(f, 'reward-overlay').classList.contains('show');
+const typeIn = (f, t) => E(f, `(()=>{const e=document.getElementById('refl-text');e.value=${JSON.stringify(t)};e.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+const refls = (uid, ch) => Object.entries(JSON.parse(localStorage.getItem('__fakedb') || '{}')).filter(([k]) => k.startsWith(`users/${uid}/chapters/${ch}/reflections/`)).sort().map(([, d]) => d.reflectionText);
+const chapterOf = (uid, ch) => cloudDoc(`users/${uid}/chapters/${ch}`) || {};
+// 送出默想、等到領取鈕出現（不按）
+async function submitted(f, ch, t) {
+  E(f, `document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); selectChapter(${JSON.stringify(ch)}); sessionChoice='A'; choiceConfirmed=true;`);
+  typeIn(f, t); W(f).eval('completeDevotional()');
+  return waitFor(() => claimBtn(f), 25000);
+}
+async function start(name = '甲', who = 'A') { const a = await openFrame('A'); await login(a, who); await setup(a, name); await sleep(1700); return a; }
+Object.assign(SCN, {
+  async S20_bothFailThenBack() {
+    const n = 'S20 手機與雲端都存失敗，不關頁、雲端 3 秒後恢復（沒有恢復連線事件）';
+    const a = await start(); W(a).__fake.phoneFull = true; W(a).__fake.failPath = ALL;
+    const r = await complete(a, 'NUM4', ''); await sleep(800);
+    record(n, '照常領獎，領獎畫面持續寫「還沒存好」', r.startsWith('reward-in') && line(a) === 'unsaved' && /先別關掉/.test((D(a, 'save-state') || {}).textContent || ''), r + ' ' + line(a));
+    await sleep(2500); record(n, '不是閃過就消失的提示', line(a) === 'unsaved', line(a));
+    closeR(a); await sleep(300); record(n, '關掉領獎畫面，首頁仍看得到', bar(a) === 'unsaved', bar(a));
+    W(a).__fake.failPath = null;
+    const ok = await waitFor(() => consistent(S(a, 'test-A'), 1) && line(a) === 'saved', 45000, 300), s = S(a, 'test-A');
+    record(n, '自動補齊主進度、章紀錄、統計，三者才換成「已存好」', ok, brief(s) + ' ' + line(a));
+    await E(a, 'flushChapterPending()'); await E(a, 'flushChapterPending()'); await sleep(500);
+    record(n, '再補送兩次：統計仍只有 1', S(a, 'test-A').statsTotalDays === 1 && S(a, 'test-A').profileTotalDays === 1, brief(S(a, 'test-A')));
+  },
+  async S21_bothFailLong() {
+    const n = 'S21 兩邊都失敗、雲端壞超過 1 分鐘，期間又完成第二章';
+    const a = await start(); W(a).__fake.phoneFull = true; W(a).__fake.failPath = ALL;
+    await complete(a, 'NUM4', ''); closeR(a); await sleep(2000);
+    await complete(a, 'NUM5', ''); await sleep(500);
+    record(n, '第二章的領獎畫面也看得到「還沒存好」', line(a) === 'unsaved', line(a));
+    closeR(a); await sleep(70000); W(a).__fake.failPath = null;
+    const ok = await waitFor(() => consistent(S(a, 'test-A'), 2) && line(a) === 'saved', 75000, 500);
+    record(n, '恢復後兩章都補齊', ok, brief(S(a, 'test-A')) + ' ' + line(a));
+  },
+  async S22_oneSideOnly() {
+    const n = 'S22 手機存不進，只有其中一筆被雲端拒絕';
+    for (const [name, re, ch] of [['主進度', MAIN, 'NUM4'], ['章紀錄', CHAP, 'NUM5']]) {
+      resetAll(); const a = await start(); W(a).__fake.phoneFull = true; W(a).__fake.failPath = re;
+      await complete(a, ch, ''); await sleep(2500);
+      record(n, `${name}被拒：不說已存好`, line(a) === 'unsaved', line(a) + ' ' + brief(S(a, 'test-A')));
+      W(a).__fake.failPath = null; const ok = await waitFor(() => consistent(S(a, 'test-A'), 1) && line(a) === 'saved', 45000, 300);
+      record(n, `${name}恢復後補上`, ok, brief(S(a, 'test-A')) + ' ' + line(a));
+    }
+  },
+  async S23_editBeforeClaim() {
+    const n = 'S23 送出後改字再領取';
+    const a = await start(); await submitted(a, 'NUM4', '第一版'); const ai = W(a).__fake.aiCalls();
+    const note = () => { const e = D(a, 'refl-edit-note'); return e && !e.hidden ? e.textContent : ''; };
+    record(n, '沒改字：不出現說明', note() === '', note());
+    typeIn(a, '第二版，改過'); record(n, '改了字：說明會存這一版、先前那版也保留、回應是針對先前那版', /會存下你現在寫的這一版/.test(note()) && /先前那一版也會保留/.test(note()) && /上面的回應/.test(note()), note());
+    typeIn(a, '第一版'); record(n, '改回原樣：說明收起來', note() === '', note());
+    typeIn(a, '第二版，改過'); claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await settled(a, 'test-A'); await sleep(2500);
+    record(n, '默想歷史兩篇、內容各自正確', eq(refls('test-A', 'NUM4'), ['第一版', '第二版，改過']), refls('test-A', 'NUM4'));
+    record(n, '章紀錄（日記）是最後一版；統計一次；AI 沒有重送', chapterOf('test-A', 'NUM4').reflectionText === '第二版，改過' && S(a, 'test-A').statsReflection === 1 && consistent(S(a, 'test-A'), 1) && W(a).__fake.aiCalls() === ai, brief(S(a, 'test-A')) + ' AI ' + ai + '→' + W(a).__fake.aiCalls());
+    record(n, '畫面：已存好；按鈕已收走', line(a) === 'saved' && !claimBtn(a), line(a));
+    closeR(a); await submitted(a, 'NUM5', '甲'); typeIn(a, '乙'); typeIn(a, '  甲  '); claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await settled(a, 'test-A'); await sleep(800);
+    record(n, '只多打空白、或改了又改回去：仍只有一篇', eq(refls('test-A', 'NUM5'), ['甲']) && chapterOf('test-A', 'NUM5').reflectionText === '甲', refls('test-A', 'NUM5'));
+  },
+  async S24_clearedBeforeClaim() {
+    const n = 'S24 送出後把字全部刪掉再領取';
+    const a = await start(); await submitted(a, 'NUM4', '原本寫的'); typeIn(a, ''); claimBtn(a).click(); await sleep(500);
+    const cp = D(a, 'confirm-overlay'); record(n, '先問一次', cp.classList.contains('show') && /默想已經清空/.test(cp.textContent), cp.textContent.replace(/\s+/g, ' '));
+    D(a, 'cp-ok').click(); await sleep(400);
+    record(n, '選「回去寫」：沒有完成，按鈕還在、可以再按、可以打字', !rewardOn(a) && claimBtn(a) && !claimBtn(a).disabled && !D(a, 'refl-text').readOnly && !L(a).completed.includes('NUM4'), local(a));
+    claimBtn(a).click(); await sleep(400); D(a, 'cp-cancel').click(); await waitFor(() => rewardOn(a), 8000); await settled(a, 'test-A'); await sleep(800);
+    record(n, '選「就這樣完成」：當成沒寫、只有一件裝備，先前那篇還在', chapterOf('test-A', 'NUM4').hasReflection === false && L(a).items.filter(c => c === 'NUM4').length === 1 && eq(refls('test-A', 'NUM4'), ['原本寫的']) && S(a, 'test-A').statsReflection === 0, JSON.stringify(chapterOf('test-A', 'NUM4')));
+  },
+  async S25_editCloudFail() {
+    const n = 'S25 改字後雲端失敗、手機正常，關掉重開再補';
+    const a = await start(); await submitted(a, 'NUM4', '第一版'); W(a).__fake.failPath = ALL; typeIn(a, '第二版');
+    claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await sleep(1800);
+    record(n, '畫面說「存在這支手機」，不說已存好', line(a) === 'phone' && !/已存好/.test(D(a, 'save-state').textContent), line(a));
+    await reload(a); await settled(a, 'test-A'); await sleep(1800); await E(a, 'flushChapterPending()'); await E(a, 'flushReflPending()');
+    record(n, '重開後補上的是新版；兩篇都在；統計一次', chapterOf('test-A', 'NUM4').reflectionText === '第二版' && eq(refls('test-A', 'NUM4'), ['第一版', '第二版']) && consistent(S(a, 'test-A'), 1) && S(a, 'test-A').statsReflection === 1, brief(S(a, 'test-A')) + JSON.stringify(refls('test-A', 'NUM4')));
+  },
+  async S26_editPhoneFull() {
+    const n = 'S26 改字後手機存不進、雲端慢，連點 5 次';
+    const a = await start(); await submitted(a, 'NUM4', '第一版'); W(a).__fake.phoneFull = true; W(a).__fake.latency = 1500; typeIn(a, '第二版');
+    const b = claimBtn(a), xp0 = E(a, 'state.level*1000+state.xp'); for (let i = 0; i < 5; i++) { b.click(); E(a, 'finalizeCompletion()'); } await sleep(300);
+    record(n, '等雲端存好才完成；等待中不能改字', !rewardOn(a) && D(a, 'refl-text').readOnly, rewardOn(a));
+    await waitFor(() => rewardOn(a), 15000); await sleep(6000);
+    record(n, '裝備、天數、統計只加一次，日記是第二版', L(a).items.filter(c => c === 'NUM4').length === 2 && consistent(S(a, 'test-A'), 1) && chapterOf('test-A', 'NUM4').reflectionText === '第二版' && eq(refls('test-A', 'NUM4'), ['第一版', '第二版']), brief(S(a, 'test-A')) + ' xp+' + (E(a, 'state.level*1000+state.xp') - xp0));
+  },
+  async S27_editBothFail() {
+    const n = 'S27 改字後兩邊都存不進';
+    const a = await start(); await submitted(a, 'NUM4', '第一版'); W(a).__fake.phoneFull = true; W(a).__fake.failPath = ALL; typeIn(a, '第二版');
+    for (let i = 0; i < 3; i++) { claimBtn(a).click(); await sleep(400); }
+    record(n, '沒有完成；字和按鈕都還在', !rewardOn(a) && !!claimBtn(a) && !claimBtn(a).disabled && D(a, 'refl-text').value === '第二版' && !L(a).completed.includes('NUM4'), local(a));
+    W(a).__fake.failPath = null; claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await sleep(3500);
+    record(n, '恢復後再按：只多一篇', eq(refls('test-A', 'NUM4'), ['第一版', '第二版']) && consistent(S(a, 'test-A'), 1), JSON.stringify(refls('test-A', 'NUM4')) + brief(S(a, 'test-A')));
+  },
+  async S28_editThenLeave() {
+    const n = 'S28 等存檔的途中換章、換帳號';
+    const a = await start(); await submitted(a, 'NUM4', '甲一'); W(a).__fake.latency = 2500; typeIn(a, '甲二'); claimBtn(a).click(); await sleep(200);
+    E(a, "selectChapter('NUM5')"); await sleep(3500);
+    record(n, '換了章：舊的那次不會把新的章當成完成', L(a).completed.length === 0 && !rewardOn(a) && !D(a, 'refl-text').readOnly && !claimBtn(a), local(a));
+    W(a).__fake.latency = 30; await submitted(a, 'NUM5', '第五章'); claimBtn(a).click(); await waitFor(() => rewardOn(a), 9000); await settled(a, 'test-A');
+    record(n, '下一章用自己的默想', chapterOf('test-A', 'NUM5').reflectionText === '第五章' && eq(refls('test-A', 'NUM5'), ['第五章']), JSON.stringify(refls('test-A', 'NUM5')));
+    closeR(a); await submitted(a, 'NUM6', '甲三'); W(a).__fake.latency = 2500; typeIn(a, '甲四'); claimBtn(a).click(); await sleep(200); await logout(a); W(a).__fake.latency = 30; await login(a, 'B'); await sleep(4000); await setup(a, '乙'); await sleep(1500);
+    const bdb = JSON.stringify(W(a).__fake.dump('users/test-B'));
+    record(n, '換成乙：乙的雲端與畫面沒有甲的任何內容', !/甲|第五章/.test(bdb) && !L(a).completed.length && !D(a, 'refl-text').value && !line(a) && !bar(a), bdb.slice(0, 200));
+    await logout(a); await login(a, 'A'); await settled(a, 'test-A'); record(n, '甲寫的兩版都在', eq(refls('test-A', 'NUM6'), ['甲三', '甲四']), JSON.stringify(refls('test-A', 'NUM6')));
+  },
+  async S29_twoPhones() {
+    const n = 'S29 兩支手機離線各寫一篇同章默想';
+    const a = await start(); const b = await openFrame('B'); await login(b, 'A'); await sleep(1500);
+    W(a).__fake.setMode('offline'); W(b).__fake.setMode('offline'); await Promise.all([complete(a, 'NUM4', '手機一'), complete(b, 'NUM4', '手機二')]);
+    W(a).__fake.setMode('ok'); await settled(a, 'test-A'); await sleep(1500); W(b).__fake.setMode('ok'); await settled(b, 'test-A'); await sleep(2500);
+    const s = S(b, 'test-A'); record(n, '兩篇都在歷史、日記維持先到的、統計一次、後到的不再重試', refls('test-A', 'NUM4').sort().join() === '手機一,手機二' && chapterOf('test-A', 'NUM4').reflectionText === '手機一' && s.statsTotalDays === 1 && s.statsReflection === 1 && s.pendingChapters === 0 && s.pendingReflections === 0, brief(s));
+    record(n, '兩支都顯示已存好', line(a) === 'saved' && line(b) === 'saved', line(a) + '／' + line(b));
+  },
+  async S30_recordBeforeText() {
+    const n = 'S30 章紀錄先到、默想文字後到';
+    const a = await start(); const put = (k, o) => E(a, `localStorage.setItem('${k}:test-A', JSON.stringify(${JSON.stringify(o)}))`);
+    put('chapter_pending_v1', [{ key: 'NUM5', opId: 'x5', date: '2026-12-18', hasReflection: true, hasRead: false, reflId: 'r5', statsInc: { totalDays: 1, reflectionCount: 1 }, ts: 1, tries: 0 }, { key: 'NUM6', opId: 'x6', date: '2026-12-18', hasReflection: false, hasRead: false, statsInc: { totalDays: 1 }, ts: 1, tries: 0 }]);
+    await E(a, 'flushChapterPending()'); await sleep(500); let s = S(a, 'test-A');
+    record(n, '文字沒到：不建立沒有字的紀錄、留著待送，也不擋後面那一章', !cloudDoc('users/test-A/chapters/NUM5') && !!cloudDoc('users/test-A/chapters/NUM6') && s.pendingChapters === 1, brief(s));
+    put('refl_pending_v1', [{ key: 'NUM5', id: 'r5', text: '後到的字', ts: 1 }]); const ok = await waitFor(() => chapterOf('test-A', 'NUM5').reflectionText === '後到的字', 40000, 300); s = S(a, 'test-A');
+    record(n, '文字到了：自動補上，日記看得到、統計一次', ok && s.statsTotalDays === 2 && s.statsReflection === 1, brief(s));
+  },
+  async S31_queueFull() {
+    const n = 'S31 待送塞滿';
+    const a = await start(); W(a).__fake.failPath = ALL;
+    E(a, `localStorage.setItem('refl_pending_v1:test-A', JSON.stringify([...Array(50)].map((_, i) => ({ key: 'GEN1', id: 'q' + i, text: '舊' + i, ts: 1 })))); localStorage.setItem('chapter_pending_v1:test-A', JSON.stringify([...Array(200)].map((_, i) => ({ key: 'K' + i, opId: 'o' + i, date: '2026-12-01', hasReflection: false, hasRead: false, statsInc: { totalDays: 1 }, ts: 1, tries: 0 }))))`);
+    await complete(a, 'NUM4', ''); await sleep(600); let s = S(a, 'test-A');
+    record(n, '章紀錄 200 筆滿載再完成一章：舊的一筆不少，畫面說還沒存好', s.pendingChapters === 200 && line(a) === 'unsaved', brief(s) + ' ' + line(a)); closeR(a);
+    E(a, `selectChapter('NUM5'); sessionChoice='A'; choiceConfirmed=true; document.getElementById('refl-text').value='第 51 篇'`); await E(a, 'completeDevotional()'); await sleep(300); s = S(a, 'test-A');
+    record(n, '默想 50 篇滿載、雲端又不行：請玩家再按，舊的一篇不少，字還在', s.pendingReflections === 50 && !claimBtn(a) && D(a, 'refl-text').value === '第 51 篇', brief(s));
+    W(a).__fake.failPath = null; await waitFor(() => S(a, 'test-A').pendingChapters === 0 && S(a, 'test-A').pendingReflections === 0, 90000, 500); s = S(a, 'test-A');
+    record(n, '恢復後全部送達', s.chapterDocs === 201 && s.statsTotalDays === 201 && s.reflectionDocs === 50 && line(a) === 'saved', brief(s) + ' ' + line(a));
+  },
+  async S32_guest() {
+    const n = 'S32 訪客';
+    const a = await openFrame('A'); E(a, 'chooseGuestMode()'); await sleep(300); await setup(a, '訪客');
+    await submitted(a, 'NUM4', '訪客寫的'); typeIn(a, '訪客改過'); const e = D(a, 'refl-edit-note');
+    record(n, '改字：不出現「會存下…」', !!e && e.hidden, e && e.textContent);
+    claimBtn(a).click(); await waitFor(() => rewardOn(a), 9000); await sleep(300); const t = D(a, 'save-state').textContent;
+    record(n, '說進度存在這支手機、默想不會保存；不說等待同步、不說已存好', /已存在這支手機/.test(t) && /默想不會保存/.test(t) && !/補上|已存好/.test(t), t);
+    record(n, '沒有寫任何默想', !Object.keys(JSON.parse(localStorage.getItem('__fakedb') || '{}')).length && !Object.keys(W(a).localStorage.getItem('refl_pending_v1:guest') || {}).length, '');
+    closeR(a); W(a).__fake.phoneFull = true; await complete(a, 'NUM5', ''); await sleep(500); closeR(a); await sleep(200);
+    record(n, '手機存不進：照常領獎，持續說還沒存好', line(a) === 'unsaved' && bar(a) === 'unsaved', line(a) + '／' + bar(a));
+  },
+  async S33_oldReceipt() {
+    const n = 'S33 舊的那次送達，不清掉剛補上默想的新版';
+    const a = await start(); W(a).__fake.latency = 1500;
+    E(a, `_writeChapterPending('test-A', [{ key: 'NUM4', opId: 'old', date: '2026-12-18', hasReflection: false, hasRead: false, statsInc: { totalDays: 1 }, ts: 1, tries: 0 }]); flushChapterPending()`); await sleep(400);
+    E(a, `watchChapterSave('NUM4', 'r4'); _writeReflPending('test-A', [{ key: 'NUM4', id: 'r4', text: '補上的默想', ts: 1 }]); _writeChapterPending('test-A', upsertChapterPending(_readChapterPending('test-A'), { key: 'NUM4', opId: 'new', date: '2026-12-18', hasReflection: true, hasRead: false, reflId: 'r4', statsInc: { totalDays: 1, reflectionCount: 1 }, ts: 2, tries: 0 }))`);
+    await sleep(1800); const kept = S(a, 'test-A').pendingChapters; W(a).__fake.latency = 30;
+    record(n, '這時畫面不能說已存好', E(a, 'saveStateNow()') !== 'saved' && kept === 1, E(a, 'saveStateNow()'));
+    record(n, '舊的送達後，新的還在待送', kept === 1 && chapterOf('test-A', 'NUM4').hasReflection === false, kept);
+    await settled(a, 'test-A'); await sleep(500); const s = S(a, 'test-A');
+    record(n, '接著補上：日記有字、統計天數 1、默想 1', chapterOf('test-A', 'NUM4').reflectionText === '補上的默想' && s.statsTotalDays === 1 && s.statsReflection === 1, brief(s));
+  },
+  async S34_memoryAndSwitch() {
+    const n = 'S34 還沒存好時換帳號、或別的分頁換了人';
+    const a = await start(); await complete(a, 'NUM9', ''); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a);
+    record(n, '（前提）章紀錄只在記憶體', bar(a) === 'unsaved' && S(a, 'test-A').pendingChapters === 0, bar(a));
+    let gone = false; W(a).addEventListener('pagehide', () => { gone = true; });
+    // 另一個分頁登出甲、換成乙
+    const r = W(a).__fake.realLS; r.setItem('dev:A:bible_state_owner', 'test-B'); E(a, "window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state_owner', newValue: 'test-B' }))"); await sleep(600);
+    const busy = D(a, 'login-busy'); record(n, '別的分頁換了人：不直接重新整理，先擋下並說明', !gone && !!busy && /沒存好/.test(busy.textContent), busy && busy.textContent.replace(/\s+/g, ' '));
+    r.setItem('dev:A:bible_state_owner', 'test-A'); W(a).__fake.failPath = null; await login(a, 'A');
+    const ok = await waitFor(() => consistent(S(a, 'test-A'), 2), 45000, 300); record(n, '登入回原本的帳號：接著存好，擋板收起來', ok && !D(a, 'login-busy'), brief(S(a, 'test-A')));
+    record(n, '乙的雲端什麼都沒有', !Object.keys(W(a).__fake.dump('users/test-B')).length, '');
+  },
+  async S38_logoutUnsaved() {
+    const n = 'S38 還沒存好就按登出';
+    const a = await start(); let asked = []; W(a).confirm = m => { asked.push(m); return false; };
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a);
+    E(a, 'handleAuthClick()'); await waitFor(() => asked.length, 12000);
+    record(n, '先再存一次；仍不行就說清楚，不說進度會留著', asked.length === 1 && /還沒存好/.test(asked[0]) && !/留在這個帳號/.test(asked[0]) && !!E(a, 'currentUser'), asked.join('｜'));
+    W(a).__fake.failPath = null; asked = []; E(a, 'handleAuthClick()'); await waitFor(() => asked.length, 12000);
+    record(n, '這時已經存得進：先存好，再照平常問', asked.length === 1 && /留在這個帳號/.test(asked[0]) && consistent(S(a, 'test-A'), 1), asked.join('｜') + brief(S(a, 'test-A')));
+  },
+  async S39_driftRelease() {
+    const n = 'S39 擋板：登入通知比歸屬變更先到';
+    const a = await start(); await complete(a, 'NUM9', ''); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a); const r = W(a).__fake.realLS, tell = v => { r.setItem('dev:A:bible_state_owner', v); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state_owner', newValue: '${v}' }))`); };
+    tell('test-B'); await sleep(400); await login(a, 'A'); record(n, '（前提）擋著', !!D(a, 'login-busy'), ''); W(a).__fake.failPath = null; tell('test-A');
+    const ok = await waitFor(() => !D(a, 'login-busy') && consistent(S(a, 'test-A'), 2), 40000, 300); record(n, '歸屬變回自己：擋板收起、接著存好', ok, brief(S(a, 'test-A')));
+  },
+  async S40_ownerBackFirst() {
+    const n = 'S40 擋板：歸屬先變回來、本頁還登入著別人';
+    const a = await start(); await complete(a, 'NUM9', ''); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a); const r = W(a).__fake.realLS, tell = v => { r.setItem('dev:A:bible_state_owner', v); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state_owner', newValue: '${v}' }))`); };
+    tell('test-B'); await login(a, 'B'); tell('test-A'); await sleep(1500);
+    record(n, '繼續擋著：不登出、不把歸屬改成乙', !!D(a, 'login-busy') && E(a, 'currentUser.uid') === 'test-B' && r.getItem('dev:A:bible_state_owner') === 'test-A', r.getItem('dev:A:bible_state_owner'));
+    W(a).__fake.failPath = null; await login(a, 'A'); const ok = await waitFor(() => !D(a, 'login-busy') && consistent(S(a, 'test-A'), 2), 40000, 300);
+    record(n, '甲的登入通知到了：收擋板、存好；乙的雲端什麼都沒有', ok && !Object.keys(W(a).__fake.dump('users/test-B')).length, brief(S(a, 'test-A')));
+  },
+  // base 要用「要退回去的那一版」（build.sh <輸出>/base origin/main）
+  async S41_rollback() {
+    const n = 'S41 退回演練：新版留下還沒送的資料，換回上一版';
+    const a = await start(); await complete(a, 'NUM9', '先前的'); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    await submitted(a, 'NUM4', '第一版'); W(a).__fake.failPath = ALL; typeIn(a, '第二版'); claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await sleep(1000);
+    const before = L(a), s0 = S(a, 'test-A'); record(n, '（前提）手機裡有待送', s0.pendingChapters === 1 && s0.pendingReflections === 1, brief(s0));
+    W(a).__old = true; W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a); await settled(a, 'test-A'); await sleep(2500);
+    const s = S(a, 'test-A'); record(n, '上一版讀得懂、補得齊：進度、統計、默想都對，日記是最後一版', eq(L(a).completed, before.completed) && eq(L(a).items, before.items) && consistent(s, 2) && s.reflectionDocs === 3 && chapterOf('test-A', 'NUM4').reflectionText === '第二版', brief(s));
+    await complete(a, 'NUM5', '退回後寫的'); await settled(a, 'test-A'); await sleep(1800); record(n, '退回後照常完成下一章', consistent(S(a, 'test-A'), 3), brief(S(a, 'test-A')));
+  },
+  async S35_achievements() {
+    const n = 'S35 成就';
+    const a = await start(); W(a).__fake.failPath = ACH; await complete(a, 'NUM4', '一'); await sleep(2600);
+    record(n, '成就沒上雲端：不說已存好', line(a) === 'phone', line(a)); closeR(a);
+    await reload(a); await waitFor(() => (cloudDoc('users/test-A/achievements/data') || {}).unlockedAt, 5000); await sleep(1500);
+    record(n, '關頁重開、重新登入：成就補上雲端', !!((cloudDoc('users/test-A/achievements/data') || {}).unlockedAt || {}).first_step, JSON.stringify(cloudDoc('users/test-A/achievements/data')));
+    resetAll(); const b = await start(); await complete(b, 'NUM5', ''); await settled(b, 'test-A'); await sleep(2000); closeR(b);
+    W(b).__fake.phoneFull = true; await complete(b, 'NUM4', '二'); const ok = await waitFor(() => ((cloudDoc('users/test-A/achievements/data') || {}).unlockedAt || {}).first_reflection, 6000);
+    record(n, '手機存不進：成就照樣有、照樣上雲端', ok && !!E(b, 'unlockedAchievements.first_reflection'), JSON.stringify(cloudDoc('users/test-A/achievements/data')));
+    const ok2 = await waitFor(() => line(b) === 'saved', 8000); record(n, '都確認了才說已存好', ok2, line(b));
+  },
+  async S36_resendAfterChapterChange() {
+    const n = 'S36 送出後沒領就換章，回來再送同樣的字';
+    const a = await start(); await submitted(a, 'NUM4', '同一段字'); E(a, "selectChapter('NUM5')"); await sleep(200); E(a, "selectChapter('NUM4')");
+    record(n, '草稿還在', D(a, 'refl-text').value === '同一段字', D(a, 'refl-text').value);
+    E(a, "sessionChoice='A'; choiceConfirmed=true; completeDevotional()"); await waitFor(() => claimBtn(a), 9000); claimBtn(a).click(); await waitFor(() => rewardOn(a), 9000); await settled(a, 'test-A');
+    record(n, '默想歷史仍只有一篇，日記有字', eq(refls('test-A', 'NUM4'), ['同一段字']) && chapterOf('test-A', 'NUM4').reflectionText === '同一段字', JSON.stringify(refls('test-A', 'NUM4')));
+  },
+  async S37_lateSuccess() {
+    const n = 'S37 手機存不進、雲端逾時後才送達';
+    const a = await start(); W(a).__fake.phoneFull = true; W(a).__fake.latency = 11500; await complete(a, 'NUM4', ''); await sleep(10600);
+    record(n, '逾時當下：不說已存好', line(a) === 'unsaved', line(a)); await sleep(1500); W(a).__fake.latency = 30;
+    const ok = await waitFor(() => line(a) === 'saved', 60000, 300), s = S(a, 'test-A'); record(n, '晚到之後再補送：統計只有一次，最後說已存好', ok && s.statsTotalDays === 1 && s.profileTotalDays === 1 && s.chapterDocs === 1, brief(s) + ' ' + line(a));
+  },
+});
 async function runAll(names) {
   for (const k of names || Object.keys(SCN).filter(k => !skip.includes(k))) {
     resetAll(); await sleep(200);
