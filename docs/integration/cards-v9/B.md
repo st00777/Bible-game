@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：**草稿，待 CC 審過才生效**。這不是部署授權。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：**草稿，未生效，不可以開工**：要等 A 的過渡組合（[A2](A2.md)＋[A3](A3.md)＋[A4](A4.md)）上線並終驗，**而且 James 另外同意 B 施工**（2026-12-27）。這不是部署授權。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -8,7 +8,7 @@
 | 項目 | 內容 |
 |---|---|
 | 固定方向 | 第 9 版（試作 `4441d17`、交接 `7d78eee`）是設計基準，不合併、不複製它的計分、假帳號、存檔、AI、求助、測試入口。這一包**舊畫面看不出差別** |
-| 底 | A 已合併、已上線的最新 `dev` |
+| 底 | A 的過渡組合（A2＋A3＋A4，仍讀整份內容檔）已合併、已上線的最新 `dev`。B 沒有用到分卷，不必等分卷公開；但驗收要用 `whole`，並在本機用 `split` 跑一次 |
 | 順序 | **B-CC（CC）→ B1（叩叩）→ B2（叩叩，疊在 B1 上）**，三個合成同一版上線 |
 | 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → 先對 B1，B1 合併後改對 `dev` |
 | 已經做好、不要重做 | 每章一份默想草稿（`keepReflDraft`／`restoreReflDraft`，只在記憶體、按人＋章）；日期不符時收起內容（`syncDayMismatch`） |

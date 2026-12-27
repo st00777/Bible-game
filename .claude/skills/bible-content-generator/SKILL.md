@@ -161,6 +161,7 @@ description: 為 Bible-game（靈修冒險）生成新章節的完整靈修內�
 npm run verify:scripture GEN25 GEN26        # 正本 CUNP1 逐節嚴格護欄（硬性，失敗不得進 dev）
 ```
 
+- [ ] 新書卷的第一批：已跑 `node scripts/full-scripture-guard.js --write`，雜湊檔一起提交（見 `docs/content-format.md`「整章經文守門」）
 - [ ] `verify:scripture` exit 0：金句、兩件裝備、互動題「」、unlock 是本章的人物冊「」都過；✖ 一律回生成專員改稿，**腳本不會自動改 content.js**
 - [ ] 金句與裝備是**整節或節內完整句**：起點或終點落在節中間的逗號＝節內半句（`WARN_CLAUSE`，擋）。真的要用半句，章物件寫 `excerptOk` 並註明 James 同意
 - [ ] ⚠ 整節本身是半句（前一節以逗號結尾，或本節以「，；、」結尾）＝`WARN_VERSE_FRAGMENT`：**新內容要語意完整**（James 2026-12-20）——換成從句首到句尾的節；真的只能用這節，章物件寫 `excerptOk` 記原因。工具只提醒不擋，未記原因的主編會退回
