@@ -1839,8 +1839,10 @@ function initApp() {
     observer.observe(document.body, { childList: true });
     return;
   }
-  if (typeof ContentStore !== 'undefined' && !ContentStore.available()) {
-    page.classList.add('index-pending');
+  const waiting = typeof ContentStore !== 'undefined' && !ContentStore.available();
+  document.getElementById('main-app').classList.toggle('index-pending', waiting);
+  page.classList.toggle('index-pending', waiting);
+  if (waiting) {
     chapterNotice('正在翻開這一章…');
     ContentStore.ready.then(result => {
       if (seq !== _openSeq || owner !== _draftOwnerNow()) return;
@@ -1849,7 +1851,6 @@ function initApp() {
     });
     return;
   }
-  page.classList.remove('index-pending');
   chapterNotice();
   renderAvatar();
   // Init calendar to today

@@ -1,5 +1,5 @@
 // 分卷只提供內容。目錄由前一個 defer script 提供，整包回退後一律讀整包。
-const ContentStore = (() => {
+globalThis.ContentStore = (() => {
   'use strict';
   const pending = new Map();
   const success = { ok: true };
@@ -14,7 +14,7 @@ const ContentStore = (() => {
     const ids = new Set();
     for (const row of CHAPTER_INDEX) {
       if (!row || row.chapter == null || ids.has(row.chapter) ||
-          !['sceneEmoji', 'reflectionTitle', 'baseItem', 'bonusItem'].every(k => Object.hasOwn(row, k))) return false;
+          !['sceneEmoji', 'reflectionTitle', 'baseItem', 'bonusItem'].every(k => Object.prototype.hasOwnProperty.call(row, k))) return false;
       const meta = CONTENT_VOLUMES[row.vol];
       if (!meta || !/^[A-Z0-9_]+(?:-\d+)?$/.test(row.vol) ||
           meta.file !== 'vol/' + row.vol + '.json' || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
