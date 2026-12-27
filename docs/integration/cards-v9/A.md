@@ -1,6 +1,10 @@
 # 介面卡 A｜內容拆分、檔案版本標記、載入備援
 
-> 狀態：**草稿，待 CC 審過才生效**。施工：叩叩（標「CC」的除外）。這不是部署授權。
+> 狀態：**CC 正式審核通過（2026-12-27）。只有 A1 生效，施工看 [`A1.md`](A1.md)；A2、A3 還沒生效**，等存檔修復版合進 `dev`、CC 在總表改狀態。施工：叩叩（標「CC」的除外）。這不是部署授權。
+>
+> **審核做了什麼**：CC 用另寫的程式實算一次。329 章、28 卷都歸得了卷；照順序組回來逐章逐型別相同；沒有不能存成 JSON 的內容；整包在目錄之後載入不會報重複宣告，讀到的是整包那份。最大一卷 98,252、首次下載估算 300,697，和卡裡數字吻合（差 0.1%）。
+>
+> **審核後改的**：①A1 獨立成一張卡，不動 `package.json`、不提交產物 ②補上產物格式（原卡沒寫） ③大小一律寫明是壓縮後 ④更新首次下載估算：存檔修復版會多 7,486，見第 5 節第 3 條。
 > 常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 出處：叩叩讀取點盤點 [`02-content.md`](../phase8-preflight-kouko/02-content.md)（以下只寫結論與改動）、phase8-handoff 8.1.1 A、8.4、8.5、8.7。
 > 行為以 `dev` 9f62453 為準。存檔修復會讓行號移動，所以一律用函式名與唯一字串定位。
@@ -11,7 +15,7 @@
 |---|---|
 | 固定方向 | 第三階段滿版封面、第八階段章畫、新版閱讀頁、PR #317 第 9 版（試作 `4441d17`、交接 `7d78eee`）只當設計基準：不合併，也不複製它的目錄與分卷（它停在民 36） |
 | 底 | 含存檔修復版的最新 `dev`。PR 說明寫下實際 SHA |
-| 分支 | `codex/p8a-content-split` → `dev`，**審過先停**，James 同意上線才合。可拆成三個疊著的 PR：A1 產生器、A2 讀取分流、A3 版本與備援；**合成同一版上線** |
+| 分支 | `codex/p8a-content-split` → `dev`，**審過先停**，James 同意上線才合。三個 PR：A1 產生器（單獨先做，見 `A1.md`）、A2 讀取分流、A3 版本與備援；A2、A3 **同一版上線** |
 | 工作樹 | `~/bible-work/kk-p8a` |
 | 玩家看到 | 沒有差別，只是首次開啟下載變少 |
 | 不做 | 不改任何內容文字（K19，發現錯字另列）、不加存檔欄位、不啟用 `rev`、不動新首頁 |
@@ -20,13 +24,13 @@
 
 | 檔案 | 範圍 | PR |
 |---|---|---|
-| `scripts/build-content.js`（新） | 從 `content.js`＋`schedule.js` 產生全部產物；`--check` 只比對不寫檔 | A1 |
-| `content/index.js`、`content/vol/*.json`（新，產物） | 只由腳本產生，不手改；衝突時重新產生 | A1 |
+| `scripts/build-content.js`（新） | 從 `content.js`＋`schedule.js` 產生全部產物；`--check` 只比對不寫檔。格式以 `A1.md` 第 4 節為準 | A1 |
+| `content/index.js`、`content/vol/*.json`（新，產物） | 只由腳本產生，不手改；衝突時重新產生。**A1 不提交產物**，第一次進版本庫在 A2 | A2 |
 | `content-loader.js`（新） | 第 4 節的 `ContentStore` | A2 |
 | `core.js` | `getChapter`、`resetChapterIndex`、`pickDefaultChapterFrom`、`todayChapterFor`、`findCurrentItem`、`reviewChapters`、`choiceEmoji`；新增 `getChapterInfo`、`allChapterInfo`、`registerChapters` 並匯出 | A2 |
 | `app.js` | `initApp`、`proceedToChapter`、`renderCalGrid`、`syncDayMismatch`、`renderDayInfoBar`、`confirmDaySelection`、`renderBookDetail`、`unlockAllItems`、`renderDiaryList`、`filterDiary`、`showDiaryDetail`；`selectChapter` 前新增 `openChapter` | A2 |
 | `bible-game-v2.html` | 搜尋 `<!-- 載入外部內容檔案 -->` 起的外部 `<script>` 標籤；日期卡下方一個等待說明；對應的一段樣式 | A2、A3 |
-| `package.json` | 加 `build:content`、`check:content-build` | A1 |
+| `package.json` | 加 `build:content`、`check:content-build` | A2 |
 | `test/content-split.test.js`（新）、第 6 節列出的斷言 | — | 各自 |
 
 ## 3. 不可以動
@@ -70,8 +74,8 @@
 ### 4.3 整包備援怎麼載才不會「重複宣告」（回答第 3 題）
 
 - 目錄檔用 **`globalThis.名稱 = …`** 掛資料，不用 `const`。這和 `schedule.js` 現在的寫法相同（`test/schedule.test.js`「快取混搭」已守著）。之後再載入 `content.js` 的 `const` 不會報錯，既有函式也會讀到新的那份；12/27 用 Node 驗過這個語意。`content.js` 自己載兩次則一定報錯，所以 `loadWhole()` 只能注入一次。
-- 目錄要掛：`GAME_VERSION`、`SUPPRESS_VERSION_POPUP`、`AI_FALLBACK_TEXT`、`VERSION_NOTES`、`BIBLE_LINKS`、`BOOK_INTRO`、`BOOKS`、`CHARACTERS`，加上新名稱 `CHAPTER_INDEX`。**不掛 `CHAPTERS`**，免得目錄被當成整章。
-- 每章目錄欄位：`chapter`（數字就是數字）、`sceneEmoji`、`reflectionTitle`、`baseItem`、`bonusItem`。**不放 `verse`、`verseRef`**：現行首頁用不到，放了會多約 16 KB（第 5.3 節）。
+- 目錄要掛：`GAME_VERSION`、`SUPPRESS_VERSION_POPUP`、`AI_FALLBACK_TEXT`、`VERSION_NOTES`、`BIBLE_LINKS`、`BOOK_INTRO`、`BOOKS`、`CHARACTERS`，加上新名稱 `CHAPTER_INDEX`、`CONTENT_VOLUMES`。**不掛 `CHAPTERS`**，免得目錄被當成整章。
+- 每章目錄欄位：`chapter`（數字就是數字）、`sceneEmoji`、`reflectionTitle`、`baseItem`、`bonusItem`、`vol`。**不放 `verse`、`verseRef`**：現行首頁用不到，放了會多約 16 KB（第 5.3 節）。
 - 整包載入後呼叫 `resetChapterIndex()`，之後以整包為準。
 
 ### 4.4 先拿到整章才切換（回答第 2 題）
@@ -111,8 +115,8 @@
 
 1. 腳本跑兩次，產物逐位元組相同；沒有漏卷、孤兒檔。
 2. 把目錄與各卷組回去，329 章（依當時 `dev` 為準）逐欄、逐字、逐型別與 `content.js` 相同；八張附表也相同。故意改一字、改一個章代碼型別、改公告，`--check` 都會失敗。
-3. 首次下載上限 **320,000 位元組**（Node `gzipSync` 預設壓縮；算 HTML、`app.js`、`core.js`、`schedule.js`、`shared/feedback-schema.js`、載入器、目錄、**最大的一卷**；不含 Firebase、字型、GA）。12/27 在 9f62453 的估算：不放經文 301,043；放經文 317,041，還沒算載入器就只剩 2,959。
-4. 每個分卷 ≤100,000 位元組，超過就拆成兩檔，目錄記章在哪一檔（創世記現在 98,252；詩篇 150 章一定會超過）。
+3. 首次下載上限 **320,000 位元組**（Node `gzipSync` 預設壓縮；算 HTML、`app.js`、`core.js`、`schedule.js`、`shared/feedback-schema.js`、載入器、目錄、**最大的一卷**；不含 Firebase、字型、GA）。12/27 在 9f62453 的估算：不放經文 301,043；放經文 317,041，還沒算載入器就只剩 2,959。**存檔修復版（PR #330）會再多 7,486**，所以 A2 開工時約是 308,200（不放經文），離上限只剩約 11,800，載入器與版本標記要算在裡面；已經接近下面第 5 條的提醒線。
+4. 每個分卷**壓縮後** ≤100,000 位元組，超過就拆成兩檔，目錄記章在哪一檔（創世記現在 98,252；詩篇 150 章一定會超過）。
 5. 之後快到上限時的處理順序：先把 `CHARACTERS`（約 8 KB）、`BOOK_INTRO`（約 17 KB）移成按需要才載；仍不夠再問 James。測試在 310,000 時提醒、320,000 時失敗。
 6. 正常開啟只載目錄與今日那一卷，不載整包、不載別卷。
 7. 慢載時：連點兩章、換章、登出、換人、關日記，都只有最後一次有效；原章的默想、選項、已讀狀態都在；`chapter_select`、`focus_enter` 各只記一次。
@@ -139,7 +143,7 @@
 ## 7. 關閉、失敗、回退
 
 - 這一包沒有開關。回退＝頁面的標籤改回整份 `content.js`；產物留著，已開的分頁還讀得到。不搬資料，不必處理玩家資料。上線前要實際演練一次。
-- 每週內容流程多一步 `npm run build:content`，和 `content.js` 同一個 PR；忘了做，`npm test` 會失敗。**這一步從 A 合進 `dev` 起生效，CC 負責。**
+- 每週內容流程多一步 `npm run build:content`，和 `content.js` 同一個 PR；忘了做，`npm test` 會失敗。**這一步從 A2 合進 `dev` 起生效，CC 負責**；只合 A1 時每週內容流程不變。
 
 ## 8. 交件
 
