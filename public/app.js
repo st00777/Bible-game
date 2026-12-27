@@ -2023,7 +2023,34 @@ const SINGLE_DAY_BAR_HTML = `
   <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
 `;
 
+// 日期卡現在顯示的是哪一天（換月時 calSelectedDate 會清成 null，但日期卡還留著，所以另外記）
+let _dayBarDate = null;
 function updateDayInfoBar(ds, d) {
+  _dayBarDate = ds;
+  renderDayInfoBar(ds, d);
+  syncDayMismatch();
+}
+// 選的日期和下面載入的章不相符時，先把下面的內容收起來（2026-12-25；James 同意的最小修正）。
+// 只切換顯示：不換章、不重置、不清默想草稿、不碰計分與存檔、不送埋點。
+// 按日期卡上的按鈕（或合併日的章節卡）照原本流程換章後，selectChapter 會再呼叫這裡把內容放回來；
+// 點回原本那一天也會放回來，草稿還在。
+function syncDayMismatch() {
+  const page = document.getElementById('page-devotion');
+  const note = document.getElementById('day-mismatch-note');
+  if (!page || !note) return;
+  const avail = _dayBarDate ? getScheduleChapters(_dayBarDate).filter(c => getChapter(c)) : [];
+  const on = dayContentMismatch(avail, selectedChapter);
+  page.classList.toggle('day-mismatch', on);
+  if (!on) { note.textContent = ''; return; }
+  const btn = document.getElementById('day-info-btn');
+  const how = avail.length >= 2 || !btn
+    ? '點上面其中一章，就會打開。'
+    : `按上面的「${btn.textContent.trim()}」，就會打開${chapterFull(avail[0])}。`;
+  const backDate = findScheduleDate(selectedChapter);
+  const back = backDate ? `想回到${chapterFull(selectedChapter)}，點回日曆上的 ${parseInt(backDate.split('-')[1], 10)}月${parseInt(backDate.split('-')[2], 10)}日。` : '';
+  note.textContent = `下面的內容先收起來了：它是${chapterFull(selectedChapter)}，不是這一天的。${how}${back}`;
+}
+function renderDayInfoBar(ds, d) {
   const bar = document.getElementById('day-info-bar');
   const chapters = getScheduleChapters(ds);
   const availChapters = chapters.filter(c => getChapter(c));
@@ -2211,6 +2238,22 @@ function renderChapterGrid() { renderCalendar(); }
 // 換章節時要歸零的「本章 session 狀態」集中在這一處（issue #6）：
 // 以前散在 selectChapter 開頭逐個手動清，漏一個就跨章節污染（sessionMood 踩過）。
 // 新增 session 變數時請在這裡加一行，不要回去 selectChapter 裡塞。
+// 寫到一半的默想：換章或重新打開同一章時先記著，回來再放回輸入欄（2026-12-27；James 手機驗收發現切日期再回來文字不見）。
+// 只放在記憶體、一章一份；重新整理或關掉頁面就沒有了，不寫進手機也不寫雲端（James 12/27：第一版不做未完成默想的持久保存）。
+// 只屬於打開那一章時的那個人：換了帳號就整份丟掉，不能讓下一個人看到。
+const _reflDrafts = new Map();
+let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要保留（還沒開章、剛重置進度）
+const _draftOwnerNow = () => { const o = getStateOwner(); return o === 'legacy' ? 'guest' : o; };   // legacy 開站後會改名成 guest，是同一個人
+function keepReflDraft() {
+  if (_reflDraftOwner !== _draftOwnerNow()) { _reflDrafts.clear(); return; }
+  const text = document.getElementById('refl-text').value;
+  if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(chapterKey(selectedChapter), text);
+  else _reflDrafts.delete(chapterKey(selectedChapter));   // 已完成、或自己清空了：不留
+}
+function restoreReflDraft() {
+  _reflDraftOwner = _draftOwnerNow();
+  if (!isChapterDone(selectedChapter)) document.getElementById('refl-text').value = _reflDrafts.get(chapterKey(selectedChapter)) || '';
+}
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
   _chapterSession++;
@@ -2231,16 +2274,18 @@ function resetSessionState() {
 }
 
 function selectChapter(ch) {
-  resetSessionState();
-
   // v2.12 hotfix: 寬鬆比對容忍數字/字串 chapter key 混用（使徒行傳用數字、其他書卷用字串）。長期規格統一後可移除。
   const data = getChapter(ch);
-  if (!data) return;
+  if (!data) return;   // 沒有這一章就什麼都不動（2026-12-27 移到重置之前：打不開的章不該清掉正在寫的默想）
+  keepReflDraft();     // 一定要在重置（清空輸入欄）之前
+  resetSessionState();
   // v2.12 hotfix 策略 A: 用 data.chapter 而非外部傳入的 ch，從源頭正規化型別。
   // 解決使徒行傳合併日 onclick HTML 屬性字串化導致下游 19 處 selectedChapter 污染、
   // 以及 selectChapter 函式體內 chapterFull(ch) 等用區域參數 ch 的位置污染。
   ch = data.chapter;
   selectedChapter = ch;
+  restoreReflDraft();
+  syncDayMismatch();   // 載入的章換了：和日期卡相符就把收起來的內容放回來
   // B1: chapter_select（同時記起點，後續階段帶 elapsedSec 算各段停留）
   _chapterSelectAt = Date.now();
   // B1（2026-08-30）：合併日帶 merged／order（order＝今天該日已完成幾章＋1，看玩家先讀哪章）
@@ -3259,6 +3304,7 @@ async function doReset(type) {
     saveState({ replace: true });
     renderAvatar();
     renderChapterGrid();
+    _reflDraftOwner = null;   // 重置進度：寫到一半的默想也不留
     selectChapter(CHAPTERS[0].chapter);
     showToast('✅ 進度已重置');
   }
