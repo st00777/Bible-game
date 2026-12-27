@@ -10,7 +10,7 @@ globalThis.ContentStore = (() => {
     if (!Array.isArray(globalThis.CHAPTER_INDEX) || !CHAPTER_INDEX.length ||
         !globalThis.CONTENT_VOLUMES || !Array.isArray(globalThis.BOOKS) ||
         !['GAME_VERSION', 'SUPPRESS_VERSION_POPUP', 'AI_FALLBACK_TEXT', 'VERSION_NOTES',
-          'BIBLE_LINKS', 'BOOK_INTRO', 'CHARACTERS'].every(k => globalThis[k] != null)) return false;
+          'BIBLE_LINKS'].every(k => globalThis[k] != null)) return false;
     const ids = new Set();
     for (const row of CHAPTER_INDEX) {
       if (!row || row.chapter == null || ids.has(row.chapter) ||
@@ -33,25 +33,66 @@ globalThis.ContentStore = (() => {
     return expected.size === ids.size;
   }
 
+  const assets = document.currentScript?.dataset || {};
+  // 動態載入的兩份 JS 和目錄一樣由瀏覽器在執行前核對完整的 SHA-256。
+  function inject(url, integrity, timeout, check) {
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      const timer = setTimeout(() => { script.remove(); resolve(failure); }, timeout);
+      script.onload = () => { clearTimeout(timer); resolve(check() ? success : failure); };
+      script.onerror = () => { clearTimeout(timer); resolve(failure); };
+      if (integrity) script.integrity = integrity;
+      script.src = url;
+      document.head.appendChild(script);
+    }).catch(() => failure);
+  }
+
   let wholeRequest;
   function loadWhole() {
     if (wholeReady()) return Promise.resolve(success);
     if (!wholeRequest) {
-      wholeRequest = new Promise(resolve => {
-        const script = document.createElement('script');
-        const timer = setTimeout(() => resolve(failure), 20000);
-        script.onload = () => {
-          clearTimeout(timer);
-          if (wholeReady()) resetChapterIndex();
-          resolve(wholeReady() ? success : failure);
-        };
-        script.onerror = () => { clearTimeout(timer); resolve(failure); };
-        script.src = 'content.js';
-        document.head.appendChild(script);
-      }).catch(() => failure);
+      wholeRequest = inject(assets.whole || 'content.js', assets.wholeIntegrity, 20000, () => {
+        if (!wholeReady()) return false;
+        resetChapterIndex();
+        return true;
+      });
     }
     return wholeRequest;
   }
+
+  const extraReady = () => typeof BOOK_INTRO !== 'undefined' && typeof CHARACTERS !== 'undefined';
+  let extraRequest, idleScheduled = false;
+  function loadExtra() {
+    if (extraReady()) return Promise.resolve(success);
+    if (!extraRequest) {
+      extraRequest = inject(assets.extra || 'content/extra.js', assets.extraIntegrity, 8000, extraReady)
+        .finally(() => { extraRequest = null; });
+    }
+    return extraRequest;
+  }
+
+  function deferExtra() {
+    if (idleScheduled || extraReady()) return;
+    idleScheduled = true;
+    const start = () => { if (!extraReady() && !extraRequest) loadExtra(); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
+    else setTimeout(start, 1000);
+  }
+
+  // 舊 app 在 DOMContentLoaded 同步取整包。只攔下混版的那一次，資料到齊才交給舊開機流程。
+  document.addEventListener?.('DOMContentLoaded', event => {
+    if (globalThis.SPLIT_APP || wholeReady() || typeof initApp !== 'function') return;
+    event.stopImmediatePropagation();
+    loadWhole().then(result => {
+      if (result.ok) document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+      else {
+        const retry = document.createElement('button');
+        retry.textContent = '這章還沒載入，請再試一次';
+        retry.onclick = () => location.reload();
+        document.body.prepend(retry);
+      }
+    });
+  }, { capture: true, once: true });
 
   const indexed = validIndex();
   if (!indexed && !wholeReady()) {
@@ -72,7 +113,7 @@ globalThis.ContentStore = (() => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch('content/' + meta.file, {
+      const response = await fetch('content/' + meta.file + '?v=' + meta.sha256.slice(0, 10), {
         signal: controller.signal, cache: retry ? 'reload' : 'default'
       });
       if (!response.ok) return false;
@@ -113,5 +154,5 @@ globalThis.ContentStore = (() => {
     return getChapter(ch) ? success : failure;
   }
 
-  return { status, load, loadWhole, ready, available };
+  return { status, load, loadWhole, ready, available, extraReady, loadExtra, deferExtra };
 })();

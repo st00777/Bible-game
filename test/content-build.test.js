@@ -63,13 +63,18 @@ test('從落盤的目錄與分卷獨立還原，八表及章節逐欄逐型別�
   const original = structuredClone(vm.runInContext('({CHAPTERS,SCHEDULE,' + tables.join(',') + '})', ctx));
 
   const index = fs.readFileSync(path.join(dir, 'index.js'), 'utf8');
-  const names = [...tables, 'CHAPTER_INDEX', 'CONTENT_VOLUMES'];
+  const late = ['BOOK_INTRO', 'CHARACTERS'];
+  const names = [...tables.filter(k => !late.includes(k)), 'CHAPTER_INDEX', 'CONTENT_VOLUMES'];
   assert.deepEqual(index.trimEnd().split('\n').map(line => line.match(/^globalThis\.(\w+) = .+;$/)?.[1]), names);
   assert.doesNotMatch(index, /\bCHAPTERS\b/);
   const globals = {};
   vm.runInNewContext(index, globals);
+  assert.deepEqual(Object.keys(globals), names);
+  const extra = fs.readFileSync(path.join(dir, 'extra.js'), 'utf8');
+  assert.deepEqual(extra.trimEnd().split('\n').map(line => line.match(/^globalThis\.(\w+) = .+;$/)?.[1]), late);
+  vm.runInNewContext(extra, globals);
   const parsed = structuredClone(globals);
-  assert.deepEqual(Object.keys(parsed), names);
+  assert.deepEqual(Object.keys(parsed), [...names, ...late]);
   for (const key of tables) assert.deepEqual(parsed[key], original[key], key);
 
   const { CHAPTER_INDEX: rows, CONTENT_VOLUMES: volumes } = parsed;
@@ -78,7 +83,7 @@ test('從落盤的目錄與分卷獨立還原，八表及章節逐欄逐型別�
   for (const book of original.BOOKS) {
     for (const id of book.entries) owner.set(id, book.key);
   }
-  const expectedFiles = ['index.js', 'vol'];
+  const expectedFiles = ['extra.js', 'index.js', 'vol'];
   for (const [vol, meta] of Object.entries(volumes)) {
     assert.equal(meta.file, 'vol/' + vol + '.json');
     expectedFiles.push(meta.file);
@@ -135,6 +140,11 @@ test('--check 拒絕改字、改型別、刪章、移卷、改公告、多檔、
   run(['--out', dir]);
   const index = fs.readFileSync(path.join(dir, 'index.js'), 'utf8');
   const { CONTENT_VOLUMES: volumes, VERSION_NOTES: notes } = vm.runInNewContext(index + '\n;globalThis');
+  const extra = path.join(dir, 'extra.js');
+  const exact = fs.readFileSync(extra);
+  fs.appendFileSync(extra, ' ');
+  reject(['extra.js']);
+  fs.writeFileSync(extra, exact);
   const list = Object.values(volumes);
   const a = list.find(v => v.chapters.some(id => typeof id === 'number'));
   const b = list.find(v => v !== a);
@@ -185,7 +195,7 @@ function fixture() {
 
 test('按 entries 歸卷，忽略預填章，超限時固定切點且章序、型別不變', () => {
   const data = fixture();
-  assert.deepEqual([...generate(data).keys()], ['vol/AB.json', 'index.js']);
+  assert.deepEqual([...generate(data).keys()], ['vol/AB.json', 'index.js', 'extra.js']);
   for (const c of data.CHAPTERS) {
     c.text = Array.from({ length: 2000 }, (_, i) => sha(String(c.chapter) + '-' + i)).join('');
   }
@@ -284,6 +294,47 @@ test('gzip 恰好 100000 B 不切，100001 B 要切', () => {
       gzipSync: bytes => ({ length: JSON.parse(bytes).chapters.length > 1 ? size : 50000 }),
     } : require(id);
     vm.runInNewContext(src, { require: mock, module: mod, __dirname: path.dirname(script), Buffer });
-    assert.equal(mod.exports.generate(fixture()).size, size === 100000 ? 2 : 3);
+    assert.equal(mod.exports.generate(fixture()).size, size === 100000 ? 3 : 4);
+  }
+});
+
+test('A3 庫外頁面可重建，靜態標籤與動態備援只用本站相對網址和實際指紋', t => {
+  const dir = temp(t);
+  run(['--site', dir]);
+  const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
+  const tags = [...html.matchAll(/<script src="(?!https:)([^"]+)"([^>]*)>/g)];
+  const files = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
+  assert.deepEqual(tags.map(m => m[1].split('?')[0]), files);
+  const bytes = file => fs.readFileSync(path.join(dir, file));
+  const integrity = file => 'sha256-' + createHash('sha256').update(bytes(file)).digest('base64');
+  for (const [, src, attrs] of tags) {
+    const file = src.split('?')[0];
+    assert.equal(src, file + '?v=' + sha(bytes(file)).slice(0, 10));
+    assert.equal(attrs.includes('defer'), !['core.js', 'shared/feedback-schema.js'].includes(file));
+    if (file === 'content/index.js') assert.ok(attrs.includes('integrity="' + integrity(file) + '"'));
+  }
+  assert.ok(html.indexOf('globalThis.ContentStore =') > html.indexOf('src="core.js?'));
+  assert.ok(html.indexOf('globalThis.ContentStore =') < html.indexOf('src="content/index.js?'));
+  for (const file of ['content.js', 'content/extra.js']) {
+    assert.ok(html.includes(file + '?v=' + sha(bytes(file)).slice(0, 10)));
+    assert.ok(html.includes(integrity(file)));
+  }
+  const again = temp(t);
+  run(['--site', again]);
+  assert.ok(bytes('bible-game-v2.html').equals(fs.readFileSync(path.join(again, 'bible-game-v2.html'))));
+  run(['--check', path.join(dir, 'content')]);
+});
+
+test('首次下載按每檔 gzip 與最大卷計，300000 提醒、320000 擋下，排除延後載入與整包', t => {
+  const { budget, siteFiles, source } = require('../scripts/build-content.js');
+  const files = siteFiles(generate(source()));
+  const fixed = ['bible-game-v2.html', 'app.js', 'core.js', 'schedule.js', 'shared/feedback-schema.js', 'content-loader.js', 'content/index.js'];
+  const total = fixed.reduce((n, f) => n + gzipSync(files.get(f)).length, 0)
+    + Math.max(...[...files].filter(([f]) => f.startsWith('content/vol/')).map(([, b]) => gzipSync(b).length));
+  assert.equal(budget(files).bytes, total);
+  if (total >= 300000) t.diagnostic('首次下載提醒 ' + total + ' B');
+  assert.ok(total < 320000);
+  for (const [size, level] of [[299999, 'ok'], [300000, 'warn'], [319999, 'warn'], [320000, 'fail']]) {
+    assert.equal(budget(files, b => b === files.get('app.js') ? size : 0).level, level);
   }
 });

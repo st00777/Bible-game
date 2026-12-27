@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// A1 只供離線驗證。用 --out <庫外空目錄> 產生，--check <目錄> 唯讀比對。
+// --out 只產生內容，--site 組合庫外測試站，--check 唯讀比對內容目錄。
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -123,11 +123,13 @@ function generate(data) {
     row.vol = locations.get(c.chapter);
     return row;
   });
-  const globals = Object.fromEntries(TABLES.map(k => [k, data[k]]));
+  const late = ['BOOK_INTRO', 'CHARACTERS'];
+  const globals = Object.fromEntries(TABLES.filter(k => !late.includes(k)).map(k => [k, data[k]]));
   globals.CHAPTER_INDEX = rows;
   globals.CONTENT_VOLUMES = volumes;
-  const index = Object.entries(globals).map(([k, v]) => 'globalThis.' + k + ' = ' + encode(v) + ';');
-  files.set('index.js', Buffer.from(index.join('\n') + '\n'));
+  const script = entries => Buffer.from(entries.map(([k, v]) => 'globalThis.' + k + ' = ' + encode(v) + ';').join('\n') + '\n');
+  files.set('index.js', script(Object.entries(globals)));
+  files.set('extra.js', script(late.map(k => [k, data[k]])));
   return files;
 }
 
@@ -168,25 +170,79 @@ function check(dir, files) {
   if (errors.length) throw Error(errors.join('\n'));
 }
 
+// 來源頁保留 CC 的整包預覽流程。只在庫外站寫入本次建置的指紋。
+const STATIC = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
+const PAGE = 'bible-game-v2.html';
+
+function versionPage(html, files, scripts = STATIC) {
+  function asset(file) {
+    const hash = createHash('sha256').update(files.get(file)).digest();
+    return { url: file + '?v=' + hash.toString('hex').slice(0, 10), integrity: 'sha256-' + hash.toString('base64') };
+  }
+  // 分開組標籤，整包版可另傳腳本清單；檔案順序與 defer 都取自頁面。
+  for (const file of scripts) {
+    const token = 'src="' + file + '"';
+    if (html.split(token).length !== 2) throw Error('頁面標籤缺少或重複 ' + file);
+    const { url, integrity } = asset(file);
+    let attrs = 'src="' + url + '"';
+    if (file === 'content/index.js') attrs += ' integrity="' + integrity + '"';
+    if (file === 'content-loader.js') {
+      for (const [name, path] of [['whole', 'content.js'], ['extra', 'content/extra.js']]) {
+        const item = asset(path);
+        attrs += ' data-' + name + '="' + item.url + '" data-' + name + '-integrity="' + item.integrity + '"';
+      }
+    }
+    html = html.replace(token, attrs);
+  }
+  return html;
+}
+
+function siteFiles(content) {
+  const files = new Map();
+  for (const [name, bytes] of content) files.set('content/' + name, bytes);
+  for (const name of [...STATIC, 'content.js']) {
+    if (!files.has(name)) files.set(name, fs.readFileSync(path.join(ROOT, name)));
+  }
+  const html = fs.readFileSync(path.join(ROOT, PAGE), 'utf8');
+  files.set(PAGE, Buffer.from(versionPage(html, files)));
+  return files;
+}
+
+function budget(files, size = b => gzipSync(b).length) {
+  const fixed = [PAGE, ...STATIC].reduce((sum, f) => sum + size(files.get(f)), 0);
+  const largest = Math.max(...[...files].filter(([f]) => f.startsWith('content/vol/')).map(([, b]) => size(b)));
+  if (!Number.isFinite(largest)) throw Error('缺少分卷');
+  const bytes = fixed + largest;
+  return { bytes, level: bytes >= 320000 ? 'fail' : bytes >= 300000 ? 'warn' : 'ok' };
+}
+
 function main(args) {
   const [flag, raw] = args;
-  if (args.length !== 2 || !['--out', '--check'].includes(flag) || !raw || raw.startsWith('--')) {
-    throw Error('用法 node scripts/build-content.js (--out | --check) <資料夾>');
+  if (args.length !== 2 || !['--out', '--check', '--site'].includes(flag) || !raw || raw.startsWith('--')) {
+    throw Error('用法 node scripts/build-content.js (--out | --check | --site) <資料夾>');
   }
-  const dir = flag === '--out' ? outputPath(raw) : raw;
+  const dir = flag === '--check' ? raw : outputPath(raw);
   const data = source();
   const files = generate(data);
   if (flag === '--check') check(dir, files);
   else {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.mkdirSync(path.join(dir, 'vol'));
-    for (const [name, bytes] of files) fs.writeFileSync(path.join(dir, name), bytes, { flag: 'wx' });
+    const output = flag === '--site' ? siteFiles(files) : files;
+    if (flag === '--site') {
+      const { bytes, level } = budget(output);
+      if (level === 'fail') throw Error('首次下載達上限 ' + bytes + ' B');
+      console.log(level === 'warn' ? '首次下載提醒' : '首次下載', bytes, 'B');
+    }
+    for (const [name, bytes] of output) {
+      const file = path.join(dir, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, bytes, { flag: 'wx' });
+    }
   }
-  console.log(flag === '--out' ? '產生完成' : '比對通過', data.CHAPTERS.length, '章，', files.size - 1, '分卷');
+  console.log(flag === '--check' ? '比對通過' : '產生完成', data.CHAPTERS.length, '章，', files.size - 2, '分卷');
 }
 
 if (require.main === module) {
   try { main(process.argv.slice(2)); }
   catch (err) { console.error(err.message); process.exitCode = 1; }
 }
-module.exports = { generate };
+module.exports = { generate, source, siteFiles, budget };

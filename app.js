@@ -1,5 +1,10 @@
 // ══ 靈修冒險 app.js — 遊戲主邏輯（2026-09-01 D2 自 bible-game-v2.html 抽出）═══════
-// 載入順序（皆 defer，依文件順序執行）：firebase SDK ×3 → content.js → 本檔。
+// 舊頁面同時帶舊 core.js 與整包，直接沿用它的查詢，不啟動分卷下載。
+globalThis.SPLIT_APP = true;
+if (typeof CHAPTERS !== 'undefined' && typeof getChapterInfo !== 'function') {
+  globalThis.getChapterInfo = getChapter;
+  globalThis.allChapterInfo = () => CHAPTERS;
+}
 // core.js 與 shared/feedback-schema.js 為小型同步 script，先於所有 defer 檔執行。
 // 抽出目的：SDK 不再阻塞 HTML parser——冷載入時畫面可先完整渲染，不再「看得到點不動」。
 // 正本在 repo 根目錄；deploy.sh sync_public 會同步到 public/。改完跑 npm test（含 app.js 語法守門）。
@@ -1408,7 +1413,28 @@ function renderBookDetail(bookKey) {
     html += '</div>';
   }
 
-  document.getElementById('book-detail-body').innerHTML = html;
+  const body = document.getElementById('book-detail-body');
+  body.innerHTML = html;
+  if (typeof ContentStore !== 'undefined' && ContentStore.loadExtra && !ContentStore.extraReady()) {
+    // 每次重畫都換掉等待節點，舊請求完成時不可蓋過另一本書或已關閉的畫面。
+    const note = document.createElement('div');
+    note.setAttribute('role', 'status');
+    note.textContent = '正在載入書卷導讀與人物冊…';
+    body.prepend(note);
+    ContentStore.loadExtra().then(result => {
+      if (note.parentNode !== body || !document.getElementById('book-detail-overlay').classList.contains('show')) return;
+      if (result.ok || ContentStore.extraReady()) {
+        renderBookDetail(bookKey);
+        return;
+      }
+      const retry = document.createElement('button');
+      retry.className = 'sky-btn';
+      retry.textContent = '暫時無法載入，再試一次';
+      retry.onclick = () => renderBookDetail(bookKey);
+      note.textContent = '';
+      note.appendChild(retry);
+    });
+  }
 }
 
 // ── 分享次數（已停寫）──────────────────────────────────────
@@ -2517,6 +2543,7 @@ function resetSessionState() {
 let _openSeq = 0, _openingDate = null;
 function chapterNotice(message = '', retry) {
   const note = document.getElementById('chapter-load');
+  if (!note) return; // 舊頁面直接讀整包，沒有等待區。
   note.hidden = !message;
   note.querySelector('span').textContent = message;
   const button = note.querySelector('button');
@@ -2551,6 +2578,7 @@ async function openChapter(ch, after) {
   selectChapter(ch);
   document.getElementById('page-devotion').classList.remove('chapter-empty');
   if (after) after();
+  if (typeof ContentStore !== 'undefined') ContentStore.deferExtra?.();
   return 'opened';
 }
 

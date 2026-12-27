@@ -52,5 +52,9 @@ test('app.js 可編譯且 bible-game-v2.html 以 defer 載入', () => {
   const code = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   assert.doesNotThrow(() => new vm.Script(code, { filename: 'app.js' }));
   const html = fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8');
+  const { siteFiles, source, generate } = require('../scripts/build-content.js');
+  const built = siteFiles(generate(source())).get('bible-game-v2.html').toString();
+  const hash = require('node:crypto').createHash('sha256').update(code).digest('hex').slice(0, 10);
+  assert.deepEqual(built.match(/<script [^>]*src="app\.js[^"]*"[^>]*>/g), ['<script src="app.js?v=' + hash + '" defer>']);
   assert.ok(html.includes('<script src="app.js" defer></script>'), 'bible-game-v2.html 沒以 defer 載入 app.js');
 });

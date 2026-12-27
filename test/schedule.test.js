@@ -51,11 +51,14 @@ test('SCHEDULE 只宣告在 schedule.js，content.js 不再有', () => {
 
 test('bible-game-v2.html：schedule.js 以 defer 載入，依序載入目錄、載入器與 app.js', () => {
   const html = read('bible-game-v2.html');
-  const tags = [...html.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)>/g)].map(m => ({ src: m[2], defer: /\bdefer\b/.test(m[1] + m[3]) }));
+  const { siteFiles, source, generate } = require('../scripts/build-content.js');
+  const built = siteFiles(generate(source())).get('bible-game-v2.html').toString();
+  const tags = [...built.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)>/g)].map(m => ({ src: m[2].split('?')[0], defer: /\bdefer\b/.test(m[1] + m[3]) }));
   const order = ['schedule.js', 'content/index.js', 'content-loader.js', 'app.js'];
   assert.deepEqual(tags.filter(t => order.includes(t.src)), order.map(src => ({ src, defer: true })));
-  assert.equal(tags.some(t => t.src.split('?')[0] === 'content.js'), false);
-  assert.ok(read('content-loader.js').includes("script.src = 'content.js'"));
+  assert.equal(tags.some(t => t.src === 'content.js'), false);
+  assert.doesNotMatch(html, /<script[^>]*src="content\.js/);
+  assert.ok(read('content-loader.js').includes("inject(assets.whole || 'content.js'"));
 });
 
 test('部署：deploy.sh 會把 schedule.js 同步到 public/', () => {

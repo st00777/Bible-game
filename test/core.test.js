@@ -222,6 +222,11 @@ test('app.js 不再自己定義已搬走的函式，HTML 仍載入 core.js（202
   const html = fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8');
   const appjs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   assert.ok(html.includes('<script src="core.js"></script>'));
+  const { siteFiles, source, generate } = require('../scripts/build-content.js');
+  const built = siteFiles(generate(source())).get('bible-game-v2.html').toString();
+  const hash = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'core.js'))).digest('hex').slice(0, 10);
+  assert.deepEqual(built.match(/<script [^>]*src="core\.js[^"]*"[^>]*>/g), ['<script src="core.js?v=' + hash + '">']);
+  assert.ok(built.indexOf('src="core.js?') < built.indexOf('src="content/index.js?'));
   for (const fn of Object.keys(core)) {
     if (fn === 'resetChapterIndex') continue;
     assert.ok(!new RegExp(`^function ${fn}\\s*\\(`, 'm').test(appjs), `app.js 仍定義 ${fn}`);
