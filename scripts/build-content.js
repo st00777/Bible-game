@@ -170,41 +170,55 @@ function check(dir, files) {
   if (errors.length) throw Error(errors.join('\n'));
 }
 
-// 來源頁保留 CC 的整包預覽流程。只在庫外站寫入本次建置的指紋。
+
+// 版本庫只寫 whole。split 沿用同一份頁面與插入位置，在庫外產生。
 const STATIC = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
 const PAGE = 'bible-game-v2.html';
 
-function versionPage(html, files, scripts = STATIC) {
+function versionPage(html, files, mode) {
+  const whole = mode === 'whole';
   function asset(file) {
     const hash = createHash('sha256').update(files.get(file)).digest();
     return { url: file + '?v=' + hash.toString('hex').slice(0, 10), integrity: 'sha256-' + hash.toString('base64') };
   }
-  // 分開組標籤，整包版可另傳腳本清單；檔案順序與 defer 都取自頁面。
-  for (const file of scripts) {
-    const token = 'src="' + file + '"';
-    if (html.split(token).length !== 2) throw Error('頁面標籤缺少或重複 ' + file);
-    const { url, integrity } = asset(file);
-    let attrs = 'src="' + url + '"';
-    if (file === 'content/index.js') attrs += ' integrity="' + integrity + '"';
-    if (file === 'content-loader.js') {
-      for (const [name, path] of [['whole', 'content.js'], ['extra', 'content/extra.js']]) {
-        // 同一路徑可能已換版，最後備援與附表只帶版本網址，讓舊頁面也能接收新檔。
-        attrs += ' data-' + name + '="' + asset(path).url + '"';
-      }
-    }
-    html = html.replace(token, attrs);
+  // 同步 core 會暫停頁面解析。整包版先下載 app，執行仍依原本的 defer 順序。
+  html = html.replace(/<link rel="preload" as="script" href="app\.js\?v=[0-9a-f]{10}">\n/g, '');
+  if (whole) {
+    html = html.replace('</title>\n', '</title>\n<link rel="preload" as="script" href="' + asset('app.js').url + '">\n');
   }
-  return html;
+  const seen = new Set();
+  const result = html.replace(/<script src="([^"?]+)(?:\?[^"]*)?"[^>]*><\/script>/g, (tag, src) => {
+    const slot = src === 'content.js' ? 'content/index.js' : src;
+    if (!STATIC.includes(slot)) return tag;
+    if (seen.has(slot)) throw Error('重複的頁面標籤 ' + slot);
+    seen.add(slot);
+    const file = whole && slot === 'content/index.js' ? 'content.js' : slot;
+    // 每週換內容或排程時不必重產整包頁，舊頁也能用新的整包。
+    const stable = whole && (file === 'content.js' || file === 'schedule.js');
+    let attrs = 'src="' + (stable ? file : asset(file).url) + '"';
+    if (file === 'content/index.js') attrs += ' integrity="' + asset(file).integrity + '"';
+    if (file === 'content-loader.js') {
+      if (whole) attrs += ' data-mode="whole"';
+      else attrs += ' data-whole="' + asset('content.js').url + '" data-extra="' + asset('content/extra.js').url + '"';
+    }
+    if (file !== 'core.js' && file !== 'shared/feedback-schema.js') attrs += ' defer';
+    return '<script ' + attrs + '></script>';
+  });
+  for (const file of STATIC) if (!seen.has(file)) throw Error('缺少頁面標籤 ' + file);
+  return result;
 }
 
-function siteFiles(content) {
+function siteFiles(content, mode = 'split') {
+  if (!['whole', 'split'].includes(mode)) throw Error('未知的內容組合');
   const files = new Map();
-  for (const [name, bytes] of content) files.set('content/' + name, bytes);
+  if (mode === 'split') {
+    for (const [name, bytes] of content) files.set('content/' + name, bytes);
+  }
   for (const name of [...STATIC, 'content.js']) {
-    if (!files.has(name)) files.set(name, fs.readFileSync(path.join(ROOT, name)));
+    if (name !== 'content/index.js') files.set(name, fs.readFileSync(path.join(ROOT, name)));
   }
   const html = fs.readFileSync(path.join(ROOT, PAGE), 'utf8');
-  files.set(PAGE, Buffer.from(versionPage(html, files)));
+  files.set(PAGE, Buffer.from(versionPage(html, files, mode)));
   return files;
 }
 
@@ -217,17 +231,24 @@ function budget(files, size = b => gzipSync(b).length) {
 }
 
 function main(args) {
-  const [flag, raw] = args;
-  if (args.length !== 2 || !['--out', '--check', '--site'].includes(flag) || !raw || raw.startsWith('--')) {
-    throw Error('用法 node scripts/build-content.js (--out | --check | --site) <資料夾>');
+  const [flag, raw, mode = 'split'] = args;
+  if (args.length === 1 && flag === '--write-whole') {
+    fs.writeFileSync(path.join(ROOT, PAGE), siteFiles(undefined, 'whole').get(PAGE));
+    return;
+  }
+  const valid = flag === '--site' ? args.length <= 3 && ['whole', 'split'].includes(mode)
+    : args.length === 2 && ['--out', '--check'].includes(flag);
+  if (!valid || !raw || raw.startsWith('--')) {
+    throw Error('用法 node scripts/build-content.js --write-whole | (--out | --check) <資料夾> | --site <資料夾> [whole|split]');
   }
   const dir = flag === '--check' ? raw : outputPath(raw);
-  const data = source();
-  const files = generate(data);
+  const whole = mode === 'whole';
+  const data = whole ? null : source();
+  const files = whole ? null : generate(data);
   if (flag === '--check') check(dir, files);
   else {
-    const output = flag === '--site' ? siteFiles(files) : files;
-    if (flag === '--site') {
+    const output = flag === '--site' ? siteFiles(files, mode) : files;
+    if (flag === '--site' && !whole) {
       const { bytes, level } = budget(output);
       if (level === 'fail') throw Error('首次下載達上限 ' + bytes + ' B');
       console.log(level === 'warn' ? '首次下載提醒' : '首次下載', bytes, 'B');
@@ -238,6 +259,7 @@ function main(args) {
       fs.writeFileSync(file, bytes, { flag: 'wx' });
     }
   }
+  if (whole) return console.log('整包測試站產生完成');
   console.log(flag === '--check' ? '比對通過' : '產生完成', data.CHAPTERS.length, '章，', files.size - 2, '分卷');
 }
 

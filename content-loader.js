@@ -1,4 +1,4 @@
-// 分卷只提供內容。目錄由前一個 defer script 提供，整包回退後一律讀整包。
+// 前一個 defer script 提供整包或目錄。整包模式與回退後都只讀整包。
 globalThis.ContentStore = (() => {
   'use strict';
   const pending = new Map();
@@ -34,6 +34,7 @@ globalThis.ContentStore = (() => {
   }
 
   const assets = document.currentScript?.dataset || {};
+  const wholeMode = assets.mode === 'whole';
   // 整包與附表可能比頁面新。即使舊頁面帶有舊指紋，也由各自的結構檢查判斷。
   function inject(url, timeout, check) {
     return new Promise(resolve => {
@@ -63,6 +64,7 @@ globalThis.ContentStore = (() => {
   let extraRequest, idleScheduled = false;
   function loadExtra() {
     if (extraReady()) return Promise.resolve(success);
+    if (wholeMode) return Promise.resolve(failure);
     if (!extraRequest) {
       extraRequest = inject(assets.extra || 'content/extra.js', 8000, extraReady)
         .finally(() => { extraRequest = null; });
@@ -71,7 +73,7 @@ globalThis.ContentStore = (() => {
   }
 
   function deferExtra() {
-    if (idleScheduled || extraReady()) return;
+    if (wholeMode || idleScheduled || extraReady()) return;
     idleScheduled = true;
     const start = () => { if (!extraReady() && !extraRequest) loadExtra(); };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
@@ -93,7 +95,7 @@ globalThis.ContentStore = (() => {
     });
   }, { capture: true, once: true });
 
-  const indexed = validIndex();
+  const indexed = !wholeMode && validIndex();
   if (!indexed && !wholeReady()) {
     // 目錄缺失時，既有開機公告佇列不能取用不存在的版號。整包的 const 會接手。
     globalThis.GAME_VERSION = '';
@@ -144,7 +146,7 @@ globalThis.ContentStore = (() => {
     if (!available() && !(await ready).ok) return failure;
     if (getChapter(ch)) return success;
     const info = getChapterInfo(ch);
-    if (!info) return { ok: false, reason: 'none' };
+    if (wholeMode || !info) return { ok: false, reason: 'none' };
     const vol = info.vol;
     if (!pending.has(vol)) {
       pending.set(vol, fetchVolume(vol).finally(() => pending.delete(vol)));

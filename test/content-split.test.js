@@ -9,13 +9,21 @@ const { createHash, webcrypto } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('公開版本庫不可追蹤分卷產物，頁面只引用目錄，保留整包回退', () => {
+function splitPage() {
+  const { generate, source, siteFiles } = require('../scripts/build-content.js');
+  return siteFiles(generate(source())).get('bible-game-v2.html').toString();
+}
+
+test('公開版本庫不可追蹤分卷產物，庫外分卷頁只引用目錄，保留整包回退', () => {
   assert.equal(execFileSync('git', ['ls-files', '--', 'content/'], { cwd: root, encoding: 'utf8' }), '');
   assert.match(read('.gitignore'), /^\/content\/$/m);
-  const html = read('bible-game-v2.html');
-  for (const tag of ['<script src="app.js" defer></script>', '<script src="core.js"></script>'])
+  const html = splitPage();
+  for (const file of ['app.js', 'core.js']) {
+    const hash = createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
+    const tag = '<script src="' + file + '?v=' + hash + '"' + (file === 'app.js' ? ' defer' : '') + '></script>';
     assert.equal(html.split(tag).length, 2);
-  assert.ok(html.indexOf('src="core.js"') < html.indexOf('src="content/index.js"'));
+  }
+  assert.ok(html.indexOf('src="core.js?') < html.indexOf('src="content/index.js?'));
 });
 
 function lab({ legacy = false, index = true, partial = false, payload, fail = false, fallback = true, wrongHash = false } = {}) {
@@ -215,7 +223,7 @@ test('不認得 :has() 而丟棄整組選擇器後，四處收起規則仍有效
 
 for (const withIndex of [true, false]) {
   test('載入器失敗' + (withIndex ? '，目錄存在' : '且目錄失敗') + '：開機有提示、按鈕可重試', async () => {
-    const html = read('bible-game-v2.html'), app = read('app.js');
+    const html = splitPage(), app = read('app.js');
     const page = new Set(), main = new Set();
     const element = classes => ({ classList: {
       add(k) { classes.add(k); }, remove(k) { classes.delete(k); },
@@ -236,7 +244,7 @@ for (const withIndex of [true, false]) {
       renderAvatar() { assert.fail('載入器未就緒，不得進入一般開章流程'); },
     });
     // 同步標籤先執行，之後依序模擬 defer 的目錄、載入器缺檔、app 啟動。
-    const tags = html.slice(html.indexOf('<script src="core.js"'), html.indexOf('<script src="app.js"'));
+    const tags = html.slice(html.indexOf('<script src="core.js?'), html.indexOf('<script src="app.js?'));
     for (const m of tags.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(m[1], ctx);
     if (withIndex) Object.assign(ctx, { GAME_VERSION: '1', CHAPTER_INDEX: [{ chapter: 7 }] });
     vm.runInContext(app.slice(app.indexOf('let _openSeq'), app.indexOf('function selectChapter(ch)')), ctx);

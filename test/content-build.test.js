@@ -302,6 +302,7 @@ test('A3 庫外頁面可重建，靜態標籤與動態備援只用本站相對�
   const dir = temp(t);
   run(['--site', dir]);
   const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
+  assert.doesNotMatch(html, /rel="preload" as="script"/);
   const tags = [...html.matchAll(/<script src="(?!https:)([^"]+)"([^>]*)>/g)];
   const files = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
   assert.deepEqual(tags.map(m => m[1].split('?')[0]), files);

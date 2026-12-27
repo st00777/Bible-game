@@ -221,11 +221,13 @@ test('章節類型：chapterType 缺欄／怪值當一般章；reviewChapters �
 test('app.js 不再自己定義已搬走的函式，HTML 仍載入 core.js（2026-09-01 D2：主邏輯移居 app.js）', () => {
   const html = fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8');
   const appjs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  assert.ok(html.includes('<script src="core.js"></script>'));
   const { siteFiles, source, generate } = require('../scripts/build-content.js');
   const built = siteFiles(generate(source())).get('bible-game-v2.html').toString();
   const hash = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'core.js'))).digest('hex').slice(0, 10);
-  assert.deepEqual(built.match(/<script [^>]*src="core\.js[^"]*"[^>]*>/g), ['<script src="core.js?v=' + hash + '">']);
+  for (const page of [html, built]) {
+    assert.deepEqual(page.match(/<script [^>]*src="core\.js[^"]*"[^>]*>/g), ['<script src="core.js?v=' + hash + '">']);
+  }
+  assert.ok(html.indexOf('src="core.js?') < html.indexOf('src="content.js"'));
   assert.ok(built.indexOf('src="core.js?') < built.indexOf('src="content/index.js?'));
   for (const fn of Object.keys(core)) {
     if (fn === 'resetChapterIndex') continue;
