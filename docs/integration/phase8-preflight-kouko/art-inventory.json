@@ -1,0 +1,196 @@
+{
+  "source": "bible-game-lab@f788c69/v/2026-12-23-crossing-r4",
+  "plates": [
+    {
+      "id": "tree",
+      "file": "art/olive-tree.webp",
+      "bytes": 186542,
+      "chapters": [
+        "ROM11"
+      ]
+    },
+    {
+      "id": "rock",
+      "file": "../2026-12-22-traveler/atelier/rock.webp",
+      "bytes": 113980,
+      "chapters": [
+        "NUM20"
+      ]
+    },
+    {
+      "id": "bronze",
+      "file": "../2026-12-22-traveler/atelier/bronze.webp",
+      "bytes": 116948,
+      "chapters": [
+        "NUM21"
+      ]
+    },
+    {
+      "id": "cloud",
+      "file": "../2026-12-22-traveler/atelier/cloud.webp",
+      "bytes": 57544,
+      "chapters": [
+        "NUM9",
+        "NUM24"
+      ]
+    },
+    {
+      "id": "census",
+      "file": "../2026-12-22-traveler/atelier/census.webp",
+      "bytes": 140088,
+      "chapters": [
+        "NUM26"
+      ]
+    },
+    {
+      "id": "hero",
+      "file": "../2026-12-22-traveler/atelier/hero.webp",
+      "bytes": 72488,
+      "chapters": [
+        "NUM23"
+      ]
+    },
+    {
+      "id": "water",
+      "file": "../2026-12-22-traveler/atelier/water.webp",
+      "bytes": 76692,
+      "chapters": [
+        "NUM19"
+      ]
+    },
+    {
+      "id": "blessing",
+      "file": "../2026-12-22-traveler/atelier/blessing.webp",
+      "bytes": 76358,
+      "chapters": [
+        "NUM6"
+      ]
+    },
+    {
+      "id": "offer",
+      "file": "../2026-12-22-traveler/atelier/offer.webp",
+      "bytes": 94680,
+      "chapters": [
+        "NUM18"
+      ]
+    },
+    {
+      "id": "valley",
+      "file": "../2026-12-22-traveler/atelier/valley.webp",
+      "bytes": 101452,
+      "chapters": [
+        "NUM13"
+      ]
+    },
+    {
+      "id": "camp",
+      "file": "../2026-12-22-traveler/atelier/camp.webp",
+      "bytes": 83898,
+      "chapters": [
+        "NUM25",
+        "NUM5"
+      ]
+    },
+    {
+      "id": "march",
+      "file": "../2026-12-22-traveler/art/march.webp",
+      "bytes": 127690,
+      "chapters": [
+        "NUM22",
+        "NUM27",
+        "NUM10"
+      ]
+    },
+    {
+      "id": "pit",
+      "file": "../2026-12-22-traveler/atelier/pit.webp",
+      "bytes": 154218,
+      "chapters": [
+        "GEN37"
+      ]
+    },
+    {
+      "id": "field",
+      "file": "../2026-12-22-traveler/atelier/field.webp",
+      "bytes": 166254,
+      "chapters": [
+        "LEV19"
+      ]
+    },
+    {
+      "id": "letter",
+      "file": "../2026-12-22-traveler/atelier/letter.webp",
+      "bytes": 136154,
+      "chapters": [
+        "ROM12",
+        "PHM1"
+      ]
+    },
+    {
+      "id": "brook",
+      "file": "../2026-12-22-traveler/atelier/brook.webp",
+      "bytes": 165430,
+      "chapters": []
+    },
+    {
+      "id": "sea",
+      "file": "../2026-12-22-traveler/atelier/sea.webp",
+      "bytes": 226570,
+      "chapters": [
+        "EXO14"
+      ]
+    },
+    {
+      "id": "home-2",
+      "file": "../2026-12-22-traveler/art/home-2.webp",
+      "bytes": 54854,
+      "chapters": [
+        "COL3"
+      ]
+    }
+  ],
+  "chapters": [
+    "GEN37",
+    "NUM26",
+    "LEV19",
+    "ROM12",
+    "EXO14",
+    "NUM9",
+    "NUM20",
+    "NUM21",
+    "NUM22",
+    "NUM23",
+    "NUM24",
+    "NUM25",
+    "NUM27",
+    "NUM5",
+    "NUM6",
+    "NUM10",
+    "NUM13",
+    "NUM18",
+    "NUM19",
+    "ROM11",
+    "COL3",
+    "PHM1"
+  ],
+  "equipment": {
+    "main": {
+      "nItems": 630,
+      "keys": 390,
+      "matchedKeys": 32,
+      "matchedItems": 105,
+      "legacyMatches": 0,
+      "starterVariants": 5,
+      "titles": 9
+    },
+    "dev": {
+      "nItems": 634,
+      "keys": 394,
+      "matchedKeys": 32,
+      "matchedItems": 105,
+      "legacyMatches": 0,
+      "starterVariants": 5,
+      "titles": 9
+    }
+  }
+}

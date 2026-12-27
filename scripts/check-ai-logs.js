@@ -24,7 +24,8 @@ runLogReport({
   days,
   // console.error / warn（callGoogleAI 在 AI API 失敗時 log）
   errFilterExtra: '(severity>=ERROR OR textPayload:"error" OR textPayload:"retry" OR textPayload:"truncated")',
-  report({ errors, total, http2xx, http4xx, http5xx }) {
+  postOnly: true, // 只算真正送出的呼叫；連線檢查與機器人另列（2026-12-24 起）
+  report({ errors, total, http2xx, http4xx, http5xx, preflight, otherMethods }) {
     // AI API 失敗（function 內部呼叫 Google AI 失敗，玩家拿到 fallback 文字）
     const aiErrors = errors.filter(e => {
       const t = e.textPayload || '';
@@ -43,6 +44,7 @@ runLogReport({
     console.log(`  HTTP 2xx       ${http2xx}`);
     console.log(`  HTTP 4xx       ${http4xx}`);
     console.log(`  HTTP 5xx       ${http5xx}`);
+    console.log(`  （不計入：瀏覽器連線檢查 ${preflight} 次、機器人或其他請求 ${otherMethods} 次）`);
     console.log(`  AI 真實回應    ${aiSuccess} ${total > 0 ? `(${successRate}%)` : ''}`);
     console.log(`  AI fallback    ${aiErrors.length}  ${aiErrors.length > 0 && total > 0 ? `(${(aiErrors.length / total * 100).toFixed(1)}%)` : ''}`);
     if (retries > 0) console.log(`  retry 觸發     ${retries}`);

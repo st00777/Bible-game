@@ -27,3 +27,12 @@ test('mood/category：rules enum 與畫面按鈕逐字逐序一致', () => {
   assert.deepEqual(htmlVals('fb-mood'), rulesList('moods'));
   assert.deepEqual(htmlVals('fb-category'), rulesList('categories'));
 });
+
+// James 2026-12-23 定字（ADR 0007 第十二輪、契約 6.3）
+test('求助提醒：固定一句，在表單最前面，送出後也不會跟著表單收起來', () => {
+  const sheet = html.slice(html.indexOf('id="feedback-overlay"'), html.indexOf('id="fb-thanks"'));
+  const care = sheet.match(/<p class="fb-care" id="fb-care">([^<]+)<\/p>/);
+  assert.ok(care, '曠野呼聲表單找不到求助提醒');
+  assert.equal(care[1], '急需有人陪，請直接聯絡牧者或小組長');
+  assert.ok(care.index < sheet.indexOf('id="fb-form"'), '提醒要放在 fb-form 外面、前面');
+});

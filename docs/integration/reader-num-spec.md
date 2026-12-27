@@ -57,6 +57,9 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 
 ## 3. 誰可以改什麼（修改範圍）
 
+> **2026-12-24**：新的分工（`docs/agents/team-and-handoff.md`）不改這張表。新閱讀頁已完成整合，`integration/reader` 與轉接器仍由 CC 管；叩叩不必接手，也不因新分工取得這條分支的寫入權。
+> 第 12 節第 5 層「清掉 `jr1:` 前綴鍵」要修正：契約 K50 核准的教學記號 `jr1:guide:*` 也用這個前綴，清理時要排除。
+
 ### 3.1 檔案權限表
 
 | 路徑 | 叩叩 | CC | 說明 |
@@ -67,7 +70,7 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | `ui/reader/dev/harness.html`、`ui/reader/dev/fixtures/*.json` | ✅ 新增 | 審查 | 本機測試頁，**不進公開白名單、不部署** |
 | `test/reader-contract.test.js` | ✅ 新增（項目照第 11.1 節） | 審查 | 契約靜態檢查 |
 | `CONTRACT-CHECK.md`（放 PR 說明，不進 repo） | ✅ | 審查 | 第 4–11 節逐條勾選 |
-| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤3 KB |
+| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤6 KB（原 3 KB，James 12/20 同意調整） |
 | `bible-game-v2.html` 入口容器與掛載點 | ⛔ 同上 | ✅ 寫 | 只加兩個空 `<div>`（第 4.2 節） |
 | `deploy.sh`、`test/hosting-allowlist.test.js` | ⛔ 同上 | ✅ 寫 | 公開白名單（契約 K35） |
 | `docs/metric-changelog.md` | ⛔ 同上 | ✅ 寫 | 五個新事件上線前登記 |

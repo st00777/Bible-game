@@ -1,6 +1,6 @@
 # 靈修冒險遊戲 · 專案記憶文件
 > 給 Claude Code 和共同開發者閱讀的專案說明。只放每次都會用到的規則；明細與歷史一律在 docs/。
-> 最後更新：2026-09-04（瘦身：609 → 200 行以內，明細搬至 docs/backend.md、docs/content-format.md、docs/reading-schedule-2026.md）
+> 分工更新：2026-12-24。前次瘦身：2026-09-04（瘦身：609 → 200 行以內，明細搬至 docs/backend.md、docs/content-format.md、docs/reading-schedule-2026.md）
 
 ---
 
@@ -54,7 +54,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 ```
 
 **重要原則**：
-- 每次更新靈修內容只需修改 `content.js`；記得改 `GAME_VERSION` 和 `VERSION_NOTES`
+- 每次更新靈修內容只需修改 `content.js`（第八階段 A 上線後，另要重新產生分卷）；記得改 `GAME_VERSION` 和 `VERSION_NOTES`
 - 機制邏輯在 `app.js`、結構樣式在 `bible-game-v2.html`；純規則（不碰 DOM／state）放 `core.js` 並補 `test/core.test.js`
 - 改完 HTML／app.js／content／shared 跑 `npm test`（含 HTML 標籤平衡、inline script 與 app.js 編譯檢查）
 
@@ -123,6 +123,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 ```
 - 緊急 hotfix 可直接修 main，但**同一天**把 main 合回 dev。每日靈修內容也走 dev→main PR，不直接進 main；每批內容發布就是一次 PR，不要累積。
 - 分岔歷史與方案見 `docs/merge-plan-2026-08-23.md`。
+- 大型改版走 `integration/*`（新閱讀頁 `integration/reader`、新首頁 `integration/home`），獲准上線才回 dev；叩叩用 `codex/*` 分支與 `~/bible-work/kk-*` 工作樹。
 - commit 前必須確認當前所在分支。
 
 ---
@@ -155,10 +156,11 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 
 ## 協作模式與戰略對焦（正本＝`docs/adr/0003-single-executor.md`、`docs/adr/0001-refocus-2026-08.md`）
 
-- **Claude Code 單一執行者**（2026-08-28 起）：五個策略視窗全部退役，James 只拍板。策略與執行分會話（`/rename` 標名）。
+- **團隊分工（James 2026-12-24，正本＝`docs/agents/team-and-handoff.md`）**：CC＝正式版維護、內容、經文、資料安全、獨立審查、合併與部署；叩叩（Codex）＝新版主要施工；小點＝外部研究；Claude Duet＝盲測；小居＝整合評估與協調；James＝方向、驗收、拍板。五個策略視窗仍退役（ADR 0003）。
+- 🔴 **你若是 Codex（叩叩）**：本檔也是你的 `AGENTS.md`，但下面三級授權的合併與部署**只給 CC**。你只能推 `codex/*` 分支、開 PR；不合併、不部署、不審自己的 PR、不碰紅區（唯一例外是介面卡逐行列出的重畫或收掉畫面呼叫）。開工前先讀 `docs/agents/team-and-handoff.md` 與 `docs/integration/phase8-handoff.md` 第 8 節。
 - **重大決策前跑冷評估**：新功能／上正式版／殺併留，先叫 `pm-critic` subagent 反方，James 再拍板。被否決的提案寫進 ADR 0003「否決紀錄」。
 - **上正式版、`firebase deploy`、改 schema 一律單獨明確確認**，不在策略聊天中順口帶過。
-- **三級授權（James 2026-12-19）**：🟢 推功能分支、開 PR、測試與審查通過後合進 dev、部署 dev 預覽站——直接做、事後回報；🟡 上正式站一版問一次（給上線卡，James 回「可以上線」後進版、dev→main、上線前後對帳、終驗整包做完，中間不逐步問）；🔴 改真實玩家資料、部署規則／schema／Functions、刪除、對外發訊息、安裝或花錢、計畫外狀況——每次單獨問。
+- **三級授權（James 2026-12-19，只適用 CC）**：🟢 推功能分支、開 PR、測試與審查通過後合進 dev、部署 dev 預覽站——直接做、事後回報；🟡 上正式站一版問一次（給上線卡，James 回「可以上線」後進版、dev→main、上線前後對帳、終驗整包做完，中間不逐步問）；🔴 改真實玩家資料、部署規則／schema／Functions、刪除、對外發訊息、安裝或花錢、計畫外狀況——每次單獨問。
 - **現階段目的＝「重新點燃」**：James 本人與週活躍核心（12-15 人）優先；流失玩家暫緩（召回牌只能打一次）。乏味診斷＝流程可預期＋內容同質＋進度失去意義，**不是孤獨**。
 - **視覺成長三原則**：出席驅動（絕不評默想品質／字數）、雙層節奏、累計成就不因 streak 中斷歸零。
 - **核心指標**：「本週有幾個人完成靈修」＋守門（其中幾人寫默想、平均字數、連續 4 週未出現的人名）；看月趨勢與人名清單。
@@ -178,5 +180,5 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 - **Triage labels**：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`，見 `docs/agents/triage-labels.md`。
 - **Domain docs**：根目錄 `CONTEXT.md` ＋ `docs/adr/`，見 `docs/agents/domain.md`。
 - **Skills 指令速查**：mattpocock-skills 中文速查在 `docs/agents/skills-guide.md`。
-- **外部顧問（唯讀）**：綽號 CC＝Claude Code、小居＝ChatGPT、小點＝ChatGPT dots、叩叩＝Codex（James 2026-12-19；舊紀錄「小居」常指 Codex）。叩叩做 PR 合 dev 前對帳、規格反方、內容審；何時送什麼見 `docs/agents/external-advisor.md`，怎麼叫見 `~/.claude/docs/codex-second-opinion.md`。
+- **請叩叩審 CC 的成果（唯讀）**：PR 合 dev 前對帳、規格反方、內容審；何時送什麼見 `docs/agents/external-advisor.md`，怎麼叫見 `~/.claude/docs/codex-second-opinion.md`。綽號：小居＝ChatGPT、小點＝ChatGPT dots、叩叩＝Codex（12/19 以前的「小居」常指 Codex）。
 - 專案 subagent：`pm-critic`（冷評估）、`content-editor`（內容終審）、`code-reviewer`（紅線審查）、`data-analyst`（數據）、`art-director`（視覺）。
