@@ -676,6 +676,25 @@ Object.assign(SCN, {
     tell('test-B'); await sleep(400); await login(a, 'A'); record(n, '（前提）擋著', !!D(a, 'login-busy'), ''); W(a).__fake.failPath = null; tell('test-A');
     const ok = await waitFor(() => !D(a, 'login-busy') && consistent(S(a, 'test-A'), 2), 40000, 300); record(n, '歸屬變回自己：擋板收起、接著存好', ok, brief(S(a, 'test-A')));
   },
+  async S40_ownerBackFirst() {
+    const n = 'S40 擋板：歸屬先變回來、本頁還登入著別人';
+    const a = await start(); await complete(a, 'NUM9', ''); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    W(a).__fake.phoneFull = true; W(a).__fake.failPath = CHAP; await complete(a, 'NUM4', ''); await sleep(2500); closeR(a); const r = W(a).__fake.realLS, tell = v => { r.setItem('dev:A:bible_state_owner', v); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state_owner', newValue: '${v}' }))`); };
+    tell('test-B'); await login(a, 'B'); tell('test-A'); await sleep(1500);
+    record(n, '繼續擋著：不登出、不把歸屬改成乙', !!D(a, 'login-busy') && E(a, 'currentUser.uid') === 'test-B' && r.getItem('dev:A:bible_state_owner') === 'test-A', r.getItem('dev:A:bible_state_owner'));
+    W(a).__fake.failPath = null; await login(a, 'A'); const ok = await waitFor(() => !D(a, 'login-busy') && consistent(S(a, 'test-A'), 2), 40000, 300);
+    record(n, '甲的登入通知到了：收擋板、存好；乙的雲端什麼都沒有', ok && !Object.keys(W(a).__fake.dump('users/test-B')).length, brief(S(a, 'test-A')));
+  },
+  // base 要用「要退回去的那一版」（build.sh <輸出>/base origin/main）
+  async S41_rollback() {
+    const n = 'S41 退回演練：新版留下還沒送的資料，換回上一版';
+    const a = await start(); await complete(a, 'NUM9', '先前的'); await settled(a, 'test-A'); await sleep(1800); closeR(a);
+    await submitted(a, 'NUM4', '第一版'); W(a).__fake.failPath = ALL; typeIn(a, '第二版'); claimBtn(a).click(); await waitFor(() => rewardOn(a), 15000); await sleep(1000);
+    const before = L(a), s0 = S(a, 'test-A'); record(n, '（前提）手機裡有待送', s0.pendingChapters === 1 && s0.pendingReflections === 1, brief(s0));
+    W(a).__old = true; W(a).location.href = 'base/index.html?device=A'; await sleep(300); await ready(a); await settled(a, 'test-A'); await sleep(2500);
+    const s = S(a, 'test-A'); record(n, '上一版讀得懂、補得齊：進度、統計、默想都對，日記是最後一版', eq(L(a).completed, before.completed) && eq(L(a).items, before.items) && consistent(s, 2) && s.reflectionDocs === 3 && chapterOf('test-A', 'NUM4').reflectionText === '第二版', brief(s));
+    await complete(a, 'NUM5', '退回後寫的'); await settled(a, 'test-A'); await sleep(1800); record(n, '退回後照常完成下一章', consistent(S(a, 'test-A'), 3), brief(S(a, 'test-A')));
+  },
   async S35_achievements() {
     const n = 'S35 成就';
     const a = await start(); W(a).__fake.failPath = ACH; await complete(a, 'NUM4', '一'); await sleep(2600);

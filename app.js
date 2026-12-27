@@ -831,7 +831,7 @@ function flushChapterPending(opts) {
         allDone = false; if (_refusedOne(e) && ++refused < 3) continue; break;
       }
       if (op === 'wait') { allDone = false; continue; }   // 默想的文字還沒到：這筆留著，不擋後面的
-      _markSaved(user.uid, p.key, op);
+      refused = 0; _markSaved(user.uid, p.key, op);
       _writeChapterPending(user.uid, removeChapterPending(_readChapterPending(user.uid), p.key, p.opId));
       sent++;
     }
@@ -1124,6 +1124,7 @@ function reloadForOwner() {
 function _checkDrift() {
   if (!_driftHeld) return;
   if (_ownerDrifted()) { if (!_onlyInMemory()) location.reload(); return; }
+  if (_whoNow() !== _memOwner) return;   // 歸屬先變回來、這一頁的登入通知還沒到：拿錯人重跑會把對方登出，繼續擋著，等通知來收
   _driftHeld = false; _loginBusy(null);
   if (currentUser) _runSettle(currentUser, ++_authSeq).then(() => { flushReflPending(); flushChapterPending(); flushAchPending(); });
 }
@@ -1132,7 +1133,9 @@ let achievementQueue = [];
 let showingAchievement = false;
 
 async function checkAchievements() {
+  const who = _whoNow();
   await loadStats();   // 訪客走 localStorage、登入走 Firestore（issue #32）
+  if (who !== _whoNow()) return;   // 讀的途中換了人：不拿上一個人的統計判定這個人
   const newlyUnlocked = [];
   for (const a of ACHIEVEMENTS) {
     if (unlockedAchievements[a.key]) continue;
@@ -2851,7 +2854,7 @@ async function _flushReflOnce() {
     try { await _writeReflDoc(user.uid, p); }
     catch(e) { console.warn('Reflection resend error:', e); if (_refusedOne(e) && ++refused < 3) continue; break; }
     _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id));
-    sent++;
+    refused = 0; sent++;
   }
   if (sent) showToast('☁️ 之前沒送出的默想已補存');
 }

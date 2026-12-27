@@ -21,7 +21,7 @@ function world({ uid = 'u1' } = {}) {
     ...core, console: { warn() {} }, setTimeout: () => 1, clearTimeout() {}, Promise, JSON, Object, Map, Set, Math, Date, String,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { if (net.full) throw new Error('quota'); store.set(k, String(v)); }, removeItem: k => store.delete(k) },
     document: { getElementById: el }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
-    currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
+    currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _memOwner: uid || 'guest', _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
     unlockedAchievements: {}, stateBelongsToCurrentUser: () => true, lastReflId: null, lastReflKey: null, _retryDelay: () => 1, SYNC_RETRY_MS: 1, _withTimeout: p => p, isChapterDone: () => false,
     flushReflPending: async () => {}, flushChapterPending: async () => {}, db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async d => { if (net.fail) throw new Error('denied'); net.ach = d; } }) }) }) }) },
   };
@@ -87,7 +87,8 @@ test('擋板：歸屬變回自己就收起來並重跑登入處理；都存好�
   const x = world(); let drifted = true; const settle = []; Object.assign(x.w, { _ownerDrifted: () => drifted, _runSettle: async u => { settle.push(u.uid); } });
   x.net.full = true; x.run(`_writeChapterPending('u1', [${JSON.stringify(entry('NUM4'))}]); reloadForOwner()`); assert.deepEqual(x.calls, ['busy:drift']);
   x.run('_checkDrift()'); assert.deepEqual(x.calls, ['busy:drift'], '還沒存好、也還不是自己的：繼續擋');
-  drifted = false; x.run('_checkDrift()'); assert.deepEqual([x.calls.at(-1), settle.join()], ['busy:null', 'u1']);
+  drifted = false; x.w.currentUser = { uid: 'u2' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.length, settle.length], [1, 0], '歸屬先變回來、本頁還登入著別人：繼續擋，不能拿乙重跑登入');
+  x.w.currentUser = { uid: 'u1' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.at(-1), settle.join()], ['busy:null', 'u1']);
   drifted = true; x.run("reloadForOwner(); _chMem.u1 = []; _checkDrift()"); assert.equal(x.calls.at(-1), 'reload');
 });
 test('登出與 LINE 登入前都先查「只在記憶體裡的進度」', () => {
