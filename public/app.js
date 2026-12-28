@@ -2545,10 +2545,9 @@ let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要�
 // 換到別章再回來：已確認的選擇、互動結果、心情、已讀也放回，不重送事件（B-CC，2026-12-28）。範圍與默想草稿相同：
 // 只在記憶體、按人＋章，換人整份丟掉；沒確認的不留；那一章完成後不留。
 const _sessKept = new Map();
-const _keptDone = () => typeof _doneHere === 'function' ? _doneHere() : isChapterDone(selectedChapter);   // 歸屬對不上時不算完成：寧可多留，不能誤刪草稿
 function _keepSession() {
   const key = chapterKey(selectedChapter);
-  if (_keptDone() || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead || _reflWrote)) { _sessKept.delete(key); return; }
+  if (isChapterDone(selectedChapter) || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead || _reflWrote)) { _sessKept.delete(key); return; }
   _sessKept.set(key, { choice: sessionChoice, interact: sessionInteract, ia: sessionInteract ? interactState : null, mood: sessionMood, read: sessionHasRead, wrote: _reflWrote });
 }
 const _draftOwnerNow = () => { const o = getStateOwner(); return o === 'legacy' ? 'guest' : o; };   // legacy 開站後會改名成 guest，是同一個人
@@ -2558,7 +2557,7 @@ function keepReflDraft() {
   if (typeof _saveLate === 'function') _saveLate();
   const key = chapterKey(selectedChapter), text = document.getElementById('refl-text').value;
   if (!text.trim() && _reflLate.has(key)) _reflLate.get(key).hide = true;   // 自己清空了：舊的不再跑出來；但還沒存成的那一版不能丟，照樣會再試
-  if (text.trim() && !_keptDone()) _reflDrafts.set(key, text);
+  if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(key, text);
   else _reflDrafts.delete(key);   // 已完成、或自己清空了：不留
 }
 function restoreReflDraft() {
@@ -2604,10 +2603,12 @@ function chapterNotice(message = '', retry) {
 
 async function openChapter(ch, after) {
   if (_finalizing != null || document.getElementById('login-busy')) return 'stale';
+  // 別的分頁換了人、這一頁還沒跟上：換章會拿別人的「已完成」決定草稿去留，先不換（通常馬上就會重新整理）
+  if (_ownerDrifted()) { _ownerToast(); return 'stale'; }
   const request = ++_openSeq, authSeq = _authSeq, owner = getStateOwner();
   const date = _dayBarDate, session = _chapterSession;
   const live = () => request === _openSeq && date === _dayBarDate && session === _chapterSession &&
-    authSeq === _authSeq && owner === getStateOwner() && _finalizing == null &&
+    authSeq === _authSeq && owner === getStateOwner() && !_ownerDrifted() && _finalizing == null &&
     !document.getElementById('login-busy');
   chapterNotice();
   if (!getChapterInfo(ch)) return 'none';
