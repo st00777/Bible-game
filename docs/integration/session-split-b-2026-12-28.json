@@ -1,20 +1,20 @@
 {
   "date": "2026-12-28",
-  "source": "6cdb7657731e5a938c245d4454482ecec2ff328c",
+  "source": "477d2dde148f60d0d21377f3642fc6784e7671d9",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 425,
-    "pass": 425,
+    "tests": 428,
+    "pass": 428,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 56,
-    "caught": 56
+    "total": 61,
+    "caught": 61
   },
   "browserWhole": {
     "checks": 26,
@@ -35,5 +35,16 @@
     "真手機",
     "真 LINE 登入",
     "真帳號"
-  ]
+  ],
+  "fuzz": {
+    "tool": "tools/phase8/fuzz-session.js",
+    "runs": 24522,
+    "fail": 0,
+    "contrast_754_runs_each": {
+      "4d9b57f": 58,
+      "73688c2": 41,
+      "d7895b9": 32,
+      "1a99763": 26
+    }
+  }
 }
