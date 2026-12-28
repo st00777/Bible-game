@@ -101,7 +101,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
-  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
+  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
   w.calls = calls;
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);
@@ -601,8 +601,8 @@ test('換帳號：上一個人的個人資料快取要清掉；空間不足時�
 
 test('登入流程裡出任何錯：都會落到主畫面或建立角色，不留空白', async () => {
   const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
-  let first = true; x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
-  await x.login('u1'); assert.equal(x.screen(), 'showMainAppScreen');
+  let first = true; x.w.homeChanged = x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
+  await x.login('u1'); assert.equal(first, false); assert.equal(x.screen(), 'showMainAppScreen');
 });
 
 test('LINE 換憑證很慢：期間一直擋著，不會先放開、之後又把玩家切回 LINE 帳號', async () => {
@@ -653,4 +653,19 @@ test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）�
   x.w.eval("void _loginBusy('failed')"); assert.equal(page.inert, true);
   x.w.eval('_lineLoginPending = true; void _loginBusy(null)'); assert.equal(page.inert, true, 'LINE 登入還在進行，不能放行');
   x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
+});
+
+
+test('applyWear：兩支手機同時換不同部位，同步後兩邊都保留', async () => {
+  const a = world({ cloud: { u1: player(['GEN1']) } });
+  const b = world({ shared: a.C });
+  await a.login('u1'); await b.login('u1');
+  assert.equal(a.w.eval("applyWear({hat:'👑'}).changed.join()"), 'hat');
+  assert.equal(b.w.eval("applyWear({item:'📖'}).changed.join()"), 'item');
+  await Promise.all([a, b].map(x => x.w.eval('flushToFirestore()')));
+  for (const x of [a, b]) await x.w.eval("loadFromFirestore('u1')");
+  for (const s of [a.state(), b.state(), a.cloud.u1]) {
+    assert.equal(s.hat, '👑');
+    assert.equal(s.item, '📖');
+  }
 });
