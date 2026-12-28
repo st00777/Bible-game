@@ -2539,7 +2539,7 @@ function renderChapterGrid() { renderCalendar(); }
 // 只放在記憶體、一章一份；重新整理或關掉頁面就沒有了，不寫進手機也不寫雲端（James 12/27：第一版不做未完成默想的持久保存）。
 // 只屬於打開那一章時的那個人：換了帳號就整份丟掉，不能讓下一個人看到。
 const _reflDrafts = new Map();
-const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）。章 → { raw 文字, bad 還沒存成 }
+const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）。章 → { raw 文字, bad 還沒存成, hide 自己清空了、不再放回輸入欄 }
 let _openUndone = false;      // 這一章打開時還沒完成，而且不是在這一頁完成的
 let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要保留（還沒開章、剛重置進度）
 // 換到別章再回來：已確認的選擇、互動結果、心情、已讀也放回，不重送事件（B-CC，2026-12-28）。範圍與默想草稿相同：
@@ -2556,14 +2556,14 @@ function keepReflDraft() {
   _keepSession();
   if (typeof _saveLate === 'function') _saveLate();
   const key = chapterKey(selectedChapter), text = document.getElementById('refl-text').value;
-  if (!text.trim()) _reflLate.delete(key);   // 自己清空了：舊的不再跑出來
+  if (!text.trim() && _reflLate.has(key)) _reflLate.get(key).hide = true;   // 自己清空了：舊的不再跑出來；但還沒存成的那一版不能丟，照樣會再試
   if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(key, text);
   else _reflDrafts.delete(key);   // 已完成、或自己清空了：不留
 }
 function restoreReflDraft() {
   _reflDraftOwner = _draftOwnerNow();
   const key = chapterKey(selectedChapter), done = isChapterDone(selectedChapter), draft = _reflDrafts.get(key), late = _reflLate.get(key);
-  document.getElementById('refl-text').value = draft || (done && late ? late.raw : '');
+  document.getElementById('refl-text').value = draft || (done && late && !late.hide ? late.raw : '');
   _openUndone = !done;
   // 寫到一半就去看別章，這一章卻在別處完成了（或上次沒存成）：打開時馬上存
   if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
@@ -3090,10 +3090,10 @@ function _saveLate() {
   if (!isChapterDone(selectedChapter)) return;
   const key = chapterKey(selectedChapter), raw = document.getElementById('refl-text').value;
   if (_openUndone && raw.trim() && (_reflLate.get(key) || {}).raw !== raw) _reflLate.set(key, { raw, bad: true });
-  const late = _reflLate.get(key), uid = currentUser && currentUser.uid;
+  const late = _reflLate.get(key), uid = currentUser && currentUser.uid, name = chapterFull(selectedChapter);
   if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
   late.bad = false;
-  saveReflVersion(late.raw.trim()).then(ok => { if (ok) return; late.bad = true; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
+  saveReflVersion(late.raw.trim()).then(ok => { if (ok) return; late.bad = true; late.hide = false; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast(`⚠️ ${name}：先前寫的默想沒存成功。重新打開那一章會再試一次，也看得到那一版`); });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
 function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }
@@ -3189,7 +3189,7 @@ async function askCompanion(onSaved) {
 // 完成這一章：不問 AI；還在等的 AI 直接取消，晚回的不算。reason：''｜done（早就完成）｜choice（情境題還沒確認或跳過）｜
 // busy（正在完成）｜cancelled（玩家說要回去寫）｜save-failed（默想兩邊都沒存成）｜moved（途中換章換人）
 async function completeChapter() {
-  if (isChapterDone(selectedChapter)) { _saveLate(); return { ok: false, reason: 'done' }; }
+  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
   if (_notMine()) return { ok: false, reason: 'moved' };
@@ -3394,7 +3394,7 @@ async function _finalizeOnce(reflText) {
   // 與 completed 同一次寫入落地，省掉原本尾端第二次 saveState 的整份 user-doc debounce 寫入。
   if (!state.rewardClaimed) state.rewardClaimed = {};
   state.rewardClaimed[chapterKey(selectedChapter)] = true;
-  _openUndone = false;   // 在這一頁完成的
+  _openUndone = false; _reflLate.delete(chapterKey(selectedChapter));   // 在這一頁完成的：存好的就是這一版，沒有待補的
   watchChapterSave(chapterKey(selectedChapter), hasBonus ? (currentUser ? lastReflId : 'guest') : null);   // 從這裡開始盯「存好了沒」
   _saveWatch.checking++;
   saveState();
