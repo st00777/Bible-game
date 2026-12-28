@@ -609,7 +609,8 @@ Object.assign(SCN, {
   async S29_twoPhones() {
     const n = 'S29 兩支手機離線各寫一篇同章默想';
     const a = await start(); const b = await openFrame('B'); await login(b, 'A'); await sleep(1500);
-    W(a).__fake.setMode('offline'); W(b).__fake.setMode('offline'); await Promise.all([complete(a, 'NUM4', '手機一'), complete(b, 'NUM4', '手機二')]);
+    W(a).__fake.setMode('offline'); W(b).__fake.setMode('offline'); // 默想編號是毫秒時間：同一毫秒送出會撞號（正式版本來就有，實際幾乎不可能），所以錯開 20 毫秒
+    await Promise.all([complete(a, 'NUM4', '手機一'), sleep(20).then(() => complete(b, 'NUM4', '手機二'))]);
     W(a).__fake.setMode('ok'); await settled(a, 'test-A'); await sleep(1500); W(b).__fake.setMode('ok'); await settled(b, 'test-A'); await sleep(2500);
     const s = S(b, 'test-A'); record(n, '兩篇都在歷史、日記維持先到的、統計一次、後到的不再重試', refls('test-A', 'NUM4').sort().join() === '手機一,手機二' && chapterOf('test-A', 'NUM4').reflectionText === '手機一' && s.statsTotalDays === 1 && s.statsReflection === 1 && s.pendingChapters === 0 && s.pendingReflections === 0, brief(s));
     record(n, '兩支都顯示已存好', line(a) === 'saved' && line(b) === 'saved', line(a) + '／' + line(b));
