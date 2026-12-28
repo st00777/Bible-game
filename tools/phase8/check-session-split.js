@@ -76,6 +76,12 @@ async function record(b, base, user, flow) {
     const c = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), t = Object.entries(c).filter(([k]) => /test-B\/chapters\/NUM5\/reflections\//.test(k)).map(([, v]) => v.reflectionText).sort();
     ck('等 AI 時改字、別處先完成：兩版都存好，字還在，顯示已完成', t.join('|') === '乙，改過|甲' && await p.r("document.getElementById('refl-text').value==='乙，改過'&&document.getElementById('done-banner').classList.contains('show')"), t.join('｜')); await p.close(); }
 
+  // 訪客寫到一半去登入，回來照樣能寫、能完成；換人之後不會被歸屬核對擋住
+  { const p = await start(b, sn.base, null); await open(p, 'NUM4'); await answer(p); await type(p, '訪客寫的'); await p.r("__fake.login('test-C').then(()=>1)"); await p.until(() => p.r("!!currentUser&&!document.getElementById('login-busy')&&!_notMine()"), 15000); await sleep(600);
+    await open(p, 'NUM5'); await answer(p); await type(p, '登入後寫的'); await p.r("document.getElementById('complete-btn').click()"); await claim(p); const ok = await shown(p, 'reward-overlay'); await sleep(2500);
+    const c = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), t = Object.entries(c).filter(([k]) => /\/reflections\//.test(k) && /test-C/.test(k)).map(([, v]) => v.reflectionText);
+    ck('訪客寫到一半登入：之後照常完成，訪客沒完成的字不會跑進帳號', ok && t.join('|') === '登入後寫的', t.join('｜')); await p.close(); }
+
   // 切章再回來
   { const p = await start(b, sn.base, null); await open(p, 'NUM4', '想被看見'); await answer(p); await p.r("markAsRead('already')"); await open(p, 'NUM5'); await p.r('interactSkip()'); const n = await p.r('__ev.length'); await open(p, 'NUM4', '想被看見'); await sleep(300);
     ck('切章回來：選擇、已讀、回饋都在', await p.r("document.getElementById('choice-B').classList.contains('selected')&&document.getElementById('choice-A').disabled&&!document.getElementById('complete-btn').disabled&&chapterReadDone&&document.getElementById('choice-feedback').style.display==='block'"));

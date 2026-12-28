@@ -93,7 +93,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
       },
     },
     currentUser: null, unlockedAchievements: {}, firestoreSaveTimer: null, sessionHasRead: false, chapterReadDone: false, selectedChapter: 'NUM4', CHAPTERS: [{ chapter: 'GEN1' }],
-    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {},   // B-CC（2026-12-28）
+    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {}, _reflDraftOwner: null, _draftOwnerNow: () => null, _openUndone: true,   // B-CC（2026-12-28）
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
