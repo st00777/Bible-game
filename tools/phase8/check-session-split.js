@@ -30,15 +30,16 @@ const FLOWS = {
   '送出後改字': async p => { await open(p, 'NUM4'); await answer(p); await type(p, '第一版'); await p.r("document.getElementById('complete-btn').click()"); await p.until(() => p.r("!!document.querySelector('#ai-resp .green-btn')")); await type(p, '第二版'); await claim(p); await shown(p, 'reward-overlay'); },
   'AI 連不上': async p => { await p.r("window.fetch=()=>Promise.reject(new Error('down'))"); await open(p, 'NUM4'); await answer(p); await type(p, '甲'); await p.r("document.getElementById('complete-btn').click()"); await claim(p); await shown(p, 'reward-overlay'); },
 };
-// 時間與隨機識別碼每次都不同：換成固定字，其餘逐欄比
-const norm = s => s.replace(/"__tsval":\d+/g, '"__tsval":0').replace(/\b1[789]\d{11}(-[a-z0-9]{4,8})?\b/g, 'ID').replace(/"(elapsedSec|dwellSec|editDuration)":\d+/g, '"$1":0').replace(/"(sessionId|opId)":"[^"]*"/g, '"$1":"S"').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T');
+// 時間與隨機識別碼每次都不同：換成固定字，其餘逐欄比。默想編號照先後換成 R1、R2…，指錯版本才看得出來
+const norm = (s, ids = []) => ids.reduce((t, id, i) => t.split(id).join(`R${i + 1}`), s).replace(/"__tsval":\d+/g, '"__tsval":0').replace(/\b1[789]\d{11}(-[a-z0-9]{4,8})?\b/g, 'ID').replace(/"(elapsedSec|dwellSec|editDuration)":\d+/g, '"$1":0').replace(/"(sessionId|opId)":"[^"]*"/g, '"$1":"S"').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T');
 async function record(b, base, user, flow) {
   const p = await start(b, base, user); await flow(p); await sleep(3200);
   const cards = []; for (let i = 0; i < 6 && await p.r("document.getElementById('ach-unlock-overlay').classList.contains('show')"); i++) { if (!i) await p.r('closeReward()'); cards.push(await p.r("document.querySelector('.ach-unlock-name').textContent")); await p.r("closeOverlay('ach-unlock-overlay')"); await sleep(700); }
   await sleep(2200);
   // 事件文件以時間當編號，換成固定字後會撞在一起，所以事件只比頁面送出的那一份；其餘文件逐欄比
   const db = JSON.parse(await p.r(J("Object.fromEntries(Object.entries(JSON.parse(__fake.realLS.getItem('__fakedb')||'{}')).filter(([k])=>k.includes(currentUser?currentUser.uid:'@@')&&!k.includes('/events/')))")));
-  const out = { db: norm(JSON.stringify(Object.entries(db).sort())), st: norm(await p.r(J('state'))), ls: norm(await p.r(J("Object.entries(localStorage.getItem('guest_stats')||{})"))), ev: norm(await p.r(J('__ev'))), docs: Object.keys(db).length, cards,
+  const ids = Object.keys(db).map(k => (k.match(/\/reflections\/(\d+)$/) || [])[1]).filter(Boolean).sort();
+  const out = { db: norm(JSON.stringify(Object.entries(db).sort()), ids), st: norm(await p.r(J('state'))), ls: norm(await p.r("localStorage.getItem('local_stats')||''")), ev: norm(await p.r(J('__ev')), ids), docs: Object.keys(db).length, cards: cards.join('、'), n: cards.length,
     ui: await p.r("[document.getElementById('complete-btn').textContent,document.getElementById('done-banner-sub').textContent,document.getElementById('ai-resp-text').textContent,document.getElementById('share-text').innerText].join('｜')") };
   await p.r("__fake.realLS.clear()"); await p.close(); return out;
 }
@@ -50,8 +51,8 @@ async function record(b, base, user, flow) {
   await Promise.all([0, 1].map(async () => { while (jobs.length) {
     const [user, n] = jobs.shift(), b = await launch(); let o, w;
     try { o = await record(b, so.base, user, FLOWS[n]); w = await record(b, sn.base, user, FLOWS[n]); } catch (e) { ck(`${user ? '登入' : '訪客'}｜${n}`, false, e.message); await b.close(); continue; }
-    const diff = ['db', 'st', 'ls', 'ev', 'ui'].filter(k => o[k] !== w[k]), evs = JSON.parse(w.ev).length;
-    ck(`${user ? '登入' : '訪客'}｜${n}：資料、事件、畫面文字和舊版相同`, !diff.length && evs > 5 && (!user || w.docs > 3) && !b.errors.length, diff.length ? diff.map(k => `${k}\n   舊 ${o[k].slice(0, 1500)}\n   新 ${w[k].slice(0, 1500)}`).join('\n') : `${w.docs} 份文件、${evs} 筆事件、成就 ${w.cards.length} 張${b.errors.length ? ' 例外 ' + b.errors[0] : ''}`);
+    const diff = ['db', 'st', 'ls', 'ev', 'ui', 'cards'].filter(k => o[k] !== w[k]), evs = JSON.parse(w.ev).length;
+    ck(`${user ? '登入' : '訪客'}｜${n}：資料、事件、畫面文字和舊版相同`, !diff.length && evs > 5 && (user ? w.docs > 3 : /totalDays":1/.test(w.ls)) && w.n > 0 && !b.errors.length, diff.length ? diff.map(k => `${k}\n   舊 ${o[k].slice(0, 1500)}\n   新 ${w[k].slice(0, 1500)}`).join('\n') : `${w.docs} 份文件、${evs} 筆事件、成就 ${w.n} 張${b.errors.length ? ' 例外 ' + b.errors[0] : ''}`);
     await b.close();
   } }));
 
@@ -70,6 +71,11 @@ async function record(b, base, user, flow) {
     const c = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), k = Object.keys(c).find(x => /test-B\/chapters\/NUM4$/.test(x));
     ck('只完成不問 AI：請求 0 次、默想有存、沒有 AI 欄位', res === '{"ok":true,"reason":""}' && await p.r('__fake.aiCalls()') === 0 && c[k].reflectionText === '只寫不問' && !('aiResponse' in c[k]), res); await p.close(); }
 
+  // 等 AI 時又改了字、這一章在別處完成了：最新版要存好、字要還在（叩叩 12/28 覆核第 1 條）
+  { const p = await start(b, sn.base, 'test-B'); await p.r("window.fetch=()=>new Promise(r=>{window.__late=r})"); await open(p, 'NUM5'); await answer(p); await type(p, '甲'); await p.r("document.getElementById('complete-btn').click()"); await p.until(() => p.r('!!window.__late')); await type(p, '乙，改過'); await p.r("state.completed.NUM5='2026-12-28';__late(new Response(JSON.stringify({aiResponse:'晚'})))"); await sleep(1500);
+    const c = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), t = Object.entries(c).filter(([k]) => /test-B\/chapters\/NUM5\/reflections\//.test(k)).map(([, v]) => v.reflectionText).sort();
+    ck('等 AI 時改字、別處先完成：兩版都存好，字還在，顯示已完成', t.join('|') === '乙，改過|甲' && await p.r("document.getElementById('refl-text').value==='乙，改過'&&document.getElementById('done-banner').classList.contains('show')"), t.join('｜')); await p.close(); }
+
   // 切章再回來
   { const p = await start(b, sn.base, null); await open(p, 'NUM4', '想被看見'); await answer(p); await p.r("markAsRead('already')"); await open(p, 'NUM5'); await p.r('interactSkip()'); const n = await p.r('__ev.length'); await open(p, 'NUM4', '想被看見'); await sleep(300);
     ck('切章回來：選擇、已讀、回饋都在', await p.r("document.getElementById('choice-B').classList.contains('selected')&&document.getElementById('choice-A').disabled&&!document.getElementById('complete-btn').disabled&&chapterReadDone&&document.getElementById('choice-feedback').style.display==='block'"));
@@ -81,18 +87,18 @@ async function record(b, base, user, flow) {
   // 成就彩帶
   { const p = await start(b, sn.base, null, { reduce: false }), conf = () => p.r("[...document.body.children].filter(e=>/confetti-fall/.test(e.style.cssText)).length");
     await p.r("achievementQueue.push(ACHIEVEMENTS[0],ACHIEVEMENTS[1]);showNextAchievement()"); await sleep(900); const a = await conf(); if (SHOTS) await p.shot(`${SHOTS}/confetti.png`);
-    await p.r("closeOverlay('ach-unlock-overlay')"); await sleep(6200); const c = await conf(); await p.r("closeOverlay('ach-unlock-overlay')"); await sleep(4200);
-    ck('彩帶：成就出現時有；兩張都播完後不留在頁面上', a > 5 && await conf() === 0, `第一張 ${a} 片、之後 ${c}、最後 0`);
+    await p.r("closeOverlay('ach-unlock-overlay')"); await p.until(async () => await p.r("document.getElementById('ach-unlock-overlay').classList.contains('show')"), 3000); await sleep(300); const c = await conf(); await p.r("closeOverlay('ach-unlock-overlay')"); await sleep(6500);
+    ck('彩帶：成就出現時有；兩張都播完後不留在頁面上', a > 5 && c > a && await conf() === 0, `第一張 ${a} 片、第二張出現後 ${c} 片、最後 0`);
     await p.r("unlockedAchievements[ACHIEVEMENTS[0].key]='2026-01-01';reviewAchievement(ACHIEVEMENTS[0].key)"); await sleep(700); ck('彩帶：回顧舊徽章沒有', await conf() === 0); await p.r("closeOverlay('ach-unlock-overlay')");
     await p.r("openOverlay('reward-overlay');achievementQueue.push(ACHIEVEMENTS[2]);showNextAchievement()"); await sleep(700); const u = await conf(); await p.r('closeReward()'); await sleep(700); ck('彩帶：成就卡被領獎畫面蓋住時先不放，關掉領獎才放', u === 0 && await conf() > 5); await p.close(); }
   ck('以上沒有程式例外', !b.errors.length, b.errors[0] || ''); await b.close(); so.close(); sn.close();
 
-  // LINE 回來時一張圖慢 6 秒：量「頁面開始 → 送出換憑證」
-  const slow = async root => { const s = await serve(root, { delay: p => (/\.(webp|png)$/.test(p) ? 6000 : 0) }), b = await launch();
+  // LINE 回來時一張圖慢 10 秒：量「頁面開始 → 送出換憑證」
+  const slow = async root => { const s = await serve(root, { delay: p => (/\.(webp|png)$/.test(p) ? 10000 : 0) }), b = await launch();
     const p = await b.page(`${s.base}/index.html?code=c&state=s`, { init: "localStorage.setItem('line_state',JSON.stringify({v:'s',t:Date.now()}));localStorage.setItem('login_choice_made','1');addEventListener('DOMContentLoaded',()=>{const i=new Image();i.src='img/slow-test.png?'+Math.random();const im=document.querySelector('img');document.body.appendChild(i);const f=window.fetch;window.fetch=(u,o)=>{if(/line/i.test(String(u))&&!window.__at)window.__at=performance.now();return f(u,o)}},{capture:true,once:true})" });
     await p.until(() => p.outer('!!window.__at'), 15000); const at = await p.outer('window.__at'); await sleep(800); const wel = await p.outer("document.getElementById('welcome-screen').style.display!=='none'&&!document.getElementById('login-busy')&&location.search===''"); await b.close(); s.close(); return [at, wel]; };
 for (const d of [OLD, NEW]) require('fs').writeFileSync(`${d}/img/slow-test.png`, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
   const [lo, ln] = await Promise.all([slow(OLD), slow(NEW)]);
-  ck('LINE 回來：圖慢 6 秒，舊版被拖住、新版不等圖', lo[0] > 5500 && ln[0] < 3000, `舊 ${(lo[0] / 1000).toFixed(1)} 秒、新 ${(ln[0] / 1000).toFixed(1)} 秒`); ck('LINE 失敗、沒有角色：回到有登入鈕的歡迎畫面', ln[1]);
+  ck('LINE 回來：圖慢 10 秒，舊版被拖住、新版不等圖', lo[0] > 9500 && ln[0] < 3000, `舊 ${(lo[0] / 1000).toFixed(1)} 秒、新 ${(ln[0] / 1000).toFixed(1)} 秒`); ck('LINE 失敗、沒有角色：回到有登入鈕的歡迎畫面', ln[1]);
   console.log(bad ? `\n✖ ${bad} 項沒過` : '\n全部通過'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

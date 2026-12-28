@@ -11,10 +11,10 @@ const SRC = [
   between('let achievementQueue = [];', 'async function checkAchievements'), between('function showNextAchievement() {', 'function reviewAchievement('),
   between('const _reflDrafts = new Map();', '// v2.12 hotfix 策略 A') + '\n  ch = data.chapter; selectedChapter = ch; restoreReflDraft(); _rewardGone(); renderChoices(data); _restoreSession(data); }',
   between('function _restoreSession(', '// 一般章四格渲染'), between('function confirmChoice(', '// ══ REFLECTION'),
-  between('// ── 寫默想、問 AI、完成，三件事分開', '// ── 默想的每一版'),
-  between("let _finalizeWhy = '';", '  if (isChapterDone(selectedChapter)) { selectChapter(selectedChapter); return true; }   // 等待途中') + '\n  return fakeFinish(reflText); }',
+  between('// ── 寫默想、問 AI、完成，三件事分開', '// ══ COMPLETE'), between('async function completeDevotional() {', '// 完成計分的純函式'),
+  between("let _finalizeWhy = '';", '// ══ REWARD'),
   between('let lastRewardItems = [];', 'function showReward('), between('function closeReward() {', '// ══ 自我約定'),
-  between('function _tellHome(', '// ── 雲端主文件同步'),
+  between('function _tellHome(', '// ── 雲端主文件同步'), between('function _syncMainDoc(', 'function saveToFirestore('),
 ].join('\n');
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 
@@ -28,20 +28,24 @@ function world({ uid = 'u1' } = {}) {
     ...core, console: { warn() {}, error() {} }, Promise, JSON, Object, Map, Set, Math, Date, String, AbortController, clearTimeout: t => { timers[t] = null; },
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length - 1; },
     MutationObserver: class { constructor(f) { this.f = f; } observe() { observers.push(this); } disconnect() { observers.splice(observers.indexOf(this), 1); } },
-    document: { getElementById: el, querySelectorAll: () => ['A', 'B', 'C', 'D'].map(k => el('choice-' + k)).map(b => (b.querySelector = () => null, b)), querySelector: () => null, body: el('body') },
-    currentUser: uid ? { uid } : null, _authSeq: 1, owner: uid || 'guest', getStateOwner: () => w.owner, done: new Set(), isChapterDone: c => c != null && w.done.has(core.chapterKey(c)),
-    getChapter: c => (c ? { chapter: c, reflectionTitle: '題', choices: ['A', 'B', 'C', 'D'].map(k => ({ k, text: k })), responses: { A: '回A', B: '回B', C: '回C', D: '回D' }, ...(w.extra || {}) } : null),
+    document: { getElementById: el, querySelectorAll: () => ['A', 'B', 'C', 'D'].map(k => el('choice-' + k)).map(b => (b.querySelector = () => null, b)), querySelector: () => null, body: el('body'), createElement: mkEl },
+    currentUser: uid ? { uid } : null, _authSeq: 1, owner: uid || 'guest', getStateOwner: () => w.owner, done: new Set(), isChapterDone: c => c != null && (w.done.has(core.chapterKey(c)) || !!w.state.completed[core.chapterKey(c)]),
+    getChapter: c => (c ? { chapter: c, reflectionTitle: '題', baseItem: { slot: 'hat', name: '帽', emoji: '🎩' }, bonusItem: { slot: 'bg', name: '景', emoji: '🌄' }, choices: ['A', 'B', 'C', 'D'].map(k => ({ k, text: k })), responses: { A: '回A', B: '回B', C: '回C', D: '回D' }, ...(w.extra || {}) } : null),
     selectedChapter: null, pendingChoice: null, choiceConfirmed: false, reflSubmitted: false, _reflEditStart: null, sessionChoice: null, sessionMood: null, sessionHasRead: false, interactState: null, sessionInteract: null, chapterReadDone: false,
-    lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false, _reflVersions: new Map(), _reflSentText: null, _claimEls: [], _readXpGiven: new Set(), _readXpKey: c => c,
-    renderEditNote() {}, _paintRead: g => { w.chapterReadDone = true; calls.push(['read', g]); }, renderInteractResult: (d, r, live, back) => calls.push(['interact', r, live, back]), renderChoices: () => { ['A', 'B', 'C', 'D'].forEach(k => { els['choice-' + k] = mkEl('choice-' + k); }); el('complete-btn').disabled = true; },
-    track: (n, p) => calls.push(['track', n, JSON.parse(JSON.stringify(p || {}))]), _elapsed: o => o, showToast: t => calls.push(['toast', t]), showConfirm: async () => w.goBack,
-    saveReflVersion: async t => { calls.push(['save', t]); if (net.saveHold) await net.saveHold; return net.save; },
+    lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false, _readXpGiven: new Set(), _readXpKey: c => c,
+    _paintRead: g => { w.chapterReadDone = true; calls.push(['read', g]); }, renderInteractResult: (d, r, live, back) => calls.push(['interact', r, live, back]), renderChoices: () => { ['A', 'B', 'C', 'D'].forEach(k => { els['choice-' + k] = mkEl('choice-' + k); }); el('complete-btn').disabled = true; },
+    track: (n, p) => calls.push(['track', n, JSON.parse(JSON.stringify(p || {}))]), _elapsed: o => o, showToast: t => calls.push(['toast', t]), showConfirm: async (i, t) => { calls.push(['ask', t]); return w.goBack; },
+    // 默想的假雲端與假手機：net.save＝cloud 成功、phone 雲端失敗但手機有存、false 兩邊都失敗
+    _readReflPending: () => [], _writeReflPending: () => net.save !== false, _writeReflDoc: async (uid, it) => { calls.push(['save', it.text, it.id, uid]); if (net.saveHold) await net.saveHold; if (net.save !== 'cloud') throw Error('down'); }, scheduleResend() {},
+    state: { items: [], completed: {}, xp: 10, level: 1, streak: 0, gender: 'm' }, todayStr: () => '2026-12-28', booksCompleted: () => 0, _wornDirty: new Set(), watchChapterSave() {}, saveState: () => calls.push('saveState'), flushToFirestore() {}, renderAvatar() {}, renderChapterGrid() {}, renderSaveState() {}, checkAchievements: async () => {},
+    saveChapterRecord: (ch, c, has, read, t) => calls.push(['finish', t, w.lastAiResponse]), showReward: (i, b, has) => calls.push(['reward', has]),
+    _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
+    _syncJob: null, _mainDirty: false, _retryN: 0,
     AI_FALLBACK_TEXT: '備用', AI_FUNCTION_URL: 'ai', chapterFull: c => c, aiEquipment: () => [],
     fetch: (u, o) => { calls.push(['fetch', JSON.parse(o.body)]); net.signal = o.signal; return net.fetch ? net.fetch(o) : Promise.resolve({ json: async () => ({ aiResponse: 'AI:' + JSON.parse(o.body).playerText }) }); },
-    fakeFinish: t => { calls.push(['finish', t, w.lastAiResponse]); w.done.add(core.chapterKey(w.selectedChapter)); return true; },
     renderAchievementCard: a => { calls.push(['card', a.key]); el('ach-unlock-overlay').classList.add('show'); }, launchConfetti: () => calls.push('confetti'),
     closeOverlay: id => { calls.push('close:' + id); el(id).classList.remove('show'); }, exitFocusMode: () => calls.push('exitFocus'), refreshHome: () => calls.push('refreshHome'),
-    findScheduleDate: () => null, getScheduleChapters: () => [], calSelectedDate: null, pendingProfileNudge: false, maybeShowProfileNudge: () => calls.push('nudge'), _saveWatch: null,
+    findScheduleDate: () => null, getScheduleChapters: () => [], calSelectedDate: null, pendingProfileNudge: false, _sameValue: null, maybeShowProfileNudge: () => calls.push('nudge'), _saveWatch: { checking: 0 },
   };
   vm.createContext(w); vm.runInContext(SRC, w);
   const run = s => vm.runInContext(s, w);
@@ -65,8 +69,9 @@ test('AI 還在等就直接完成：請求真的中斷、立刻完成；晚回�
   assert.equal((await ask).status, 'stale'); go(); await tick();
   assert.deepEqual([x.w.lastAiResponse, x.ev('ai_response_received').length, x.calls.find(c => c[0] === 'finish')[2]], ['', 0, '']);
 });
-test('AI 剛好在期限內回：照常顯示、計時器收掉、沒有 timedOut', async () => {
-  const x = world(); x.type('甲'); const r = await x.run('askCompanion()');
+test('AI 在期限前最後一刻才回：照常顯示、計時器收掉、沒有 timedOut', async () => {
+  const x = world(); x.type('甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: 'AI:甲' }) }));
+  const a = x.run('askCompanion()'); await tick(); assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 1); x.fire(9900); go(); const r = await a;
   assert.deepEqual({ ...r }, { status: 'ok', text: 'AI:甲' }); assert.equal(x.w.lastAiIsFallback, false);
   assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 0); assert.deepEqual(x.ev('ai_response_received'), [{ chapter: 'NUM4', isFallback: false, withEquipment: false }]);
 });
@@ -99,7 +104,7 @@ test('又問一次：前一次作廢，只留後一次的回應', async () => {
   const x = world(); x.type('甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: '舊' }) }));
   const a = x.run('askCompanion()'); await tick(); x.net.fetch = null; x.type('乙');
   assert.equal((await x.run('askCompanion()')).text, 'AI:乙'); go(); assert.equal((await a).status, 'stale');
-  assert.equal(x.w.lastAiResponse, 'AI:乙'); assert.equal(x.w._reflSentText, '乙'); assert.equal(x.ev('submit_reflection').length, 1, '每次開章只送一次');
+  assert.equal(x.w.lastAiResponse, 'AI:乙'); assert.equal(x.run('_reflSentText'), '乙'); assert.equal(x.ev('submit_reflection').length, 1, '每次開章只送一次');
 });
 test('存默想：雲端／手機／訪客／沒存成／沒寫，各回各的；沒存成就不問 AI', async () => {
   for (const [save, uid, want] of [['cloud', 'u1', { ok: true, where: 'cloud' }], ['phone', 'u1', { ok: true, where: 'phone' }], ['x', null, { ok: true, where: 'guest' }], [false, 'u1', { ok: false, where: 'none' }]]) {
@@ -111,7 +116,7 @@ test('存默想：雲端／手機／訪客／沒存成／沒寫，各回各的�
 test('完成的原因碼：情境題沒確認、清空後反悔、默想沒存成、已完成、連點', async () => {
   let x = world(); assert.equal((await x.run('completeChapter()')).reason, 'choice');
   x.run("confirmChoice('A')"); x.type('甲'); await x.run('saveReflection()'); x.type(''); x.w.goBack = true;
-  assert.equal((await x.run('completeChapter()')).reason, 'cancelled'); x.type('甲'); x.net.save = false; assert.equal((await x.run('completeChapter()')).reason, 'save-failed');
+  assert.equal((await x.run('completeChapter()')).reason, 'cancelled'); x.type('丙'); x.net.save = false; assert.equal((await x.run('completeChapter()')).reason, 'save-failed');
   x.net.save = 'cloud'; const all = await Promise.all([x.run('completeChapter()'), x.run('completeChapter()'), x.run('completeChapter()')]);
   assert.deepEqual(all.map(r => r.reason), ['', 'busy', 'busy']); assert.equal(x.n('finish'), 1); assert.equal((await x.run('completeChapter()')).reason, 'done');
 });
@@ -157,16 +162,92 @@ test('新領獎畫面：成就排在後面，離開才播，播完才問個人�
 });
 test('新領獎畫面被收掉：換章放行成就；換人連排隊的一起丟；畫面自己出錯就退回原本的', () => {
   let x = world(); present(x); x.run(ach('a')); x.open('NUM5'); assert.equal(x.n('card'), 1); assert.equal(x.ev('reward_close').length, 0);
-  x = world(); present(x); x.run(ach('a')); x.run('_rewardGone(true)'); assert.deepEqual([x.n('card'), x.w.pendingProfileNudge], [0, false]); x.run(ach('b')); assert.equal(x.n('card'), 1);
+  x = world(); present(x); x.run(ach('a')); x.run('_dropCeremony()'); assert.deepEqual([x.n('card'), x.w.pendingProfileNudge], [0, false]); x.run(ach('b')); assert.equal(x.n('card'), 1);
   x = world(); x.run("setRewardPresenter(() => { throw new Error('壞') })"); assert.equal(x.run("_presentReward({}, null, [], '')"), false); x.run(ach('a')); assert.equal(x.n('card'), 1);
 });
 test('通知畫面：還沒有 homeChanged 不出錯；它自己出錯也不影響存檔', () => {
   const x = world(); x.run("_tellHome('sync')"); x.w.homeChanged = r => { x.calls.push(['home', r]); throw new Error('畫面壞了'); }; x.run("_tellHome('sync')"); assert.deepEqual(x.calls.filter(c => c[0] === 'home'), [['home', 'sync']]);
-  assert.match(between('function _syncMainDoc(', 'function saveToFirestore('), /renderSaveState\(\);\n    _tellHome\('sync'\);/);
   assert.match(between('function renderSaveState(', '// 另一個分頁可能'), /if \(s !== _saveTold\) \{ _saveTold = s; [^\n]*_tellHome\('save'\); \}\n  if \(!bar\) return;/);
 });
 test('LINE 登入回來不等圖片：掛在開機流程之後，不掛 load', () => {
   assert.doesNotMatch(app, /addEventListener\('load'/);
   const calls = [...app.matchAll(/handleLineCallback\(\)/g)]; assert.equal(calls.length, 2, '定義一次、呼叫一次');
   const boot = app.indexOf("document.addEventListener('DOMContentLoaded', () => {\n"), line = app.indexOf("document.addEventListener('DOMContentLoaded', () => { handleLineCallback(); });"); assert.ok(boot > 0 && line > boot);
+});
+
+// ── 叩叩第一輪覆核（2026-12-28）指出的漏洞 ──
+const full = async (x, t) => { x.run("confirmChoice('A')"); x.el('refl-text').value = t; };
+test('舊畫面等 AI 時改了字、別的分頁先完成：改過的那一版存好，字也還在輸入欄；存不進去要說', async () => {
+  for (const save of ['cloud', false]) {
+    const x = world(); await full(x, '甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: '晚' }) }));
+    const c = x.run('completeDevotional()'); await tick(); x.el('refl-text').value = '乙'; x.w.done.add('NUM4'); x.net.save = save; go(); await c;
+    assert.deepEqual(x.calls.filter(k => k[0] === 'save').map(k => k[1]), ['甲', '乙']); assert.equal(x.el('refl-text').value, '乙'); assert.equal(x.n('finish'), 0);
+    assert.equal(x.calls.some(k => k[0] === 'toast' && /默想沒存成功/.test(k[1])), save === false);
+  }
+});
+test('回應出來之後才在別處完成：按領取會存好這一版、換成已完成，不會按了沒反應', async () => {
+  const x = world(); await full(x, '甲'); await x.run('completeDevotional()'); const btn = x.el('ai-resp').children.at(-1); x.el('refl-text').value = '乙'; x.w.done.add('NUM4');
+  const s = x.run('_chapterSession'); await btn.onclick(); assert.equal(x.run('_chapterSession'), s + 1); assert.deepEqual(x.calls.filter(k => k[0] === 'save').map(k => k[1]), ['甲', '乙']); assert.equal(x.el('refl-text').value, '乙');
+});
+test('清空默想後完成，一律先問一次：存到一半清空、換章回來再清空、還沒問 AI 就清空', async () => {
+  const paths = [async x => { const [p, go] = hold(); x.net.saveHold = p; const a = x.run('askCompanion()'); await tick(); x.type(''); const r = x.run('completeChapter()'); await tick(); go(); await a; return r; },
+    async x => { await x.run('saveReflection()'); x.open('NUM5'); x.open('NUM4'); assert.equal(x.el('refl-text').value, '甲'); x.type(''); return x.run('completeChapter()'); }, async x => { x.type(''); return x.run('completeChapter()'); }];
+  for (const f of paths) for (const back of [true, false]) { const x = world(); x.w.goBack = back; x.run("confirmChoice('A')"); x.type('甲'); const r = await f(x); assert.equal(x.n('ask'), 1); assert.deepEqual({ ...r }, back ? { ok: false, reason: 'cancelled' } : { ok: true, reason: '' }); }
+  const y = world(); y.w.goBack = false; y.run("confirmChoice('A')"); await y.run('completeChapter()'); assert.equal(y.n('ask'), 0, '從頭沒寫的不問');
+});
+test('舊畫面清空後完成：只問一次；選擇回去寫，完成鈕還能再按', async () => {
+  const x = world(); await full(x, '甲'); await x.run('saveReflection()'); x.open('NUM5'); x.open('NUM4'); x.el('refl-text').value = ''; x.w.goBack = true;
+  await x.run('completeDevotional()'); assert.deepEqual(x.calls.filter(k => k[0] === 'ask'), [['ask', '默想已經清空']]); assert.equal(x.el('complete-btn').disabled, false); assert.equal(x.n('finish'), 0);
+});
+test('離開領獎後換人：剩下的成就、正在播的那張、排好的提問，都不會到下一個人身上', () => {
+  for (const at of ['card', 'gap', 'nudge']) {
+    const x = world(); present(x); x.run(ach('a') + ach('b')); x.run('leaveReward()'); assert.equal(x.n('card'), 1);
+    if (at !== 'card') x.closeCard(); if (at === 'nudge') { x.fire(400); x.closeCard(); x.fire(400); }
+    const n = x.n('card'); x.w.currentUser = { uid: 'u2' }; x.run('_dropCeremony()'); assert.equal(x.el('ach-unlock-overlay').classList.contains('show'), false, '正在播的那張要收掉'); x.closeCard(); x.fire(400); x.fire(400); x.fire(600);
+    assert.deepEqual([x.n('card'), x.n('nudge')], [n, 0], at); assert.equal(x.el('ach-unlock-overlay').classList.contains('show'), false); x.run(ach('c')); assert.equal(x.n('card'), n + 1, '下一個人自己的照播');
+  }
+  const y = world(); y.w.pendingProfileNudge = true; y.run('closeReward()'); y.w.currentUser = { uid: 'u2' }; y.fire(600); assert.equal(y.n('nudge'), 0, '舊領獎畫面關掉後換人');
+  assert.match(app.slice(app.indexOf('auth.onAuthStateChanged('), app.indexOf('await _runSettle(user, seq);')), /\n  _dropCeremony\(\);\n/);
+});
+test('新領獎畫面沒說一聲就不見（換章、解除登記、非同步出錯）：成就照播，個人資料照問一次', async () => {
+  for (const how of ["selectChapter('NUM5')", 'setRewardPresenter(null)', '']) {
+    const x = world(); if (how) present(x); else x.run("setRewardPresenter(async () => { throw new Error('壞') }); pendingProfileNudge = true; _presentReward({}, null, [], '')");
+    x.run(ach('a')); if (how) x.run(how); await tick(); assert.equal(x.n('card'), 1, how); x.closeCard(); x.fire(400); x.fire(600); assert.deepEqual([x.n('nudge'), x.w.pendingProfileNudge], [1, false], how);
+  }
+});
+test('離開畫面時取消等待：回 stale、請求中斷、什麼都不留；默想照樣存好', async () => {
+  const x = world(); x.type('甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: '晚' }) })); const a = x.run('askCompanion()'); await tick();
+  x.run('cancelCompanion()'); assert.equal((await a).status, 'stale'); go(); await tick(); assert.deepEqual([x.net.signal.aborted, x.w.lastAiResponse, x.ev('ai_response_received').length, x.n('save')], [true, '', 0, 1]);
+});
+test('登入的人和畫面上的進度對不上：不存、不問、不完成；等 AI 途中才對不上，也不收', async () => {
+  for (const f of [x => { x.w.currentUser = { uid: 'u2' }; }, x => { x.w.drift = true; }, x => { x.w.currentUser = null; }]) {
+    const x = world(); x.run("confirmChoice('A')"); x.type('甲'); f(x);
+    assert.deepEqual([(await x.run('saveReflection()')).ok, (await x.run('askCompanion()')).status, (await x.run('completeChapter()')).reason], [false, 'stale', 'moved']); assert.deepEqual([x.n('save'), x.n('fetch'), x.n('finish')], [0, 0, 0]);
+    const y = world(); y.type('甲'); const [p, go] = hold(); y.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: '晚' }) })); const a = y.run('askCompanion()'); await tick(); f(y); go(); assert.equal((await a).status, 'stale'); assert.equal(y.w.lastAiResponse, '');
+  }
+  const g = world({ uid: null }); g.type('甲'); assert.equal((await g.run('saveReflection()')).ok, true, '一般訪客不受影響');
+});
+test('存默想的途中別處先完成：回報 done、不發獎；完成後再存不會多一篇', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); const [p, go] = hold(); x.net.saveHold = p; const c = x.run('completeChapter()'); await tick(); x.w.done.add('NUM4'); go();
+  assert.deepEqual({ ...await c }, { ok: false, reason: 'done' }); assert.deepEqual([x.n('finish'), x.n('reward')], [0, 0]);
+  const y = world(); y.run("confirmChoice('A')"); y.type('甲'); assert.equal((await y.run('completeChapter()')).ok, true); assert.equal((await y.run('saveReflection()')).ok, false); assert.equal(y.n('save'), 1);
+});
+test('完成的結果是真的計分：連點十次只算一次；存的是最後一版，同樣的字不重存', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); await x.run('askCompanion()'); await x.run('saveReflection()'); assert.equal(x.n('save'), 1); x.type('乙');
+  const rs = await Promise.all(Array.from({ length: 10 }, () => x.run('completeChapter()'))); assert.equal(rs.filter(r => r.ok).length, 1);
+  const saves = x.calls.filter(k => k[0] === 'save'); assert.deepEqual(saves.map(k => k[1]), ['甲', '乙']); assert.equal(x.w.lastReflId, saves[1][2]); assert.notEqual(saves[0][2], saves[1][2]);
+  assert.deepEqual([x.w.state.xp, x.w.state.items.length, x.w.state.streak, x.w.state.completed.NUM4], [45, 2, 1, '2026-12-28']); assert.deepEqual(x.calls.find(k => k[0] === 'finish'), ['finish', '乙', 'AI:甲']); assert.equal(x.run('_reflSentText'), '甲');
+});
+test('再問一次還在等就完成：紀錄裡的回應仍標得出是針對前一版', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); await x.run('askCompanion()'); x.type('乙'); x.net.fetch = () => new Promise(() => {}); x.run('askCompanion()'); await tick();
+  assert.equal((await x.run('completeChapter()')).ok, true); assert.deepEqual(x.calls.find(k => k[0] === 'finish'), ['finish', '乙', 'AI:甲']); assert.equal(x.run('_reflSentText'), '甲');
+});
+test('新畫面問過 AI 後退回舊畫面：看得到同一則回應和領取鈕，不再問一次；改過字才重問', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); await x.run('askCompanion()'); await x.run('completeDevotional()');
+  assert.equal(x.el('ai-resp').classList.contains('show'), true); assert.equal(x.el('ai-resp-text').textContent, 'AI:甲'); assert.equal(x.n('fetch'), 1); await x.el('ai-resp').children.at(-1).onclick(); assert.equal(x.n('finish'), 1);
+  const y = world(); y.run("confirmChoice('A')"); y.type('甲'); await y.run('askCompanion()'); y.type('乙'); await y.run('completeDevotional()'); assert.equal(y.n('fetch'), 2); assert.equal(y.el('ai-resp-text').textContent, 'AI:乙');
+});
+test('一輪同步沒跑完又要求再跑：每一輪結束都通知一次', async () => {
+  const x = world(); let n = 0; const gates = [hold(), hold()]; x.w._syncOnce = async () => { const g = gates[n++]; await g[0]; return { ok: true }; }; x.w.homeChanged = r => x.calls.push(['home', r]);
+  const p = x.run("_syncMainDoc('u1')"); x.run("_syncMainDoc('u1')"); gates[0][1](); await tick(); assert.deepEqual([n, x.n('home')], [2, 1], '第二輪還在跑，第一輪的已經通知'); gates[1][1](); await p; assert.equal(x.n('home'), 2);
 });
