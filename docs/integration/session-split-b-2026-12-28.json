@@ -1,20 +1,20 @@
 {
   "date": "2026-12-28",
-  "source": "09542ddcc22f1a2210900f3f6a179830ed6d92c3",
+  "source": "f197924dd45b152648b7793ab5062a2c6bfe4245",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 430,
-    "pass": 430,
+    "tests": 434,
+    "pass": 434,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 64,
-    "caught": 64
+    "total": 65,
+    "caught": 65
   },
   "browserWhole": {
     "checks": 27,
@@ -38,14 +38,15 @@
   ],
   "fuzz": {
     "tool": "tools/phase8/fuzz-session.js",
-    "runs": 13454,
+    "runs": 13414,
     "fail": 0,
-    "contrast_same_seeds": {
-      "4d9b57f": "31/414",
-      "73688c2": "11/413",
-      "d7895b9": "11/414",
-      "1a99763": "10/413",
-      "03acb79": "16/8426（0/416：少見，要跑久一點才碰得到）"
+    "contrast_60s_from_seed_1": {
+      "4d9b57f": "75/846",
+      "73688c2": "37/846",
+      "d7895b9": "23/846",
+      "1a99763": "33/846",
+      "03acb79": "7/846",
+      "71b0181": "2/847"
     }
   }
 }
