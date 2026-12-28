@@ -367,3 +367,22 @@ test('登入還沒確認完、章已在別處完成：按完成有提示，字�
   const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.w.done.add('NUM4'); x.run("confirmChoice('A')"); await x.run('completeDevotional()');
   assert.ok(x.calls.some(k => k[0] === 'toast' && /登入狀態/.test(k[1]))); assert.equal(x.el('refl-text').value, '甲'); x.w.currentUser = { uid: 'u1' }; x.w._authSeq++; await x.run('completeDevotional()'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
 });
+
+// ── 叩叩第六輪覆核（2026-12-28）──
+test('還沒存成的那一版：重讀時清空輸入欄也不會丟，失敗要說、下次打開再試；存成後不再放回', async () => {
+  for (const early of [false, true]) {   // early＝登入還沒確認就清空離開
+    const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4'); const back = () => { x.w.currentUser = { uid: 'u1' }; x.w._authSeq++; };
+    if (!early) { back(); x.net.save = false; } x.el('refl-text').value = ''; x.open('NUM5'); await tick(); if (early) back();
+    assert.equal(x.calls.filter(k => k[0] === 'toast' && /NUM4.*默想沒存成功/.test(k[1])).length, early ? 0 : 1); x.net.save = 'cloud'; x.open('NUM4'); await tick(); assert.equal(x.el('refl-text').value, early ? '' : '甲', '沒存成的看得到');
+    assert.deepEqual([...new Set(saves(x).map(v => v[0]))], ['甲']); const n = saves(x).length; assert.equal(n, early ? 1 : 2); x.el('refl-text').value = ''; x.open('NUM5'); x.open('NUM4'); await tick(); assert.equal(x.el('refl-text').value, ''); assert.equal(saves(x).length, n);
+  }
+});
+test('completeChapter 回 done 之後：同一畫面再改字不會多一篇；等著的 AI 中斷，晚回也不存', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); const go = late(x), a = x.run('askCompanion()'); await tick(); x.w.done.add('NUM4');
+  assert.equal((await x.run('completeChapter()')).reason, 'done'); assert.equal(x.net.signal.aborted, true); x.el('refl-text').value = '乙'; assert.equal((await x.run('saveReflection()')).ok, false); go(); assert.equal((await a).status, 'stale'); x.open('NUM5'); await tick();
+  assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
+test('換到別人又換回來、由自己完成：之前留下的待補紀錄清掉，重新打開不會同一版多一篇', async () => {
+  const x = world(); await full(x, '甲'); const to = (u, d) => { x.w.currentUser = { uid: u }; x.w.owner = u; x.w._authSeq++; x.w.done = new Set(d); };
+  to('u2', ['NUM4']); await x.run('completeChapter()'); to('u1', []); assert.equal((await x.run('completeChapter()')).ok, true); x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
