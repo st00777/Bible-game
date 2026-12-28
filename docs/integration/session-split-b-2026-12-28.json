@@ -1,20 +1,20 @@
 {
   "date": "2026-12-28",
-  "source": "cd65a9ab183c9aee44f2d22ff346f53a66a7a3a5",
+  "source": "99a568699571f5c4d22bb26684893d8b781a6adc",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 414,
-    "pass": 414,
+    "tests": 420,
+    "pass": 420,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 39,
-    "caught": 39
+    "total": 49,
+    "caught": 49
   },
   "browserWhole": {
     "checks": 26,
@@ -29,7 +29,7 @@
     "checks": 156,
     "pass": 156,
     "fail": 0,
-    "note": "S1、S3b 第一次執行時 Chrome 沒有回應，重開後通過；S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
+    "note": "Chrome 沒有回應時自動重開一次；S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
   },
   "notVerified": [
     "真手機",
