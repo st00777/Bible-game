@@ -2566,7 +2566,10 @@ function restoreReflDraft() {
   document.getElementById('refl-text').value = draft || (done && late ? late.raw : '');
   _openUndone = !done;
   // 寫到一半就去看別章，這一章卻在別處完成了（或上次沒存成）：打開時馬上存
-  if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') { _openUndone = true; _saveLate(); _openUndone = false; }
+  if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
+    _openUndone = true; _saveLate();
+    _openUndone = !!(_reflLate.get(key) || {}).bad;   // 登入還沒確認完、暫時不能存：離開這一章或下次打開再試
+  }
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -2747,7 +2750,7 @@ function renderChoices(data) {
   // 護欄：既沒四格也沒認得的互動題（內容與程式版本錯開的極端情況）→ 直接可完成，不白屏、不卡住
   if (!choices.length) {
     choiceConfirmed = true;
-    if (!isChapterDone(selectedChapter)) document.getElementById('complete-btn').disabled = false;
+    if (_openUndone) document.getElementById('complete-btn').disabled = false;   // 途中在別處完成的也要能按：按了會存好字、換成已完成
   }
 }
 
@@ -2931,7 +2934,7 @@ function renderInteractResult(data, result, live, back) {
   fb.textContent = result === 'skip' ? data.interact.skipText : data.interact.doneText;
   fb.style.display = 'block';
   if (!live) return;
-  if (!isChapterDone(selectedChapter)) document.getElementById('complete-btn').disabled = false;
+  if (_openUndone) document.getElementById('complete-btn').disabled = false;   // 途中在別處完成的也要能按：按了會存好字、換成已完成
   if (back) { fb.style.animation = 'none'; return; }
   fb.style.animation = 'popIn .4s ease';
   afterAnimation(fb, () => fb.scrollIntoView({ behavior: 'smooth', block: 'start' }), 800);
@@ -2983,7 +2986,7 @@ function confirmChoice(k) {
   pendingChoice = null;
   // B1: choice_confirm
   track('choice_confirm', _elapsed({ chapter: selectedChapter, choice: k }));
-  if (!isChapterDone(selectedChapter)) document.getElementById('complete-btn').disabled = false;
+  if (_openUndone) document.getElementById('complete-btn').disabled = false;   // 途中在別處完成的也要能按：按了會存好字、換成已完成
   return true;
 }
 // 舊畫面：四格鎖定、標出選的那格、顯示回饋
@@ -3084,13 +3087,13 @@ function _movedSince() { const sess = _chapterSession, seq = _authSeq; return ()
 function _ownerToast() { showToast('⚠️ 登入狀態剛剛變了，請再按一次；還是不行就重新整理'); }
 // 這一章在別的分頁或別支手機完成了，輸入欄卻還有沒存的字：存進默想歷史，不能憑空消失。存過的那一版不會重存
 function _saveLate() {
-  if (!_openUndone || !isChapterDone(selectedChapter) || _notMine()) return;
+  if (!_openUndone || !isChapterDone(selectedChapter)) return;
   const raw = document.getElementById('refl-text').value;
   const key = chapterKey(selectedChapter), had = _reflLate.get(key);
   if (!raw.trim() || (had && had.raw === raw && !had.bad)) return;   // 同一版已經在存、或存好了
-  const late = { raw, bad: false };
+  const late = { raw, bad: _notMine() }, uid = currentUser && currentUser.uid;   // 歸屬還對不上（登入通知還沒到）：先留著、之後再存；真的換了人，下次開章時整份丟掉
   _reflLate.set(key, late);
-  if (currentUser) saveReflVersion(raw.trim()).then(ok => { if (ok) return; late.bad = true; showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
+  if (uid && !late.bad) saveReflVersion(raw.trim()).then(ok => { if (ok) return; late.bad = true; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
 function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }

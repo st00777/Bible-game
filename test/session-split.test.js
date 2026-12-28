@@ -74,7 +74,7 @@ test('AI 在期限前最後一刻才回：照常顯示、計時器收掉、沒�
   const x = world(); x.type('甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: 'AI:甲' }) }));
   const a = x.run('askCompanion()'); await tick(); assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 1); x.pass(9900); go(); const r = await a;
   assert.deepEqual({ ...r }, { status: 'ok', text: 'AI:甲' }); assert.equal(x.w.lastAiIsFallback, false);
-  assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 0); x.pass(5000); assert.equal(x.w.lastAiResponse, 'AI:甲'); assert.deepEqual(x.ev('ai_response_received'), [{ chapter: 'NUM4', isFallback: false, withEquipment: false }]);
+  assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 0); x.pass(5000); assert.equal(x.w.lastAiResponse, 'AI:甲'); assert.equal(x.w.lastAiIsFallback, false); assert.deepEqual(x.ev('ai_response_received'), [{ chapter: 'NUM4', isFallback: false, withEquipment: false }]);
 });
 test('10 秒沒回、或只回標頭而內容卡住：備用文字、timedOut，之後才到的什麼都不改', async () => {
   for (const body of [false, true]) {
@@ -333,4 +333,23 @@ test('補存失敗：下次打開再試；成功後不重存。自己清空的�
   const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.net.save = false; x.open('NUM5'); await tick(); x.net.save = 'cloud'; x.open('NUM4'); await tick(); x.open('NUM5'); x.open('NUM4'); await tick();
   assert.equal(saves(x).length, 2); assert.equal(new Set(x.calls.filter(k => k[0] === 'save').map(k => k[2])).size, 1, '同一版同一個編號'); assert.equal(x.el('refl-text').value, '甲');
   x.el('refl-text').value = ''; x.open('NUM5'); x.open('NUM4'); assert.equal(x.el('refl-text').value, '');
+});
+
+// ── 叩叩第四輪覆核（2026-12-28）──
+test('登入通知晚到：接回的字先留著，確認是同一人後離開那一章就存；是別人就丟掉', async () => {
+  for (const who of ['u1', 'u2']) {
+    const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4'); assert.equal(x.el('refl-text').value, '甲'); assert.equal(x.n('save'), 0);
+    x.w.currentUser = { uid: who }; x.w.owner = who; x.w._authSeq++; x.open('NUM5'); await tick(); assert.equal(x.n('save'), who === 'u1' ? 1 : 0, '離開那一章就存'); x.open('NUM4'); await tick();
+    assert.deepEqual(saves(x), who === 'u1' ? [['甲', 'u1']] : []); assert.equal(x.el('refl-text').value, who === 'u1' ? '甲' : '');
+  }
+});
+test('確認選項之前就在別處完成：完成鈕按得到，按了存好字、換成已完成；自己完成的章不會再亮', async () => {
+  const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.run("confirmChoice('A')"); assert.equal(x.el('complete-btn').disabled, false);
+  await x.run('completeDevotional()'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]); assert.deepEqual([x.n('finish'), x.n('reward'), x.el('refl-text').value], [0, 0, '甲']);
+  const y = world(); y.w.done.add('NUM4'); y.open('NUM4'); y.run("confirmChoice('A')"); assert.equal(y.el('complete-btn').disabled, true, '打開時就完成的章不亮');
+  assert.match(between('  if (!live) return;', "fb.style.animation = 'popIn"), /if \(_openUndone\) document/, '互動章同一條規則');
+});
+test('補存失敗時已經換人：不對下一個人跳提示', async () => {
+  const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.net.save = false; const [p, go] = hold(); x.net.saveHold = p; x.open('NUM5'); await tick(); x.w.currentUser = { uid: 'u2' }; x.w.owner = 'u2'; go(); await tick();
+  assert.equal(x.calls.some(k => k[0] === 'toast' && /默想沒存成功/.test(k[1])), false);
 });
