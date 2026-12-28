@@ -37,6 +37,7 @@ function world({ uid = 'u1' } = {}) {
     track: (n, p) => calls.push(['track', n, JSON.parse(JSON.stringify(p || {}))]), _elapsed: o => o, showToast: t => calls.push(['toast', t]), showConfirm: async (i, t) => { calls.push(['ask', t]); return w.goBack; },
     // 默想的假雲端與假手機：net.save＝cloud 成功、phone 雲端失敗但手機有存、false 兩邊都失敗
     _readReflPending: () => [], _writeReflPending: () => net.save !== false, _writeReflDoc: async (uid, it) => { calls.push(['save', it.text, it.id, uid]); if (net.saveHold) await net.saveHold; if (net.save !== 'cloud') throw Error('down'); }, scheduleResend() {},
+    homeChanged: reason => calls.push(['home', reason]),
     state: { items: [], completed: {}, xp: 10, level: 1, streak: 0, gender: 'm' }, todayStr: () => '2026-12-28', booksCompleted: () => 0, _wornDirty: new Set(), watchChapterSave() {}, saveState: () => calls.push('saveState'), flushToFirestore() {}, renderAvatar() {}, renderChapterGrid() {}, renderSaveState() {}, checkAchievements: async () => {},
     saveChapterRecord: (ch, c, has, read, t) => calls.push(['finish', t, w.lastAiResponse]), showReward: (i, b, has) => calls.push(['reward', has]),
     _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
@@ -168,7 +169,7 @@ test('新領獎畫面被收掉：換章放行成就；換人連排隊的一起�
   x = world(); x.run("setRewardPresenter(() => { throw new Error('壞') })"); assert.equal(x.run("_presentReward({}, null, [], '')"), false); x.run(ach('a')); assert.equal(x.n('card'), 1);
 });
 test('通知畫面：還沒有 homeChanged 不出錯；它自己出錯也不影響存檔', () => {
-  const x = world(); x.run("_tellHome('sync')"); x.w.homeChanged = r => { x.calls.push(['home', r]); throw new Error('畫面壞了'); }; x.run("_tellHome('sync')"); assert.deepEqual(x.calls.filter(c => c[0] === 'home'), [['home', 'sync']]);
+  const x = world(); delete x.w.homeChanged; x.run("_tellHome('sync')"); x.w.homeChanged = r => { x.calls.push(['home', r]); throw new Error('畫面壞了'); }; x.run("_tellHome('sync')"); assert.deepEqual(x.calls.filter(c => c[0] === 'home'), [['home', 'sync']]);
   assert.match(between('function renderSaveState(', '// 另一個分頁可能'), /if \(s !== _saveTold\) \{ _saveTold = s; [^\n]*_tellHome\('save'\); \}\n  if \(!bar\) return;/);
 });
 test('LINE 登入回來不等圖片：掛在開機流程之後，不掛 load', () => {

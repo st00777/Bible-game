@@ -601,7 +601,8 @@ test('換帳號：上一個人的個人資料快取要清掉；空間不足時�
 
 test('登入流程裡出任何錯：都會落到主畫面或建立角色，不留空白', async () => {
   const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
-  let first = true; x.w.homeChanged = x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
+  x.w.homeChanged = reason => { if (reason === 'cloud') x.w.renderAvatar(); };
+  let first = true; x.w.renderAvatar = () => { if (first) { first = false; throw new Error('boom'); } };
   await x.login('u1'); assert.equal(first, false); assert.equal(x.screen(), 'showMainAppScreen');
 });
 
@@ -655,11 +656,11 @@ test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）�
   x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
 });
 
-
 test('applyWear：兩支手機同時換不同部位，同步後兩邊都保留', async () => {
   const a = world({ cloud: { u1: player(['GEN1']) } });
   const b = world({ shared: a.C });
   await a.login('u1'); await b.login('u1');
+  a.net.slow = b.net.slow = 20;
   assert.equal(a.w.eval("applyWear({hat:'👑'}).changed.join()"), 'hat');
   assert.equal(b.w.eval("applyWear({item:'📖'}).changed.join()"), 'item');
   await Promise.all([a, b].map(x => x.w.eval('flushToFirestore()')));

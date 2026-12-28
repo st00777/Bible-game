@@ -76,7 +76,9 @@ test('沒有真的換就不能送：把畫面上的舊值再送一次，會脫�
     const C = makeCloud({ u1: withHat('') }), a = world({ local: withHat(''), owner: 'u1', shared: C }), b = world({ local: withHat(''), owner: 'u1', shared: C });
     await a.login('u1'); await b.login('u1');
     apply(b, vm.wearIntent(b.state(), 'hat', 'GEN1|hat|c|👑')); await b.w.eval('flushToFirestore()');
-    apply(a, careful ? vm.wearIntent(a.state(), 'hat', null) : { field: 'hat', value: '' });   // a 還不知道 b 戴了帽子，本來就沒戴
+    // a 還不知道 b 戴了帽子。保留反例，刻意繞過 applyWear 強送舊值。
+    if (careful) apply(a, vm.wearIntent(a.state(), 'hat', null));
+    else a.w.eval("state.hat = ''; _wornDirty.add('hat'); saveState()");
     await a.finish('NUM4'); return C.docs.u1.hat;
   };
   assert.equal(await run(false), '', '接錯：帽子被脫掉'); assert.equal(await run(true), '👑', '接對：帽子還在');

@@ -276,9 +276,7 @@ async function loadFromFirestore(uid, opts) {
     try { localStorage.setItem('fontSize', r.cloud.fontSize); } catch (e) {}   // 空間滿：字級照樣套用
     applyFontSize(r.cloud.fontSize);
   }
-  if (typeof renderAvatar === 'function') renderAvatar();
-  if (typeof renderChapterGrid === 'function') renderChapterGrid();
-  if (typeof renderCalendar === 'function') renderCalendar();
+  homeChanged('cloud');
   if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
   return 'loaded';
 }
@@ -1747,7 +1745,7 @@ window.addEventListener('storage', e => {
     // 登入的帳號：這個分頁有、那個分頁沒有的進度要留著（例如剛被拒絕寫入的那章）。訪客照那個分頁的（可能是重置）
     if (currentUser && stateBelongsToCurrentUser()) _growWith(mine);
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
-      renderAvatar(); renderChapterGrid(); renderCalendar();
+      homeChanged('tab');
     }
   } catch (err) { console.warn('storage sync error:', err); }
 });
@@ -1980,12 +1978,44 @@ function exitFocusMode(opts) {
 // issue #31：今日章在 initApp 就自動載入首頁下方，玩家不按「開始靈修」也能做完 → 不在焦點模式，
 // 刷新不能只綁在 exitFocusMode 裡，closeReward 要無條件呼叫這支。
 function refreshHome() {
-  renderAvatar();
-  renderCalendar();
-  if (calSelectedDate) updateDayInfoBar(calSelectedDate, parseInt(calSelectedDate.split('-')[2], 10));
-  renderCalEntry();
-  renderAttendance();
+  homeChanged('refresh');
 }
+
+const _homeListeners = new Set();
+let _drawingHome = false, _nextHomeReason = null;
+
+function onHomeChanged(fn) {
+  _homeListeners.add(fn);
+  return () => _homeListeners.delete(fn);
+}
+
+function homeChanged(reason) {
+  // 補稱號可能同步觸發存檔通知。合併重入，只補畫一次。
+  for (let pass = 0; pass < 2; pass++) {
+    const main = document.getElementById('main-app');
+    if (!main || main.style.display === 'none' || document.getElementById('login-busy') || _ownerDrifted()) return;
+    if (_drawingHome) { _nextHomeReason = reason; return; }
+    _drawingHome = true;
+    try {
+      renderAvatar();
+      renderCalendar();
+      if (reason === 'refresh') {
+        if (calSelectedDate) updateDayInfoBar(calSelectedDate, parseInt(calSelectedDate.split('-')[2], 10));
+        renderCalEntry();
+        renderAttendance();
+      }
+      for (const fn of [..._homeListeners]) {
+        try { fn(reason); } catch (e) { console.error('[home]', e); }
+      }
+    } finally {
+      _drawingHome = false;
+      reason = _nextHomeReason;
+      _nextHomeReason = null;
+    }
+    if (reason === null) return;
+  }
+}
+
 // 🔥 出席燈：今天完成任一章才亮；只管亮暗、不帶催促文案（ADR 0001 出席驅動）
 function renderAttendance() {
   const pill = document.getElementById('streak-pill');
@@ -2111,7 +2141,7 @@ function markAsRead(source) {
     const _xpUp = applyXp(state.xp, state.level, 15);
     state.xp = _xpUp.xp; state.level = _xpUp.level;
     saveState();
-    renderAvatar();
+    homeChanged('read');
   }
   _paintRead(gain);
 }
@@ -3420,8 +3450,7 @@ async function _finalizeOnce(reflText) {
   saveChapterRecord(selectedChapter, sessionChoice, hasBonus, sessionHasRead, reflText);
   if (currentUser) _reflVersions.delete(`${currentUser.uid}|${chapterKey(selectedChapter)}`);
 
-  renderAvatar();
-  renderChapterGrid();
+  homeChanged('complete');
   track('complete_devotional', _elapsed({ chapter: selectedChapter }));
 
   // 合併日完成第二章 toast：在 reward overlay open 後 1.8s 觸發，等 confetti 收尾再出現
@@ -3788,13 +3817,12 @@ function updateWardPreview() {
 
 function saveWardrobe() {
   // 只套用打開衣櫃之後真的換過的；開著的時候雲端可能剛同步進來，沒動的部位不能寫回舊的
+  const changes = {};
   [['hat', 'hat'], ['body', 'body'], ['item', 'hand'], ['bg', 'bg'], ['title', 'title']].forEach(([f, k]) => {
     if (wardOpened && wardSel[k] === wardOpened[k]) return;
-    state[f] = wardSel[k] || '';
-    if (currentUser) _wornDirty.add(f);
+    changes[f] = wardSel[k];
   });
-  saveState();
-  renderAvatar();
+  applyWear(changes);
   track('equipment_change', { hat: state.hat || '', body: state.body || '', hand: state.item || '', bg: state.bg || '', title: state.title || '' });
   closeOverlay('ward-overlay');
   showToast('✅ 裝扮已儲存！');
@@ -3804,6 +3832,23 @@ function saveWardrobe() {
     document.getElementById('r-body').textContent = state.body;
     document.getElementById('r-item').textContent = state.item;
   }
+}
+
+function applyWear(changes) {
+  const changed = [];
+  if (!changes || typeof changes !== 'object') return { changed };
+  for (const [field, value] of Object.entries(changes)) {
+    if (!['hat', 'body', 'item', 'bg', 'title'].includes(field)) continue;
+    if (typeof value !== 'string' || state[field] === value) continue;
+    state[field] = value;
+    if (currentUser) _wornDirty.add(field);
+    changed.push(field);
+  }
+  if (changed.length) {
+    saveState();
+    homeChanged('wear');
+  }
+  return { changed };
 }
 
 // ══ DEV MODE ════════════════════════════════════════════
@@ -3874,8 +3919,7 @@ function unlockAllItems() {
 
   if (state.streak < 3) state.streak = 3;
   saveState();
-  renderAvatar();
-  renderChapterGrid();
+  homeChanged('unlock');
   showToast('🛠️ 開發者模式：所有裝備已解鎖');
 }
 
@@ -3908,8 +3952,7 @@ async function doReset(type) {
       rewardClaimed:{}, rewardClaimedMigrated:false   // 少了這兩欄，之後登入會寫不上雲端
     }));
     saveState({ replace: true });
-    renderAvatar();
-    renderChapterGrid();
+    homeChanged('reset');
     _reflDraftOwner = null;   // 重置進度：寫到一半的默想也不留
     _chapterSession++; _finalizing = null;   // 還在等的「完成」一律作廢，不能算進重置後的進度
     document.getElementById('page-devotion').classList.add('chapter-empty');   // 第一章那一卷可能還沒載到：先收起舊的那一章，開好了由 openChapter 放回
