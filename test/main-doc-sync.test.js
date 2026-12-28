@@ -20,7 +20,7 @@ const SRC = [
   between('const _readXpGiven = new Set();', 'function renderGuide(data) {'),
   between('let _lineLoginPending = false;', 'async function updateProfile('),
   between('let _chapterSession = 0;', '  sessionChoice = null;') + '}',
-  between('async function submitReflection() {', '// ══ COMPLETE'),
+  between('// ── 寫默想、問 AI、完成，三件事分開', '// ══ COMPLETE'),
   between('async function completeDevotional() {', '// 完成計分的純函式'),
   between("let wardSel = {", 'function openWardrobe('),
   between('function saveWardrobe() {', '// ══ DEV MODE'),
@@ -30,7 +30,7 @@ const SRC = [
     currentUser = user; if (user) _lineLoginPending = false;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
     await _runSettle(user, seq);
   }`,
-].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;');
+].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;').replace(/const AI_TIMEOUT_MS = \d+;/, 'const AI_TIMEOUT_MS = 150;');
 globalThis.SCHEDULE = globalThis.SCHEDULE || {};   // core.js 的補讀判斷會讀
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 // 沒存好會一直自動再試（2026-12-27）：測完把還排著的計時器清掉，測試程式才會結束
@@ -93,6 +93,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
       },
     },
     currentUser: null, unlockedAchievements: {}, firestoreSaveTimer: null, sessionHasRead: false, chapterReadDone: false, selectedChapter: 'NUM4', CHAPTERS: [{ chapter: 'GEN1' }],
+    AbortController, _finalizing: null, _rewardGone() {},   // B-CC（2026-12-28）
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
