@@ -398,3 +398,23 @@ test('清空後一直存不進：每次重開都看得到那一版；已經打�
   x.w.currentUser = { uid: 'u1' }; x.w._authSeq++; x.net.save = false; for (let i = 0; i < 3; i++) { x.open('NUM4'); await tick(); assert.equal(x.el('refl-text').value, '甲', '第 ' + (i + 1) + ' 次'); }
   const [p, go] = hold(); x.net.saveHold = p; x.open('NUM4'); x.el('refl-text').value = '別的'; go(); await tick(); assert.equal(x.el('refl-text').value, '別的');
 });
+
+// ── 叩叩第八輪覆核（2026-12-28）──
+const swapTo = (x, u, d) => { x.w.currentUser = u ? { uid: u } : null; x.w.owner = u || 'guest'; x.w._authSeq++; x.w.done = new Set(d); };
+test('換人期間 AI 才回來：不會拿下一個人的完成狀態留下待補；換回來清空的字不會被存', async () => {
+  const x = world(); x.type('甲'); const go = late(x), a = x.run('askCompanion()'); await tick(); x.type('乙'); swapTo(x, 'u2', ['NUM4']); go(); await a;
+  swapTo(x, 'u1', []); x.type(''); x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]); assert.equal(x.el('refl-text').value, '');
+});
+test('換人期間 AI 回來、或按了領取、或直接完成：換回來原畫面的按鈕都還能按，也完成得了', async () => {
+  const x = world(); await full(x, '甲'); const go = late(x), c = x.run('completeDevotional()'); await tick(); swapTo(x, 'u2', ['NUM4']); go(); await c; swapTo(x, 'u1', []); assert.equal(x.el('complete-btn').disabled, false);
+  x.net.fetch = null; await x.run('completeDevotional()'); const b = x.el('ai-resp').children.at(-1); swapTo(x, 'u2', ['NUM4']); await b.onclick(); assert.equal(b.disabled, false); assert.equal(x.n('finish'), 0); swapTo(x, 'u1', []); await b.onclick(); assert.equal(x.n('finish'), 1); assert.equal(x.n('reward'), 1);
+  const y = world(); y.run("confirmChoice('A')"); y.w.showConfirm = async () => { swapTo(y, 'u2', ['NUM4']); return false; }; await y.run('completeDevotional()'); swapTo(y, 'u1', []); assert.equal(y.el('complete-btn').disabled, false); assert.equal(y.n('finish'), 0);
+});
+test('登入通知還沒到、這章已在別處完成：等 AI 或按領取之後，按鈕都還能再按', async () => {
+  const x = world(); await full(x, '甲'); await x.run('completeDevotional()'); const b = x.el('ai-resp').children.at(-1); x.w.currentUser = null; x.w._authSeq++; x.w.done.add('NUM4'); await b.onclick(); assert.equal(b.disabled, false); assert.ok(x.calls.some(k => k[0] === 'toast' && /登入狀態/.test(k[1])));
+  x.w.currentUser = { uid: 'u1' }; const s = x.run('_chapterSession'); await b.onclick(); assert.equal(x.run('_chapterSession'), s + 1); assert.equal(x.n('finish'), 0);
+});
+test('雲端登入的人和手機上這份進度對不上時：待補的先留著、一個字都不送；對上了才送', async () => {
+  const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.w.currentUser = { uid: 'u2' }; x.open('NUM5'); await tick(); assert.equal(x.n('save'), 0);
+  x.w.currentUser = { uid: 'u1' }; x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});

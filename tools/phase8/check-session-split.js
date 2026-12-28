@@ -77,7 +77,7 @@ async function record(b, base, user, flow) {
     ck('等 AI 時改字、別處先完成：兩版都存好，字還在，顯示已完成', t.join('|') === '乙，改過|甲' && await p.r("document.getElementById('refl-text').value==='乙，改過'&&document.getElementById('done-banner').classList.contains('show')"), t.join('｜')); await p.close(); }
 
   // 最長的提示在小手機上也要整句看得到
-  { const p = await start(b, sn.base, null); const r = await p.r("(()=>{showToast('⚠️ 帖撒羅尼迦前書 第5章先前寫的默想沒存成功，請重新打開那一章');const t=document.body.lastElementChild,q=t.getBoundingClientRect();return JSON.stringify([t.offsetLeft-t.offsetWidth/2,t.offsetWidth,innerWidth,t.scrollWidth,t.clientWidth])})()"), v = JSON.parse(r); ck('長提示不超出畫面', v[0] >= 0 && v[0] + v[1] <= v[2] && v[3] <= v[4], r); await p.close(); }
+  { const p = await start(b, sn.base, null); const r = await p.r("(()=>{showToast('⚠️ 帖撒羅尼迦前書 第5章先前寫的默想沒存成功，請重新打開那一章');const t=document.body.lastElementChild,q=t.getBoundingClientRect();t.getAnimations().forEach(a=>{a.pause();a.currentTime=150});const m=t.getBoundingClientRect();t.getAnimations().forEach(a=>a.finish());const e=t.getBoundingClientRect();return JSON.stringify([Math.min(m.left,e.left),Math.max(m.right,e.right),innerWidth,t.scrollWidth,t.clientWidth])})()"), v = JSON.parse(r); ck('長提示不超出畫面（進場動畫中、動畫後）', v[0] >= 0 && v[1] <= v[2] && v[3] <= v[4], r); await p.close(); }
 
   // 訪客寫到一半去登入，回來照樣能寫、能完成；換人之後不會被歸屬核對擋住
   { const p = await start(b, sn.base, null); await open(p, 'NUM4'); await answer(p); await type(p, '訪客寫的'); await p.r("__fake.login('test-C').then(()=>1)"); await p.until(() => p.r("!!currentUser&&!document.getElementById('login-busy')&&!_notMine()"), 15000); await sleep(600);

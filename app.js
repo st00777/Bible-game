@@ -3080,14 +3080,17 @@ let _aiRun = null;           // 正在等的那一次 AI
 let _reflWrote = false;      // 這一章寫過或送出過默想：之後清空再完成，要先問一次（切到別章再回來也記得）
 let _reflShown = false;      // 舊畫面已經在 #ai-resp 顯示（或正在等）這一次的回應
 // 登入的人、這份進度、打開這一章的人，不是同一個（正在換帳號、別的分頁換了人）：默想不能存、不能問、不能完成
-function _notMine() { return (_reflDraftOwner !== null && _reflDraftOwner !== _draftOwnerNow()) || _ownerDrifted() || (currentUser ? !stateBelongsToCurrentUser() : !['guest', 'legacy'].includes(getStateOwner())); }
+const _otherOwner = () => _reflDraftOwner !== null && _reflDraftOwner !== _draftOwnerNow();   // 換了人，畫面還是上一個人打開的
+function _notMine() { return _otherOwner() || _ownerDrifted() || (currentUser ? !stateBelongsToCurrentUser() : !['guest', 'legacy'].includes(getStateOwner())); }
 // 記下現在是哪一次開章、哪一次登入；之後呼叫它，true＝途中換了章、換了帳號，或這份進度已經不是他的
 function _movedSince() { const sess = _chapterSession, seq = _authSeq; return () => sess !== _chapterSession || seq !== _authSeq || _notMine(); }
 function _ownerToast() { showToast('⚠️ 登入狀態剛剛變了，請再按一次；還是不行就重新整理'); }
 // 這一章在別的分頁或別支手機完成了，輸入欄卻還有沒存的字：存進默想歷史，不能憑空消失。存過的那一版不會重存
 // 留下來的那一版放 _reflLate；之後（登入通知到了、上次沒存成）補存的也是那一版，不是重讀已完成的章時另外打的字
+// 完成了沒，一律以「打開這一章的人」為準：換了人、畫面還沒重開時，下一個人完成了沒跟這個畫面無關
+function _doneHere() { return !_otherOwner() && isChapterDone(selectedChapter); }
 function _saveLate() {
-  if (!isChapterDone(selectedChapter)) return;
+  if (!_doneHere()) return;
   const key = chapterKey(selectedChapter), raw = document.getElementById('refl-text').value;
   if (_openUndone && raw.trim() && (_reflLate.get(key) || {}).raw !== raw) _reflLate.set(key, { raw, bad: true });
   const late = _reflLate.get(key), uid = currentUser && currentUser.uid, name = chapterFull(selectedChapter);
@@ -3102,8 +3105,8 @@ function _saveLate() {
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
   });
 }
-// 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
-function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }
+// 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。回傳有沒有換成；登入還沒確認完就先不換（false），呼叫的人要讓按鈕還能再按
+function _showDoneElsewhere() { if (_notMine()) return false; selectChapter(selectedChapter); return true; }
 
 function setReflDraft(text) {
   const ta = document.getElementById('refl-text');
@@ -3265,7 +3268,7 @@ async function saveReflVersion(text) {
 // resolveItem（依性別解析裝備）已搬到 core.js。
 
 async function completeDevotional() {
-  if (isChapterDone(selectedChapter)) { if (_openUndone) { if (_notMine()) _ownerToast(); else _showDoneElsewhere(); } return; }   // 按之前就在別處完成了
+  if (_doneHere()) { if (_openUndone && !_showDoneElsewhere()) _ownerToast(); return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
   const reflText = document.getElementById('refl-text').value.trim();
@@ -3282,7 +3285,7 @@ async function completeDevotional() {
   if (reflText && !_reflShown) {
     const ok = await submitReflection();
     if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
-    if (isChapterDone(selectedChapter)) { _showDoneElsewhere(); return; }   // 等 AI 時別的分頁或別支手機已經完成這一章
+    if (_doneHere() && _showDoneElsewhere()) return;   // 等 AI 時別的分頁或別支手機已經完成這一章
     if (ok === false) {
       // 存檔失敗 → 不進入可完成路徑（不生綠鈕），讓玩家重送
       btn.disabled = false;
@@ -3313,7 +3316,7 @@ async function completeDevotional() {
     claimBtn.onclick = async () => {
       if (claimBtn.disabled) return;
       claimBtn.disabled = true;
-      if (isChapterDone(selectedChapter)) { _showDoneElsewhere(); return; }   // 回應出來後才在別處完成
+      if (_doneHere() && _showDoneElsewhere()) return;   // 回應出來後才在別處完成
       if (await finalizeCompletion()) { [claimHint, editNote, claimBtn].forEach(e => e.remove()); }
       else claimBtn.disabled = false;
     };
@@ -3322,8 +3325,8 @@ async function completeDevotional() {
   } else {
     // 沒默想 → 當下完成 + 動畫（行為等同現況）
     if (await finalizeCompletion() || sess !== _chapterSession) return;
-    if (isChapterDone(selectedChapter)) _showDoneElsewhere();   // 問要不要寫默想的時候，別處完成了
-    else { btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！'; }   // 取消或沒存成：還要能再按
+    if (_doneHere() && _showDoneElsewhere()) return;   // 問要不要寫默想的時候，別處完成了
+    btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！';   // 取消或沒存成：還要能再按
   }
 }
 let _claimEls = [];   // 目前這一章的領取提示與按鈕
@@ -3346,7 +3349,7 @@ let _finalizing = null;   // 正在完成的是哪一次開章（_chapterSession
 async function finalizeCompletion() { return (await _tryFinalize()) === true; }
 // true＝真的完成；否則是原因：done（早已完成，或途中在別處完成）、busy、cancelled、save-failed、moved
 async function _tryFinalize() {
-  if (isChapterDone(selectedChapter)) return 'done';
+  if (isChapterDone(selectedChapter)) { if (!_notMine()) return 'done'; _ownerToast(); return 'moved'; }
   if (_finalizing === _chapterSession) return 'busy';   // 🔴 護欄1：防綠鈕連點 / 重入 → 重複入袋 + 重複 streak++
   const sess = _finalizing = _chapterSession, ta = document.getElementById('refl-text');
   ta.readOnly = true;   // 等待期間不能再改字，存的、給裝備的、章紀錄寫的才會是同一版
@@ -3401,7 +3404,7 @@ async function _finalizeOnce(reflText) {
   // 與 completed 同一次寫入落地，省掉原本尾端第二次 saveState 的整份 user-doc debounce 寫入。
   if (!state.rewardClaimed) state.rewardClaimed = {};
   state.rewardClaimed[chapterKey(selectedChapter)] = true;
-  _openUndone = false; _reflLate.delete(chapterKey(selectedChapter));   // 在這一頁完成的：存好的就是這一版，沒有待補的
+  _openUndone = false;   // 在這一頁完成的
   watchChapterSave(chapterKey(selectedChapter), hasBonus ? (currentUser ? lastReflId : 'guest') : null);   // 從這裡開始盯「存好了沒」
   _saveWatch.checking++;
   saveState();
@@ -4704,10 +4707,10 @@ function showConfirm(icon, title, msg, okLabel, cancelLabel) {
 function showToast(msg) {
   const t = document.createElement('div');
   t.textContent = msg;
-  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;';
+  t.style.cssText='position:fixed;bottom:30px;left:16px;right:16px;margin:0 auto;width:fit-content;background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;text-align:center;';
   document.body.appendChild(t);
   // 退場淡出 200ms 再移除，避免瞬間消失
-  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';},1800);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(8px)';},1800);
   setTimeout(()=>t.remove(),2000);
 }
 
