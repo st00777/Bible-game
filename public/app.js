@@ -237,14 +237,13 @@ function _syncMainDoc(uid) {
   const job = { uid, again: false };
   job.promise = (async () => {
     let r;
-    do { job.again = false; r = await _syncOnce(uid); } while (job.again);   // 途中又有人要存就再跑一次；失敗也要：可能正是「恢復連線」那一次，不必等下一輪重試
+    do { job.again = false; r = await _syncOnce(uid); _tellHome('sync'); } while (job.again);   // 途中又有人要存就再跑一次；失敗也要：可能正是「恢復連線」那一次，不必等下一輪重試
     return r;
   })().finally(() => {
     if (_syncJob === job) _syncJob = null;
     if (!_mainDirty) _retryN = 0;
     else if (currentUser?.uid === uid) { clearTimeout(_retryTimer); _retryTimer = setTimeout(() => { if (_mainDirty) flushToFirestore(); }, _retryDelay(_retryN++)); }
     renderSaveState();
-    _tellHome('sync');
   });
   _syncJob = job;
   return job.promise;
@@ -1145,7 +1144,7 @@ let achievementQueue = [];
 let showingAchievement = false;
 // 新的領獎畫面開著時，成就照常判定、照常存，只把儀式排在後面（B-CC，2026-12-28）
 let _achHeld = false;
-let _afterAch = null;            // 成就都播完之後才做的事（問個人資料）
+let _afterAch = false;           // 成就都播完之後，要不要問個人資料
 let _achConfettiDue = false;     // 成就卡被領獎畫面蓋住：彩帶等看得到卡片時才放
 function holdAchievements() { _achHeld = true; }
 function releaseAchievements() {
@@ -1155,9 +1154,10 @@ function releaseAchievements() {
 // 還在判定（完成後 1.5 秒才開始）、還在排隊、還在播，都算沒播完
 function _pumpAfterAch() {
   if (!_afterAch || _achHeld || showingAchievement || achievementQueue.length || (_saveWatch && _saveWatch.checking)) return;
-  const f = _afterAch; _afterAch = null;
-  setTimeout(f, 600);
+  _afterAch = false; _nudgeSoon();
 }
+// 等的這段時間換了人就不問：是替剛完成的那個人排的
+function _nudgeSoon() { const who = _whoNow(); setTimeout(() => { if (who === _whoNow()) maybeShowProfileNudge(); }, 600); }
 
 async function checkAchievements() {
   const who = _whoNow();
@@ -1475,7 +1475,7 @@ auth.onAuthStateChanged(async user => {
   const seq = ++_authSeq;
   if (_ownerDrifted()) { reloadForOwner(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
-  _rewardGone(true);
+  _dropCeremony();
   profileCache = null; renderGroupChip(); renderSaveState();   // 「存好了沒」的提示跟著帳號走：換人就看不到上一個人的
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
@@ -2542,8 +2542,8 @@ let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要�
 const _sessKept = new Map();
 function _keepSession() {
   const key = chapterKey(selectedChapter);
-  if (isChapterDone(selectedChapter) || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead)) { _sessKept.delete(key); return; }
-  _sessKept.set(key, { choice: sessionChoice, interact: sessionInteract, ia: sessionInteract ? interactState : null, mood: sessionMood, read: sessionHasRead });
+  if (isChapterDone(selectedChapter) || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead || _reflWrote)) { _sessKept.delete(key); return; }
+  _sessKept.set(key, { choice: sessionChoice, interact: sessionInteract, ia: sessionInteract ? interactState : null, mood: sessionMood, read: sessionHasRead, wrote: _reflWrote });
 }
 const _draftOwnerNow = () => { const o = getStateOwner(); return o === 'legacy' ? 'guest' : o; };   // legacy 開站後會改名成 guest，是同一個人
 function keepReflDraft() {
@@ -2562,7 +2562,7 @@ function resetSessionState() {
   _chapterSession++;
   pendingChoice = null;
   choiceConfirmed = false;
-  reflSubmitted = false; _reflSentText = null; _claimEls.forEach(e => e.remove()); _claimEls = [];   // 沒按的領取鈕不能留到下一章
+  reflSubmitted = false; _reflWrote = false; _reflShown = false; _reflSentText = null; _claimEls.forEach(e => e.remove()); _claimEls = [];   // 沒按的領取鈕不能留到下一章
   lastReflId = null; lastReflKey = null;
   lastAiResponse = ''; lastAiIsFallback = false;   // 上一章（或上一個帳號）的 AI 回覆不能帶進下一筆完成紀錄
   sessionChoice = null;
@@ -2711,6 +2711,7 @@ function selectChapter(ch) {
 function _restoreSession(data) {
   const k = _sessKept.get(chapterKey(selectedChapter));
   if (!k || isChapterDone(selectedChapter)) return;
+  _reflWrote = k.wrote;
   sessionMood = k.mood;   // 從心情選擇器進來的，接著會換成這一次選的
   if (k.read) { sessionHasRead = true; _paintRead(false); }   // 回來看：寫「已經領過了」，不再說剛拿到
   if (k.interact && k.ia && interactKind(data) === k.interact.kind) {
@@ -3063,6 +3064,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) flus
 const AI_TIMEOUT_MS = 10000;
 let _reflTrackedIn = null;   // submit_reflection 已經替哪一次開章送過（每次開章只送一次）
 let _aiRun = null;           // 正在等的那一次 AI
+let _reflWrote = false;      // 這一章寫過或送出過默想：之後清空再完成，要先問一次（切到別章再回來也記得）
+let _reflShown = false;      // 舊畫面已經在 #ai-resp 顯示（或正在等）這一次的回應
+// 登入的人和畫面上這份進度不是同一個人（正在換帳號、別的分頁換了人）：默想不能存、不能問、不能完成
+function _notMine() { return _ownerDrifted() || (currentUser ? !stateBelongsToCurrentUser() : !['guest', 'legacy'].includes(getStateOwner())); }
 // 記下現在是哪一次開章、哪一次登入；之後呼叫它，true＝途中換了章或換了帳號
 function _movedSince() { const sess = _chapterSession, seq = _authSeq; return () => sess !== _chapterSession || seq !== _authSeq; }
 
@@ -3070,6 +3075,7 @@ function setReflDraft(text) {
   const ta = document.getElementById('refl-text');
   if (ta.readOnly) return;   // 正在完成：存的、給裝備的、章紀錄寫的要是同一版
   ta.value = text == null ? '' : String(text);
+  if (ta.value.trim()) _reflWrote = true;
   if (_reflEditStart == null) _reflEditStart = Date.now();
   renderEditNote();
 }
@@ -3089,12 +3095,13 @@ function _trackReflSubmit() {
 //   本機待補送那篇，玩家若在補送前清網站資料或換手機會遺失——刻意取捨：比卡住不給領好。
 async function saveReflection() {
   const text = document.getElementById('refl-text').value.trim(), moved = _movedSince();
-  if (!text) return { ok: false, where: 'none' };
+  if (!text || _notMine() || isChapterDone(selectedChapter)) return { ok: false, where: 'none' };
+  _reflWrote = true;   // 存到一半就清空也算寫過
   _trackReflSubmit();
   // 默想暫存（封版藍圖期 1，2026-11-08）：先存手機再送雲端，寫成功才刪本機那份；雲端失敗／逾時 → 之後自動補送（flushReflPending）
   const where = currentUser ? await saveReflVersion(text) : 'guest';
   if (moved() || !where) return { ok: false, where: 'none' };
-  reflSubmitted = true;   // 之後又清空的話，完成前要先問一次
+  reflSubmitted = true;
   return { ok: true, where };
 }
 function cancelCompanion() { const run = _aiRun; _aiRun = null; if (run) { run.off = true; run.stop(); } }
@@ -3104,13 +3111,12 @@ function cancelCompanion() { const run = _aiRun; _aiRun = null; if (run) { run.o
 async function askCompanion(onSaved) {
   cancelCompanion();
   const moved = _movedSince(), run = _aiRun = { off: false, stop() {} };
-  const stale = () => run.off || moved() || isChapterDone(selectedChapter);
+  const stale = () => run.off || moved() || _notMine() || isChapterDone(selectedChapter);
   const text = document.getElementById('refl-text').value.trim();
   if (stale() || _finalizing === _chapterSession) return { status: 'stale', text: '' };
   const saved = await saveReflection();
   if (stale()) return { status: 'stale', text: '' };   // 默想已存好；AI 回應與後續完成都不能再用到新的那一章／那個帳號
   if (!saved.ok) return { status: 'save-failed', text: '' };
-  _reflSentText = text;   // AI 回應是針對這一版；領取前如果又改了字，照改過的那一版存
   if (onSaved) onSaved(saved.where);
 
   // v2.12 hotfix: 同 selectChapter 的型別寬鬆化處理
@@ -3144,6 +3150,7 @@ async function askCompanion(onSaved) {
   finally { clearTimeout(timer); }
   if (stale()) return { status: 'stale', text: '' };
   _aiRun = null;
+  _reflSentText = text;   // 目前這一則回應是針對這一版；之後又改了字，照改過的那一版存
   lastAiResponse = reply || fallback;
   lastAiIsFallback = isFallback;
   // B1: ai_response_received（網路失敗也算 received、以 fallback 文案呈現；逾時多帶 timedOut）
@@ -3156,31 +3163,45 @@ async function completeChapter() {
   if (isChapterDone(selectedChapter)) return { ok: false, reason: 'done' };
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
+  if (_notMine()) return { ok: false, reason: 'moved' };
   cancelCompanion();
   if (document.getElementById('refl-text').value.trim()) _trackReflSubmit();
   const ok = await finalizeCompletion();
-  return { ok, reason: ok ? '' : _finalizeWhy };
+  return { ok: ok && !_finalizeWhy, reason: _finalizeWhy };
 }
 
 // 舊畫面的「完成」：存默想＋問 AI，結果放進 #ai-resp。false＝不進入可完成路徑
 async function submitReflection() {
-  if (!document.getElementById('refl-text').value.trim() || reflSubmitted) return;
-  reflSubmitted = true;
-  const aiText = document.getElementById('ai-resp-text');
+  const text = document.getElementById('refl-text').value.trim(), moved = _movedSince();
+  if (!text || _reflShown) return;
+  const box = document.getElementById('ai-resp'), aiText = document.getElementById('ai-resp-text');
+  _reflShown = true;
+  if (lastAiResponse && _reflSentText === text) { box.classList.add('show'); aiText.textContent = lastAiResponse; return true; }   // 新畫面問過同一版、退回舊畫面：直接拿出來，不再問一次
   const r = await askCompanion(where => {
     if (where === 'phone') showToast('📱 默想先存在這支手機，連上網會自動補存');
-    document.getElementById('ai-resp').classList.add('show');
+    box.classList.add('show');
     aiText.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
   });
-  if (r.status === 'stale') return false;
-  if (r.status === 'save-failed') {
+  if (r.status !== 'ok' && r.status !== 'fallback') {
+    if (moved()) return false;
+    _reflShown = false;   // 還在同一章：要能再按一次
+    if (_notMine()) showToast('⚠️ 登入狀態變了，請重新整理再試。你寫的字還在');
     // 只有「本機也存不進去」（無痕模式、空間滿）才會到這裡：報錯、不給綠鈕、讓玩家重送
-    showToast('⚠️ 默想沒存成功，請再按一次「完成」重送');
-    reflSubmitted = false;
+    else if (r.status === 'save-failed') { showToast('⚠️ 默想沒存成功，請再按一次「完成」重送'); reflSubmitted = false; }
     return false;
   }
   aiText.textContent = r.text;
   return true;   // 默想已落地（或訪客無需雲端存）→ 允許進入可完成路徑
+}
+// 這一章在別的分頁或別支手機完成了：換成「已完成」的樣子之前，先把還沒存的這一版存好；字留在輸入欄，不能憑空消失
+async function _showDoneElsewhere() {
+  const ta = document.getElementById('refl-text'), moved = _movedSince(), text = ta.value.trim();
+  ta.readOnly = true;   // 存的途中不能再改，不然又有一版沒存到
+  const saved = !text || !currentUser || (!_notMine() && await saveReflVersion(text));
+  if (moved()) return;
+  selectChapter(selectedChapter);
+  ta.value = text;
+  if (!saved) showToast('⚠️ 默想沒存成功。字還在輸入欄，請先複製起來');
 }
 
 // ── 默想的每一版（2026-12-27，James 核准：領取時存最後一版）──────────────
@@ -3224,7 +3245,7 @@ async function completeDevotional() {
   const sess = _chapterSession;
   const reflText = document.getElementById('refl-text').value.trim();
 
-  if (!reflText) {
+  if (!reflText && !_reflWrote) {   // 寫過又清空的，由 finalizeCompletion 問「默想已經清空」，不重複問
     const goBack = await showConfirm('⭐','要先填寫默想嗎？','填寫默想可以獲得默想裝備 ⭐\n要回去填，還是直接完成？','回去填默想','直接完成');
     if (goBack || sess !== _chapterSession) return;
   }
@@ -3233,10 +3254,10 @@ async function completeDevotional() {
   btn.disabled = true;
   btn.textContent = '✨ 正在整理今日收穫…';
 
-  if (reflText && !reflSubmitted) {
+  if (reflText && !_reflShown) {
     const ok = await submitReflection();
     if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
-    if (isChapterDone(selectedChapter)) { selectChapter(selectedChapter); return; }   // 等 AI 時別的分頁或別支手機已經完成這一章
+    if (isChapterDone(selectedChapter)) { await _showDoneElsewhere(); return; }   // 等 AI 時別的分頁或別支手機已經完成這一章
     if (ok === false) {
       // 存檔失敗 → 不進入可完成路徑（不生綠鈕），讓玩家重送
       btn.disabled = false;
@@ -3246,7 +3267,7 @@ async function completeDevotional() {
   }
 
   // 治本：完成（入袋/標completed/動畫）延後到「領取那一刻」才發生。
-  if (reflSubmitted) {
+  if (_reflShown) {
     // 有默想 → 玩家先讀 AI，點下方綠鈕才 finalizeCompletion（= 完成 + 領取同時發生，不再有中間狀態）
     btn.textContent = '';
     const aiDiv = document.getElementById('ai-resp');
@@ -3267,6 +3288,7 @@ async function completeDevotional() {
     claimBtn.onclick = async () => {
       if (claimBtn.disabled) return;
       claimBtn.disabled = true;
+      if (isChapterDone(selectedChapter)) { await _showDoneElsewhere(); return; }   // 回應出來後才在別處完成
       if (await finalizeCompletion()) { [claimHint, editNote, claimBtn].forEach(e => e.remove()); }
       else claimBtn.disabled = false;
     };
@@ -3274,7 +3296,7 @@ async function completeDevotional() {
     renderEditNote();
   } else {
     // 沒默想 → 當下完成 + 動畫（行為等同現況）
-    await finalizeCompletion();
+    if (!await finalizeCompletion() && sess === _chapterSession && !isChapterDone(selectedChapter)) { btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！'; }   // 取消或沒存成：還要能再按
   }
 }
 let _claimEls = [];   // 目前這一章的領取提示與按鈕
@@ -3305,8 +3327,9 @@ async function finalizeCompletion() {
 }
 async function _finalizeOnce(reflText) {
   const sess = _chapterSession, seq = _authSeq, moved = () => sess !== _chapterSession || seq !== _authSeq;
-  if (!reflText && reflSubmitted) {
-    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (currentUser ? '\n先前送出的那一版仍會保留。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
+  if (!reflText && (_reflWrote || reflSubmitted)) {
+    const sent = currentUser && [...(_reflVersions.get(`${currentUser.uid}|${chapterKey(selectedChapter)}`) || new Map()).values()].some(v => v.ok);
+    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版仍會保留。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
     if (back || moved()) { _finalizeWhy = moved() ? 'moved' : 'cancelled'; return false; }
   }
   if (reflText && currentUser) {
@@ -3314,7 +3337,7 @@ async function _finalizeOnce(reflText) {
     if (moved()) { _finalizeWhy = 'moved'; return false; }
     if (!saved) { _finalizeWhy = 'save-failed'; showToast('⚠️ 默想沒存成功，請再按一次。你寫的字還在'); return false; }
   }
-  if (isChapterDone(selectedChapter)) { selectChapter(selectedChapter); return true; }   // 等待途中，別的分頁或別支手機已經完成這一章
+  if (isChapterDone(selectedChapter)) { _finalizeWhy = 'done'; await _showDoneElsewhere(); return true; }   // 等待途中，別的分頁或別支手機已經完成這一章
 
   const hasBonus = reflText.length > 0;
   const data = getChapter(selectedChapter);
@@ -3380,6 +3403,7 @@ async function _finalizeOnce(reflText) {
   btn.classList.add('done');
   document.getElementById('done-banner').classList.add('show');
   document.getElementById('done-banner-sub').textContent = `已於 ${todayStr()} 完成，可重新閱讀內容。`;
+  _finalizeWhy = '';
   return true;
 }
 
@@ -3441,21 +3465,28 @@ let lastRewardItems = [];   // 領獎畫面「試穿」用：本次新入袋的�
 let _rewardOpenAt = null;
 // 領獎交接（B-CC）：新首頁登記自己的領獎畫面；沒登記、或它出錯，就走下面原本的領獎視窗
 let _rewardPresenter = null, _rewardView = false;   // _rewardView＝新的領獎畫面正開著
-function setRewardPresenter(fn) { _rewardPresenter = typeof fn === 'function' ? fn : null; }
+function setRewardPresenter(fn) { _rewardPresenter = typeof fn === 'function' ? fn : null; if (!_rewardPresenter) _rewardGone(); }   // 畫面拆掉時若還開著，成就要放行
 function _presentReward(item, bonus, newTitles, shareText) {
   if (!_rewardPresenter) return false;
   _rewardView = true; holdAchievements();   // 先擋住再交出去：畫面一出來，成就就不能插隊
   try {
-    _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText });
+    const r = _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText });
+    if (r && typeof r.catch === 'function') r.catch(e => { console.error('[reward] 新領獎畫面出錯', e); _rewardGone(); });   // 約定是同步畫好；誤寫成非同步又出錯，至少成就不會卡住
     return true;
   } catch (e) { console.error('[reward] 新領獎畫面出錯，改用原本的', e); _rewardView = false; releaseAchievements(); return false; }
 }
-// 新的領獎畫面被收掉（換章、換人），不是玩家按離開：放行成就。換了人就連排隊中的一起丟，不能播上一個人的
-function _rewardGone(newOwner) {
+// 新的領獎畫面沒經過 leaveReward 就不見了（換章、被拆掉）：放行成就，播完照樣問個人資料
+function _rewardGone() {
   if (!_rewardView) return;
   _rewardView = false; _rewardOpenAt = null;
-  if (newOwner) { achievementQueue = []; _afterAch = null; pendingProfileNudge = false; }
+  if (pendingProfileNudge) { pendingProfileNudge = false; _afterAch = true; }
   releaseAchievements();
+}
+// 換了人：領獎、排隊中和正在播的成就、還沒問的提問，都是上一個人的，全部收掉（成就本身早已存好）
+function _dropCeremony() {
+  achievementQueue = []; _afterAch = false; pendingProfileNudge = false; _achConfettiDue = false; _achHeld = false;
+  _rewardView = false; _rewardOpenAt = null;
+  if (showingAchievement) closeOverlay('ach-unlock-overlay');
 }
 function showReward(item, bonus, hasBonus, newTitles) {
   newTitles = newTitles || [];
@@ -3510,13 +3541,13 @@ function showReward(item, bonus, hasBonus, newTitles) {
 }
 
 function closeReward() {
-  _endReward(() => closeOverlay('reward-overlay'), () => setTimeout(() => maybeShowProfileNudge(), 600));
+  _endReward(() => closeOverlay('reward-overlay'), _nudgeSoon);
   if (_achConfettiDue) { _achConfettiDue = false; launchConfetti(); }   // 成就卡這時才露出來
 }
 // 新的領獎畫面用：做 closeReward 做的事，再放行成就；成就播完才問個人資料
 function leaveReward() {
   if (!_rewardView) return;
-  _endReward(() => { _rewardView = false; }, () => { _afterAch = maybeShowProfileNudge; });
+  _endReward(() => { _rewardView = false; }, () => { _afterAch = true; });
   releaseAchievements();
 }
 function _endReward(hide, nudge) {
