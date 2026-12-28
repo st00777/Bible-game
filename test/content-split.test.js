@@ -132,7 +132,7 @@ function chapterLab() {
       querySelector: () => button, classList: { remove() {} },
     } },
     _dayBarDate: 'a', _authSeq: 1, _chapterSession: 1, _finalizing: null,
-    getStateOwner: () => owner, getChapterInfo: ch => ch !== 'missing', getChapter: ch => ch === 'ready',
+    getStateOwner: () => owner, _ownerDrifted: () => false, _ownerToast() {}, getChapterInfo: ch => ch !== 'missing', getChapter: ch => ch === 'ready',
     ContentStore: { load: () => new Promise(resolve => { finish = resolve; }) },
     selectChapter: ch => calls.push(ch),
   });
@@ -162,6 +162,9 @@ test('慢載中改日期、登入世代、歸屬、擋板、完成狀態或開�
   assert.deepEqual(t.calls, ['ready', 'focus']);
   t.ctx._finalizing = 1;
   assert.equal(await t.ctx.openChapter('slow'), 'stale');
+  t.ctx._finalizing = null; t.ctx._ownerDrifted = () => true;
+  assert.equal(await t.ctx.openChapter('ready'), 'stale', '別的分頁換了人：不換章');
+  assert.deepEqual(t.calls, ['ready', 'focus']);
 });
 
 test('慢卷逾時中止兩次，整包逾時不拋例外，之後重試不重複注入', async () => {

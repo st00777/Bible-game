@@ -34,7 +34,8 @@ async function one(seed) {
   const mine = () => person === opener && w.owner === person;
   // 畫面重開過（含完成後自動重畫）就重新看：誰開的、完成了沒。換了人才重開，前一個人沒存的字照規定丟掉
   const sync = () => { if (sess() === seen) return; seen = sess(); if (person !== opener) for (const k in need) delete need[k]; opener = person; openDone = w.isChapterDone(cur()); told = false; };
-  const open = c => { if (w.owner !== person) return; x.open(c); sync(); };   // 對不上時真的程式會重新整理，不讓他開章
+  // 走真的換章入口：正在完成、或歸屬對不上時不會換，畫面和字都不能動
+  const open = c => { const s = sess(), t = ta.value, off = w.owner !== person; x.openReal(c); if (off && (sess() !== s || ta.value !== t)) bad.push('歸屬對不上還能換章'); sync(); };
   w.saveChapterRecord = (ch, c, has, read, t) => {
     const k = person + ch; rew[k] = (rew[k] || 0) + 1; lastFin = { has, t }; wrote[k] = !!ta.value.trim();
     if ((t || '') !== ta.value.trim()) bad.push('章紀錄和輸入欄不同 ' + t);
@@ -52,7 +53,7 @@ async function one(seed) {
     ask() { x.run('askCompanion()'); }, saveR() { x.run('saveReflection()'); },
     comp() { const s = sess(), p = person; x.run('completeChapter()').then(r => { if (r.reason === 'done' && s === sess() && p === opener) told = true; }); },
     sw() { open(cur() === 'NUM4' ? 'NUM5' : 'NUM4'); }, re() { open(cur()); }, elsewhere() { w.done.add(pick(CH)); }, rel, hold() { x.net.hold = !x.net.hold; }, net() { x.net.save = pick(['cloud', 'phone', false]); },
-    late() { if (w.currentUser) w.currentUser = null; else if (person !== 'guest') w.currentUser = { uid: person }; w._authSeq++; },
+    late() { const who = pick(person === 'guest' ? [null] : [null, person, person === 'u1' ? 'u2' : 'u1']); w.currentUser = who && { uid: who }; w._authSeq++; },   // 雲端登入還沒到、到了、或是另一個人
     tab() { w.owner = pick(['u1', 'u2']); },   // 別的分頁換了人，這一頁還沒跟上
     swap() {   // 換帳號、登出成訪客、再換回來；有時還沒重新開章就又做別的
       if (!churn && R() < .5) return; person = churn ? (person === 'u1' ? 'u2' : 'u1') : pick(['u1', 'u2', 'guest'].filter(p => p !== person)); w.currentUser = person === 'guest' ? null : { uid: person }; w.owner = person; w._authSeq++;
@@ -64,7 +65,7 @@ async function one(seed) {
   for (let i = 0; i < 30; i++) { const a = pick(names); steps.push(a); acts[a](); await null; if (R() < .7) await tick(); sync(); }
   // 收尾：身分確認、手上的都放掉
   const settle = async () => { for (let i = 0; i < 4; i++) { rel(); await tick(); sync(); } };
-  x.net.hold = false; w.showConfirm = async () => false; w.owner = person; if (person !== 'guest' && !w.currentUser) { w.currentUser = { uid: person }; w._authSeq++; }
+  x.net.hold = false; w.showConfirm = async () => false; w.owner = person; if (person !== 'guest' && w.currentUser?.uid !== person) { w.currentUser = { uid: person }; w._authSeq++; }
   const saved = t => ok.some(o => o[1] === t);
   await settle();
   // 原畫面（還沒重開）：確認過選項、沒完成的，完成鈕或領取鈕一定有一個能按

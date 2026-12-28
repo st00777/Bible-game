@@ -10,7 +10,7 @@ const between = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); ass
 const SRC = [
   between('let achievementQueue = [];', 'async function checkAchievements'), between('function showNextAchievement() {', 'function reviewAchievement('),
   between('const _reflDrafts = new Map();', '// v2.12 hotfix 策略 A') + '\n  ch = data.chapter; selectedChapter = ch; restoreReflDraft(); _rewardGone(); renderChoices(data); _restoreSession(data); }',
-  between('function _restoreSession(', '// 一般章四格渲染'), between('function confirmChoice(', '// ══ REFLECTION'),
+  between('async function openChapter(', 'function selectChapter(ch)'), between('function _restoreSession(', '// 一般章四格渲染'), between('function confirmChoice(', '// ══ REFLECTION'),
   between('// ── 寫默想、問 AI、完成，三件事分開', '// ══ COMPLETE'), between('async function completeDevotional() {', '// 完成計分的純函式'),
   between('let _finalizing = null;', '// ══ REWARD'),
   between('let lastRewardItems = [];', 'function showReward('), between('function closeReward() {', '// ══ 自我約定'),
@@ -21,14 +21,14 @@ const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 function world({ uid = 'u1' } = {}) {
   const els = {}, calls = [], net = { save: 'cloud' }, timers = [], clock = { t: 0 };
   const mkEl = id => { const cls = new Set(); return { id, value: '', innerHTML: '', textContent: '', style: {}, disabled: false, readOnly: false, hidden: false, children: [], cls,
-    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, appendChild(c) { this.children.push(c); }, remove() {}, scrollIntoView() { calls.push('scroll'); } }; };
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, appendChild(c) { this.children.push(c); }, remove() {}, querySelector: () => ({}), scrollIntoView() { calls.push('scroll'); } }; };
   const el = id => (els[id] ||= mkEl(id));
   const observers = [];
   const w = {
     ...core, console: { warn() {}, error() {} }, Promise, JSON, Object, Map, Set, Math, Date, String, AbortController, clearTimeout: t => { timers[t] = null; },
     setTimeout: (f, ms) => { timers.push({ f, ms, at: clock.t + ms }); return timers.length - 1; },
     MutationObserver: class { constructor(f) { this.f = f; } observe() { observers.push(this); } disconnect() { observers.splice(observers.indexOf(this), 1); } },
-    document: { getElementById: el, querySelectorAll: () => ['A', 'B', 'C', 'D'].map(k => el('choice-' + k)).map(b => (b.querySelector = () => null, b)), querySelector: () => null, body: el('body'), createElement: mkEl },
+    document: { getElementById: id => (id === 'login-busy' ? null : el(id)), querySelectorAll: () => ['A', 'B', 'C', 'D'].map(k => el('choice-' + k)).map(b => (b.querySelector = () => null, b)), querySelector: () => null, body: el('body'), createElement: mkEl },
     currentUser: uid ? { uid } : null, _authSeq: 1, owner: uid || 'guest', getStateOwner: () => w.owner, done: new Set(), isChapterDone: c => c != null && (w.done.has(core.chapterKey(c)) || !!w.state.completed[core.chapterKey(c)]),
     getChapter: c => (c ? { chapter: c, reflectionTitle: '題', baseItem: { slot: 'hat', name: '帽', emoji: '🎩' }, bonusItem: { slot: 'bg', name: '景', emoji: '🌄' }, choices: ['A', 'B', 'C', 'D'].map(k => ({ k, text: k })), responses: { A: '回A', B: '回B', C: '回C', D: '回D' }, ...(w.extra || {}) } : null),
     selectedChapter: null, pendingChoice: null, choiceConfirmed: false, reflSubmitted: false, _reflEditStart: null, sessionChoice: null, sessionMood: null, sessionHasRead: false, interactState: null, sessionInteract: null, chapterReadDone: false,
@@ -40,6 +40,7 @@ function world({ uid = 'u1' } = {}) {
     state: { items: [], completed: {}, xp: 10, level: 1, streak: 0, gender: 'm' }, todayStr: () => '2026-12-28', booksCompleted: () => 0, _wornDirty: new Set(), watchChapterSave() {}, saveState: () => calls.push('saveState'), flushToFirestore() {}, renderAvatar() {}, renderChapterGrid() {}, renderSaveState() {}, checkAchievements: async () => {},
     saveChapterRecord: (ch, c, has, read, t) => calls.push(['finish', t, w.lastAiResponse]), showReward: (i, b, has) => calls.push(['reward', has]),
     _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
+    _openSeq: 0, _dayBarDate: '', getChapterInfo: c => !!c,
     currentNudgeFieldKey: null, _syncJob: null, _mainDirty: false, _retryN: 0,
     AI_FALLBACK_TEXT: '備用', AI_FUNCTION_URL: 'ai', chapterFull: c => c, aiEquipment: () => [],
     fetch: (u, o) => { calls.push(['fetch', JSON.parse(o.body)]); net.signal = o.signal; return net.fetch ? net.fetch(o) : Promise.resolve({ json: async () => ({ aiResponse: 'AI:' + JSON.parse(o.body).playerText }) }); },
@@ -49,7 +50,7 @@ function world({ uid = 'u1' } = {}) {
   };
   vm.createContext(w); vm.runInContext(SRC, w);
   const run = s => vm.runInContext(s, w);
-  const x = { w, run, net, els, el, calls, timers, open: ch => run(`selectChapter(${JSON.stringify(ch)})`), type: t => run(`setReflDraft(${JSON.stringify(t)})`),
+  const x = { w, run, net, els, el, calls, timers, open: ch => run(`selectChapter(${JSON.stringify(ch)})`), openReal: ch => run(`openChapter(${JSON.stringify(ch)})`), type: t => run(`setReflDraft(${JSON.stringify(t)})`),
     pass: ms => { clock.t += ms; timers.forEach((t, i) => { if (t && t.at <= clock.t) { timers[i] = null; t.f(); } }); },   // 假時鐘往前走
     fire: ms => { timers.forEach((t, i) => { if (t && t.ms === ms) { timers[i] = null; t.f(); } }); }, closeCard: () => { el('ach-unlock-overlay').classList.remove('show'); [...observers].forEach(o => o.f()); },
     ev: n => calls.filter(c => c[0] === 'track' && (!n || c[1] === n)).map(c => c[2]), n: k => calls.filter(c => c === k || c[0] === k).length };
@@ -427,9 +428,21 @@ test('換人後別的分頁又把歸屬換回來、這一頁還沒跟上：AI �
     x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x).map(v => v[0]), clear ? ['甲'] : ['甲', '乙']);
   }
 });
-test('歸屬對不上時換章：草稿和已確認的選擇不會因為別人完成了就被刪掉', () => {
-  const x = world(); x.run("confirmChoice('B')"); x.type('甲'); x.w.done = new Set(['NUM4']); x.w.drift = true; x.open('NUM5'); x.w.done = new Set(); x.w.drift = false; x.open('NUM4'); assert.equal(x.el('refl-text').value, '甲'); assert.equal(x.w.sessionChoice, 'B');
+test('歸屬對不上時不能換章：章、草稿、已確認的選擇都不動，跳提示；對上了照常', async () => {
+  const x = world(); x.run("confirmChoice('B')"); x.type('甲'); x.w.done = new Set(['NUM4']); x.w.drift = true; assert.equal(await x.openReal('NUM5'), 'stale'); assert.equal(x.w.selectedChapter, 'NUM4'); assert.ok(x.calls.some(k => k[0] === 'toast' && /登入狀態/.test(k[1])));
+  x.w.done = new Set(); x.w.drift = false; assert.equal(await x.openReal('NUM5'), 'opened'); assert.equal(await x.openReal('NUM4'), 'opened'); assert.equal(x.el('refl-text').value, '甲'); assert.equal(x.w.sessionChoice, 'B');
 });
 test('待補的那一版還在、之後變成由自己完成：待補清掉，同一版不會多一篇', async () => {
   const x = world(); x.type('甲'); x.w.currentUser = null; x.w.done.add('NUM4'); x.run('_saveLate()'); x.w.done.clear(); x.w.currentUser = { uid: 'u1' }; x.run("confirmChoice('A')"); assert.equal((await x.run('completeChapter()')).ok, true); x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
+
+// ── 叩叩第十輪覆核（2026-12-29）：歸屬對不上時想換章，三種後果都不能發生 ──
+test('歸屬對不上時想換章：自己完成的不會多一篇；完成後改的字不存、不取代原文；先前留的草稿不會漏存', async () => {
+  const drift = async (x, ch) => { const d = x.w.done, c = x.w.state.completed; x.w.done = new Set(['NUM4']); x.w.state.completed = {}; x.w.drift = true; assert.equal(await x.openReal(ch), 'stale'); x.w.done = d; x.w.state.completed = c; x.w.drift = false; };
+  const again = async x => { await x.openReal('NUM5'); await x.openReal('NUM4'); await tick(); };
+  const a = world(); a.run("confirmChoice('A')"); a.type('原文'); assert.equal((await a.run('completeChapter()')).ok, true); await drift(a, 'NUM5'); await again(a); assert.equal(saves(a).length, 1);
+  for (const save of ['cloud', false]) {
+    const b = world(); b.run("confirmChoice('A')"); b.type('原文'); b.w.done.add('NUM4'); b.net.save = save; assert.equal((await b.run('completeChapter()')).reason, 'done'); await tick(); b.el('refl-text').value = '不應存'; await drift(b, 'NUM5'); b.net.save = 'cloud'; await again(b); assert.deepEqual([...new Set(saves(b).map(v => v[0]))], ['原文']);
+  }
+  const c = world(); c.type('原文'); await c.openReal('NUM5'); c.w.done.add('NUM4'); await drift(c, 'NUM4'); await c.openReal('NUM4'); await tick(); await again(c); assert.deepEqual(saves(c), [['原文', 'u1']]);
 });
