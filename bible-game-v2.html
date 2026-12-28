@@ -464,6 +464,8 @@ body.scroll-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden;}
 .tut-list{margin:0 0 6px;padding-left:18px;font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.65;}
 .tut-list li{margin-bottom:6px;}
 .tut-list b{color:var(--text);font-weight:700;}
+.scripture-credit{margin:18px 0 14px;text-align:center;font-size:calc(12px * var(--fs-k));line-height:1.7;color:var(--text-soft);}
+#main-app>.scripture-credit{padding:0 16px;}
 .tut-tip{background:linear-gradient(135deg,#FFF8E7,#FFF3D4);border:2px solid var(--sand-dark);border-radius:13px;padding:11px 14px;font-size:calc(13px * var(--fs-k));line-height:1.7;margin-bottom:18px;display:flex;gap:9px;align-items:flex-start;}
 .repeat-row{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:14px;cursor:pointer;}
 .repeat-row input[type=checkbox]{width:17px;height:17px;accent-color:var(--green-dark);cursor:pointer;}
@@ -866,6 +868,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
       <li><b>自我約定</b>：完成後可以寫下「明天大概什麼時候」，只存在你的手機上，可隨時關閉。</li>
     </ul>
     <div class="tut-tip"><span style="font-size:18px;flex-shrink:0;">💡</span><span>每個裝備都與你讀過的聖經章節有關——分身會慢慢記錄你走過的靈修旅程。</span></div>
+    <p class="scripture-credit">經文取自《新標點和合本》（神版），版權由香港聖經公會代理。</p>
     <label class="repeat-row"><input type="checkbox" id="tut-no-repeat"><span class="repeat-lbl">下次不再顯示</span></label>
     <button class="green-btn" onclick="closeTut()">明白了，開始靈修 ✨</button>
   </div>
@@ -1689,6 +1692,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 
 </div><!-- end container -->
+  <!-- 譯本標示：字樣為 James 2026-12-27 定案，只寫已確認的事實；取得許可前不寫「蒙允准使用」 -->
+  <p class="scripture-credit">經文取自《新標點和合本》（神版），版權由香港聖經公會代理。</p>
 </div><!-- end main-app -->
 
 <!-- 載入外部內容檔案 -->
