@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-28",
+  "source": "edcd9f8f73b1a5251aeda8260e329ec59d75ae13",
+  "base": "e468793",
+  "env": {
+    "node": "v24.18.0",
+    "browser": "本機 Google Chrome 無畫面，390×844 模擬"
+  },
+  "npmTest": {
+    "tests": 405,
+    "pass": 405,
+    "fail": 0,
+    "skipped": 0
+  },
+  "mutations": {
+    "total": 32,
+    "caught": 32
+  },
+  "browserWhole": {
+    "checks": 25,
+    "pass": 25
+  },
+  "browserSplitLocalOnly": {
+    "checks": 25,
+    "pass": 25
+  },
+  "reliability": {
+    "newBase": "origin/main",
+    "main": "138/138（S2 第一次執行時 Chrome 沒回應，單獨重跑兩次各 4/4）",
+    "base31155f3": "8/8",
+    "base4698ed8": "10/10",
+    "fail": 0
+  },
+  "notVerified": [
+    "真手機",
+    "真 LINE 登入",
+    "真帳號"
+  ]
+}
