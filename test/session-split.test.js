@@ -72,9 +72,9 @@ test('AI 還在等就直接完成：請求真的中斷、立刻完成；晚回�
 });
 test('AI 在期限前最後一刻才回：照常顯示、計時器收掉、沒有 timedOut', async () => {
   const x = world(); x.type('甲'); const [p, go] = hold(); x.net.fetch = () => p.then(() => ({ json: async () => ({ aiResponse: 'AI:甲' }) }));
-  const a = x.run('askCompanion()'); await tick(); assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 1); x.pass(9900); go(); const r = await a; x.pass(5000);
+  const a = x.run('askCompanion()'); await tick(); assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 1); x.pass(9900); go(); const r = await a;
   assert.deepEqual({ ...r }, { status: 'ok', text: 'AI:甲' }); assert.equal(x.w.lastAiIsFallback, false);
-  assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 0); assert.deepEqual(x.ev('ai_response_received'), [{ chapter: 'NUM4', isFallback: false, withEquipment: false }]);
+  assert.equal(x.timers.filter(t => t && t.ms === 10000).length, 0); x.pass(5000); assert.equal(x.w.lastAiResponse, 'AI:甲'); assert.deepEqual(x.ev('ai_response_received'), [{ chapter: 'NUM4', isFallback: false, withEquipment: false }]);
 });
 test('10 秒沒回、或只回標頭而內容卡住：備用文字、timedOut，之後才到的什麼都不改', async () => {
   for (const body of [false, true]) {
@@ -298,4 +298,39 @@ test('問要不要寫默想時別處完成了：換成已完成，不停在「�
 test('onSaved 裡就取消或完成：不送出 AI；領獎畫面一出來就被拆掉，個人資料照問', async () => {
   const x = world(); x.type('甲'); assert.equal((await x.run('askCompanion(() => cancelCompanion())')).status, 'stale'); assert.equal(x.n('fetch'), 0);
   const y = world(); y.run("confirmChoice('A')"); y.w.showReward = () => y.run("setRewardPresenter(() => setRewardPresenter(null)); _presentReward({}, null, [], '')"); await y.run('completeChapter()'); await tick(); y.fire(1500); await tick(); y.fire(600); assert.deepEqual([y.n('nudge'), y.w.pendingProfileNudge], [1, false]);
+});
+
+// ── 叩叩第三輪覆核（2026-12-28）──
+test('確認框開著時換人、或回應出來後登出再按領取：不計分、不發獎、不寫紀錄', async () => {
+  const swap = (x, uid) => { x.w.currentUser = uid ? { uid } : null; x.w.owner = uid || 'guest'; x.w._authSeq++; }, clean = x => assert.deepEqual([x.n('finish'), x.n('reward'), x.w.state.xp, x.w.state.items.length], [0, 0, 10, 0]);
+  const x = world(); x.run("confirmChoice('A')"); x.w.showConfirm = async () => { swap(x, 'u2'); return false; }; await x.run('completeDevotional()'); clean(x);
+  const y = world(); await full(y, '甲'); await y.run('completeDevotional()'); swap(y, null); await y.el('ai-resp').children.at(-1).onclick(); clean(y); assert.equal((await y.run('finalizeCompletion()')), false);
+  const z = world(); z.run("confirmChoice('A')"); z.type('甲'); z.type(''); z.w.showConfirm = async () => { swap(z, 'u2'); return false; }; assert.equal((await z.run('completeChapter()')).reason, 'moved'); clean(z);
+});
+test('個人資料寫入途中換人：下一個人的畫面不變、不提示；沒換人照舊', async () => {
+  for (const swap of [true, false]) {
+    const [p, go] = hold(), out = [], w = { currentUser: { uid: 'u1' }, profileCache: { groupName: '甲舊' }, console: { warn() {} }, Object, String, renderGroupChip: () => out.push('chip'), closeOverlay: id => out.push(id), showToast: t => out.push(t), document: { getElementById: () => ({ value: '甲組' }) },
+      firebase: { firestore: { FieldValue: { serverTimestamp: () => 0 } } }, db: { collection: () => ({ doc: u => ({ collection: () => ({ doc: () => ({ set: async () => { out.push('寫' + u); await p; } }) }) }) }) } };
+    vm.createContext(w); vm.runInContext(between('async function saveProfileSegmentation(', '\n}\n') + '\n}\n' + between('async function saveProfileFromSheet(', 'function renderGroupChip('), w);
+    const s = vm.runInContext('saveProfileFromSheet()', w); if (swap) { w.currentUser = { uid: 'u2' }; w.profileCache = { groupName: '乙組' }; } go(); await s;
+    assert.equal(w.profileCache.groupName, swap ? '乙組' : '甲組'); assert.deepEqual(out, swap ? ['寫u1'] : ['寫u1', 'chip', 'profile-overlay', '已儲存 ✨']);
+  }
+});
+test('改到一半去看別章、原章在別處完成：回來字還在、有存好，再離開再回來也在', async () => {
+  const x = world(); x.type('甲'); await x.run('saveReflection()'); x.type('乙'); x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4'); assert.equal(x.el('refl-text').value, '乙'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1'], ['乙', 'u1']]);
+  x.open('NUM5'); x.open('NUM4'); await tick(); assert.equal(x.el('refl-text').value, '乙'); assert.equal(saves(x).length, 2);
+  const g = world({ uid: null }); g.type('甲'); g.open('NUM5'); g.w.done.add('NUM4'); g.open('NUM4'); assert.equal(g.el('refl-text').value, '甲'); assert.equal(g.n('save'), 0);
+});
+test('按完成之前就在別處完成：換成已完成、存好、字還在；自己完成的章再按什麼都不做', async () => {
+  const x = world(); await full(x, '甲'); x.w.done.add('NUM4'); const s = x.run('_chapterSession'); await x.run('completeDevotional()'); await tick(); assert.deepEqual([x.run('_chapterSession'), saves(x).length, x.el('refl-text').value, x.n('finish')], [s + 1, 1, '甲', 0]);
+  const y = world(); await full(y, '甲'); await y.run('finalizeCompletion()'); const t = y.run('_chapterSession'); y.el('refl-text').value = '後來改的'; await y.run('completeDevotional()'); y.open('NUM5'); await tick(); assert.equal(y.run('_chapterSession'), t + 1); assert.equal(saves(y).length, 1);
+});
+test('途中別處完成，不管玩家選什麼、存不存得成，都回 done', async () => {
+  const x = world(); x.run("confirmChoice('A')"); x.type('甲'); x.type(''); x.w.showConfirm = async () => { x.w.done.add('NUM4'); return true; }; assert.equal((await x.run('completeChapter()')).reason, 'done');
+  const y = world(); y.run("confirmChoice('A')"); y.type('甲'); y.net.save = false; const [p, go] = hold(); y.net.saveHold = p; const c = y.run('completeChapter()'); await tick(); y.w.done.add('NUM4'); go(); assert.equal((await c).reason, 'done'); await tick(); assert.equal(y.el('refl-text').value, '甲'); assert.ok(y.calls.some(k => k[0] === 'toast' && /默想沒存成功/.test(k[1])));
+});
+test('補存失敗：下次打開再試；成功後不重存。自己清空的，舊字不再跑出來', async () => {
+  const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.net.save = false; x.open('NUM5'); await tick(); x.net.save = 'cloud'; x.open('NUM4'); await tick(); x.open('NUM5'); x.open('NUM4'); await tick();
+  assert.equal(saves(x).length, 2); assert.equal(new Set(x.calls.filter(k => k[0] === 'save').map(k => k[2])).size, 1, '同一版同一個編號'); assert.equal(x.el('refl-text').value, '甲');
+  x.el('refl-text').value = ''; x.open('NUM5'); x.open('NUM4'); assert.equal(x.el('refl-text').value, '');
 });
