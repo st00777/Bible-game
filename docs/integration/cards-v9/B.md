@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：**草稿，未生效，不可以開工**：要等 A 的過渡組合（[A2](A2.md)＋[A3](A3.md)＋[A4](A4.md)）上線並終驗，**而且 James 另外同意 B 施工**（2026-12-27）。這不是部署授權。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：**B-CC 已生效（2026-12-28 James 同意啟動 B）**；B1 等 B-CC 經叩叩覆核通過並合併後生效，B2 接在 B1 後。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -67,14 +67,14 @@
 | 2 | `confirmChoice(k)` | `'A'`–`'D'` → 布林 | 從 `selectChoice` 的第二次點擊抽出：設 `choiceConfirmed`、`sessionChoice`、送 `choice_confirm`、解鎖完成鈕。已確認、沒有這個選項回 `false`。舊畫面改呼叫它 |
 | 3 | `setSessionMood(v)` | 五個既有選項之一或 `null` → 無 | 其他值不收。`null`＝先不說，不留任何痕跡 |
 | 4 | `saveReflection()` | → `Promise<{ok, where}>`，`where`＝`cloud`／`phone`／`guest`／`none` | 包在存檔修復版的 `saveReflVersion(text)` 外面（它回 `'cloud'`／`'phone'`／`false`，同樣的字沿用同一個識別碼），不另寫一份。文字沒變不另存；`submit_reflection` 每次開章只送一次。訪客回 `guest`，畫面不得說已保存。換章、換人後回 `ok:false` |
-| 5 | `askCompanion()` | → `Promise<{status, text}>`，`status`＝`ok`／`fallback`／`stale`／`save-failed` | 先 `saveReflection()`，成功才送 AI。帶請求序號；換章、換人、已完成、玩家選了直接完成，一律 `stale`：**不寫 `lastAiResponse`、不送 `ai_response_received`**。逾時用 `AI_FALLBACK_TEXT` |
+| 5 | `askCompanion()` | → `Promise<{status, text}>`，`status`＝`ok`／`fallback`／`stale`／`save-failed` | 先 `saveReflection()`，成功才送 AI。帶請求序號；換章、換人、已完成、玩家選了直接完成，一律 `stale`：**不寫 `lastAiResponse`、不送 `ai_response_received`**。逾時用 `AI_FALLBACK_TEXT`。**逾時 `AI_TIMEOUT_MS = 10000`**，從送出 AI 請求起算、含收完內容，不含先存默想；逾時要真的中斷請求。`ai_response_received` 逾時時多帶 `timedOut: true` |
 | 6 | `completeChapter()` | → `Promise<{ok, reason}>` | 取消還在等的 AI → `finalizeCompletion()`（存最後一版、清空詢問、連點上鎖都在它裡面；回 `true`＝真的完成，`false`＝玩家取消、默想存不進、或途中換章換人）。**沒呼叫過 `askCompanion` 就不會有任何 AI 請求。** 雙重失敗、清空詢問、連點上鎖沿用存檔修復版 |
 | 7 | 同步後通知 | — | `_syncMainDoc` 每一輪之後，另接一條 `homeChanged('sync')`，畫面出錯不影響存檔（K41） |
 | 8 | 領獎交接 | `setRewardPresenter(fn)` | 有登記就把 `{item, bonus, newTitles, chapter, shareText}` 交給它；沒登記或它丟例外，走原本的 `showReward`。`reward_view`、`title_unlocked`、`_focusRewarded` 照送。`_currentStep` 也要認得新的領獎畫面，否則離開步驟會記錯 |
 | 9 | 離開領獎 | `leaveReward()`；內部有 `holdAchievements()`、`releaseAchievements()` | 新領獎畫面開著時，成就照常判定、照常存，只把儀式排在後面。`leaveReward()` 補上 `closeReward()` 原本做的事：送 `reward_close`、離開焦點模式（`focus_exit`）、放行成就，**成就播完**才問個人資料。畫面被收掉時也要放行。舊畫面不受影響 |
 | 10 | 本章進行狀態 | — | 換到別章再回來時，除了默想，也把「已確認的選擇、互動結果、心情、已讀」按人＋章放回，不重送埋點。第 9 版合併日兩章各自續讀靠這個；**文字草稿已經有了，不重做** |
 | 11 | LINE 登入不等圖片 | — | `handleLineCallback()` 改在開機流程**最後**呼叫，不等整頁 `load`。不能更早：它會先清掉網址的 `code`，開機那段還要讀它才知道該顯示哪個畫面 |
-| 12 | 成就彩帶 | — | 程式呼叫的 `showConfetti` **不存在**（實際叫 `launchConfetti`），所以現在成就儀式沒有彩帶，和 K30 的敘述不同。要不要順手修見第 9 節 |
+| 12 | 成就彩帶 | — | 程式呼叫的 `showConfetti` **不存在**（實際叫 `launchConfetti`），所以現在成就儀式沒有彩帶，和 K30 的敘述不同。**James 12/28 同意修**：改叫 `launchConfetti()`，每張新解鎖的成就卡放一次；從成就頁回顧舊徽章不放 |
 | 13 | 存檔狀態 | `saveStateNow()` → `'saved'`／`'phone'`／`'unsaved'`／`'checking'`／`'guest'`／`null`；文字用 `SAVE_TEXT` | 存檔修復版已提供。CC 在 B 另接一條通知：狀態變了就 `homeChanged('save')`。新畫面只讀，不自己判斷「存好了沒」；`null`＝這一頁還沒完成過任何章，不顯示 |
 
 第 4–6 項的埋點意義會變，CC 同時寫 `docs/metric-changelog.md`：新版「送默想」不等於「看了 AI」。
@@ -96,9 +96,11 @@
 ## 5. 驗收
 
 **B-CC**
-1. 舊畫面完成一章（有寫、沒寫、互動章、改字）：玩家資料逐欄相同、事件序列相同。
+1. 舊畫面完成一章（有寫、沒寫、互動章、改字）：玩家資料逐欄相同、事件序列相同（AI 10 秒內有回時；唯一例外是第 3a 條）。
 2. 只呼叫 `completeChapter()`：AI 請求 0 次。AI 還在等時直接完成：立刻完成，晚回的不進紀錄。
 3. LINE 回來時，讓一張圖慢 10 秒：登入時間不變。沒有角色的人失敗後仍回到有登入按鈕的畫面。
+   - 3a. AI 9.9 秒回：照常顯示。10 秒沒回：顯示備用文字、可以領裝備、`timedOut: true`；之後才到的回應不改畫面、不進紀錄、不送第二筆事件。只回標頭、內容卡住，也算逾時。
+   - 3b. 新解鎖成就：彩帶出現一次、每張各一次；回顧舊徽章沒有彩帶；連跳兩張時彩帶會自己清掉，不留在頁面上。
 
 **B1**
 4. 舊首頁在這些情況前後逐像素相同：開機、完成一章、雲端帶回新進度、另一個分頁完成、換裝、重置。
@@ -134,9 +136,9 @@
 
 team-and-handoff 第 6 節全部；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
 
-## 9. 還沒答完的
+## 9. 已答完
 
-| 問題 | 誰答 |
+| 問題 | 答案 |
 |---|---|
-| AI 等多久算逾時。契約 3.3 引過叩叩的 4 秒做法，但沒有正式回應時間的數字可對 | CC 看雲端函式紀錄後定 |
-| 成就彩帶的錯名要不要在 B 修：修了，舊畫面會多出彩帶，不算「畫面相同」 | James（建議修，列進該版公告） |
+| AI 等多久算逾時 | **10 秒**（CC 2026-12-28 定；283 次玩家端＋84 次伺服器端紀錄，依據見 [`ai-latency-2026-12-28.md`](../ai-latency-2026-12-28.md)）。原本引過的 4 秒會砍掉約 12% 的正常回應，不採用 |
+| 成就彩帶錯名 | **修，列入驗收 3b**（James 2026-12-28）。舊畫面會多出彩帶，列進該版公告 |
