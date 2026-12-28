@@ -2539,7 +2539,7 @@ function renderChapterGrid() { renderCalendar(); }
 // 只放在記憶體、一章一份；重新整理或關掉頁面就沒有了，不寫進手機也不寫雲端（James 12/27：第一版不做未完成默想的持久保存）。
 // 只屬於打開那一章時的那個人：換了帳號就整份丟掉，不能讓下一個人看到。
 const _reflDrafts = new Map();
-const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）。章 → { raw 文字, bad 沒存成 }
+const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）。章 → { raw 文字, bad 還沒存成 }
 let _openUndone = false;      // 這一章打開時還沒完成，而且不是在這一頁完成的
 let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要保留（還沒開章、剛重置進度）
 // 換到別章再回來：已確認的選擇、互動結果、心情、已讀也放回，不重送事件（B-CC，2026-12-28）。範圍與默想草稿相同：
@@ -2567,8 +2567,7 @@ function restoreReflDraft() {
   _openUndone = !done;
   // 寫到一半就去看別章，這一章卻在別處完成了（或上次沒存成）：打開時馬上存
   if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
-    _openUndone = true; _saveLate();
-    _openUndone = !!(_reflLate.get(key) || {}).bad;   // 登入還沒確認完、暫時不能存：離開這一章或下次打開再試
+    _openUndone = true; _saveLate(); _openUndone = false;
   }
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
@@ -3086,14 +3085,15 @@ function _notMine() { return (_reflDraftOwner !== null && _reflDraftOwner !== _d
 function _movedSince() { const sess = _chapterSession, seq = _authSeq; return () => sess !== _chapterSession || seq !== _authSeq || _notMine(); }
 function _ownerToast() { showToast('⚠️ 登入狀態剛剛變了，請再按一次；還是不行就重新整理'); }
 // 這一章在別的分頁或別支手機完成了，輸入欄卻還有沒存的字：存進默想歷史，不能憑空消失。存過的那一版不會重存
+// 留下來的那一版放 _reflLate；之後（登入通知到了、上次沒存成）補存的也是那一版，不是重讀已完成的章時另外打的字
 function _saveLate() {
-  if (!_openUndone || !isChapterDone(selectedChapter)) return;
-  const raw = document.getElementById('refl-text').value;
-  const key = chapterKey(selectedChapter), had = _reflLate.get(key);
-  if (!raw.trim() || (had && had.raw === raw && !had.bad)) return;   // 同一版已經在存、或存好了
-  const late = { raw, bad: _notMine() }, uid = currentUser && currentUser.uid;   // 歸屬還對不上（登入通知還沒到）：先留著、之後再存；真的換了人，下次開章時整份丟掉
-  _reflLate.set(key, late);
-  if (uid && !late.bad) saveReflVersion(raw.trim()).then(ok => { if (ok) return; late.bad = true; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
+  if (!isChapterDone(selectedChapter)) return;
+  const key = chapterKey(selectedChapter), raw = document.getElementById('refl-text').value;
+  if (_openUndone && raw.trim() && (_reflLate.get(key) || {}).raw !== raw) _reflLate.set(key, { raw, bad: true });
+  const late = _reflLate.get(key), uid = currentUser && currentUser.uid;
+  if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
+  late.bad = false;
+  saveReflVersion(late.raw.trim()).then(ok => { if (ok) return; late.bad = true; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
 function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }
@@ -3258,7 +3258,7 @@ async function saveReflVersion(text) {
 // resolveItem（依性別解析裝備）已搬到 core.js。
 
 async function completeDevotional() {
-  if (isChapterDone(selectedChapter)) { if (_openUndone) _showDoneElsewhere(); return; }   // 按之前就在別處完成了
+  if (isChapterDone(selectedChapter)) { if (_openUndone) { if (_notMine()) _ownerToast(); else _showDoneElsewhere(); } return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
   const reflText = document.getElementById('refl-text').value.trim();
