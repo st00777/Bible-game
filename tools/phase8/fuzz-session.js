@@ -1,4 +1,4 @@
-// 亂數排列事件順序，檢查默想與完成（B-CC，2026-12-28）：打字、清空、切章、問 AI、完成、別處先完成、斷網、登入通知晚到、換帳號…
+// 亂數排列事件順序，檢查默想與完成（B-CC，2026-12-28）：打字、清空、切章、問 AI、完成、別處先完成、斷網、登入通知晚到、換帳號、別的分頁換帳號…
 // 不變條件：不丟字（已完成的章恢復連線後一定要存到；沒完成的可以還在輸入欄）、不存錯人、不存錯章、已完成後的字不另存、同一版不存兩篇、
 // 不重複計分、身分沒確認不計分、默想獎勵和有沒有寫一致、兩邊都存不進時看得到那一版、最後一定完成得了、原畫面的按鈕不會卡住、
 // 背包和獎勵一致、自己清掉的字不再被存、沒有漏接的錯誤。
@@ -29,14 +29,16 @@ async function one(seed) {
   const rel = () => { const h = holds; holds = []; h.forEach(f => f()); };
   const typed = {}, need = {}, rew = {};   // need：每人每章，最後一次在「還沒完成、也還沒被告知完成」時打的字
   const mem = { u1: { done: w.done, completed: w.state.completed, items: w.state.items } }, wrote = {};   // 每個人各自的進度，換回來還在
-  const mine = () => person === opener;
+  // person＝這一頁記憶體裡的進度是誰；w.owner＝手機上記的是誰（別的分頁會改）；w.currentUser＝雲端登入的是誰。三個可以各自不同步
+  w._ownerDrifted = () => w.owner !== person;
+  const mine = () => person === opener && w.owner === person;
   // 畫面重開過（含完成後自動重畫）就重新看：誰開的、完成了沒。換了人才重開，前一個人沒存的字照規定丟掉
   const sync = () => { if (sess() === seen) return; seen = sess(); if (person !== opener) for (const k in need) delete need[k]; opener = person; openDone = w.isChapterDone(cur()); told = false; };
-  const open = c => { x.open(c); sync(); };
+  const open = c => { if (w.owner !== person) return; x.open(c); sync(); };   // 對不上時真的程式會重新整理，不讓他開章
   w.saveChapterRecord = (ch, c, has, read, t) => {
     const k = person + ch; rew[k] = (rew[k] || 0) + 1; lastFin = { has, t }; wrote[k] = !!ta.value.trim();
     if ((t || '') !== ta.value.trim()) bad.push('章紀錄和輸入欄不同 ' + t);
-    if (w.done.has(ch)) bad.push('計分給已完成 ' + ch); if (!w.currentUser && w.owner !== 'guest') bad.push('身分未定就計分'); if (!mine()) bad.push('替別人計分');
+    if (w.done.has(ch)) bad.push('計分給已完成 ' + ch); if ((w.currentUser ? w.currentUser.uid : 'guest') !== person) bad.push('身分未定就計分'); if (!mine()) bad.push('替別人計分');
     if (has !== !!t) bad.push('有沒有寫不一致 ' + t); if (t && (typed[t].who !== person || typed[t].ch !== ch)) bad.push('章紀錄寫錯 ' + t); if (t && need[k] && need[k] !== t) bad.push('章紀錄不是最新版 ' + t);
     if (person === 'guest') delete need[k];   // 訪客沒有默想歷史，自己完成時字跟著章紀錄走
   };
@@ -50,28 +52,30 @@ async function one(seed) {
     ask() { x.run('askCompanion()'); }, saveR() { x.run('saveReflection()'); },
     comp() { const s = sess(), p = person; x.run('completeChapter()').then(r => { if (r.reason === 'done' && s === sess() && p === opener) told = true; }); },
     sw() { open(cur() === 'NUM4' ? 'NUM5' : 'NUM4'); }, re() { open(cur()); }, elsewhere() { w.done.add(pick(CH)); }, rel, hold() { x.net.hold = !x.net.hold; }, net() { x.net.save = pick(['cloud', 'phone', false]); },
-    late() { if (w.currentUser) w.currentUser = null; else if (w.owner !== 'guest') w.currentUser = { uid: w.owner }; w._authSeq++; },
+    late() { if (w.currentUser) w.currentUser = null; else if (person !== 'guest') w.currentUser = { uid: person }; w._authSeq++; },
+    tab() { w.owner = pick(['u1', 'u2']); },   // 別的分頁換了人，這一頁還沒跟上
     swap() {   // 換帳號、登出成訪客、再換回來；有時還沒重新開章就又做別的
       if (!churn && R() < .5) return; person = churn ? (person === 'u1' ? 'u2' : 'u1') : pick(['u1', 'u2', 'guest'].filter(p => p !== person)); w.currentUser = person === 'guest' ? null : { uid: person }; w.owner = person; w._authSeq++;
       const m = mem[person] ||= { done: new Set(churn || R() < .5 ? ['NUM4'] : []), completed: {}, items: [] }; w.done = m.done; w.state.completed = m.completed; w.state.items = m.items; x.run('_dropCeremony()'); if (!churn && R() < .5) open('NUM4');
     },
   };
   // 四成專門練「畫面沒重開就換到別人、再換回來」：換人多、開章少
-  const names = churn ? ['type', 'type', 'clear', 'pickA', 'go', 'go', 'claim', 'claim', 'ask', 'comp', 'rel', 'rel', 'swap', 'swap', 'swap', 'elsewhere', 'sw', 'hold'] : Object.keys(acts), steps = [];
+  const names = churn ? ['type', 'type', 'clear', 'pickA', 'go', 'go', 'claim', 'claim', 'ask', 'comp', 'rel', 'rel', 'swap', 'swap', 'swap', 'tab', 'tab', 'elsewhere', 'sw', 'hold'] : Object.keys(acts), steps = [];
   for (let i = 0; i < 30; i++) { const a = pick(names); steps.push(a); acts[a](); await null; if (R() < .7) await tick(); sync(); }
   // 收尾：身分確認、手上的都放掉
   const settle = async () => { for (let i = 0; i < 4; i++) { rel(); await tick(); sync(); } };
-  x.net.hold = false; w.showConfirm = async () => false; if (person !== 'guest' && !w.currentUser) { w.currentUser = { uid: person }; w._authSeq++; }
+  x.net.hold = false; w.showConfirm = async () => false; w.owner = person; if (person !== 'guest' && !w.currentUser) { w.currentUser = { uid: person }; w._authSeq++; }
   const saved = t => ok.some(o => o[1] === t);
+  await settle();
+  // 原畫面（還沒重開）：確認過選項、沒完成的，完成鈕或領取鈕一定有一個能按
+  if (mine() && !w.isChapterDone(cur()) && x.run('choiceConfirmed')) { const b = x.el('ai-resp').children.at(-1); if (x.el('complete-btn').disabled && !(b && b.onclick && !b.disabled && x.el('ai-resp').classList.contains('show'))) bad.push('原畫面卡住'); }
+  if (mine() && !w.isChapterDone(cur()) && !x.run('choiceConfirmed') && !x.run('_reflShown')) { x.run("confirmChoice('A')"); if (x.el('complete-btn').disabled) bad.push('完成鈕按不到'); }
   if (R() < .4) {   // 兩邊都存不進：重開幾次，沒存到的那一版都要看得到
     x.net.save = false; await settle();
     if (!mine()) open(cur());
     for (const c of CH) { const t = need[person + c]; for (let i = 0; i < 3; i++) { open(c); await settle(); if (t && !saved(t) && ta.value !== t) bad.push('存不進時看不到 ' + t); } }
   }
   x.net.save = 'cloud'; await settle();
-  if (mine() && !w.isChapterDone(cur()) && !x.run('choiceConfirmed') && !x.run('_reflShown')) { x.run("confirmChoice('A')"); if (x.el('complete-btn').disabled) bad.push('完成鈕按不到'); }
-  // 原畫面（還沒重開）：確認過選項、沒完成的，完成鈕或領取鈕一定有一個能按
-  if (mine() && !w.isChapterDone(cur()) && x.run('choiceConfirmed')) { const b = x.el('ai-resp').children.at(-1); if (x.el('complete-btn').disabled && !(b && b.onclick && !b.disabled && x.el('ai-resp').classList.contains('show'))) bad.push('原畫面卡住'); }
   if (!mine()) open(cur());
   for (const c of [...CH, ...CH]) { open(c); await settle(); }
   for (const c of CH) { const t = need[person + c]; if (!t || saved(t)) continue; open(c); if (person !== 'guest' && w.isChapterDone(c)) bad.push('丟字：恢復後沒存 ' + t); else if (ta.value !== t) bad.push('丟字 ' + t); }
@@ -80,7 +84,7 @@ async function one(seed) {
   for (const [u, t, id, key] of ok) { const o = typed[t]; if (!o) { bad.push('存了沒打過的字 ' + t); continue; } if (o.who !== u) bad.push('存錯人 ' + t + '→' + u); if (o.ch !== key) bad.push('存錯章 ' + t + '→' + key); if (gone.has(t)) bad.push('清掉的字又被存 ' + t); if (o.late) bad.push('已完成後的字被存 ' + t); (ids[t] ||= new Set()).add(id); }
   for (const t in ids) if (ids[t].size > 1) bad.push('同版兩篇 ' + t);
   for (const k in rew) if (rew[k] > 1) bad.push('重複計分 ' + k);
-  for (const k in wrote) { const p = CH.find(c => k.endsWith(c)), who = k.slice(0, -p.length), n = mem[who].items.filter(i => i.chapter === p).length; if (n !== (wrote[k] ? 2 : 1)) bad.push('背包裝備不對 ' + k + ' ' + n); }
+  for (const k in wrote) { const p = CH.find(c => k.endsWith(c)), who = k.slice(0, -p.length), n = mem[who].items.filter(i => i.chapter === p).map(i => i.slot + i.name).sort().join(); if (n !== (wrote[k] ? 'bg景,hat帽' : 'hat帽')) bad.push('背包裝備不對 ' + k + ' ' + n); }
   while (errs.length) bad.push('漏接的錯誤 ' + errs.pop());
   return bad.length ? { seed, bad: [...new Set(bad)], steps: steps.join(' ') } : null;
 }

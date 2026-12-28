@@ -2545,9 +2545,10 @@ let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要�
 // 換到別章再回來：已確認的選擇、互動結果、心情、已讀也放回，不重送事件（B-CC，2026-12-28）。範圍與默想草稿相同：
 // 只在記憶體、按人＋章，換人整份丟掉；沒確認的不留；那一章完成後不留。
 const _sessKept = new Map();
+const _keptDone = () => typeof _doneHere === 'function' ? _doneHere() : isChapterDone(selectedChapter);   // 歸屬對不上時不算完成：寧可多留，不能誤刪草稿
 function _keepSession() {
   const key = chapterKey(selectedChapter);
-  if (isChapterDone(selectedChapter) || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead || _reflWrote)) { _sessKept.delete(key); return; }
+  if (_keptDone() || !(sessionChoice || sessionInteract || sessionMood || sessionHasRead || _reflWrote)) { _sessKept.delete(key); return; }
   _sessKept.set(key, { choice: sessionChoice, interact: sessionInteract, ia: sessionInteract ? interactState : null, mood: sessionMood, read: sessionHasRead, wrote: _reflWrote });
 }
 const _draftOwnerNow = () => { const o = getStateOwner(); return o === 'legacy' ? 'guest' : o; };   // legacy 開站後會改名成 guest，是同一個人
@@ -2557,7 +2558,7 @@ function keepReflDraft() {
   if (typeof _saveLate === 'function') _saveLate();
   const key = chapterKey(selectedChapter), text = document.getElementById('refl-text').value;
   if (!text.trim() && _reflLate.has(key)) _reflLate.get(key).hide = true;   // 自己清空了：舊的不再跑出來；但還沒存成的那一版不能丟，照樣會再試
-  if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(key, text);
+  if (text.trim() && !_keptDone()) _reflDrafts.set(key, text);
   else _reflDrafts.delete(key);   // 已完成、或自己清空了：不留
 }
 function restoreReflDraft() {
@@ -3088,7 +3089,8 @@ function _ownerToast() { showToast('⚠️ 登入狀態剛剛變了，請再按�
 // 這一章在別的分頁或別支手機完成了，輸入欄卻還有沒存的字：存進默想歷史，不能憑空消失。存過的那一版不會重存
 // 留下來的那一版放 _reflLate；之後（登入通知到了、上次沒存成）補存的也是那一版，不是重讀已完成的章時另外打的字
 // 完成了沒，一律以「打開這一章的人」為準：換了人、畫面還沒重開時，下一個人完成了沒跟這個畫面無關
-function _doneHere() { return !_otherOwner() && isChapterDone(selectedChapter); }
+// 三個都要對得上：打開的人、手機上記的人、這一頁記憶體裡的進度（別的分頁換了人、這一頁還沒跟上時，後兩個會不同）
+function _doneHere() { return !_otherOwner() && !_ownerDrifted() && isChapterDone(selectedChapter); }
 function _saveLate() {
   if (!_doneHere()) return;
   const key = chapterKey(selectedChapter), raw = document.getElementById('refl-text').value;
@@ -3404,7 +3406,7 @@ async function _finalizeOnce(reflText) {
   // 與 completed 同一次寫入落地，省掉原本尾端第二次 saveState 的整份 user-doc debounce 寫入。
   if (!state.rewardClaimed) state.rewardClaimed = {};
   state.rewardClaimed[chapterKey(selectedChapter)] = true;
-  _openUndone = false;   // 在這一頁完成的
+  _openUndone = false; _reflLate.delete(chapterKey(selectedChapter));   // 在這一頁完成的：存好的就是這一版，沒有待補的（_reflVersions 等下會清掉，留著會變成另一篇）
   watchChapterSave(chapterKey(selectedChapter), hasBonus ? (currentUser ? lastReflId : 'guest') : null);   // 從這裡開始盯「存好了沒」
   _saveWatch.checking++;
   saveState();

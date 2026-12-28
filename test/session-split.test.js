@@ -418,3 +418,18 @@ test('雲端登入的人和手機上這份進度對不上時：待補的先留�
   const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.w.currentUser = { uid: 'u2' }; x.open('NUM5'); await tick(); assert.equal(x.n('save'), 0);
   x.w.currentUser = { uid: 'u1' }; x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
 });
+
+// ── 叩叩第九輪覆核（2026-12-28）──
+test('換人後別的分頁又把歸屬換回來、這一頁還沒跟上：AI 晚回不留待補；清空的不存，自己完成的同一版只有一篇', async () => {
+  for (const clear of [true, false]) {
+    const x = world(); await full(x, '甲'); const go = late(x), a = x.run('askCompanion()'); await tick(); x.el('refl-text').value = '乙'; swapTo(x, 'u2', ['NUM4']); x.w.owner = 'u1'; x.w.drift = true; go(); await a;
+    x.w.drift = false; swapTo(x, 'u1', []); x.net.fetch = null; if (clear) { x.el('refl-text').value = ''; x.open('NUM5'); x.w.done.add('NUM4'); } else assert.equal((await x.run('completeChapter()')).ok, true);
+    x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x).map(v => v[0]), clear ? ['甲'] : ['甲', '乙']);
+  }
+});
+test('歸屬對不上時換章：草稿和已確認的選擇不會因為別人完成了就被刪掉', () => {
+  const x = world(); x.run("confirmChoice('B')"); x.type('甲'); x.w.done = new Set(['NUM4']); x.w.drift = true; x.open('NUM5'); x.w.done = new Set(); x.w.drift = false; x.open('NUM4'); assert.equal(x.el('refl-text').value, '甲'); assert.equal(x.w.sessionChoice, 'B');
+});
+test('待補的那一版還在、之後變成由自己完成：待補清掉，同一版不會多一篇', async () => {
+  const x = world(); x.type('甲'); x.w.currentUser = null; x.w.done.add('NUM4'); x.run('_saveLate()'); x.w.done.clear(); x.w.currentUser = { uid: 'u1' }; x.run("confirmChoice('A')"); assert.equal((await x.run('completeChapter()')).ok, true); x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
