@@ -1925,7 +1925,7 @@ function initApp() {
     // 首次登入通知可能晚於首頁，訪客的 legacy 也會在這時換成 guest。
     opening.then(status => {
       if (status !== 'stale' || !newOwner) return;
-      const sameHome = () => initial === _openSeq && owner === _draftOwnerNow() &&
+      const sameHome = () => initial === _openSeq && owner === _draftOwnerNow() && !_ownerDrifted() &&
         _finalizing == null && !document.getElementById('login-busy') &&
         document.getElementById('main-app').style.display !== 'none';
       if (!sameHome()) return;
@@ -2607,9 +2607,12 @@ async function openChapter(ch, after) {
   if (_ownerDrifted()) { _ownerToast(); return 'stale'; }
   const request = ++_openSeq, authSeq = _authSeq, owner = getStateOwner();
   const date = _dayBarDate, session = _chapterSession;
-  const live = () => request === _openSeq && date === _dayBarDate && session === _chapterSession &&
-    authSeq === _authSeq && owner === getStateOwner() && !_ownerDrifted() && _finalizing == null &&
-    !document.getElementById('login-busy');
+  const live = () => {
+    if (request !== _openSeq || date !== _dayBarDate || session !== _chapterSession ||
+      authSeq !== _authSeq || _finalizing != null || document.getElementById('login-busy')) return false;   // 已經被別的操作取代：安靜放棄
+    if (_ownerDrifted()) { _ownerToast(); return false; }   // 等載入時別的分頁換了人：要說一聲，不然像按了沒反應
+    return owner === getStateOwner();
+  };
   chapterNotice();
   if (!getChapterInfo(ch)) return 'none';
   if (!getChapter(ch)) {
