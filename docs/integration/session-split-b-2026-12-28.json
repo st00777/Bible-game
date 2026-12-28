@@ -1,28 +1,28 @@
 {
   "date": "2026-12-28",
-  "source": "477d2dde148f60d0d21377f3642fc6784e7671d9",
+  "source": "09542ddcc22f1a2210900f3f6a179830ed6d92c3",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 428,
-    "pass": 428,
+    "tests": 430,
+    "pass": 430,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 61,
-    "caught": 61
+    "total": 64,
+    "caught": 64
   },
   "browserWhole": {
-    "checks": 26,
-    "pass": 26
+    "checks": 27,
+    "pass": 27
   },
   "browserSplitLocalOnly": {
-    "checks": 26,
-    "pass": 26
+    "checks": 27,
+    "pass": 27
   },
   "reliability": {
     "scenarios": 49,
@@ -38,13 +38,14 @@
   ],
   "fuzz": {
     "tool": "tools/phase8/fuzz-session.js",
-    "runs": 24522,
+    "runs": 13454,
     "fail": 0,
-    "contrast_754_runs_each": {
-      "4d9b57f": 58,
-      "73688c2": 41,
-      "d7895b9": 32,
-      "1a99763": 26
+    "contrast_same_seeds": {
+      "4d9b57f": "31/414",
+      "73688c2": "11/413",
+      "d7895b9": "11/414",
+      "1a99763": "10/413",
+      "03acb79": "16/8426（0/416：少見，要跑久一點才碰得到）"
     }
   }
 }
