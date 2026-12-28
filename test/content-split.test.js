@@ -167,6 +167,20 @@ test('慢載中改日期、登入世代、歸屬、擋板、完成狀態或開�
   assert.deepEqual(t.calls, ['ready', 'focus']);
 });
 
+test('慢載或重試途中別的分頁換了人：不換章、提示一次；已被取代的舊請求不提示', async () => {
+  const lab2 = () => { const t = chapterLab(); t.toast = 0; t.ctx._ownerToast = () => { t.toast++; }; return t; };
+  const a = lab2(), slow = a.ctx.openChapter('slow');
+  a.ctx._ownerDrifted = () => true; a.finish();
+  assert.equal(await slow, 'stale'); assert.deepEqual(a.calls, []); assert.equal(a.toast, 1);
+  const b = lab2(); b.ctx.ContentStore.load = async () => ({ ok: false });
+  assert.equal(await b.ctx.openChapter('slow'), 'failed');
+  b.ctx._ownerDrifted = () => true; b.button.onclick(); await null;
+  assert.deepEqual(b.calls, []); assert.equal(b.toast, 1);
+  const c = lab2(), old = c.ctx.openChapter('slow');
+  await c.ctx.openChapter('ready'); c.ctx._ownerDrifted = () => true; c.finish();
+  assert.equal(await old, 'stale'); assert.deepEqual(c.calls, ['ready']); assert.equal(c.toast, 0);
+});
+
 test('慢卷逾時中止兩次，整包逾時不拋例外，之後重試不重複注入', async () => {
   const { ctx, store } = lab();
   const timers = [], attempts = [];

@@ -10,7 +10,7 @@ const between = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); ass
 const SRC = [
   between('let achievementQueue = [];', 'async function checkAchievements'), between('function showNextAchievement() {', 'function reviewAchievement('),
   between('const _reflDrafts = new Map();', '// v2.12 hotfix 策略 A') + '\n  ch = data.chapter; selectedChapter = ch; restoreReflDraft(); _rewardGone(); renderChoices(data); _restoreSession(data); }',
-  between('async function openChapter(', 'function selectChapter(ch)'), between('function _restoreSession(', '// 一般章四格渲染'), between('function confirmChoice(', '// ══ REFLECTION'),
+  between('function _restoreSession(', '// 一般章四格渲染'), between('function confirmChoice(', '// ══ REFLECTION'),
   between('// ── 寫默想、問 AI、完成，三件事分開', '// ══ COMPLETE'), between('async function completeDevotional() {', '// 完成計分的純函式'),
   between('let _finalizing = null;', '// ══ REWARD'),
   between('let lastRewardItems = [];', 'function showReward('), between('function closeReward() {', '// ══ 自我約定'),
