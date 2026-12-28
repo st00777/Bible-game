@@ -1,20 +1,20 @@
 {
   "date": "2026-12-28",
-  "source": "a05f8cfd93ca4c83986a22ba7151e839819d6d96",
+  "source": "1f922e377417e155d7ee1f119abb2483a5db9451",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 437,
-    "pass": 437,
+    "tests": 438,
+    "pass": 438,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 69,
-    "caught": 69
+    "total": 68,
+    "caught": 68
   },
   "browserWhole": {
     "checks": 27,
@@ -29,7 +29,7 @@
     "checks": 156,
     "pass": 156,
     "fail": 0,
-    "note": "S2、S33 第一次執行時 Chrome 沒有回應，自動重開後通過。S29 前面因兩支同一毫秒送出撞編號失敗過一次（origin/dev 也重現，另案），測試已錯開 20 毫秒。S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
+    "note": "S1、S3b 第一次執行時 Chrome 沒有回應，自動重開後通過。S29 前面因兩支同一毫秒送出撞編號失敗過一次（origin/dev 也重現，另案），測試已錯開 20 毫秒。S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
   },
   "notVerified": [
     "真手機",
@@ -38,16 +38,17 @@
   ],
   "fuzz": {
     "tool": "tools/phase8/fuzz-session.js",
-    "runs": 21862,
+    "runs": 21860,
     "fail": 0,
     "contrast_60s_from_seed_100000": {
-      "4d9b57f": "81/765",
-      "73688c2": "33/767",
-      "d7895b9": "20/767",
-      "1a99763": "26/770",
-      "03acb79": "20/769",
-      "71b0181": "1/767",
-      "4991d5b": "2/767"
+      "4d9b57f": "297/773",
+      "73688c2": "276/775",
+      "d7895b9": "264/775",
+      "1a99763": "272/774",
+      "03acb79": "271/775",
+      "71b0181": "252/775",
+      "4991d5b": "255/773",
+      "3d7beca": "253/772"
     }
   }
 }
