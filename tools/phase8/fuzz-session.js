@@ -1,5 +1,7 @@
 // 亂數排列事件順序，檢查默想與完成（B-CC，2026-12-28）：打字、清空、切章、問 AI、完成、別處先完成、斷網、登入通知晚到、換帳號…
-// 不變條件：不丟字、不存錯人、已完成後的字不另存、同一版不存兩篇、不重複計分、身分沒確認不計分。
+// 不變條件：不丟字（已完成的章恢復連線後一定要存到；沒完成的可以還在輸入欄）、不存錯人、不存錯章、已完成後的字不另存、同一版不存兩篇、
+// 不重複計分、身分沒確認不計分、默想獎勵和有沒有寫一致、兩邊都存不進時看得到那一版、最後一定完成得了、沒有漏接的錯誤。
+// 沒涵蓋：互動章、已讀、真的手機與雲端（另由 check-session-split.js 與存檔情境驗）。
 // 用法：node tools/phase8/fuzz-session.js [秒數=60] [起始編號=1] [要測的 app.js]；失敗會印編號與步驟，同編號可重跑。
 // 假環境直接取自 test/session-split.test.js，不另抄一份。
 const fs = require('fs'), path = require('path');
@@ -9,44 +11,74 @@ let head = src.slice(0, src.indexOf("test('只完成、不問 AI"));
 if (APP) head = head.replace("path.join(ROOT, 'app.js')", JSON.stringify(path.resolve(APP)));
 const { world, tick } = new Function('require', '__dirname', head + '\nreturn { world, tick };')(p => require(p.startsWith('.') ? path.join(path.dirname(file), p) : p), path.dirname(file));
 function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}}
-const CH=['NUM4','NUM5'];
-async function one(seed){
-  const R=rng(seed), pick=a=>a[Math.floor(R()*a.length)], x=world({uid:'u1'}), log=[]; let n=0, holds=[], person='u1', phone=true;
-  // 假雲端：記錄真正存成功的
-  const ok=[]; x.w._writeReflDoc=async(uid,it)=>{ const m=x.net.save; x.calls.push(['save',it.text,it.id,uid]); if(x.net.hold){await new Promise(r=>holds.push(r));} if(x.net.save!=='cloud')throw Error('down'); ok.push([uid,it.text,it.id]); };
-  x.w._writeReflPending=(uid,l)=>{ if(x.net.save===false)return false; if(l.length)ok.push([uid,l.at(-1).text,l.at(-1).id]); return true; };
-  x.w.showConfirm=async()=>{ if(R()<.3) x.w.done.add(x.w.selectedChapter); return R()<.5; };
-  const rel=()=>{const h=holds;holds=[];h.forEach(f=>f());};
-  x.net.fetch=o=>new Promise((res,rej)=>{ o.signal.addEventListener('abort',()=>rej(Error('abort'))); holds.push(()=>res({json:async()=>({aiResponse:'AI'})})); });
-  const typed={}, need={};   // 每章：最後在「這一頁打開時未完成、還沒告知已完成」時打的字
-  const own=new Set(); let told=false, openDone=false;
-  const cur=()=>x.w.selectedChapter;
-  let seen; const sync=()=>{ const n=x.run('_chapterSession'); if(n!==seen){ seen=n; openDone=x.w.isChapterDone(cur()); told=false; } };   // 畫面重開過（含完成後自動重畫）就重新看完成了沒
-  const open=c=>{ x.open(c); sync(); };
-  open('NUM4');
-  const acts={
-    type(){ sync(); if(x.el('refl-text').readOnly)return; const t=person+':'+(++n); x.el('refl-text').value=t; typed[t]={who:person,ch:cur(),late:openDone||told||own.has(cur())}; if(!typed[t].late)need[person+cur()]=t; },
-    clear(){ sync(); if(x.el('refl-text').readOnly)return; x.el('refl-text').value=''; if(!openDone&&!told)delete need[person+cur()]; },
-    pickA(){ x.run("confirmChoice('A')"); }, go(){ const c=cur(); if(!x.el('complete-btn').disabled){ const s=x.run('_chapterSession'); x.run('completeDevotional()'); } },
-    claim(){ const b=x.el('ai-resp').children.at(-1); if(b&&b.onclick&&x.el('ai-resp').classList.contains('show'))b.onclick(); },
-    ask(){ x.run('askCompanion()'); }, saveR(){ x.run('saveReflection()'); },
-    comp(){ const s=x.run('_chapterSession'); x.run('completeChapter()').then(r=>{ if(r.reason==='done'&&s===x.run('_chapterSession'))told=true; }); },
-    sw(){ open(cur()==='NUM4'?'NUM5':'NUM4'); }, re(){ open(cur()); }, elsewhere(){ x.w.done.add(pick(CH)); }, rel(){ rel(); }, hold(){ x.net.hold=!x.net.hold; }, net(){ x.net.save=pick(['cloud','phone',false]); },
-    late(){ if(x.w.currentUser)x.w.currentUser=null; else if(x.w.owner!=='guest')x.w.currentUser={uid:x.w.owner}; x.w._authSeq++; },
-    swap(){ if(R()<.6)return; person=person==='u1'?'u2':'u1'; x.w.currentUser={uid:person}; x.w._authSeq++; x.w.owner=person; const m=mem[person]||={done:new Set(R()<.5?['NUM4']:[]),completed:{}}; x.w.done=m.done; x.w.state.completed=m.completed; own.clear(); Object.keys(m.completed).forEach(c=>own.add(c)); for(const k in need)delete need[k]; x.run('_dropCeremony()'); if(R()<.5){open('NUM4');} else {told=true; swapped=true;} },
+const CH = ['NUM4', 'NUM5'], errs = [];
+async function one(seed) {
+  const R = rng(seed), pick = a => a[Math.floor(R() * a.length)], x = world({ uid: 'u1' }), bad = [], ok = [];
+  let n = 0, holds = [], person = 'u1', opener = 'u1', told = false, openDone = false, seen, lastFin = null;
+  const w = x.w, ta = x.el('refl-text'), cur = () => w.selectedChapter, sess = () => x.run('_chapterSession');
+  // 假雲端與假手機：記下真正存成功的（人、章、編號、文字）
+  w._writeReflDoc = async (uid, it) => { if (x.net.hold) await new Promise(r => holds.push(r)); if (x.net.save !== 'cloud') throw Error('down'); ok.push([uid, it.text, it.id, it.key]); };
+  w._writeReflPending = (uid, l) => { if (x.net.save === false) return false; if (l.length) { const it = l.at(-1); ok.push([uid, it.text, it.id, it.key]); } return true; };
+  w.showConfirm = async () => { if (R() < .3) w.done.add(cur()); return R() < .5; };
+  x.net.fetch = o => new Promise((res, rej) => { o.signal.addEventListener('abort', () => rej(Error('abort'))); holds.push(() => res({ json: async () => ({ aiResponse: 'AI' }) })); });
+  const rel = () => { const h = holds; holds = []; h.forEach(f => f()); };
+  const typed = {}, need = {}, rew = {};   // need：每人每章，最後一次在「還沒完成、也還沒被告知完成」時打的字
+  const mem = { u1: { done: w.done, completed: w.state.completed } };   // 每個人各自的進度，換回來還在
+  const mine = () => person === opener;
+  // 畫面重開過（含完成後自動重畫）就重新看：誰開的、完成了沒。換了人才重開，前一個人沒存的字照規定丟掉
+  const sync = () => { if (sess() === seen) return; seen = sess(); if (person !== opener) for (const k in need) delete need[k]; opener = person; openDone = w.isChapterDone(cur()); told = false; };
+  const open = c => { x.open(c); sync(); };
+  w.saveChapterRecord = (ch, c, has, read, t) => {
+    const k = person + ch; rew[k] = (rew[k] || 0) + 1; lastFin = { has, t };
+    if (w.done.has(ch)) bad.push('計分給已完成 ' + ch); if (!w.currentUser && w.owner !== 'guest') bad.push('身分未定就計分'); if (!mine()) bad.push('替別人計分');
+    if (has !== !!t) bad.push('有沒有寫不一致 ' + t); if (t && (typed[t].who !== person || typed[t].ch !== ch)) bad.push('章紀錄寫錯 ' + t); if (t && need[k] && need[k] !== t) bad.push('章紀錄不是最新版 ' + t);
+    if (person === 'guest') delete need[k];   // 訪客沒有默想歷史，自己完成時字跟著章紀錄走
   };
-  let swapped=false; const mem={u1:{done:x.w.done,completed:x.w.state.completed}};   // 每個人各自的進度，換回來還在
-  const names=Object.keys(acts), rew={}; let lastFin=0;
-  x.w.saveChapterRecord=(ch)=>{ const k=person+ch; rew[k]=(rew[k]||0)+1; own.add(ch); if(x.w.done.has(ch))log.push('計分給已完成 '+ch); if(!x.w.currentUser&&x.w.owner!=='guest')log.push('身分未定就計分'); };
-  const steps=[]; for(let i=0;i<30;i++){ let a=pick(names); if(swapped&&!['sw','re','rel'].includes(a)&&(a==='type')){a='re';} steps.push(a); const before=cur(); const s0=x.run('_chapterSession'); acts[a](); if(a==='sw'||a==='re')swapped=false; await null; if(R()<.7)await tick(); if(x.run('_chapterSession')!==s0&&a!=='sw'&&a!=='re'&&a!=='swap'){ openDone=x.w.isChapterDone(cur()); told=false; } }
-  // 收尾：一切恢復正常，兩章各開兩次
-  x.net.save='cloud'; x.net.hold=false; for(let i=0;i<4;i++){rel();await tick();} if(x.w.owner!=='guest'){x.w.currentUser={uid:x.w.owner};x.w._authSeq++;}
-  for(const c of ['NUM4','NUM5','NUM4','NUM5','NUM4']){ x.open(c); await tick(); rel(); }
-  const bad=[...log]; for(const [u,t] of ok) if(typed[t]&&typed[t].who!==u)bad.push('存錯人 '+t+'→'+u);
-  for(const [,t] of ok) if(typed[t]&&typed[t].late)bad.push('已完成後的字被存 '+t);
-  const ids={}; ok.forEach(([u,t,id])=>{(ids[u+t+typed[t]?.ch]||=new Set()).add(id);}); for(const k in ids)if(ids[k].size>1)bad.push('同版兩篇 '+k);
-  for(const k in rew)if(rew[k]>1)bad.push('重複計分 '+k);
-  for(const k in need){ const t=need[k], c=typed[t].ch; if(typed[t].who!==person)continue; if(!ok.some(o=>o[1]===t)){ x.open(c); if(x.el('refl-text').value!==t)bad.push('丟字 '+t+' '+c); } }
-  return bad.length?{seed,bad,steps:steps.join(' ')}:null;
+  w.showReward = (item, bonus, has) => { if (!lastFin || !!has !== lastFin.has || !!bonus !== !!has) bad.push('發錯獎 ' + has); };
+  sync();
+  const acts = {
+    type() { sync(); if (ta.readOnly || !mine()) return; const t = person + ':' + (++n), late = openDone || told || !!w.state.completed[cur()]; ta.value = t; typed[t] = { who: person, ch: cur(), late }; if (!late) need[person + cur()] = t; },
+    clear() { sync(); if (ta.readOnly || !mine()) return; ta.value = ''; if (!openDone && !told) delete need[person + cur()]; else if (person === 'guest') delete need[person + cur()]; },
+    pickA() { x.run("confirmChoice('A')"); }, go() { if (!x.el('complete-btn').disabled) x.run('completeDevotional()'); },
+    claim() { const b = x.el('ai-resp').children.at(-1); if (b && b.onclick && x.el('ai-resp').classList.contains('show')) b.onclick(); },
+    ask() { x.run('askCompanion()'); }, saveR() { x.run('saveReflection()'); },
+    comp() { const s = sess(), p = person; x.run('completeChapter()').then(r => { if (r.reason === 'done' && s === sess() && p === opener) told = true; }); },
+    sw() { open(cur() === 'NUM4' ? 'NUM5' : 'NUM4'); }, re() { open(cur()); }, elsewhere() { w.done.add(pick(CH)); }, rel, hold() { x.net.hold = !x.net.hold; }, net() { x.net.save = pick(['cloud', 'phone', false]); },
+    late() { if (w.currentUser) w.currentUser = null; else if (w.owner !== 'guest') w.currentUser = { uid: w.owner }; w._authSeq++; },
+    swap() {   // 換帳號、登出成訪客、再換回來；有時還沒重新開章就又做別的
+      if (R() < .5) return; person = pick(['u1', 'u2', 'guest'].filter(p => p !== person)); w.currentUser = person === 'guest' ? null : { uid: person }; w.owner = person; w._authSeq++;
+      const m = mem[person] ||= { done: new Set(R() < .5 ? ['NUM4'] : []), completed: {} }; w.done = m.done; w.state.completed = m.completed; x.run('_dropCeremony()'); if (R() < .5) open('NUM4');
+    },
+  };
+  const names = Object.keys(acts), steps = [];
+  for (let i = 0; i < 30; i++) { const a = pick(names); steps.push(a); acts[a](); await null; if (R() < .7) await tick(); sync(); }
+  // 收尾：身分確認、手上的都放掉
+  const settle = async () => { for (let i = 0; i < 4; i++) { rel(); await tick(); sync(); } };
+  x.net.hold = false; w.showConfirm = async () => false; if (person !== 'guest' && !w.currentUser) { w.currentUser = { uid: person }; w._authSeq++; }
+  const saved = t => ok.some(o => o[1] === t);
+  if (R() < .4) {   // 兩邊都存不進：重開幾次，沒存到的那一版都要看得到
+    x.net.save = false; await settle();
+    if (!mine()) open(cur());
+    for (const c of CH) { const t = need[person + c]; for (let i = 0; i < 3; i++) { open(c); await settle(); if (t && !saved(t) && ta.value !== t) bad.push('存不進時看不到 ' + t); } }
+  }
+  x.net.save = 'cloud'; await settle();
+  if (mine() && !w.isChapterDone(cur()) && !x.run('choiceConfirmed') && !x.run('_reflShown')) { x.run("confirmChoice('A')"); if (x.el('complete-btn').disabled) bad.push('完成鈕按不到'); }
+  if (!mine()) open(cur());
+  for (const c of [...CH, ...CH]) { open(c); await settle(); }
+  for (const c of CH) { const t = need[person + c]; if (!t || saved(t)) continue; open(c); if (person !== 'guest' && w.isChapterDone(c)) bad.push('丟字：恢復後沒存 ' + t); else if (ta.value !== t) bad.push('丟字 ' + t); }
+  for (const c of CH) { open(c); if (w.isChapterDone(c)) continue; x.run("confirmChoice('A')"); const r = await x.run('completeChapter()'); if (!r.ok) bad.push('完成不了 ' + r.reason); await settle(); }
+  const ids = {};
+  for (const [u, t, id, key] of ok) { const o = typed[t]; if (!o) { bad.push('存了沒打過的字 ' + t); continue; } if (o.who !== u) bad.push('存錯人 ' + t + '→' + u); if (o.ch !== key) bad.push('存錯章 ' + t + '→' + key); if (o.late) bad.push('已完成後的字被存 ' + t); (ids[t] ||= new Set()).add(id); }
+  for (const t in ids) if (ids[t].size > 1) bad.push('同版兩篇 ' + t);
+  for (const k in rew) if (rew[k] > 1) bad.push('重複計分 ' + k);
+  while (errs.length) bad.push('漏接的錯誤 ' + errs.pop());
+  return bad.length ? { seed, bad: [...new Set(bad)], steps: steps.join(' ') } : null;
 }
-(async()=>{ process.on('unhandledRejection',()=>{}); const T=Date.now(), kinds={}; let i=0, f=0; for(;Date.now()-T<SEC*1000;i++){ const r=await one(FROM+i); if(r){f++; for(const b of r.bad){const k=b.split(' ')[0]; (kinds[k]||=[]).push(r);} } } console.log('跑',i,'失敗',f); for(const k in kinds){ console.log(k,kinds[k].length); kinds[k].sort((a,b)=>a.steps.length-b.steps.length).slice(0,2).forEach(r=>console.log('  ',r.seed,r.bad.join('；'),'|',r.steps)); } process.exit(f ? 1 : 0); })();
+(async () => {
+  process.on('unhandledRejection', e => errs.push(String(e && e.message)));
+  const T = Date.now(), kinds = {}; let i = 0, f = 0;
+  for (; Date.now() - T < SEC * 1000; i++) { const r = await one(FROM + i); if (r) { f++; for (const b of r.bad) (kinds[b.split(' ')[0]] ||= []).push(r); } }
+  console.log('跑', i, '失敗', f);
+  for (const k in kinds) { console.log(k, kinds[k].length); kinds[k].sort((a, b) => a.steps.length - b.steps.length).slice(0, 2).forEach(r => console.log('  ', r.seed, r.bad.join('；'), '|', r.steps)); }
+  process.exit(f ? 1 : 0);
+})();

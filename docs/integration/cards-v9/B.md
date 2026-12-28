@@ -83,7 +83,7 @@
 
 - `askCompanion(onSaved)`：`onSaved(where)` 在默想存好、開始等 AI 時呼叫。回 `ok`、`fallback` 以外的，都沒有回應可以顯示。`_reflSentText`＝目前這一則回應針對的那一版文字；和輸入欄不同就要標「針對你前一版寫的」。
 - **離開閱讀畫面時，C2b 要自己呼叫 `cancelCompanion()`**。退出焦點模式不會取消（舊畫面離開後回應仍會出現在下方，維持原樣）。
-- `completeChapter()` 的 `reason`：`''` 成功、`done` 早已完成或途中在別處完成（沒有發獎，不會交出領獎畫面）、`choice` 情境題沒確認、`busy`、`cancelled` 玩家選回去寫、`save-failed`、`moved` 換了章或人。
+- `completeChapter()` 的 `reason`：`''` 成功、`done` 早已完成或途中在別處完成（沒有發獎，不會交出領獎畫面）、`choice` 情境題沒確認、`busy`、`cancelled` 玩家選回去寫、`save-failed`、`moved` 換了章或人，或登入還沒確認完（最先判斷，優先於 `done`；確認後再按一次即可）。
 - 寫過默想又清空再完成，一定先問一次；切到別章再回來也記得。
 - `setRewardPresenter(fn)`：`fn` 要同步畫好；丟例外就退回原本的領獎畫面。畫面拆掉要呼叫 `setRewardPresenter(null)`，成就才會放行。
 - **換章以前先呼叫 `leaveReward()`**。直接換章只會放行成就與個人資料提問，不送 `reward_close`、不離開焦點模式。

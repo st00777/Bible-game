@@ -3093,7 +3093,14 @@ function _saveLate() {
   const late = _reflLate.get(key), uid = currentUser && currentUser.uid, name = chapterFull(selectedChapter);
   if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
   late.bad = false;
-  saveReflVersion(late.raw.trim()).then(ok => { if (ok) return; late.bad = true; late.hide = false; if (currentUser?.uid === uid && _reflLate.get(key) === late) showToast(`⚠️ ${name}：先前寫的默想沒存成功。重新打開那一章會再試一次，也看得到那一版`); });
+  saveReflVersion(late.raw.trim()).then(ok => {
+    if (ok) return;
+    late.bad = true; late.hide = false;
+    if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
+    const ta = document.getElementById('refl-text');
+    if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
+    showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
+  });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
 function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }
@@ -3189,10 +3196,10 @@ async function askCompanion(onSaved) {
 // 完成這一章：不問 AI；還在等的 AI 直接取消，晚回的不算。reason：''｜done（早就完成）｜choice（情境題還沒確認或跳過）｜
 // busy（正在完成）｜cancelled（玩家說要回去寫）｜save-failed（默想兩邊都沒存成）｜moved（途中換章換人）
 async function completeChapter() {
+  if (_notMine()) return { ok: false, reason: 'moved' };   // 要最先看：換人途中，別人完成了沒不能算到打開這一章的人頭上
   if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
-  if (_notMine()) return { ok: false, reason: 'moved' };
   cancelCompanion();
   if (document.getElementById('refl-text').value.trim()) _trackReflSubmit();
   const r = await _tryFinalize();
@@ -4697,7 +4704,7 @@ function showConfirm(icon, title, msg, okLabel, cancelLabel) {
 function showToast(msg) {
   const t = document.createElement('div');
   t.textContent = msg;
-  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;white-space:nowrap;';
+  t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green-ink);color:white;padding:10px 22px;border-radius:20px;font-size:calc(14px * var(--fs-k));font-weight:700;z-index:999;box-shadow:0 4px 14px rgba(76,175,80,.4);animation:popIn .3s var(--ease-out);transition:opacity .2s ease,transform .2s ease;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;';
   document.body.appendChild(t);
   // 退場淡出 200ms 再移除，避免瞬間消失
   setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';},1800);

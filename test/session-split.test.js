@@ -384,5 +384,17 @@ test('completeChapter 回 done 之後：同一畫面再改字不會多一篇；�
 });
 test('換到別人又換回來、由自己完成：之前留下的待補紀錄清掉，重新打開不會同一版多一篇', async () => {
   const x = world(); await full(x, '甲'); const to = (u, d) => { x.w.currentUser = { uid: u }; x.w.owner = u; x.w._authSeq++; x.w.done = new Set(d); };
-  to('u2', ['NUM4']); await x.run('completeChapter()'); to('u1', []); assert.equal((await x.run('completeChapter()')).ok, true); x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+  to('u2', ['NUM4']); await x.run('askCompanion()'); to('u1', []); assert.equal((await x.run('completeChapter()')).ok, true); x.open('NUM5'); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
+
+// ── 叩叩第七輪覆核（2026-12-28）──
+test('換到別人（他已完成這章）按了完成又換回來：回 moved，不影響原本的人；完成鈕能按，最新版存得到', async () => {
+  const x = world(); x.type('甲'); const to = (u, d) => { x.w.currentUser = { uid: u }; x.w.owner = u; x.w._authSeq++; x.w.done = new Set(d); };
+  to('u2', ['NUM4']); assert.equal((await x.run('completeChapter()')).reason, 'moved'); to('u1', []); x.run("confirmChoice('A')"); assert.equal(x.el('complete-btn').disabled, false);
+  x.type('乙'); x.w.done.add('NUM4'); x.open('NUM5'); await tick(); x.open('NUM4'); assert.equal(x.el('refl-text').value, '乙'); assert.deepEqual(saves(x).at(-1), ['乙', 'u1']);
+});
+test('清空後一直存不進：每次重開都看得到那一版；已經打了別的字就不蓋掉', async () => {
+  const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4'); x.el('refl-text').value = ''; x.open('NUM5');
+  x.w.currentUser = { uid: 'u1' }; x.w._authSeq++; x.net.save = false; for (let i = 0; i < 3; i++) { x.open('NUM4'); await tick(); assert.equal(x.el('refl-text').value, '甲', '第 ' + (i + 1) + ' 次'); }
+  const [p, go] = hold(); x.net.saveHold = p; x.open('NUM4'); x.el('refl-text').value = '別的'; go(); await tick(); assert.equal(x.el('refl-text').value, '別的');
 });
