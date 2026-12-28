@@ -1,20 +1,20 @@
 {
   "date": "2026-12-28",
-  "source": "54fcd0847f55488b341300705b25ddf6fcc27e91",
+  "source": "6cdb7657731e5a938c245d4454482ecec2ff328c",
   "base": "e468793",
   "env": {
     "node": "v24.18.0",
     "browser": "本機 Google Chrome 無畫面，390×844 模擬"
   },
   "npmTest": {
-    "tests": 423,
-    "pass": 423,
+    "tests": 425,
+    "pass": 425,
     "fail": 0,
     "skipped": 0
   },
   "mutations": {
-    "total": 54,
-    "caught": 54
+    "total": 56,
+    "caught": 56
   },
   "browserWhole": {
     "checks": 26,
@@ -29,7 +29,7 @@
     "checks": 156,
     "pass": 156,
     "fail": 0,
-    "note": "第一次整套 155/156：S29 兩支同一毫秒送出撞編號（origin/dev 也重現，另案），測試錯開 20 毫秒後單獨連跑 12 次全過。Chrome 沒有回應時自動重開一次；S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
+    "note": "整套一次全過。前一輪 S29 因兩支同一毫秒送出撞編號失敗過一次（origin/dev 也重現，另案），測試已錯開 20 毫秒。Chrome 沒有回應時自動重開一次；S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
   },
   "notVerified": [
     "真手機",
