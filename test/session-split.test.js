@@ -353,3 +353,17 @@ test('補存失敗時已經換人：不對下一個人跳提示', async () => {
   const x = world(); x.type('甲'); x.w.done.add('NUM4'); x.net.save = false; const [p, go] = hold(); x.net.saveHold = p; x.open('NUM5'); await tick(); x.w.currentUser = { uid: 'u2' }; x.w.owner = 'u2'; go(); await tick();
   assert.equal(x.calls.some(k => k[0] === 'toast' && /默想沒存成功/.test(k[1])), false);
 });
+
+// ── 叩叩第五輪覆核（2026-12-28）──
+test('登入通知晚到、回到別處已完成的章：補存的是當時那一版，重讀時改的字不會多一篇，完成鈕不亮', async () => {
+  for (const viaComplete of [false, true]) {
+    const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.open('NUM5'); x.w.done.add('NUM4'); x.open('NUM4');
+    x.run("confirmChoice('A')"); assert.equal(x.el('complete-btn').disabled, true); x.w.currentUser = { uid: 'u1' }; x.w._authSeq++;
+    if (viaComplete) { assert.equal((await x.run('completeChapter()')).reason, 'done'); await tick(); }
+    x.el('refl-text').value = '乙'; await x.run('saveReflection()'); x.open('NUM5'); await tick(); x.open('NUM4'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]); assert.equal(x.el('refl-text').value, '甲');
+  }
+});
+test('登入還沒確認完、章已在別處完成：按完成有提示，字還在；確認後再按就存好', async () => {
+  const x = world(); x.w.currentUser = null; x.open('NUM4'); x.el('refl-text').value = '甲'; x.w.done.add('NUM4'); x.run("confirmChoice('A')"); await x.run('completeDevotional()');
+  assert.ok(x.calls.some(k => k[0] === 'toast' && /登入狀態/.test(k[1]))); assert.equal(x.el('refl-text').value, '甲'); x.w.currentUser = { uid: 'u1' }; x.w._authSeq++; await x.run('completeDevotional()'); await tick(); assert.deepEqual(saves(x), [['甲', 'u1']]);
+});
