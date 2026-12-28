@@ -547,6 +547,7 @@ async function loadProfileData() {
 
 async function saveProfileSegmentation(fields) {
   if (!currentUser) return false;
+  const uid = currentUser.uid;
   try {
     const clean = {};
     // 只接受 5 個允許的分眾欄位、字串 trim、不轉換大小寫（保留玩家原樣輸入）
@@ -556,13 +557,14 @@ async function saveProfileSegmentation(fields) {
     }
     if (Object.keys(clean).length === 0) return false;
     clean.profileUpdatedAt = firebase.firestore.FieldValue.serverTimestamp();
-    await db.collection('users').doc(currentUser.uid)
+    await db.collection('users').doc(uid)
       .collection('profile').doc('data')
       .set(clean, { merge: true });
+    if (currentUser?.uid !== uid) return null;   // 途中換了人：已存進原本那個人，不能放進下一個人的畫面，也不必提示
     profileCache = Object.assign({}, profileCache || {}, clean);
     renderGroupChip();
     return true;
-  } catch(e) { console.warn('saveProfileSegmentation error:', e); return false; }
+  } catch(e) { console.warn('saveProfileSegmentation error:', e); return currentUser?.uid === uid ? false : null; }
 }
 
 async function openProfileSheet() {
@@ -592,6 +594,7 @@ async function saveProfileFromSheet() {
     devotionHabit: document.getElementById('profile-habit').value,
   };
   const ok = await saveProfileSegmentation(fields);
+  if (ok === null) return;   // 途中換了人，畫面已經是下一個人的
   closeOverlay('profile-overlay');
   if (ok) showToast('已儲存 ✨');
 }
@@ -2536,7 +2539,7 @@ function renderChapterGrid() { renderCalendar(); }
 // 只放在記憶體、一章一份；重新整理或關掉頁面就沒有了，不寫進手機也不寫雲端（James 12/27：第一版不做未完成默想的持久保存）。
 // 只屬於打開那一章時的那個人：換了帳號就整份丟掉，不能讓下一個人看到。
 const _reflDrafts = new Map();
-const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）
+const _reflLate = new Map();  // 寫到一半、這一章卻在別處完成了：最後這一版留著給他看（登入的人另外存進默想歷史，見 _saveLate）。章 → { raw 文字, bad 沒存成 }
 let _openUndone = false;      // 這一章打開時還沒完成，而且不是在這一頁完成的
 let _reflDraftOwner = null;   // 目前這一章是誰打開的；null＝不要保留（還沒開章、剛重置進度）
 // 換到別章再回來：已確認的選擇、互動結果、心情、已讀也放回，不重送事件（B-CC，2026-12-28）。範圍與默想草稿相同：
@@ -2552,14 +2555,18 @@ function keepReflDraft() {
   if (_reflDraftOwner !== _draftOwnerNow()) { _reflDrafts.clear(); _reflVersions.clear(); _sessKept.clear(); _reflLate.clear(); return; }
   _keepSession();
   if (typeof _saveLate === 'function') _saveLate();
-  const text = document.getElementById('refl-text').value;
-  if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(chapterKey(selectedChapter), text);
-  else _reflDrafts.delete(chapterKey(selectedChapter));   // 已完成、或自己清空了：不留
+  const key = chapterKey(selectedChapter), text = document.getElementById('refl-text').value;
+  if (!text.trim()) _reflLate.delete(key);   // 自己清空了：舊的不再跑出來
+  if (text.trim() && !isChapterDone(selectedChapter)) _reflDrafts.set(key, text);
+  else _reflDrafts.delete(key);   // 已完成、或自己清空了：不留
 }
 function restoreReflDraft() {
   _reflDraftOwner = _draftOwnerNow();
-  _openUndone = !isChapterDone(selectedChapter);
-  document.getElementById('refl-text').value = (_openUndone ? _reflDrafts : _reflLate).get(chapterKey(selectedChapter)) || '';
+  const key = chapterKey(selectedChapter), done = isChapterDone(selectedChapter), draft = _reflDrafts.get(key), late = _reflLate.get(key);
+  document.getElementById('refl-text').value = draft || (done && late ? late.raw : '');
+  _openUndone = !done;
+  // 寫到一半就去看別章，這一章卻在別處完成了（或上次沒存成）：打開時馬上存
+  if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') { _openUndone = true; _saveLate(); _openUndone = false; }
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -3079,9 +3086,11 @@ function _ownerToast() { showToast('⚠️ 登入狀態剛剛變了，請再按�
 function _saveLate() {
   if (!_openUndone || !isChapterDone(selectedChapter) || _notMine()) return;
   const raw = document.getElementById('refl-text').value;
-  if (!raw.trim() || _reflLate.get(chapterKey(selectedChapter)) === raw) return;   // 同一版已經在存了
-  _reflLate.set(chapterKey(selectedChapter), raw);
-  if (currentUser) saveReflVersion(raw.trim()).then(ok => { if (!ok) showToast('⚠️ 默想沒存成功。打開那一章，字還在輸入欄，請先複製起來'); });
+  const key = chapterKey(selectedChapter), had = _reflLate.get(key);
+  if (!raw.trim() || (had && had.raw === raw && !had.bad)) return;   // 同一版已經在存、或存好了
+  const late = { raw, bad: false };
+  _reflLate.set(key, late);
+  if (currentUser) saveReflVersion(raw.trim()).then(ok => { if (ok) return; late.bad = true; showToast('⚠️ 默想沒存成功。打開那一章會再試一次；字還在輸入欄，也可以先複製起來'); });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。已經換人就不碰，由登入流程重畫
 function _showDoneElsewhere() { if (!_notMine()) selectChapter(selectedChapter); }
@@ -3246,7 +3255,7 @@ async function saveReflVersion(text) {
 // resolveItem（依性別解析裝備）已搬到 core.js。
 
 async function completeDevotional() {
-  if (isChapterDone(selectedChapter)) return;
+  if (isChapterDone(selectedChapter)) { if (_openUndone) _showDoneElsewhere(); return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
   const reflText = document.getElementById('refl-text').value.trim();
@@ -3339,15 +3348,14 @@ async function _finalizeOnce(reflText) {
   if (!reflText && (_reflWrote || reflSubmitted)) {
     const sent = currentUser && [...(_reflVersions.get(`${currentUser.uid}|${chapterKey(selectedChapter)}`) || new Map()).values()].some(v => v.ok);
     const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版仍會保留。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
-    if (moved()) return gone();
-    if (back) return 'cancelled';
+    if (back && !moved() && !isChapterDone(selectedChapter)) return 'cancelled';
   }
   if (reflText && currentUser) {
     if (moved()) return gone();
     const saved = await saveReflVersion(reflText);   // 沒改過的那一版已經存好，會直接回來
-    if (moved()) return gone();
-    if (!saved) { showToast('⚠️ 默想沒存成功，請再按一次。你寫的字還在'); return 'save-failed'; }
+    if (!saved && !moved() && !isChapterDone(selectedChapter)) { showToast('⚠️ 默想沒存成功，請再按一次。你寫的字還在'); return 'save-failed'; }
   }
+  if (moved()) return gone();   // 🔴 計分前最後一關，不管有沒有寫默想都要過：這份進度、登入的人、打開這一章的人要是同一個
   if (isChapterDone(selectedChapter)) { _showDoneElsewhere(); return 'done'; }   // 等待途中，別的分頁或別支手機已經完成這一章
 
   const hasBonus = reflText.length > 0;
