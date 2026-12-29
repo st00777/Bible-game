@@ -48,6 +48,7 @@ const AI_NOTE = '（預覽版：默想不會送出，這是固定範例回覆）
 // 各模組要帶進產物的檔案（與 deploy.sh 的公開清單一致；ui/reader/dev/ 永不進產物）
 const MODULES = {
   reader: ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js'],   // 經文小檔另外處理，見下
+  home: ['ui/home/home.js', 'ui/home/home.css', 'ui/home/view-model.js'],
 };
 const { addArtToggle, hasArtFirst } = require('./iso-art-toggle.js');
 
@@ -146,7 +147,7 @@ const copyFiles = [...(html.includes('src="content-loader.js') ? ['content-loade
 })('img');
 for (const f of copyFiles) src(f);
 // 經文小檔不在版本庫裡（授權確認前）：用本機產生的，或由 READER_VERSES_FILE 指定（測試用佔位檔）
-const versesFile = moduleFiles.length ? process.env.READER_VERSES_FILE || path.join(ROOT, 'ui/reader/verses.js') : null;
+const versesFile = moduleFiles.includes('ui/reader/reader.js') ? process.env.READER_VERSES_FILE || path.join(ROOT, 'ui/reader/verses.js') : null;
 if (versesFile && !fs.existsSync(versesFile)) refuse('缺 ui/reader/verses.js，請先跑 CUNP1_CACHE=~/bible-work/.cunp1-cache npm run build:reader-verses');
 
 // ── 寫出 ──
