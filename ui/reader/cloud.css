@@ -65,7 +65,7 @@
 .jr-root [data-view="1"] .jr-hearth,.jr-root [data-view="1"] .jr-bright-cloud,
 .jr-root [data-view="1"] .jr-flame { opacity:1; }
 .jr-root [data-view="1"] .jr-white-cloud { opacity:0; }
-.jr-root [data-view="2"] .jr-pillar { transform:translateY(-46%) scale(.82); }
+.jr-root [data-view="2"] .jr-pillar { transform:translateY(-22%) scale(.72); }
 .jr-root .jr-travellers { opacity:0; }
 .jr-root [data-view="2"] .jr-travellers { opacity:1; }
 .jr-root .jr-person { position:absolute; width:18%; aspect-ratio:68/86; left:31%; bottom:1%; }
@@ -91,9 +91,9 @@
   width:6px; height:6px; background:#fff5bc; border-radius:50%; box-shadow:0 0 0 2px #704222;
 }
 .jr-root [data-view="1"] .jr-callout { background:#7c3618; }
-.jr-root [data-view="2"] .jr-callout { transform:translateY(calc(-50% - 8cqw)); }
-.jr-root [data-view="2"] .jr-callout::after { width:20cqw; }
-.jr-root [data-view="2"] .jr-callout::before { left:calc(100% + 20cqw); }
+.jr-root [data-view="2"] .jr-callout { transform:translateY(calc(-50% - 6cqw)); }
+.jr-root [data-view="2"] .jr-callout::after { width:23cqw; }
+.jr-root [data-view="2"] .jr-callout::before { left:calc(100% + 23cqw); }
 .jr-root .jr-choices { display:flex; gap:8px; padding:13px var(--jr-gutter) 0; }
 .jr-root .jr-choice {
   flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -103,6 +103,7 @@
 .jr-root .jr-choice svg,.jr-root .jr-still-title svg { width:23px; height:23px; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; fill:none; }
 .jr-root .jr-choice[aria-pressed=true] { background:var(--jr-sea); border-color:var(--jr-sea); color:var(--jr-paper); }
 .jr-root .jr-choice[aria-pressed=true] svg { color:#f7d08b; }
+.jr-root.jr-night .jr-choice[aria-pressed=true] svg { color:inherit; }
 .jr-root .jr-explain { padding:15px var(--jr-gutter) 0; }
 .jr-root .jr-label { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:3px 10px; }
 .jr-root .jr-result,.jr-root .jr-still-title { font:700 calc(var(--fs-body)*1.12)/1.55 var(--jr-serif); letter-spacing:.035em; color:var(--jr-sea); }

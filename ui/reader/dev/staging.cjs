@@ -48,7 +48,7 @@ function exercise({ctx,n}) {
     input.focus();
     finish();
     const focus=document.activeElement===input;
-    const update=q('reward').style.display==='none'&&!q('hint').textContent.includes('+15')&&
+    const update=q('hint').textContent.includes('不再加 XP')&&!q('hint').textContent.includes('加 15 XP')&&
       [...host.querySelectorAll('.jr-notice')].some(e=>!e.hidden&&e.textContent.includes('2026/12/25'));
     const numbers=n!==26||(q('count').textContent==='43,730'&&q('total').textContent.includes('601,730'));
     handle.unmount();
@@ -86,7 +86,7 @@ module.exports=async function staging(page,check){
   const file='ui/reader/reader.js';
   const mutations={
     cancel:s=>s.replace('clearTimeout(stage);',''),
-    update:s=>s.replace('gain(next.xpReady);',''),
+    update:s=>s.replace('read.gain(next.xpReady);',';'),
     earlyFailure:s=>s.replace('artFailed = true;',''),
     focus:s=>s.replace('document.activeElement === document.body','true')
   };
