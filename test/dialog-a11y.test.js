@@ -199,7 +199,7 @@ test('B2 更多選單：從「⋯」開的視窗，關閉後回到「⋯」按�
   assert.equal(x.active(), more);
   x.openOverlay('profile-overlay'); x.closeOverlay('profile-overlay');               // 等資料載入才開的個人資料
   assert.equal(x.active(), more);
-  x.openOverlay('tut-overlay'); x.closeMoreMenu();                                   // 視窗已經開了：不搶焦點
+  x.openOverlay('tut-overlay'); x.main.inert = false; x.closeMoreMenu();             // 視窗已經開了：不搶焦點（舊瀏覽器沒有 inert 擋著也一樣）
   assert.equal(x.active(), x.els['tut-overlay']);
   x.closeOverlay('tut-overlay'); more.focus = () => { throw Error('focus failed'); };
   assert.doesNotThrow(() => x.closeMoreMenu());
