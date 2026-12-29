@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已審過合併（12/29，[B2 複審](../dialog-a11y-b2-review.md)）**，**三包已於 12/29 上正式站（`main` 440df5d，版號 2026.12.29），自動終驗過、真機待 James**，見[上線卡](../../release-card-b-2026-12-29.md)。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已審過合併（12/29，[B2 複審](../dialog-a11y-b2-review.md)）**，**三包已於 12/29 上正式站（`main` 440df5d，版號 2026.12.29），自動與真機終驗都過（James 12/30）**，見[上線卡](../../release-card-b-2026-12-29.md)。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
