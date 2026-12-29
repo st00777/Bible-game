@@ -24,9 +24,9 @@ const googleProvider = new firebase.auth.GoogleAuthProvider();
 let currentUser = null;
 
 // ==== READER ADAPTER START ====
-// 新閱讀頁轉接器（reader-num-spec §4/§5.1/§7.5）：模組只拿凍結 ctx、只經 actions 呼叫正式函式
+// 新閱讀頁轉接器（reader-num-spec §4/§5.1/§7.5）：模組只拿凍結 ctx、只經 actions
 var READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝回退
-var _rd = { t: 0, L: {} }, _rdE = i => document.getElementById(i), _rdJ = o => JSON.parse(JSON.stringify(o));
+var _rdF = ['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'], _rd = { t: 0, L: {} }, _rdE = i => document.getElementById(i), _rdJ = o => JSON.parse(JSON.stringify(o));
 function _rdZ(o) { if (o && typeof o == 'object') Object.values(Object.freeze(o)).forEach(_rdZ); return o; }
 const _rdLd = f => _rd.L[f] || (_rd.L[f] = new Promise((y, n) => {
   const c = f.endsWith('.css'), e = document.createElement(c ? 'link' : 'script');
@@ -59,12 +59,12 @@ async function _rdCtx(ch) {
     merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
     reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
-function _rdMount(c) {
+function _rdMount(c, H) {   // H＝新首頁外框
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try {
     _rd.k?.();
-    const m = JourneyReader.mount(_rdE('reader-host'), c, Object.freeze({
+    const m = JourneyReader.mount(H ? H.host : _rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
       openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
       track: (n, p) => {   // 只放行 §5.2 事件；參數只留數字或列舉
@@ -72,9 +72,10 @@ function _rdMount(c) {
         if (f == null) return;
         if (f == 'reason' ? v == 'load' || v == 'timeout' : Number.isFinite(v)) o[f] = v;
         track(n, o);
-      } }));
+      }, ...H?.acts }));
     _rd.k = m.unmount; _rd.u = m.update;
-  } catch (e) { readerUnmount(); return _rdBtn(1); }
+  } catch (e) { readerUnmount(); return H || _rdBtn(1); }
+  if (H) return 1;
   _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
 }
@@ -83,7 +84,7 @@ async function _rdOpen() {
   if (_rdNo()) return;
   const t = ++_rd.t, ch = selectedChapter;
   let c;
-  try { await Promise.all(['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'].map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
   if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
@@ -101,14 +102,14 @@ function readerUnmount() {
   document.body.classList.remove('reader-open');
   if (en) en.hidden = !_rd.c || _rd.o;
 }
-function readerRefresh() {   // 進度變了（這頁、別的分頁、別支手機）：只換 +15 與已完成兩行字，不重畫、不搶焦點
+function readerRefresh() {   // 進度變了：只換 +15 與已完成兩行字，不重畫、不搶焦點
   if (_rd.u && !_rdNo()) try {
     const d = state.completed[chapterKey(selectedChapter)];
     _rd.u({ xpReady: readXpAvailable(selectedChapter), done: !!d, doneDate: d });
   } catch (e) {}
 }
 const _rdOff = () => !!(_rd.c && _rd.d) && !getScheduleChapters(_rd.d).map(chapterKey).includes(chapterKey(selectedChapter));
-function readerSync(ch) {   // 舊頁面配新程式時沒有容器：當作沒有這個功能，不擋開章
+function readerSync(ch) {   // 舊頁面配新程式時沒有容器：不擋開章
   _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
   readerUnmount(); if (_rd.c) _rdBtn(0);
 }
@@ -117,6 +118,49 @@ function readerDay(ds) {   // 日期列的日期沒有目前這章：收掉，�
   if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; readerUnmount(); }
 }
 // ==== READER ADAPTER END ====
+// ==== READER IN HOME START ====
+// 新首頁借用閱讀模組（介面卡 C2a 第 4 節）：掛在 #home-root 裡的節點，返回、字級、求助由外框給。舊畫面不走這一段。
+// 整章的凍結副本；還沒載到回 null。改它不會動到正式內容。
+function chapterContent(ch) {
+  const d = getChapter(ch);
+  return d ? _rdZ(_rdJ(d)) : null;
+}
+// 下一步按鈕的字：圖文閱讀與文字閱讀共用。只看目前開著的這一章。
+function readerNextText() {
+  const d = getChapter(selectedChapter);
+  if (!d) return '';
+  if (isChapterDone(selectedChapter)) return '往下：回顧這一章 ↓';
+  if (choiceConfirmed) return '往下：回到我的回應 ↓';
+  if (interactKind(d) !== 'none') return '往下：經文互動 ↓';
+  return chapterType(d) === 'review' ? '往下：本週回顧 ↓' : '往下：今日情境 ↓';
+}
+// frame＝{ host, proceed, close, openNotes?, leave?, gone? }。
+// 回 'opened'；'text'＝這章沒有圖文或載不到，外框改用文字閱讀；'stale'＝等待中換了章、換了人或被收掉，什麼都不要做。
+// leave：點外連的當下、記已讀之前（記位置用）。gone：閱讀頁被收掉（含換人、換日期），外框不要留空白。
+async function readerOpenIn(frame) {
+  if (_rdNo()) return 'stale';
+  if (!_rd.c) return 'text';
+  readerUnmount();
+  const t = _rd.t, ch = selectedChapter;
+  let c;
+  try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t === _rd.t ? 'text' : 'stale'; }
+  if (t !== _rd.t || _rdNo() || !frame.host.isConnected) return 'stale';
+  const acts = {
+    markRead(source) {
+      if (source !== 'bible_com' && source !== 'already') return;
+      if (source === 'bible_com') try { frame.leave?.(); } catch (e) {}   // 記位置失敗不擋已讀
+      markAsRead(source);
+    },
+    proceed: () => frame.proceed(), close: () => frame.close(),
+  };
+  if (frame.openNotes) acts.openNotes = () => frame.openNotes();
+  if (_rdMount(_rdZ({ ...c, shell: true, nextText: readerNextText() }), { host: frame.host, acts }) !== 1) return 'text';
+  const drop = _rd.k;
+  _rd.k = () => { try { drop(); } finally { frame.gone?.(); } };
+  track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
+  return 'opened';
+}
+// ==== READER IN HOME END ====
 
 // ══ B1 事件流 timeline（W22, users/{uid}/events 雙寫 GA4+Firestore）═══
 // 設計方案 2026-04-28 通過、CLAUDE.md「事件流設計方案」章節。

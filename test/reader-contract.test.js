@@ -107,11 +107,53 @@ test('民 26 名單依原節序，利未另計，分地四節只存出處', () =
   for (const ref of refs) assert.equal(fixture.verses[ref], '（經文待產生：' + ref + '）');
 });
 
-test('民 26 用途與名單先於金句、插畫與導言，規則與交界隨後', () => {
-  const js = read('reader.js');
-  assert.match(js, /key === 'NUM26' && scene\?\.relation && relation\(scene\.relation, ctx\.verses\)/);
-  assert.match(js, /body\.append\(diagram\.purpose, diagram\.roster, verse, figure\);[\s\S]*?body\.append\(el\('p', 'intro', guide\.intro\)\);[\s\S]*?body\.append\(diagram\.rules, diagram\.after\)/);
-  assert.match(js, /if \(scene && !diagram\) root\.append\(figure\)/);
+// 掛載後真正的先後順序（2026-12-30 由讀原始碼字串改成讀掛上去的節點）。
+// 介面卡 C2a：C2a-1 加上「導讀」標題後，在 intro 前面補 'intro-heading'，其餘不得更動。
+const NUM26_ORDER = ['purpose', 'roster', 'verse', 'figure', 'intro', 'rules', 'after'];
+async function mounted(key, { source = read('reader.js'), ctx: extra = {}, actions = {} } = {}) {
+  const { miniDom } = require('./helpers-mini-dom');
+  const { document, body } = miniDom();
+  const window = {};
+  const media = { matches: false, addEventListener() {} };
+  vm.runInNewContext(source, { window, document, performance, AbortController, setTimeout, clearTimeout, matchMedia: () => media, console });
+  const fixture = JSON.parse(read('dev/fixtures/' + key + '.json'));
+  const host = document.createElement('div');
+  body.append(host);
+  const calls = [];
+  const spy = name => (...a) => { calls.push([name, ...a]); };
+  const page = window.JourneyReader.mount(host, { ...fixture, scene: READER_SCENES[key], ...extra },
+    { ...Object.fromEntries(['markRead', 'proceed', 'close', 'openFeedback', 'openBookIntro', 'openFontSize', 'track'].map(n => [n, spy(n)])), ...actions });
+  const root = host.firstElementChild;
+  for (let i = 0; i < 400 && !root.querySelector('.jr-proceed'); i++) await new Promise(r => setTimeout(r, 5));
+  await new Promise(r => setTimeout(r, 60));
+  return { root, host, page, calls, document };
+}
+function num26Order(root) {
+  const all = [...root.walk()];
+  const heading = all.find(n => n.classList.contains('jr-heading') && n.textContent === '導讀');
+  return NUM26_ORDER.map(name => {
+    const found = name === 'intro-heading' ? [heading].filter(Boolean) : all.filter(n => n.classList.contains('jr-' + name));
+    assert.equal(found.length, 1, name + ' 應該剛好一個，實際 ' + found.length);
+    return all.indexOf(found[0]);
+  });
+}
+
+test('民 26 掛上之後：用途、名單、金句、圖、導言、規則、交界，順序固定、一個不少', async () => {
+  const { root, page } = await mounted('NUM26');
+  const at = num26Order(root);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), '順序不對：' + JSON.stringify(NUM26_ORDER.map((n, i) => [n, at[i]])));
+  assert.match(root.querySelector('.jr-purpose').textContent, /26:53/);
+  page.unmount();
+});
+
+test('民 26 順序檢查真的會抓：把名單和金句對調就失敗', async () => {
+  const good = 'diagram.purpose, diagram.roster, verse, figure';
+  const source = read('reader.js');
+  assert.equal(source.split(good).length, 2, '掛載順序那一行改寫了，請同步更新這個對照');
+  const { root, page } = await mounted('NUM26', { source: source.replace(good, 'diagram.purpose, verse, diagram.roster, figure') });
+  const at = num26Order(root);
+  assert.notDeepEqual(at, [...at].sort((a, b) => a - b));
+  page.unmount();
 });
 
 test('CC 經文小檔的參照指紋與 fixture 一致', t => {
