@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
-<link rel="preload" as="script" href="app.js?v=047b5cd958">
+<link rel="preload" as="script" href="app.js?v=793df96193">
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
@@ -827,7 +827,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <!-- Overlays -->
 
 <!-- Tutorial -->
-<div class="overlay center" id="mood-overlay">
+<div class="overlay center" id="mood-overlay" role="dialog" aria-modal="true" aria-label="今天的心情" tabindex="-1">
   <div class="mood-card">
     <div class="mood-q">今天，你帶著什麼來？</div>
     <div class="mood-chips">
@@ -841,7 +841,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 </div>
 
-<div class="overlay" id="tut-overlay">
+<div class="overlay" id="tut-overlay" role="dialog" aria-modal="true" aria-label="遊戲說明" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -872,7 +872,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Reset modal -->
-<div class="overlay center" id="reset-overlay">
+<div class="overlay center" id="reset-overlay" role="dialog" aria-modal="true" aria-label="重置進度" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔄</div>
     <div class="sheet-title">重置進度</div>
@@ -884,7 +884,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Feedback (曠野呼聲) sheet -->
-<div class="overlay" id="feedback-overlay">
+<div class="overlay" id="feedback-overlay" role="dialog" aria-modal="true" aria-label="曠野呼聲" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
@@ -955,7 +955,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Feedback: guest needs login prompt -->
-<div class="overlay center" id="feedback-login-prompt">
+<div class="overlay center" id="feedback-login-prompt" role="dialog" aria-modal="true" aria-label="具名留言需要先登入" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🆔</div>
     <div class="sheet-title">具名留言需要先登入</div>
@@ -966,7 +966,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Diary overview -->
-<div class="overlay" id="diary-overlay">
+<div class="overlay" id="diary-overlay" role="dialog" aria-modal="true" aria-label="靈修日記" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -979,7 +979,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Diary detail card -->
-<div class="overlay center" id="diary-detail-overlay">
+<div class="overlay center" id="diary-detail-overlay" role="dialog" aria-modal="true" aria-label="日記詳情" tabindex="-1">
   <div class="modal" style="max-width:400px;text-align:left;max-height:85vh;overflow-y:scroll;">
     <div id="diary-detail-content"></div>
     <button class="sky-btn" onclick="closeOverlay('diary-detail-overlay')">關閉</button>
@@ -987,7 +987,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- My Messages overview (曠野呼聲 v2 多輪對話) -->
-<div class="overlay" id="my-msgs-overlay">
+<div class="overlay" id="my-msgs-overlay" role="dialog" aria-modal="true" aria-label="我的留言" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1000,7 +1000,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- My Message Thread (Phase 2C 多輪對話 thread view) -->
-<div class="overlay" id="my-msg-thread-overlay">
+<div class="overlay" id="my-msg-thread-overlay" role="dialog" aria-modal="true" aria-label="留言對話" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div class="thread-header">
@@ -1019,7 +1019,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Font size picker -->
-<div class="overlay center" id="fontsize-overlay">
+<div class="overlay center" id="fontsize-overlay" role="dialog" aria-modal="true" aria-label="字體大小" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔤</div>
     <div class="sheet-title">字體大小</div>
@@ -1034,7 +1034,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Achievement unlock ceremony -->
-<div class="overlay center" id="ach-unlock-overlay">
+<div class="overlay center" id="ach-unlock-overlay" role="dialog" aria-modal="true" aria-label="成就徽章" tabindex="-1">
   <div class="modal">
     <div id="ach-unlock-content"></div>
     <button class="green-btn" onclick="closeOverlay('ach-unlock-overlay')">繼續靈修旅程 →</button>
@@ -1042,7 +1042,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- A1 書卷詳情頁（純新增 view，不碰主流程；只讀 state.completed）-->
-<div class="overlay" id="book-detail-overlay">
+<div class="overlay" id="book-detail-overlay" role="dialog" aria-modal="true" aria-label="書卷詳情" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1054,7 +1054,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Wardrobe -->
-<div class="overlay center" id="ward-overlay">
+<div class="overlay center" id="ward-overlay" role="dialog" aria-modal="true" aria-label="我的衣櫃" tabindex="-1">
   <div class="modal" style="max-width:400px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <div style="font-size:calc(17px * var(--fs-k));font-weight:900;">👗 我的衣櫃</div>
@@ -1080,7 +1080,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Reward modal -->
-<div class="overlay center" id="reward-overlay">
+<div class="overlay center" id="reward-overlay" role="dialog" aria-modal="true" aria-label="今日裝備" tabindex="-1">
   <div class="modal">
     <div class="rw-attend" id="rw-attend"><div class="rw-fire">🔥 今天出席了</div><div class="rw-fire-sub" id="rw-fire-sub"></div></div>
     <div class="sheet-title" id="reward-title">裝備獲得！</div>
@@ -1106,7 +1106,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <div class="save-bar" id="save-bar" role="status" aria-live="polite" hidden></div>
 
 <!-- Confirm prompt -->
-<div class="overlay center" id="confirm-overlay">
+<div class="overlay center" id="confirm-overlay" role="dialog" aria-modal="true" aria-label="確認操作" tabindex="-1">
   <div class="modal">
     <div style="font-size:26px;margin-bottom:10px;" id="cp-icon">⭐</div>
     <div class="sheet-title" id="cp-title"></div>
@@ -1716,7 +1716,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <script src="shared/feedback-schema.js?v=d945d72e8c"></script>
 
 <!-- Month picker -->
-<div class="month-picker-overlay" id="month-picker-overlay">
+<div class="month-picker-overlay" id="month-picker-overlay" role="dialog" aria-modal="true" aria-label="選擇月份" tabindex="-1">
   <div class="month-picker-modal">
     <div style="font-size:calc(16px * var(--fs-k));font-weight:900;text-align:center;margin-bottom:4px;" id="picker-year-title">2026年</div>
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);text-align:center;">點選月份跳轉</div>
@@ -1727,7 +1727,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 
 <!-- Version notice -->
 <!-- 新約之旅・終點（2026-08-28 起一次性儀式；9/06 後不再出現。全體數字＝2026-08-24 快照，寫死不查詢）-->
-<div class="overlay center" id="nt-finale-overlay">
+<div class="overlay center" id="nt-finale-overlay" role="dialog" aria-modal="true" aria-label="新約之旅終點" tabindex="-1">
   <div class="modal" style="max-width:380px;background:linear-gradient(180deg,#FFFDF8 0%,#F5E6C8 100%);">
     <div style="font-size:40px;margin-bottom:6px;">✨</div>
     <div class="sheet-title" style="font-size:calc(20px * var(--fs-k));">新約之旅・終點</div>
@@ -1744,7 +1744,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 </div>
 
-<div class="overlay center" id="version-overlay">
+<div class="overlay center" id="version-overlay" role="dialog" aria-modal="true" aria-label="遊戲更新" tabindex="-1">
   <div class="modal" style="max-width:360px;">
     <div style="font-size:32px;margin-bottom:10px;">🎉</div>
     <div class="sheet-title">遊戲已更新！</div>
@@ -1754,10 +1754,10 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <button class="sky-btn" onclick="switchPage('changelog');closeVersionNotice()">查看完整更新公告</button>
   </div>
 </div>
-<script src="app.js?v=047b5cd958" defer></script>
+<script src="app.js?v=793df96193" defer></script>
 
 <!-- ══ E1: Profile / 個人資料 sheet ══ -->
-<div class="overlay" id="profile-overlay">
+<div class="overlay" id="profile-overlay" role="dialog" aria-modal="true" aria-label="個人資料" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1819,7 +1819,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- ══ E1: Profile gentle nudge (領獎後輕量提示) ══ -->
-<div class="overlay center" id="profile-nudge-overlay">
+<div class="overlay center" id="profile-nudge-overlay" role="dialog" aria-modal="true" aria-label="個人資料提問" tabindex="-1">
   <div class="modal">
     <div class="profile-nudge-icon" id="profile-nudge-icon">🌱</div>
     <div class="sheet-title" id="profile-nudge-title">想問你一個問題嗎？</div>

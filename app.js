@@ -1199,10 +1199,8 @@ function renderAchievementCard(a, isReview) {
   const overlay = document.getElementById('ach-unlock-overlay');
   const modal = overlay.querySelector('.modal');
   void modal.offsetHeight;
-  // 步驟 3：內聯 openOverlay 的兩件事（加 .show + 鎖 body 滾動），避免透過 helper 引入額外副作用
-  // 此刻 modal 已在正確置中位置，動畫從 scale(.85) translateY(20px) 平滑跑到 scale(1) translateY(0)
-  overlay.classList.add('show');
-  lockBodyScroll();
+  // 保留上面的強制排版，再由共用入口顯示並依實際層級移交焦點。
+  openOverlay('ach-unlock-overlay');
 }
 
 function showNextAchievement() {
@@ -3988,9 +3986,85 @@ function afterAnimation(el, fn, fallbackMs) {
   setTimeout(run, fallbackMs);
 }
 
+// 只管理這 20 個視窗。新 HTML 配舊程式時也要能開，所以 inert 在開機時才設。
+const _dialogs = '.overlay, #month-picker-overlay';
+let _activeDialog = null;
+const _dialogBack = new WeakMap();
+// 點擊日記卡或在某些觸控瀏覽器按鈕不會取得焦點。只採用正在分派的點擊。
+let _dialogClick = null;
+document.addEventListener('click', e => {
+  _dialogClick = e;
+  setTimeout(() => { if (_dialogClick === e) _dialogClick = null; }, 0);
+}, true);
+
+function _topDialog() {
+  let top = null, level = -Infinity;
+  // querySelectorAll 依文件順序；同層後面的蓋住前面的。
+  for (const el of document.querySelectorAll(_dialogs)) {
+    if (!el.classList.contains('show')) continue;
+    const z = Number(getComputedStyle(el).zIndex) || 0;
+    if (z >= level) { level = z; top = el; }
+  }
+  return top;
+}
+
+function _syncDialogs() {
+  try {
+    if (document.getElementById('login-busy')) return;
+    const main = document.querySelector('.container');
+    const top = _topDialog();
+    const prev = _activeDialog;
+    const trigger = _dialogClick?.eventPhase && _dialogClick.target.closest?.('button, [onclick]');
+    const from = trigger || document.activeElement;
+    // 記在被蓋住的那一層，成就卡從領獎下面露出時，仍能回到最初的按鈕。
+    if (prev !== top) {
+      if (!prev || prev.classList.contains('show')) _dialogBack.set(prev || main, from);
+      _activeDialog = top;
+    }
+    for (const el of document.querySelectorAll(_dialogs)) {
+      el.inert = el !== top;
+      if (!el.classList.contains('show')) _dialogBack.delete(el);
+    }
+    main.inert = !!top;
+    if (prev === top && (!top || top.contains(from))) return;
+
+    const layer = top || main;
+    const back = _dialogBack.get(layer);
+    _dialogBack.delete(layer);
+    // 日記卡與主區原本不能取得焦點，用 -1 讓它們可接回焦點，不增加 Tab 停靠點。
+    const target = back?.isConnected && layer.contains(back) && !back.disabled ? back : layer;
+    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+    // 自動聚焦整個遮罩時避免瀏覽器在螢幕邊緣畫框。按鈕與輸入欄保留原生鍵盤提示。
+    target.focus(target === top ? { preventScroll: true, focusVisible: false } : { preventScroll: true });
+    if (document.activeElement !== target && target !== layer) {
+      layer.tabIndex = -1;
+      layer.focus({ preventScroll: true, focusVisible: false });
+    }
+  } catch (e) { console.warn('[dialog]', e); }
+}
+
+// 每次按鍵重查，讓後來載入、隱藏或停用的控制項也能正確循環。
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !_activeDialog || document.getElementById('login-busy')) return;
+  try {
+    const top = _activeDialog;
+    const controls = [...top.querySelectorAll('button, input, textarea, select, a[href], [tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') &&
+        el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    const i = controls.indexOf(document.activeElement);
+    if (i < 0 || (e.shiftKey ? i === 0 : i === controls.length - 1)) {
+      e.preventDefault();
+      const target = e.shiftKey ? controls[controls.length - 1] : controls[0];
+      (target || top).focus();
+    }
+  } catch (err) { console.warn('[dialog]', err); }
+});
+_syncDialogs();
+
 function openOverlay(id) {
   document.getElementById(id).classList.add('show');
   lockBodyScroll();
+  _syncDialogs();
 }
 function closeOverlay(id) {
   const el = document.getElementById(id);
@@ -4000,6 +4074,7 @@ function closeOverlay(id) {
   if (!document.querySelector('.overlay.show, .month-picker-overlay.show')) {
     unlockBodyScroll();
   }
+  _syncDialogs();
 }
 
 // B1（2026-08-30）：說明頁曝光／關閉；source：first（首次自動）／version（公告後）／setup（建角色後）／menu（手動）
