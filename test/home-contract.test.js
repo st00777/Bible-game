@@ -89,6 +89,8 @@ test('章畫圖逐張對清單：檔名、大小、指紋都要和素材認定�
   for (const [f, [size, hash]] of Object.entries(list)) {
     const bytes = fs.readFileSync(path.join(dir, f));
     assert.equal(bytes.length, size, f);
+    const pub = path.join(__dirname, '../public/img/home/leaf', f);
+    if (fs.existsSync(path.join(__dirname, '../public'))) assert.ok(fs.readFileSync(pub).equals(bytes), 'public/ 的圖和正本不同：' + f);
     assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), hash, f);
     assert.ok(size <= (/^(?:sit|stand)\d/.test(f) ? 45000 : 250000), f);
     const row = clearance.split('\n').find(l => l.includes('/' + f + '`') && l.includes('`' + hash + '`'));
