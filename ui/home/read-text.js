@@ -18,27 +18,31 @@
       actions.markRead(source);
       if (host) update(actions.read(key));
     }
+    const advice = add('p', '建議先讀整章，再往下走。');
     if (bibleLink) {
       const link = add('a', readTime ? '到 Bible.com 讀整章（約 ' + readTime + ' 分鐘）' : '到 Bible.com 讀整章');
       link.href = bibleLink;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.addEventListener('click', () => mark('bible_com'));
-      add('p', '離開後頁面可能重新載入，還沒存下的默想會消失。');
     }
     const read = add('button', '');
     read.addEventListener('click', () => { if (read.getAttribute('aria-disabled') !== 'true') mark('already'); });
-    const advice = add('p', '建議先讀整章，再往下走。');
     const note = add('p', '');
-    function section(label, text) {
+    if (bibleLink) add('p', '離開後頁面可能重新載入，還沒存下的默想會消失。').className = 'jh-warning';
+    function section(label, text, parent = root) {
       if (!text) return;
-      add('h3', label);
-      add('p', text);
+      add('h3', label, parent);
+      add('p', text, parent);
     }
     section('今日金句', content.verse);
     if (content.verse && book.verseRef) add('cite', book.verseRef);
     section('導讀', guide.intro);
-    section('今天看這裡', guide.focus);
+    if (guide.focus) {
+      const focus = add('section','');
+      focus.className = 'jh-focus';
+      section('今天看這裡', guide.focus, focus);
+    }
     function fold(list, title) {
       if (!Array.isArray(list)) return;
       const rows = list.filter(x => x && String(x).trim());

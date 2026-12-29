@@ -10,18 +10,37 @@ const world = vm.runInNewContext(read('test/home-adapter.test.js').split("\ntest
   { require, URLSearchParams, __dirname, structuredClone, setImmediate, queueMicrotask });
 const name = 'jr1:resume';
 const record = patch => JSON.stringify({ owner:'a',key:'NUM9',at:Date.now(),scrollY:123,readerOpen:true,...patch });
+const cleanups = [];
+test.afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
 async function setup(opts = {}) {
   const x = world('param',['NUM9','NUM30']);
   const { w,host,run,calls,store } = x, d = w.document;
-  const events = new Map(), files = [];
+  const events = new Set(), files = [];
+  cleanups.push(() => {
+    w.homeUnmount();
+    assert.equal(events.size,0,'卸載後不留 window 或 document 事件');
+  });
   for (const el of [w,d]) {
-    el.addEventListener = (k,f) => events.set(k,f);
-    el.removeEventListener = (k,f) => { if (events.get(k) === f) events.delete(k); };
+    el.addEventListener = (type,fn,capture) => events.add({el,type,fn,capture});
+    el.removeEventListener = (type,fn,capture) => {
+      for (const e of events) if (e.el===el && e.type===type && e.fn===fn && e.capture===capture) events.delete(e);
+    };
   }
+  let now = Date.now();
+  w.clock = () => now;
+  run('Date.now = clock');
+  d.readyState = opts.ready || 'complete';
+  const scroll = w.scrollTo;
+  w.scrollTo = arg => { scroll(arg); w.scrollY = arg.top; };
   x.advance = ms => {
+    now += ms;
     for (const [id,t] of [...x.timers]) if (t.ms === ms && x.timers.delete(id)) t.fn();
   };
-  const emit = (type,extra) => events.get(type)?.({type,...extra});
+  const emit = (type,extra,el = ['pageshow','pagehide','wheel','touchstart','pointerdown'].includes(type) ? w : d) => {
+    for (const e of [...events]) if (e.el===el && e.type===type) e.fn({type,...extra});
+  };
   const proto = Object.getPrototypeOf(host), query = proto.querySelector;
   proto.querySelector = function(sel) {
     if (!sel.startsWith('.')) return query.call(this,sel);
@@ -349,6 +368,7 @@ test('重載補讀日只接一次，圖文與文字等高度，舊畫面不載�
     assert.ok(!x.calls.includes('scroll123'));
     x.d.documentElement.scrollHeight=1000;
     x.advance(50);
+    x.advance(50);
     assert.deepEqual([...x.calls.slice(-2)],['scroll123','已回到剛才讀到的地方。']);
     x.w.homeSync(); x.emit('pageshow');
     assert.equal(x.calls.filter(c=>c==='enterNUM9').length,1);
@@ -365,6 +385,7 @@ test('接續過期、他人、無排程、已完成都留在封面',async()=>{
 test('外連取消保留，真的離開後只捲一次，往下清除，舊畫面換章失效',async()=>{
   const x = await setup({reduced:true});
   await x.start();
+  x.w.scrollY = 123;
   x.host.querySelector('a').fire('click');
   x.emit('pageshow');
   assert.ok(JSON.parse(x.store.get(name)).readerOpen);
@@ -475,5 +496,81 @@ test('章畫定稿表所有章的檔名、標題、替代文字與提示一致',
       if (img.url === 'img/reader/num9-cloud-pillar.webp') assert.equal(key,'NUM9');
       else assert.ok(img.url.startsWith('img/home/leaf/') && fs.existsSync(__dirname+'/../'+img.url));
     }
+  }
+});
+
+test('同章三連點只進焦點一次、保留等待提示、只掛一次',async()=>{
+  const x = await setup({delay:'ui/home/art.js'});
+  await x.start(); await x.start(); await x.start();
+  assert.equal(x.calls.filter(v=>v==='enterNUM9').length,1);
+  assert.match(x.btn('start').textContent,/正在翻開/);
+  x.finishLate();
+  await tick();
+  assert.equal(x.host.querySelectorAll('canvas').length,1);
+  x.click('直接閱讀');
+  await tick();
+  x.click('往下');
+  assert.equal(x.d.activeElement,x.d.querySelector('#focus-bar button'));
+  x.w.homeUnmount();
+  assert.equal(x.events.size,0);
+});
+test('等待 complete 後一百毫秒，被瀏覽器拉回只在再次捲到後提示',async()=>{
+  const x = await setup({raw:record({readerOpen:false}),ready:'interactive'});
+  const step = ()=>x.advance(50);
+  step(); step(); step();
+  x.d.readyState='complete';
+  step(); step();
+  assert.ok(!x.calls.includes('scroll123'));
+  step();
+  assert.equal(x.calls.at(-1),'scroll123');
+  x.w.scrollY=0;
+  step();
+  assert.equal(x.calls.filter(v=>v==='scroll123').length,2);
+  assert.ok(!x.calls.includes('已回到剛才讀到的地方。'));
+  step();
+  assert.equal(x.calls.at(-1),'已回到剛才讀到的地方。');
+  x.w.homeUnmount();
+  assert.equal(x.events.size,0);
+});
+test('接續期間玩家操作立即停止，事件依目標全部移除',async()=>{
+  for (const type of ['wheel','pointerdown','touchstart','keydown']) {
+    const x = await setup({raw:record()});
+    x.emit(type,{},x.w);
+    for (let i=0;i<6;i++) x.advance(50);
+    assert.ok(!x.calls.includes('scroll123'));
+    x.w.homeUnmount();
+    assert.equal(x.events.size,0);
+  }
+});
+
+test('專屬和通用扉頁都有雙框羅盤、營地與分隔線，翻開及翻回切換橫幅',async()=>{
+  for (const index of [0,1]) {
+    const x = await setup();
+    await x.start(index);
+    const sheet = x.host.querySelector('.jh-sheet');
+    const svg = sheet.querySelector('svg');
+    assert.equal(svg['aria-hidden'],'true');
+    assert.ok(svg.querySelectorAll('path').length>50);
+    assert.equal(sheet.querySelector('.jh-rule')['aria-hidden'],'true');
+    x.click('翻頁看畫');
+    assert.ok(sheet.classList.contains('jh-spread'));
+    x.click('向右翻回');
+    assert.ok(!sheet.classList.contains('jh-spread'));
+  }
+});
+test('日夜文字閱讀順序、提醒、重點與心情共用紙面',async()=>{
+  for (const night of [true,false]) {
+    const x = await setup({reduced:true});
+    x.run('Date.prototype.getHours=()=>'+(night?23:10));
+    await x.start(1);
+    const stage = x.host.querySelector('.jh-stage');
+    assert.ok(stage.classList.contains('jh-paper'));
+    assert.equal(stage.classList.contains('jh-night'),night);
+    assert.ok(stage.querySelector('.jh-notes'));
+    const article = stage.querySelector('article');
+    assert.match(article.textContent,/第30章.*建議先讀整章.*到 Bible.com.*我已經讀過整章.*加 15 XP。離開後頁面可能重新載入.*今日金句/);
+    assert.equal(article.children[1].hidden,night);
+    assert.equal(article.querySelector('.jh-focus').textContent,'今天看這裡F');
+    assert.equal(article.querySelectorAll('cite').length,1);
   }
 });

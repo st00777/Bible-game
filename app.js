@@ -519,15 +519,15 @@ function _forget(r) {
   try { sessionStorage.removeItem(_resumeKey); } catch {}
 }
 function _save(r,p) {
-  if (!p||p.key!==chapterKey(selectedChapter)||!_homeReady()) return;
+  if (!p || p.key !== chapterKey(selectedChapter) || !_homeReady()) return;
   try {
     r.away = false;
-    r.record = {owner:getStateOwner(), key:p.key, readerOpen:p===r.page, scrollY:Math.max(0,window.scrollY), at:Date.now()};
+    r.record = {owner:getStateOwner(), key:p.key, readerOpen:p === r.page, scrollY:Math.max(0,window.scrollY), at:Date.now()};
     sessionStorage.setItem(_resumeKey, JSON.stringify(r.record));
   } catch { _forget(r); }
 }
 function _restore(r,p,y) {
-  p.cancel = r.module.restore(y,r.page===p,()=>showToast('已回到剛才讀到的地方。'));
+  p.cancel = r.module.restore(y,r.page === p,() => showToast('已回到剛才讀到的地方。'));
 }
 function _close(r,how) {
   const p = r.page;
@@ -540,17 +540,18 @@ function _close(r,how) {
   try { readerUnmount(); } catch {}
   p.box?.remove();
   r.module.cover(false);
-  if (how==='next') {
+  if (how === 'next') {
     r.old = {key:p.key};
     _rdTo('scenario-lbl');
-  } else if (how==='back') {
+  }
+  if (how === 'back') {
     exitFocusMode({noScroll:true});
     r.module?.cover(false,p.key);
   } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
 }
 function homeReadingCheck() {
-  const r = _homeRun, p = r?.page||r?.old;
-  if (!p||p.key===chapterKey(selectedChapter)&&_homeReady()&&r.seq===_authSeq) return;
+  const r = _homeRun, p = r?.page || r?.old;
+  if (!p || p.key === chapterKey(selectedChapter) && _homeReady() && r.seq === _authSeq) return;
   if (r.page) return _close(r);
   p.cancel?.();
   r.old = null;
@@ -560,31 +561,27 @@ function _events(r) {
   function visible(e) {
     const a = r.record;
     if (!a) return;
-    if (e.type==='pagehide'||document.visibilityState==='hidden') r.away = true;
+    if (e.type === 'pagehide' || document.visibilityState === 'hidden') r.away = true;
     else if (r.away) {
       _forget(r);
-      if ((a.readerOpen ? r.page : r.old)?.key===a.key&&_homeReady()&&a.key===chapterKey(selectedChapter))
+      if ((a.readerOpen ? r.page : r.old)?.key === a.key && _homeReady() && a.key === chapterKey(selectedChapter))
         window.scrollTo({top:a.scrollY});
     }
   }
   const events = [
     [window,'pageshow',visible],[window,'pagehide',visible],[document,'visibilitychange',visible],
-    [document,'click',e=>{ if (r.old&&e.target.closest?.('#bible-link')) _save(r,r.old); }],
-    [document,'keydown',e=>{
-      if (r.page&&e.key==='Escape'&&!e.defaultPrevented&&!r.host.inert&&!document.querySelector('.container').inert) _close(r,'back');
-    }]
+    [document,'click',e => { if (r.old && e.target.closest?.('#bible-link')) _save(r,r.old); }],
   ];
-  for (const [el,k,f] of events) el.addEventListener(k,f);
-  r.detach = ()=>events.forEach(([el,k,f])=>el.removeEventListener(k,f));
+  r.detach = r.module.listen(events);
   try {
     const raw = sessionStorage.getItem(_resumeKey);
     if (raw == null) return;
     sessionStorage.removeItem(_resumeKey);
-    _homeFile('resume.js').then(()=>{
-      if (r!==_homeRun||r.started) return;
+    _homeFile('resume.js').then(() => {
+      if (r !== _homeRun || r.started) return;
       const a = window.JourneyResume.check(raw,{owner:getStateOwner(), now:Date.now(), completed:state.completed, isReady:getChapterInfo});
       if (a) return r.actions.startChapter(a.key,a);
-    }).catch(()=>{});
+    }).catch(() => {});
   } catch {}
 }
 function homeUnmount(why) {
@@ -628,18 +625,19 @@ function _homeActions(r) {
     },
     openReader(frame) {
       const p = r.page;
-      return readerOpenIn({...frame,leave:()=>{ if (p===r.page) _save(r,p); }});
+      return readerOpenIn({...frame,leave:() => { if (p === r.page) _save(r,p); }});
     },
     markRead(source) {
-      if (!live()||!r.page) return;
-      if (source==='bible_com') _save(r,r.page);
+      if (!live() || !r.page) return;
+      if (source === 'bible_com') _save(r,r.page);
       markAsRead(source);
     },
-    setMood:v=>live()&&r.page&&setSessionMood(v),
-    nextStep:()=>live()&&_close(r,'next'),
-    leaveReading:why=>r===_homeRun&&_close(r,why||'back'),
+    setMood:v => live() && r.page && setSessionMood(v),
+    nextStep:() => live() && _close(r,'next'),
+    leaveReading:why => r === _homeRun && _close(r,why || 'back'),
     startChapter(id,a) {
       if (!live()) return;
+      if (r.page?.key === id) return r.page.opening;
       const key = getChapterInfo(id)?.chapter;
       if (key == null) return;
       r.started = true;
@@ -662,7 +660,7 @@ function _homeActions(r) {
         }
         r.page = p;
         _hBody.add('home-reading');
-        opening = Promise.all(Object.keys(_homeExtra).map(_homeFile)).then(()=>{
+        opening = p.opening = Promise.all(Object.keys(_homeExtra).map(_homeFile)).then(()=>{
           if (r.page!==p) return;
           homeReadingCheck();
           if (r.page!==p) return;
