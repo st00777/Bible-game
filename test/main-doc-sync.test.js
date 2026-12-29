@@ -704,3 +704,11 @@ test('LINE 登入失敗：放開擋板後掛回來', async () => {
   x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
   assert.deepEqual(backs(x), [['back', null, 'guest', '訪客', false]]);
 });
+test('手上還是上一個人的進度時不掛回來：LINE 驗證失敗但登入通知還沒到、換人換到一半出錯', async () => {
+  const x = world({ local: player(['NUM4']), owner: 'u1' });
+  x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
+  assert.equal(x.w.eval('_lineLoginPending'), false); assert.deepEqual(backs(x), []);
+  const y = world({ local: player(['NUM4']), owner: 'u1', cloud: { u2: player(['NUM6'], { name: '乙' }) } });
+  y.w.eval('switchToOwner = () => { throw new Error("空間不足"); }'); await y.login('u2');
+  assert.equal(y.state().name, '甲'); assert.deepEqual(backs(y), []);
+});

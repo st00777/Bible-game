@@ -255,6 +255,7 @@ function _tellHome(reason) {
 
 // 帳號判定完、擋板收掉以後，讓新首頁掛回來（homeSync 由 C1 提供；該不該掛由它自己判斷，還沒有就什麼都不做）
 function _homeBack() {
+  if (getStateOwner() !== (currentUser ? currentUser.uid : 'guest')) return;   // 登入通知還沒到、或換人換到一半出錯：手上還是上一個人的進度，不掛
   try { if (typeof homeSync === 'function') homeSync(); } catch (e) { console.error('[home]', e); }
 }
 
