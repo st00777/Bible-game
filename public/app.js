@@ -527,7 +527,7 @@ function _save(r,p) {
   } catch { _forget(r); }
 }
 function _restore(r,p,y) {
-  p.cancel = r.module.restore(y,r.page === p,() => showToast('已回到剛才讀到的地方。'));
+  p.cancel = window.JourneyResume.restore(r.host, y, r.page === p, () => showToast('已回到剛才讀到的地方。'));
 }
 function _close(r,how) {
   const p = r.page;

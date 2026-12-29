@@ -16,7 +16,7 @@
 .jh-root .jh-reader-bar button { padding: 0 .45em; color: var(--jh-gold); }
 .jh-root .jh-pages {
   width: min(100%,46em);
-  margin: 1em auto;
+  margin: .5em auto 1em;
   padding-inline: var(--jh-edge);
   box-sizing: border-box;
 }
@@ -156,11 +156,13 @@
   --jh-wash:#303e42;
   --jh-border:#64706b;
 }
-.jh-root .jh-paper > .jh-warning, .jh-root .jh-text, .jh-root .jh-notes { padding:1em; }
+.jh-root .jh-text, .jh-root .jh-notes { padding:1em; }
 .jh-root .jh-text { line-height:1.85; }
 .jh-root .jh-text p { white-space:pre-line; margin:.65em 0; }
 .jh-root .jh-paper .jh-warning { font-size:max(14px,.875em); color:var(--jh-muted); line-height:1.55; margin-bottom:0; }
-.jh-root .jh-paper > .jh-warning { margin-top:0; }
+.jh-root .jh-paper > .jh-warning { margin:0; padding:.4em 1em 0; line-height:1.4; }
+.jh-root .jh-warning + .jh-reader,
+.jh-root .jh-warning + .jh-reader > :first-child:not(.jh-text) { margin-top:0; padding-top:0; }
 .jh-root .jh-text h2, .jh-root .jh-text h3, .jh-root .jh-notes h3 { font-family:var(--jh-serif); color:var(--jh-accent); margin:0; }
 .jh-root .jh-text h3 { margin-top:1.5em; }
 .jh-root .jh-text cite { display:block; text-align:right; color:var(--jh-source); font-style:normal; }

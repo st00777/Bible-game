@@ -574,3 +574,48 @@ test('日夜文字閱讀順序、提醒、重點與心情共用紙面',async()=>
     assert.equal(article.querySelectorAll('cite').length,1);
   }
 });
+
+test('同一手勢展成橫幅後沿用按下時的寬度，微移不跳回半頁',async()=>{
+  const x = await setup();
+  await x.start();
+  const sheet = x.host.querySelector('.jh-sheet'), slider = x.host.querySelector('input');
+  const point = clientX => ({clientX,pointerId:1,button:0});
+  sheet.clientWidth = 300;
+  sheet.events.pointerdown(point(300));
+  sheet.events.pointermove(point(72));
+  assert.equal(slider.value,1000);
+  assert.ok(sheet.classList.contains('jh-spread'));
+  sheet.clientWidth = 402;
+  sheet.events.pointermove(point(71));
+  assert.equal(slider.value,1000);
+  sheet.events.pointermove(point(73));
+  assert.equal(slider.value,996);
+  sheet.events.pointercancel();
+});
+test('扉頁框大小不變，改字級時重新量字，收放裝飾不觀察會變動的說明框',async()=>{
+  const x = await setup();
+  const watched = new Map();
+  x.w.ResizeObserver = class {
+    constructor(fn) { this.fn = fn; }
+    observe(el) { watched.set(el,this.fn); }
+    disconnect() { for (const [el,fn] of watched) if (fn===this.fn) watched.delete(el); }
+  };
+  await x.start();
+  const face = x.host.querySelector('.jh-face'), ink = face.querySelector('.jh-inscription');
+  const heading = ink.querySelector('strong');
+  assert.ok(watched.has(heading));
+  assert.ok(!watched.has(ink));
+  ink.clientHeight = 120;
+  ink.firstElementChild = ink.children[0];
+  ink.lastElementChild = ink.children.at(-1);
+  ink.firstElementChild.offsetTop = 0;
+  ink.lastElementChild.offsetHeight = 50;
+  for (const [top,crowded] of [[60,false],[90,true],[60,false]]) {
+    ink.lastElementChild.offsetTop = top;
+    watched.get(heading)([{target:heading}]);
+    assert.equal(face.classList.contains('jh-roomy'),crowded);
+    assert.equal(face.classList.contains('jh-dense'),crowded);
+  }
+  x.click('返回');
+  assert.equal(watched.size,0);
+});

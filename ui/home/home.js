@@ -278,35 +278,6 @@
           for (const [el, type, fn] of events) el.addEventListener(type, fn);
           return () => events.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
         },
-        restore(y, reading, done) {
-          const end = Date.now() + 4000;
-          const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-          let timer, readyAt, attempted = false;
-          function stop() {
-            clearTimeout(timer);
-            for (const type of inputs) window.removeEventListener(type, stop, true);
-          }
-          function check() {
-            const now = Date.now();
-            if (now >= end) return stop();
-            if (document.readyState === 'complete') readyAt ??= now + 100;
-            if (now >= readyAt) {
-              const el = reading ? host.querySelector('.jr-proceed, .jh-text') : document.getElementById('scenario-lbl');
-              if (el?.getClientRects().length && document.documentElement.scrollHeight >= window.innerHeight + y) {
-                if (attempted && Math.abs(window.scrollY - y) <= 2) {
-                  stop();
-                  return done();
-                }
-                window.scrollTo({ top: y, behavior: 'instant' });
-                attempted = true;
-              }
-            }
-            timer = setTimeout(check, Math.min(50, end - now));
-          }
-          for (const type of inputs) window.addEventListener(type, stop, true);
-          check();
-          return stop;
-        },
         update: cover.update.bind(cover), back: cover.back.bind(cover), unmount: cover.unmount.bind(cover),
       });
     },

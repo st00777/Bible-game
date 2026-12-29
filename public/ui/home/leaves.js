@@ -198,7 +198,8 @@
     }
     const sizing = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
     sizing?.observe(slot);
-    sizing?.observe(ink);
+    // 標題跟著字級改變，roomy、dense 只調整間距與說明行高。
+    sizing?.observe(ink.querySelector('strong'));
     fit();
     function suspend() {
       if (disposed) return;
@@ -241,7 +242,7 @@
       slider.addEventListener('change',() => { if (p >= .99) cross(); });
       sheet.addEventListener('pointerdown',e => {
         if (disposed || e.isPrimary === false || e.button > 0) return;
-        grab = { x:e.clientX, id:e.pointerId, p, at:performance.now() };
+        grab = { x:e.clientX, id:e.pointerId, width:sheet.clientWidth, p, at:performance.now() };
         halt();
         sheet.setPointerCapture?.(e.pointerId);
       });
@@ -250,7 +251,7 @@
         const dx = grab.x-e.clientX;
         if (Math.abs(dx) < 5 && !grab.moved) return;
         grab.moved = true;
-        show(grab.p+dx/(sheet.clientWidth*.76));
+        show(grab.p+dx/(grab.width*.76));
         pause();
       });
       sheet.addEventListener('pointercancel',() => { grab = null; pause(); });
