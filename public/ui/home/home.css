@@ -92,38 +92,17 @@
 .jh-root .jh-person { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 5em; }
 .jh-root .jh-days { display: inline-flex; flex: none; align-items: center; gap: 5px; white-space: nowrap; }
 .jh-root .jh-lamp {
-  position: relative;
-  width: .86em;
-  height: .86em;
-  margin: .26em .14em 0;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  overflow: visible;
   color: #b1a58f;
-  background: #101f2b;
-  border: 1px solid;
-  border-radius: 20% 20% 35% 35%;
 }
-.jh-root .jh-lamp::before {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: .42em;
-  height: .38em;
-  border: 1px solid;
-  border-bottom: 0;
-  border-radius: 50% 50% 0 0;
-}
-.jh-root .jh-lamp::after {
-  content: "";
-  position: absolute;
-  inset: -2px -.18em;
-  border-block: 2px solid;
-  border-radius: 3px;
-}
-.jh-root .jh-lit .jh-lamp {
-  color: var(--jh-gold);
-  background: radial-gradient(ellipse at 50% 65%, #fffbe2 12%, #ffce65 44%, #af521a);
-  box-shadow: 0 0 5px #ffb454cc, 0 0 10px #ffa13473;
+.jh-root .jh-flame { display: none; }
+.jh-root .jh-lit .jh-lamp { color: var(--jh-gold); }
+.jh-root .jh-lit .jh-flame {
+  display: inline;
+  filter: drop-shadow(0 0 3px #ffac3ce6);
 }
 .jh-root .jh-lit-note { display: block; color: var(--jh-gold); }
 .jh-root .jh-count {
@@ -222,11 +201,29 @@
   border-radius: 4px;
 }
 .jh-root .jh-merged .jh-start {
+  container-type: inline-size;
   width: min(100%, 320px);
   padding-inline: 8px;
   gap: 8px;
   font-size: max(15px, 1.04em);
   letter-spacing: .02em;
+}
+.jh-root .jh-merged .jh-start::before { flex: none; }
+.jh-root .jh-chapter-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: .3em;
+}
+.jh-root .jh-chapter-action span { white-space: nowrap; }
+.jh-root .jh-separator { display: none; }
+@container (min-width: 16em) {
+  .jh-root .jh-chapter-action { flex-wrap: nowrap; }
+  .jh-root .jh-separator { display: inline; }
+}
+@container (width < 16em) {
+  .jh-root .jh-chapter-action { flex-direction: column; }
 }
 .jh-root .jh-other {
   box-sizing: border-box;
