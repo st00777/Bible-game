@@ -37,9 +37,9 @@
     const el = event.target;
     if (el.dataset.file) el.hidden = false;
   }
-  function chapterButton(ch, primary, today) {
+  function chapterButton(ch, primary, today, merged) {
     const verb = ch.done ? '回顧這一章' : today ? '開始今日靈修' : '開始靈修';
-    const el = button('start', primary ? verb : ch.label + ' · ' + verb, primary ? 'start' : 'other');
+    const el = button('start', merged ? ch.label + ' · ' + verb : verb, primary ? 'start' : 'other');
     el.dataset.key = ch.key;
     el.setAttribute('aria-label', verb + '，' + ch.label);
     return el;
@@ -58,6 +58,10 @@
       this.brand.setAttribute('aria-expanded', 'false');
       this.person = node('span', 'person');
       this.days = node('span', 'days');
+      const lamp = node('span', 'lamp');
+      lamp.setAttribute('aria-hidden', 'true');
+      this.total = node('span');
+      this.days.append(lamp, this.total);
       const summary = node('span', 'summary');
       summary.append(this.person, this.days);
       this.brand.append(node('strong', '', '靈修冒險'), summary);
@@ -101,10 +105,11 @@
       const { days, lit, chaptersDone, isToday } = view;
       const name = view.isGuest ? '訪客' : view.name;
       this.person.textContent = name;
-      this.days.textContent = '累積 ' + days + ' 天';
+      this.total.textContent = '累積 ' + days + ' 天';
       this.days.classList.toggle('jh-lit', lit);
       this.brand.setAttribute('aria-label', name + '，' + this.days.textContent + (lit ? '，今天完成靈修了' : ''));
       this.count.textContent = '累積靈修 ' + days + ' 天 · 完成 ' + chaptersDone + ' 章';
+      if (lit) this.count.append(node('span', 'lit-note', '今天的燈已亮'));
       const date = Number(view.today.slice(5, 7)) + '月' + Number(view.today.slice(8)) + '日';
       this.date.textContent = date;
       const chapters = isToday ? view.todayChapters : [view.fallbackChapter].filter(Boolean);
@@ -117,6 +122,7 @@
         this.signature = signature;
         const invite = this.invite;
         const focused = invite.contains(document.activeElement) && document.activeElement.dataset.key;
+        this.restoreButton();
         invite.replaceChildren();
         if (main) {
           const feature = features[main.key];
@@ -126,16 +132,55 @@
           if (line.textContent) invite.append(line);
           invite.append(node('h2', '', feature ? feature[0] : main.label));
           if (feature && !main.done) invite.append(node('p', 'intro', feature[1]));
-          invite.append(chapterButton(main, true, isToday));
+          const merged = chapters.length > 1;
+          invite.classList.toggle('jh-merged', merged);
+          invite.append(chapterButton(main, true, isToday, merged));
           for (const ch of chapters) {
-            if (ch !== main) invite.append(chapterButton(ch, false, isToday));
+            if (ch !== main) invite.append(chapterButton(ch, false, isToday, merged));
           }
-          if (focused) Array.from(invite.querySelectorAll('button')).find(b => b.dataset.key === focused)?.focus();
+          for (const btn of invite.querySelectorAll('button')) {
+            if (btn.dataset.key === this.pending?.key) this.markButton(btn);
+            if (btn.dataset.key === focused) btn.focus();
+          }
         }
       }
       if (reason === 'refresh') {
         this.back();
         this.invite.querySelector('button')?.focus({ preventScroll: true });
+      }
+    }
+
+    markButton(btn) {
+      this.busy = { btn, text: btn.textContent, label: btn.getAttribute('aria-label') };
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = '正在翻開…';
+      btn.setAttribute('aria-label', btn.textContent);
+    }
+
+    restoreButton() {
+      if (!this.busy) return;
+      const { btn, text, label } = this.busy;
+      btn.textContent = text;
+      btn.setAttribute('aria-label', label);
+      btn.removeAttribute('aria-busy');
+      this.busy = null;
+    }
+
+    async start(btn, key) {
+      this.restoreButton();
+      const request = this.pending = { key };
+      try {
+        const opening = this.actions.startChapter(key);
+        if (opening) {
+          this.markButton(btn);
+          await opening;
+        }
+      } finally {
+        // 同一顆按鈕也可能連點，晚到的結果不能清掉下一次的提示。
+        if (this.pending === request) {
+          this.restoreButton();
+          this.pending = null;
+        }
       }
     }
 
@@ -155,7 +200,7 @@
         return;
       }
       this.back();
-      if (act === 'start') this.actions.startChapter(key);
+      if (act === 'start') this.start(btn, key);
       else if (act === 'book') this.actions.openBookIntro(key);
       else if (act === 'help') this.actions.openFeedback();
       else if (act === 'size') this.actions.openFontSize();
@@ -171,6 +216,7 @@
 
     unmount() {
       if (!this.root) return;
+      this.restoreButton();
       this.root.removeEventListener('load', reveal, true);
       this.root.removeEventListener('click', this);
       this.root.removeEventListener('keydown', this);

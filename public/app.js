@@ -446,6 +446,10 @@ function _homeLoad() {
     .catch(e => { _homeFiles = null; throw e; });
   return _homeFiles;
 }
+// 只預取共用檔案，不讀玩家進度。失敗留到可以掛載時再處理。
+const _homeWarm = _homeEnabled() && document.getElementById('home-root') ? _homeLoad() : null;
+_homeWarm?.catch(() => {});
+
 function homeUnmount() {
   const r = _homeRun;
   if (!r) return;
@@ -474,11 +478,16 @@ function _homeActions(r) {
       if (key == null) return;
       const enter = () => {
         if (!live()) return;
+        if (_currentPage !== 'devotion') switchPage('devotion');
         enterFocusMode(key);
         document.querySelector('#focus-bar button')?.focus({ preventScroll: true });
       };
       if (chapterKey(selectedChapter) === chapterKey(key) && !isChapterDone(key) &&
-          _reflDraftOwner === _draftOwnerNow()) return enter();
+          _reflDraftOwner === _draftOwnerNow()) {
+        ++_openSeq;   // 同章保留選項，作廢仍在等待的開章請求
+        chapterNotice();
+        return enter();
+      }
       return openChapter(key, enter).then(result => {
         if (result === 'failed' && live()) showToast('這章還沒載入，請再試一次');
       });
@@ -546,9 +555,18 @@ window.homeSync = function homeSync() {
   document.body.classList.add('home-new');
   const r = _homeRun = { host, seq: _authSeq };
   r.wait = setTimeout(() => {
-    if (r === _homeRun) for (const { el } of _homeAssets.values()) el.onerror?.();
+    if (r !== _homeRun) return;
+    for (const { el } of _homeAssets.values()) el.onerror?.();
+    _homeFail(r);
   }, 10000);
-  return r.loading = _homeLoad().then(() => _homeDraw(r, 'mount'), () => _homeFail(r));
+  const files = _homeLoad();
+  // 掛載剛好接到尚未結束的預取，失敗也給一次正式載入機會。
+  const ready = files === _homeWarm ? files.catch(() => {
+    if (r !== _homeRun) return;
+    if (r.seq !== _authSeq || !_homeReady()) return homeUnmount();
+    return _homeLoad();
+  }) : files;
+  return r.loading = ready.then(() => _homeDraw(r, 'mount'), () => _homeFail(r));
 };
 // ==== HOME ADAPTER END ====
 

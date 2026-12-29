@@ -90,17 +90,42 @@
 .jh-root .jh-brand strong { display: block; font: 700 1.2em/1.35 var(--jh-serif); letter-spacing: .12em; }
 .jh-root .jh-summary { display: flex; align-items: center; gap: 6px; font-size: max(14px, .88em); }
 .jh-root .jh-person { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 5em; }
-.jh-root .jh-days { white-space: nowrap; }
-.jh-root .jh-days::before {
-  content: "";
-  display: inline-block;
-  width: .64em;
-  height: .64em;
-  border: 1px solid var(--jh-gold);
-  border-radius: 50%;
-  margin-right: 5px;
+.jh-root .jh-days { display: inline-flex; flex: none; align-items: center; gap: 5px; white-space: nowrap; }
+.jh-root .jh-lamp {
+  position: relative;
+  width: .86em;
+  height: .86em;
+  margin: .26em .14em 0;
+  color: #b1a58f;
+  background: #101f2b;
+  border: 1px solid;
+  border-radius: 20% 20% 35% 35%;
 }
-.jh-root .jh-lit::before { background: var(--jh-gold); box-shadow: 0 0 7px #ffb454; }
+.jh-root .jh-lamp::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: .42em;
+  height: .38em;
+  border: 1px solid;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0;
+}
+.jh-root .jh-lamp::after {
+  content: "";
+  position: absolute;
+  inset: -2px -.18em;
+  border-block: 2px solid;
+  border-radius: 3px;
+}
+.jh-root .jh-lit .jh-lamp {
+  color: var(--jh-gold);
+  background: radial-gradient(ellipse at 50% 65%, #fffbe2 12%, #ffce65 44%, #af521a);
+  box-shadow: 0 0 5px #ffb454cc, 0 0 10px #ffa13473;
+}
+.jh-root .jh-lit-note { display: block; color: var(--jh-gold); }
 .jh-root .jh-count {
   position: absolute;
   z-index: 1;
@@ -196,7 +221,25 @@
   border: 1px solid #95542280;
   border-radius: 4px;
 }
-.jh-root .jh-other { color: var(--jh-gold); margin-top: 8px; font-size: max(14px, .94em); }
+.jh-root .jh-merged .jh-start {
+  width: min(100%, 320px);
+  padding-inline: 8px;
+  gap: 8px;
+  font-size: max(15px, 1.04em);
+  letter-spacing: .02em;
+}
+.jh-root .jh-other {
+  box-sizing: border-box;
+  width: min(100%, 264px);
+  min-height: 44px;
+  margin-top: 8px;
+  padding-inline: 6px;
+  border: 1px solid #d2af71;
+  border-radius: 8px;
+  background: #08172599;
+  color: var(--jh-gold);
+  font-size: max(14px, .94em);
+}
 .jh-root .jh-trail {
   --jh-seal: clamp(48px, 14.1vw, 72px);
   display: grid;
