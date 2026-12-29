@@ -16,7 +16,7 @@ const storage = app.split('\n').find(line => line.includes("if (e.key === 'bible
 const today = '2027-01-01';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function world(stage = 'param', chapters = ['NUM9']) {
+function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
   let timer = 0;
   class El {
@@ -35,6 +35,8 @@ function world(stage = 'param', chapters = ['NUM9']) {
     set textContent(s) { this.text = s; this.replaceChildren(); }
     get textContent() { return (this.text || '') + this.children.map(c => c.textContent).join(''); }
     setAttribute(k, v) { this[k] = v; }
+    getAttribute(k) { return this[k] ?? null; }
+    removeAttribute(k) { delete this[k]; }
     append(...nodes) { nodes.forEach(n => { n.parent = this; this.children.push(n); }); }
     replaceChildren(...nodes) { this.children.forEach(c => c.parent = null); this.children = []; this.append(...nodes); }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
@@ -55,17 +57,19 @@ function world(stage = 'param', chapters = ['NUM9']) {
     }
   }
   const host = new El('div'), main = new El('div'), legacy = new El('div'), back = new El('button');
+  const pages = Object.fromEntries(['devotion', 'changelog', 'books'].map(p => ['page-' + p, new El('div')]));
   main.append(host, legacy);
   host.hidden = true;
   const document = {
     activeElement: null, body: new El('body'), head: { append(el) { requests.push(el); } },
     createElement: tag => new El(tag),
-    getElementById: id => ({ 'main-app': main, 'home-root': w.oldHTML ? null : host, 'login-busy': w.busy })[id],
+    getElementById: id => pages[id] || ({ 'main-app': main, 'home-root': w.oldHTML ? null : host, 'login-busy': w.busy })[id],
     querySelector: sel => sel === '.container' ? legacy : sel === '#focus-bar button' ? back : null,
   };
   const store = new Map();
   const w = vm.createContext({
-    document, URLSearchParams, location: { search: '?home=new' },
+    document, URLSearchParams, location: { search: initial.search ?? '?home=new' }, oldHTML: initial.oldHTML,
+    _openSeq: 0, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     setTimeout(fn, ms) { timers.set(++timer, { fn, ms }); return timer; }, clearTimeout(id) { timers.delete(id); },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
@@ -73,12 +77,12 @@ function world(stage = 'param', chapters = ['NUM9']) {
       key, prefix: key, name: key === 'NUM' ? '民數記' : '合成書卷', entries: chapters.filter(ch => typeof ch === 'number' ? key === 'ACT' : ch.startsWith(key)),
     })), CHAPTER_INDEX: chapters.map(chapter => ({ chapter })),
     todayStr: () => today, currentUser: { uid: 'a' }, owner: 'a', _memOwner: 'a', getStateOwner: () => w.owner, _whoNow: () => w.currentUser?.uid || 'guest',
-    state: { setup: true, name: '甲', completed: {}, items: [] }, _authSeq: 1, _driftHeld: false,
+    state: { setup: true, name: '甲', completed: {}, items: [] }, _authSeq: initial.seq ?? 1, _driftHeld: false,
     ACHIEVEMENTS: [], unlockedAchievements: {}, selectedChapter: null, _draftOwnerNow: () => w.owner, _reflDraftOwner: 'a',
     isChapterDone: key => !!w.state.completed[w.chapterKey(key)],
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     readerUnmount() {}, reloadForOwner() { calls.push('reload'); }, _loginBusy(v) { w.busy = v; },
-    showToast: msg => calls.push(msg), scrollTo: opts => calls.push('scroll' + opts.top),
+    showToast: msg => calls.push(msg), scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
     openChapter: async (key, after) => { calls.push('open' + key); if (w.failChapter) return 'failed'; after(); return 'opened'; },
     enterFocusMode: key => { calls.push('enter' + key); document.body.classList.add('focus-mode'); },
     exitFocusMode: opts => { calls.push('leave' + opts.noScroll); document.body.classList.remove('focus-mode'); notify('refresh'); },
@@ -87,8 +91,9 @@ function world(stage = 'param', chapters = ['NUM9']) {
   w.window = w;
   const run = s => vm.runInContext(s, w);
   run(read('core.js'));
+  if (initial.choice) store.set('jr1:home', '1');
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));
-  for (const name of ['_homeBack', '_ownerDrifted', '_endLineLogin', '_checkDrift']) run(routine(name));
+  for (const name of ['_homeBack', '_ownerDrifted', '_endLineLogin', '_checkDrift', 'switchPage']) run(routine(name));
   run('function storage(e) {' + storage + '}');
   function finish(bad) {
     for (const el of requests) {
@@ -111,10 +116,9 @@ function world(stage = 'param', chapters = ['NUM9']) {
 
 test('關閉、參數不符、舊頁面無容器，零請求、不改進度、不重開章', async () => {
   for (const stage of ['off', 'param', 'choice', 'old']) {
-    const x = world(stage === 'old' ? 'param' : stage);
-    if (stage === 'param') x.w.location.search = '?home=old';
-    if (stage === 'old') x.w.oldHTML = true;
-    if (stage === 'off') x.store.set('jr1:home', '1');
+    const x = world(stage === 'old' ? 'param' : stage, ['NUM9'], {
+      search: stage === 'param' ? '?home=old' : '?home=new', oldHTML: stage === 'old', choice: stage === 'off',
+    });
     const before = structuredClone(x.w.state);
     x.w._homeBack();
     x.w.homeSync();
@@ -153,12 +157,12 @@ test('選用僅記手機，同一支手機換人沿用，讀寫故障退回，�
 
 test('首次登入先遮住，三秒未判定回舊版，判定同人不用等雲端', async () => {
   for (const slow of [true, false]) {
-    const x = world(), { w, host } = x;
-    w._authSeq = 0;
+    const x = world('param', ['NUM9'], { seq: 0 }), { w, host } = x;
     w.homeSync(); w.homeSync();
     assert.ok(x.active() && host.hidden);
     assert.equal(x.timers.size, 1);
-    assert.equal(x.requests.length, 0);
+    assert.equal(x.requests.length, 3);
+    assert.equal(x.images.length, 0);
     if (slow) { x.advance(3000); assert.equal(x.active(), false); }
     w.homeUnmount();
     w._authSeq++;
@@ -178,11 +182,16 @@ test('每項掛載條件在載入前與載入後都檢查', async () => {
     x => x.w.state.setup = false, x => x.main.style.display = 'none', x => x.w._authSeq = 0,
     x => x.w.location.search = '', x => x.main.hidden = true,
     x => x.w.getStateOwner = () => { throw Error(); },
+    x => x.main.classList.add('index-pending'),
   ]) {
     const before = world();
     patch(before);
-    before.w.homeSync();
-    assert.equal(before.requests.length, 0);
+    const blocked = before.w.homeSync();
+    assert.equal(before.run('_homeRun?.loading'), undefined);
+    before.finish();
+    await blocked;
+    assert.ok(before.host.hidden && !before.host.textContent);
+    assert.equal(before.images.length + before.listeners.size, 0);
     const x = world();
     const p = x.w.homeSync();
     patch(x);
@@ -281,7 +290,8 @@ test('別的分頁換人立即清空，換回訪客或 LINE 失敗後重新掛�
 
 test('載入失敗、逾時、掛載或更新出錯，退舊版有提示且可重試', async () => {
   for (const failure of ['home.js', 'home.css', 'view-model.js', 'timeout', 'mount', 'update']) {
-    const x = world(), { w, host } = x;
+    const x = world('param', ['NUM9'], { search: '' }), { w, host } = x;
+    w.location.search = '?home=new';
     const p = w.homeSync();
     if (failure === 'timeout') { x.advance(10000); x.requests.forEach(el => el.settled = true); }
     else x.finish('ui/home/' + failure);
@@ -357,6 +367,7 @@ test('合併日兩章都能按，優先未完成，完成日去重，兩章都�
   assert.deepEqual(start().map(b => b.dataset.key), ['NUM20', 'NUM21']);
   assert.match(x.host.textContent, /水還流著/);
   start().forEach(b => b.fire('click'));
+  await tick();
   assert.deepEqual(x.calls, ['openNUM20', 'enterNUM20', 'openNUM21', 'enterNUM21']);
   x.w.state.completed.NUM20 = today;
   x.notify('complete');
@@ -410,4 +421,239 @@ test('登入擋板和正式視窗阻擋封面，關閉後焦點回到入口', as
   x.legacy.inert = false;
   x.observers.forEach(fn => fn());
   assert.equal(x.w.document.activeElement, help);
+});
+
+test('轉接器啟動就預取三檔，登入前不掛載、不顯示失敗，真要掛時只重試缺檔', async () => {
+  for (const stage of ['param', 'choice']) {
+    const x = world(stage, ['NUM9'], { seq: 0, choice: true });
+    assert.deepEqual(x.requests.map(el => el.url || el.href).sort(),
+      ['ui/home/home.css', 'ui/home/home.js', 'ui/home/view-model.js']);
+    assert.equal(x.active(), false);
+    x.finish('ui/home/home.js');
+    await tick();
+    x.w.homeSync();
+    assert.equal(x.requests.length, 3);
+    assert.equal(x.listeners.size + x.images.length + x.calls.length, 0);
+    assert.ok(x.host.hidden);
+    x.w._authSeq = 1;
+    const p = x.w.homeSync();
+    assert.equal(x.requests.length, 4);
+    assert.equal(x.requests.at(-1).url, 'ui/home/home.js');
+    x.finish(stage === 'param' ? undefined : 'ui/home/home.js');
+    await p;
+    if (stage === 'param') {
+      assert.ok(!x.host.hidden && x.active());
+      assert.equal(x.calls.length, 0);
+    } else {
+      assert.ok(x.host.hidden && !x.active());
+      assert.match(x.calls[0], /原本的首頁/);
+    }
+  }
+});
+
+test('正式掛載途中預取才失敗，能重試，撤銷或逾時後不再抓', async () => {
+  for (const mode of ['retry', 'cancel', 'blocked', 'timeout']) {
+    const x = world();
+    const p = x.w.homeSync();
+    if (mode === 'cancel') x.w.homeUnmount();
+    if (mode === 'blocked') x.w.busy = true;
+    if (mode === 'timeout') x.advance(10000);
+    else x.finish('ui/home/home.css');
+    await tick();
+    assert.equal(x.requests.length, mode === 'retry' ? 4 : 3);
+    if (mode === 'retry') x.finish();
+    await p;
+    assert.equal(x.host.hidden, mode !== 'retry');
+    assert.equal(x.calls.length, mode === 'timeout' ? 1 : 0);
+    assert.equal(x.timers.size, 0);
+  }
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('同章直進作廢慢到的第二章，正式 openChapter 不會選走或重開', async () => {
+  const x = world('param', ['NUM20', 'NUM21']), { w } = x;
+  const slow = deferred(), notices = [];
+  Object.assign(w, {
+    selectedChapter: 'NUM20', _dayBarDate: today, _chapterSession: 1, _finalizing: null,
+    chapterNotice: msg => notices.push(msg),
+    ContentStore: { load: () => slow.promise },
+    selectChapter: key => { w.selectedChapter = key; x.calls.push('select' + key); },
+  });
+  w.registerChapters([{ chapter: 'NUM20' }]);
+  x.run('async ' + routine('openChapter'));
+  await x.mount();
+  const [first, second] = x.host.querySelectorAll('button').filter(el => el.dataset.act === 'start');
+  second.fire('click');
+  assert.match(notices.at(-1), /正在翻開/);
+  assert.equal(second.getAttribute('aria-busy'), 'true');
+  first.fire('click');
+  assert.equal(second.getAttribute('aria-busy'), null);
+  assert.match(second.textContent, /第21章/);
+  assert.equal(notices.at(-1), undefined);
+  w.registerChapters([{ chapter: 'NUM21' }]);
+  slow.resolve({ ok: true });
+  await tick();
+  assert.equal(w.selectedChapter, 'NUM20');
+  assert.deepEqual(x.calls, ['enterNUM20']);
+});
+
+test('翻開提示只跟最後按的章，成功、失敗、作廢與卸載都還原', async () => {
+  const x = world('param', ['NUM20', 'NUM21']), { w } = x;
+  const queue = [];
+  w.openChapter = async (key, after) => {
+    const wait = deferred();
+    queue.push(wait);
+    const result = await wait.promise;
+    if (result === 'opened') after();
+    return result;
+  };
+  await x.mount();
+  const [first, second] = x.host.querySelectorAll('button').filter(el => el.dataset.act === 'start');
+  const original = new Map([first, second].map(el => [el, [el.textContent, el.getAttribute('aria-label')]]));
+  function check(btn, busy) {
+    assert.equal(btn.getAttribute('aria-busy'), busy ? 'true' : null);
+    assert.deepEqual([btn.textContent, btn.getAttribute('aria-label')], busy ? ['正在翻開…', '正在翻開…'] : original.get(btn));
+  }
+  first.fire('click');
+  check(first, true); check(second, false);
+  second.fire('click');
+  check(first, false); check(second, true);
+  queue.shift().resolve('stale');
+  await tick();
+  check(second, true);
+  second.fire('click');
+  queue.shift().resolve('stale');
+  await tick();
+  check(second, true);
+  queue.shift().resolve('failed');
+  await tick();
+  check(second, false);
+  assert.match(x.calls.at(-1), /再試/);
+  for (const result of ['stale', 'opened']) {
+    first.fire('click');
+    check(first, true);
+    queue.shift().resolve(result);
+    await tick();
+    check(first, false);
+  }
+  first.fire('click');
+  w.homeUnmount();
+  check(first, false);
+  queue.shift().resolve('stale');
+  await tick();
+  assert.equal(x.host.textContent, '');
+});
+
+test('等待開章時同步重排合併日，翻開提示移到同一章的新按鈕', async () => {
+  const x = world('param', ['NUM20', 'NUM21']), wait = deferred();
+  x.w.openChapter = () => wait.promise;
+  await x.mount();
+  const old = x.btn('start');
+  old.fire('click');
+  x.w.state.completed.NUM20 = today;
+  x.notify('cloud');
+  const [main, other] = x.host.querySelectorAll('button').filter(el => el.dataset.act === 'start');
+  assert.equal(main.dataset.key, 'NUM21');
+  assert.equal(old.getAttribute('aria-busy'), null);
+  assert.equal(main.getAttribute('aria-busy'), null);
+  assert.equal(other.getAttribute('aria-busy'), 'true');
+  wait.resolve('stale');
+  await tick();
+  assert.match(other.textContent, /回顧這一章/);
+  assert.equal(other.getAttribute('aria-busy'), null);
+});
+
+test('從公告或書卷進章先切回靈修，只有真正切頁才送一次既有事件', async () => {
+  for (const page of ['changelog', 'books', 'devotion']) for (const direct of [true, false]) {
+    const x = world(), { w } = x;
+    await x.mount();
+    w._currentPage = page;
+    if (direct) w.selectedChapter = 'NUM9';
+    w.enterFocusMode = key => x.calls.push(['focus', key, w._currentPage]);
+    await x.run('_homeActions(_homeRun)').startChapter('NUM9');
+    const expected = direct ? [] : ['openNUM9'];
+    if (page !== 'devotion') {
+      expected.push(['page_switch', 'devotion', page], 'scroll0');
+      assert.ok(w.document.getElementById('page-devotion').classList.contains('show'));
+    }
+    assert.deepEqual(x.calls, [...expected, ['focus', 'NUM9', 'devotion']]);
+  }
+});
+
+test('openChapter 回呼進焦點前再查 live，擋板、換人或卸載後不能切頁或進章', async () => {
+  for (const stop of [x => x.w.busy = true, x => x.w._authSeq++, x => x.w.homeUnmount()]) {
+    const x = world(), wait = deferred();
+    await x.mount();
+    x.w._currentPage = 'changelog';
+    x.w.openChapter = async (key, after) => { await wait.promise; after(); return 'opened'; };
+    const p = x.run('_homeActions(_homeRun)').startChapter('NUM9');
+    stop(x);
+    wait.resolve();
+    await p;
+    assert.deepEqual(x.calls, []);
+    assert.equal(x.w._currentPage, 'changelog');
+  }
+});
+
+test('出席燈只在今天有完成時亮，詳情開著同步也不重複或留下亮燈文字', async () => {
+  const x = world();
+  x.w.state.completed.GEN1 = '2026-12-31';
+  await x.mount();
+  const brand = x.btn('days');
+  const days = brand.querySelectorAll('span').find(el => el.className === 'jh-days');
+  const lamp = days.querySelector('span');
+  assert.equal(lamp.className, 'jh-lamp');
+  assert.equal(lamp.getAttribute('aria-hidden'), 'true');
+  const details = x.host.querySelector('header').querySelector('p');
+  brand.fire('click');
+  assert.ok(!details.hidden && !days.classList.contains('jh-lit'));
+  assert.equal(details.textContent, '累積靈修 1 天 · 完成 1 章');
+  x.w.state.completed.GEN2 = today;
+  x.notify('cloud');
+  x.notify('sync');
+  assert.ok(days.classList.contains('jh-lit'));
+  assert.equal(details.querySelector('span').textContent, '今天的燈已亮');
+  assert.equal(details.textContent.match(/今天的燈已亮/g).length, 1);
+  brand.fire('click');
+  assert.ok(details.hidden);
+  delete x.w.state.completed.GEN2;
+  x.notify('tab');
+  brand.fire('click');
+  assert.ok(!days.classList.contains('jh-lit'));
+  assert.equal(details.textContent, '累積靈修 1 天 · 完成 1 章');
+});
+
+test('合併日主次鈕都明示章名，專屬題名、通用章、回顧、等待後一致', async () => {
+  const x = world('param', ['NUM20', 'NUM21']);
+  await x.mount();
+  const buttons = () => x.host.querySelectorAll('button').filter(b => b.dataset.act === 'start');
+  const check = (primary, other) => {
+    const [a, b] = buttons();
+    assert.ok(a.parent.classList.contains('jh-merged'));
+    assert.deepEqual([a.className, b.className], ['jh-start', 'jh-other']);
+    assert.deepEqual([a.textContent, b.textContent], [primary, other]);
+    for (const button of [a, b]) {
+      const [label, action] = button.textContent.split(' · ');
+      assert.equal(button.getAttribute('aria-label'), action + '，' + label);
+    }
+  };
+  check('民數記 第20章 · 開始今日靈修', '民數記 第21章 · 開始今日靈修');
+  x.w.state.completed.NUM20 = today;
+  x.notify('complete');
+  check('民數記 第21章 · 開始今日靈修', '民數記 第20章 · 回顧這一章');
+  x.w.state.completed.NUM21 = today;
+  x.notify('complete');
+  x.w.failChapter = true;
+  buttons()[0].fire('click');
+  await tick();
+  check('民數記 第20章 · 回顧這一章', '民數記 第21章 · 回顧這一章');
+  const single = world();
+  await single.mount();
+  assert.equal(single.btn('start').textContent, '開始今日靈修');
+  assert.ok(!single.btn('start').parent.classList.contains('jh-merged'));
 });

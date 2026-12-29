@@ -109,3 +109,23 @@ test('300 天合成玩家，亂序合併、跨日、裝備、稱號、退役成�
   assert.equal(v.outfit.title.sources[0].name, titles[0].name);
   assert.deepEqual(Array.from(v.achievements, a => [a.key, a.unlockedAt]), [['old', '2026-03-01'], ['new', null]]);
 });
+
+test('出席燈有提環、燈座，暖光限亮燈狀態', () => {
+  assert.match(css, /\.jh-root \.jh-lamp::before \{[^}]*border-radius:/);
+  assert.match(css, /\.jh-root \.jh-lamp::after \{[^}]*border-block:/);
+  assert.match(css, /\.jh-root \.jh-lit \.jh-lamp \{[^}]*radial-gradient\([^}]*box-shadow:/);
+  assert.doesNotMatch(css, /\.jh-root \.jh-lamp \{[^}]*(?:gradient|shadow)/);
+});
+
+test('合併日金邊計入原本 44px 觸控高度，主鈕只調橫向空間與字級', () => {
+  const other = css.match(/\.jh-root \.jh-other \{([^}]+)\}/)[1];
+  assert.match(other, /border: 1px solid #d2af71;/);
+  assert.match(other, /box-sizing: border-box;/);
+  assert.match(other, /min-height: 44px;/);
+  assert.match(other, /margin-top: 8px;/);
+  assert.doesNotMatch(other, /(?:padding|padding-block|margin-bottom):/);
+  const main = css.match(/\.jh-root \.jh-merged \.jh-start \{([^}]+)\}/)[1];
+  assert.match(main, /width: min\(100%, 320px\)/);
+  assert.doesNotMatch(main, /(?:height|margin|padding-block|padding|line-height):/);
+  assert.match(css, /\.jh-root \.jh-trail \{[^}]*grid-template-columns: repeat\(3,/);
+});
