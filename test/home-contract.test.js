@@ -15,6 +15,8 @@ test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換'
   assert.match(html, /id="main-app"[\s\S]*<div id="home-root" hidden><\/div>\s*<div class="container">/);
   assert.match(html, /body\.home-new:not\(\.focus-mode\) \.container \{ display: none; \}/);
   assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}/);
+  // C2a：閱讀期間新首頁露出、舊畫面藏住；要接在上面兩條後面才蓋得過 focus-mode
+  assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}\nbody\.home-new\.home-reading \.container \{ display: none; \}\nbody\.home-new\.home-reading #home-root:not\(\[hidden\]\) \{ display: block; \}/);
   assert.doesNotMatch(html, /(?:ui|img)\/home\//);
   assert.doesNotMatch(adapter, /ui\/reader|track\(|saveState\(|selectChapter\(|openMood|history\./);
   assert.match(app, /function initApp\(\)[\s\S]*?\n  homeSync\(\);\n\}/);
@@ -68,15 +70,29 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 });
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
-  assert.ok(Buffer.byteLength(adapter) <= 8192);
+  assert.ok(Buffer.byteLength(adapter) <= 12288);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）
   assert.ok(gzipSync(js).length + gzipSync(css).length <= 40000);
   const files = ['avatar', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
   const dir = path.join(__dirname, '../img/home');
-  assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), files);
+  assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), [...files, 'leaf'].sort());
   for (const f of files) {
     const bytes = fs.statSync(path.join(dir, f)).size;
     if (f === 'dawn.webp') assert.equal(bytes, 471092);
     else assert.ok(bytes > 0 && bytes <= 250000, f);
+  }
+});
+
+test('章畫圖逐張對清單：檔名、大小、指紋都要和素材認定一致，不多不少', () => {
+  const list = JSON.parse(read('test/home-leaf-files.json')), dir = path.join(__dirname, '../img/home/leaf');
+  const clearance = read('docs/integration/art-clearance-2026-12-27.md');
+  assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), Object.keys(list).sort());
+  for (const [f, [size, hash]] of Object.entries(list)) {
+    const bytes = fs.readFileSync(path.join(dir, f));
+    assert.equal(bytes.length, size, f);
+    assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), hash, f);
+    assert.ok(size <= (/^(?:sit|stand)\d/.test(f) ? 45000 : 250000), f);
+    const row = clearance.split('\n').find(l => l.includes('/' + f + '`') && l.includes('`' + hash + '`'));
+    assert.match(row || '', /\| 是 \|.*James 同意/, f + ' 沒有公開使用認定');
   }
 });
 
