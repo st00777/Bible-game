@@ -178,7 +178,7 @@ test('B2 點擊：日記卡沒有自動取得焦點，關詳情仍回到那張�
 });
 
 // ── 以下 CC 複審補（2026-12-29）──
-test('B2 外框：20 個視窗容器與主區被移焦點時都不畫框，按鈕不受影響', () => {
+test('B2 外框：20 個視窗容器與主區被移焦點時都不畫框（規則只點名容器）', () => {
   const rule = html.match(/\n([^\n{}]*)\{outline:none;\}/)?.[1].split(',');
   assert.deepEqual(rule, ['.overlay:focus', '.month-picker-overlay:focus', '.container:focus']);
 });
@@ -193,6 +193,14 @@ test('B2 更多選單：從「⋯」開的視窗，關閉後回到「⋯」按�
   item.focus(); x.openOverlay('diary-overlay');                                      // 鍵盤：焦點在選單項目上
   x.closeOverlay('diary-overlay');
   assert.equal(x.active(), more);
+  const late = { eventPhase: 1, target: item };                                      // iPhone：按鈕不取得焦點，等資料載入才開窗
+  x.document.activeElement = x.document.body; x.events.click(late); late.eventPhase = 0;
+  x.openOverlay('profile-overlay'); x.closeOverlay('profile-overlay');
+  assert.equal(x.active(), more);
+  const other = { eventPhase: 1, target: { closest: () => null } };                  // 之後點過別處，就不算選單開的
+  x.document.activeElement = x.document.body; x.events.click(other); other.eventPhase = 0;
+  x.openOverlay('version-overlay'); x.closeOverlay('version-overlay');
+  assert.equal(x.active(), x.main);
 });
 
 test('B2 退路：開啟者停用或藏起來時退回主區；擋板在時不攔 Tab', () => {
@@ -203,5 +211,7 @@ test('B2 退路：開啟者停用或藏起來時退回主區；擋板在時不�
   x.openOverlay('tut-overlay'); x.opener.focus = () => {}; x.closeOverlay('tut-overlay');   // 藏起來的元素移焦無效
   assert.equal(x.active(), x.main);
   x.openOverlay('tut-overlay'); x.node('login-busy').focus();
-  x.events.keydown({ key: 'Tab', preventDefault() { assert.fail('擋板在，不該攔'); } });
+  let stopped = false;   // 不能在裡面直接 assert：會被 keydown 的 catch 吞掉
+  x.events.keydown({ key: 'Tab', preventDefault() { stopped = true; } });
+  assert.equal(stopped, false); assert.equal(x.active(), x.els['login-busy']);
 });

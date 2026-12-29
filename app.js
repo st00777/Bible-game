@@ -3991,9 +3991,10 @@ const _dialogs = '.overlay, #month-picker-overlay';
 let _activeDialog = null;
 const _dialogBack = new WeakMap();
 // 點擊日記卡或在某些觸控瀏覽器按鈕不會取得焦點。只採用正在分派的點擊。
-let _dialogClick = null;
+let _dialogClick = null, _menuClick = false;   // _menuClick：最後一次點的是「⋯」選單；等資料載入才開的視窗（個人資料）靠它記得從哪來
 document.addEventListener('click', e => {
   _dialogClick = e;
+  _menuClick = !!e.target?.closest?.('#more-menu');
   setTimeout(() => { if (_dialogClick === e) _dialogClick = null; }, 0);
 }, true);
 
@@ -4017,7 +4018,8 @@ function _syncDialogs() {
     const trigger = _dialogClick?.eventPhase && _dialogClick.target.closest?.('button, [onclick]');
     const hit = trigger || document.activeElement;
     // 「⋯」選單點完就收起來，焦點回不去選單裡的項目，改記「⋯」按鈕（CC 複審補）。
-    const from = hit?.closest?.('#more-menu') ? document.getElementById('more-menu-btn') || hit : hit;
+    const fromMenu = hit?.closest?.('#more-menu') || (_menuClick && hit === document.body);
+    const from = fromMenu ? document.getElementById('more-menu-btn') || hit : hit;
     // 記在被蓋住的那一層，成就卡從領獎下面露出時，仍能回到最初的按鈕。
     if (prev !== top) {
       if (!prev || prev.classList.contains('show')) _dialogBack.set(prev || main, from);
