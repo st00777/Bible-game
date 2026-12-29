@@ -17,7 +17,8 @@ test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換'
   assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}/);
   // C2a：閱讀期間新首頁露出、舊畫面藏住；要接在上面兩條後面才蓋得過 focus-mode
   assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}\nbody\.home-new\.home-reading \.container \{ display: none; \}\nbody\.home-new\.home-reading #home-root:not\(\[hidden\]\) \{ display: block; \}/);
-  assert.doesNotMatch(html, /(?:ui|img)\/home\//);
+  // 只有提早下載那一段可以提到，它有自己的開關與測試（home-preload.test.js）；其他地方一律不准
+  assert.doesNotMatch(html.replace(/<script>\s*\/\/ 新首頁提早下載[\s\S]*?<\/script>/, ''), /(?:ui|img)\/home\//);
   assert.doesNotMatch(adapter, /ui\/reader|track\(|saveState\(|selectChapter\(|openMood|history\./);
   assert.match(app, /function initApp\(\)[\s\S]*?\n  homeSync\(\);\n\}/);
   assert.match(app, /function switchToOwner\(owner\) \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\('owner'\);/);

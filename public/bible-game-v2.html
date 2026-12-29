@@ -6,6 +6,25 @@
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
 <link rel="preload" as="script" href="app.js?v=f715d09309">
+<script>
+// 新首頁提早下載（弱網少等一趟來回）。stage 要和 app.js 的 HOME_STAGE 相同，測試會對；off 時什麼都不做。
+(() => {
+  const stage = 'off';
+  let on = false;
+  try {
+    on = stage === 'choice' ? localStorage.getItem('jr1:home') === '1' :
+      stage === 'param' && new URLSearchParams(location.search).get('home') === 'new';
+  } catch {}
+  if (!on) return;
+  for (const file of ['home.css', 'home.js', 'view-model.js']) {
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = file.endsWith('.css') ? 'style' : 'script';
+    link.href = 'ui/home/' + file;
+    document.head.append(link);
+  }
+})();
+</script>
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
