@@ -20,7 +20,7 @@
 | [B](B.md) B-CC | 默想／AI／完成拆開、成就排隊、LINE 不等圖 | **CC** | `fix/p8b-session-split` → `dev` | `app.js` 紅區 | A 過渡組合上線＋**James 同意 B 施工** | 叩叩唯讀回審＋審查員 | ✅ **已上正式站（2026-12-29，`main` 440df5d）**，James 12/30 真機確認通過（逾時定 10 秒） |
 | [B](B.md) B1、B2 | 首頁通知、換裝；視窗無障礙 | 叩叩 | `codex/p8b1-…`、`codex/p8b2-…` → `dev` | `app.js`、頁面視窗標記 | B-CC | CC；上線問 James（三個同一版） | ✅ **已上正式站（2026-12-29，`main` 440df5d）**，James 12/30 真機確認通過。結果見[上線卡](../../release-card-b-2026-12-29.md) |
 | [C1](C1.md) | 封面、字標、開關、唯讀翻譯層 | 叩叩 | `codex/p8c1-shell` → `integration/home` | `ui/home/**`、轉接器 | — | CC、美術審 | ✅ **已審過合併進 `integration/home`（12/30，PR #373）**，開關關著、沒有上正式站；弱網慢 0.12 秒 James 12/30 接受（只限 C1） |
-| [C2a](C2a.md) | 翻頁、章畫、閱讀、心情、接續 | 叩叩 | 先 `integration/reader`、再 `integration/home` | `ui/reader/**`、`ui/home/**` | C1；CC 接口合進 `integration/reader` | CC、主編 | CC、主編、叩叩都讀過；James 12/30 同意接續並由 CC 派工。生效條件見卡片第 10 節 |
+| [C2a](C2a.md) | 翻頁、章畫、閱讀、心情、接續 | 叩叩 | 先 `integration/reader`、再 `integration/home` | `ui/reader/**`、`ui/home/**` | C1；CC 接口合進 `integration/reader` | CC、主編 | CC、主編、叩叩都讀過；James 12/30 同意接續並由 CC 派工。**C2a-1 已生效（12/30）**，C2a-2 等 C2a-1 合併 |
 | [C2b](C2b.md) | 回應、默想、AI、領獎、穿戴 | 叩叩接畫面 | `codex/p8c2b-…` → `integration/home` | `ui/home/**` | C2a、B-CC | CC、主編 | 草稿；存檔狀態接口已補、AI 逾時已定 10 秒，缺裝備出處表 |
 | [C2c](C2c.md) | 月曆、回顧、旅人、日記 | 叩叩 | `codex/p8c2c-…` → `integration/home` | `ui/home/**` | C1；衣櫃入口等 C2b | CC、主編 | 草稿 |
 | [C3–C5](C3-C5.md) | 登入求助設定；教學；美術清單 | 叩叩 | `codex/p8c3-…`、`p8c4-…`、`p8c5-…` → `integration/home` | `ui/home/**`、求助視窗位置 | C3 等 C1；C4 等 C3；C5 等 C1 | CC、主編、美術審；圖檔 James 認定 | 草稿 |
@@ -61,7 +61,7 @@
 
 ## 5. 叩叩最早能開始什麼
 
-1. 下一包是 C2a-1（只動閱讀模組），接口合進 `integration/reader` 就由 CC 派工；審過合併、CC 合回 `integration/home` 之後才是 C2a-2。
+1. 下一包是 C2a-1（只動閱讀模組），接口合進 `integration/reader` 就由 CC 派工（✅ 12/30，PR #376）；審過合併、CC 合回 `integration/home` 之後才是 C2a-2。
 2. C2b 以後照第 3 節依序，每一包都要另外問 James。
 
 ## 6. 叩叩第 7 節發卡清單落在哪
