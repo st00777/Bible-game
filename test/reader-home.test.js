@@ -44,7 +44,7 @@ function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const create = document.createElement;
   document.createElement = tag => {
     const e = create(tag);
-    if (tag === 'script' || tag === 'link') setTimeout(() => { s.loads.push(e.src || e.href); if (s.hang) return; s.failLoad ? e.onerror() : e.onload(); });
+    if (tag === 'script' || tag === 'link') setTimeout(() => { s.loads.push(e.src || e.href); if (s.hang) return s.hang.push(e); s.failLoad ? e.onerror() : e.onload(); });
     return e;
   };
   s.JourneyReader = { mount(h, ctx, actions) {
@@ -62,8 +62,8 @@ const deepFrozen = o => !o || typeof o !== 'object' || (Object.isFrozen(o) && Ob
 test('接口自成一塊、有自己的大小上限，不碰存檔、選章與手機儲存', () => {
   assert.ok(shell, '找不到 READER IN HOME 區塊');
   assert.equal(app.split('READER IN HOME START').length, 2);
-  assert.ok(Buffer.byteLength(shell[0]) <= 3584, Buffer.byteLength(shell[0]) + ' bytes 超過 3.5 KB');
-  assert.equal(shell[1].split('setTimeout(').length, 2, '只有載檔逾時可以用計時器');
+  assert.ok(Buffer.byteLength(shell[0]) <= 3072, Buffer.byteLength(shell[0]) + ' bytes 超過 3 KB');
+  assert.equal(shell[1].match(/setTimeout/g).length, 1, '只有載檔逾時可以用計時器');
   assert.doesNotMatch(shell[1], /selectChapter\s*\(|openChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(|setInterval|addEventListener|MutationObserver/);
 });
 
@@ -135,10 +135,14 @@ test('這章沒有圖文、清單清空、檔案載不到、掛載出錯：回 t
   assert.deepEqual(x.s.tracked, []);
 });
 
-test('檔案一直沒回應：逾時改用文字；之後恢復就能重開', async () => {
-  const x = sandbox(); x.pick('NUM9'); x.s.hang = true;
+test('檔案一直沒回應：逾時改用文字；晚到之後能開，而且沒有載第二份；中途斷掉的才重載', async () => {
+  const x = sandbox(); x.pick('NUM9'); const late = x.s.hang = [];
   assert.equal(await x.open(x.frame()), 'text');
-  x.s.hang = false; assert.equal(await x.open(x.frame()), 'opened');
+  assert.equal(await x.open(x.frame()), 'text');
+  assert.equal(late.length, 5, '同一個檔不能載兩次');
+  x.s.hang = null; late[0].onerror(); late.slice(1).forEach(e => e.onload());
+  assert.equal(await x.open(x.frame()), 'opened');
+  assert.equal(x.s.loads.length, 6);
 });
 
 test('載入失敗時人已經換了、或外框不見：回 stale，不是 text', async () => {
@@ -175,6 +179,14 @@ test('外框開著時日期列換日不收；收掉之後照舊規則', async ()
   vm.runInContext('readerUnmount()', x.s);
   assert.equal(gone, 1); assert.equal(x.entry.hidden, true);
   vm.runInContext(`readerDay('${day}')`, x.s); assert.equal(x.entry.hidden, false);
+});
+
+test('外框開著、舊畫面正在載入時換日：不會掛上日期不符的章', async () => {
+  const x = sandbox(); x.pick('NUM9');
+  const other = Object.keys(x.s.SCHEDULE).find(d => !x.s.SCHEDULE[d].includes('NUM9'));
+  await x.open(x.frame());
+  const p = vm.runInContext('_rdOpen()', x.s); vm.runInContext(`readerDay('${other}')`, x.s); await p;
+  assert.equal(x.s.mounts.length, 1); assert.equal(x.s.mounts[0].gone, 0);
 });
 
 test('進度更新時，下一步的字跟著換；先收掉舊畫面再掛外框', async () => {

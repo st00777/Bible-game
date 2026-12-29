@@ -79,13 +79,13 @@ function _rdMount(c, H) {   // H＝新首頁外框
   _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
 }
-const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定：不開
+const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定不開
 async function _rdOpen() {
   if (_rdNo()) return;
   const t = ++_rd.t, ch = selectedChapter;
   let c;
   try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
-  if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
+  if (t != _rd.t || _rd.o || _rdNo() || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
   await _rdY(); t == _rd.t && _rdTo('reader-host');
@@ -109,7 +109,7 @@ function readerRefresh() {   // 進度變了：只換 +15 與已完成兩行字�
   } catch (e) {}
 }
 const _rdOff = () => !!(_rd.c && _rd.d) && !getScheduleChapters(_rd.d).map(chapterKey).includes(chapterKey(selectedChapter));
-function readerSync(ch) {   // 舊頁面沒容器：不擋開章
+function readerSync(ch) {   // 舊頁面沒容器
   _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
   readerUnmount(); if (_rd.c) _rdBtn(0);
 }
@@ -120,7 +120,7 @@ function readerDay(ds) {   // 日期列沒有目前這章：收掉；選回來�
 // ==== READER ADAPTER END ====
 // ==== READER IN HOME START ====
 // 新首頁借用閱讀模組（介面卡 C2a 第 4 節）：掛在 #home-root 裡的節點，返回、字級、求助由外框給。舊畫面不走這一段。
-// 整章的凍結副本；還沒載到回 null。改它不會動到正式內容。
+// 整章的凍結副本；還沒載到回 null。
 function chapterContent(ch) {
   const d = getChapter(ch);
   return d ? _rdZ(_rdJ(d)) : null;
@@ -139,14 +139,10 @@ function readerNextText() {
 // 只有 'opened' 之後被收掉才會叫 gone（含外框自己收）。還沒開成就被取消只會回 'stale'：外框要自己看還是不是這一次、要不要改用文字。
 // leave：每次點外連、記已讀之前（記位置用）。
 const RD_WAIT_MS = 10000;
-async function _rdFiles() {   // 卡住不回應的檔案不能一直占著：逾時就放掉，下次重新載
-  const got = new Set(); let timer;
-  try {
-    await Promise.race([
-      Promise.all(_rdF.map(_rdLd).map((p, i) => p.then(() => got.add(_rdF[i])))),
-      new Promise((_, no) => { timer = setTimeout(() => { for (const f of _rdF) if (!got.has(f)) delete _rd.L[f]; no(new Error('timeout')); }, RD_WAIT_MS); }),
-    ]);
-  } finally { clearTimeout(timer); }
+async function _rdFiles() {   // 逾時只放棄等待，不重載（載兩次會重複宣告）；晚到的下次直接用
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(no, RD_WAIT_MS); });
+  try { await Promise.race([Promise.all(_rdF.map(_rdLd)), late]); } finally { clearTimeout(timer); }
 }
 async function readerOpenIn(frame) {
   if (_rdNo()) return 'stale';
@@ -169,7 +165,7 @@ async function readerOpenIn(frame) {
   if (frame.openNotes) acts.openNotes = () => frame.openNotes();
   if (_rdMount(_rdZ({ ...c, shell: true, nextText: readerNextText() }), { host: frame.host, acts }) !== 1) return 'text';
   const drop = _rd.k, update = _rd.u;
-  _rd.h = true;   // 由外框管：日期列改到別天不收
+  _rd.h = true;   // 日期列改到別天不收
   _rd.k = () => { _rd.h = false; try { drop(); } finally { frame.gone?.(); } };
   _rd.u = next => update({ ...next, nextText: readerNextText() });
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
