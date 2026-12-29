@@ -102,7 +102,7 @@ body, button, input, textarea, select { font-family: system-ui, -apple-system, "
 html = swap(html, /(<body[^>]*>)/, `$1\n<div class="iso-banner" role="status">${BANNER}</div>`, '頂端橫幅');
 if (hasArtFirst(html)) console.log('· 美術先行：頁面帶 af1 記號，加上「新／舊」切換鈕（只存在於隔離產物）');
 html = addArtToggle(html);
-html = swap(html, /(<div class="overlay" id="feedback-overlay">\n  <div class="sheet">\n    <div class="sheet-handle"><\/div>\n    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">[\s\S]*?\n    <\/div>\n)/,
+html = swap(html, /(<div class="overlay" id="feedback-overlay" role="dialog" aria-modal="true" aria-label="曠野呼聲" tabindex="-1">\n  <div class="sheet">\n    <div class="sheet-handle"><\/div>\n    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">[\s\S]*?\n    <\/div>\n)/,
   '$1    <p class="iso-note" role="note">預覽版不會真的送出：留言只記在這台手機的測試紀錄裡，團隊收不到。</p>\n', '曠野呼聲提示');
 html = swap(html, /<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-app-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-auth-compat\.js"><\/script>\n<script defer src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-firestore-compat\.js"><\/script>\n/,
   '<script defer src="isolated/firebase-shim.js"></script>   <!-- 隔離預覽：取代三支 Firebase SDK -->\n', 'Firebase SDK → shim');
