@@ -117,6 +117,8 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 @keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(15px)}}
 body.home-new:not(.focus-mode) .container { display: none; }
 body.home-new.focus-mode #home-root { display: none; }
+body.home-new.home-reading .container { display: none; }
+body.home-new.home-reading #home-root:not([hidden]) { display: block; }
 .container{position:relative;z-index:1;max-width:420px;margin:0 auto;padding:16px 16px 80px;}
 
 /* Topbar */
