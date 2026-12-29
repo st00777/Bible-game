@@ -59,6 +59,32 @@ test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經�
   assert.doesNotMatch(css, /@import|url\(|@font-face/);
 });
 
+// C2a-2 的五個檔：和上面同樣嚴。中文一律要在卡片第 5.5 節或章畫文字表裡找得到（EXTRA 是逐句核准的例外）
+const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js'];
+const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧'];
+test('閱讀用的模組：不接網路、儲存、登入、存檔，不拼 HTML，不夾帶經文與未定稿的字', () => {
+  const corpus = read('docs/integration/cards-v9/C2a.md') + read('docs/integration/home-leaf-texts.md') + EXTRA.join('\n');
+  for (const f of NEW) {
+    const s = read('ui/home/' + f), code = s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '')
+      .replaceAll('http://www.w3.org/2000/svg', '');
+    assert.doesNotMatch(code, /fetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|https?:|localStorage|sessionStorage|indexedDB|cookie|firebase|firestore|showModal|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|\btrack\b|setInterval/i, f);
+    assert.doesNotMatch(code, /\bCHAPTERS\b|\bgetChapter\(|\bcurrentUser\b|\buid\b|\bhistory\.|\bstate\.(?:completed|items|name)\b/, f);
+    for (const [, , t] of code.matchAll(/(['"`])((?:\\.|(?!\1)[\s\S])*?[\u3400-\u9fff](?:\\.|(?!\1)[\s\S])*?)\1/g))
+      for (const part of t.split(/\$\{[^}]*\}/).map(x => x.trim()).filter(x => /[\u3400-\u9fff]/.test(x)))
+        assert.ok(corpus.includes(part), f + ' 沒有定稿的字：' + part);
+  }
+});
+test('閱讀用的樣式：限定範圍、不用 !important、減少動態有出口', () => {
+  const s = read('ui/home/leaves.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(s, /!important|:root|@import|@font-face|url\(|--(?!jh-|fs-)[a-z]/i);
+  const flat = s.replace(/@keyframes\s+jh-[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').replace(/@(?:media|container|supports)[^{]*\{/g, '');
+  assert.doesNotMatch(flat, /@keyframes/);
+  let n = 0;
+  for (const [, group] of flat.matchAll(/([^{}]+)\{/g)) for (const sel of group.split(/,(?![^(]*\))/)) { assert.match(sel.trim(), /^\.jh-root\b/); n++; }
+  assert.ok(n > 20);
+  if (/animation|transition/.test(s)) assert.match(s, /prefers-reduced-motion/);
+});
+
 test('模組私有作用域，瀏覽器載入兩次仍只公開兩個介面', () => {
   const w = vm.createContext({ openFeedback: 1, show: 2, home: 3, days: 4 });
   w.window = w;
@@ -93,7 +119,8 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
   assert.ok(Buffer.byteLength(adapter) <= 12288);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）
-  assert.ok(gzipSync(js).length + gzipSync(css).length <= 40000);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
+  assert.ok(gzipSync(js).length + gzipSync(css).length + ['leaves.css', 'view-model.js', ...NEW].reduce((n, f) => n + gzipSync(read('ui/home/' + f)).length, 0) <= 40000);
   const files = ['avatar', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
   const dir = path.join(__dirname, '../img/home');
   assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), [...files, 'leaf'].sort());

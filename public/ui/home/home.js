@@ -264,6 +264,26 @@
     mount(host, view, actions) {
       const cover = new Cover(host, view, actions);
       return Object.freeze({
+        cover(hidden, key) {
+          cover.root.hidden = hidden;
+          if (!key) return;
+          const buttons = [...cover.invite.querySelectorAll('button')];
+          (buttons.find(b => b.dataset.key === key) || buttons[0])?.focus({ preventScroll: true });
+        },
+        restore(y, reading, done) {
+          const end = Date.now() + 4000;
+          let timer;
+          function check() {
+            if (Date.now() >= end) return;
+            const el = reading ? host.querySelector('.jr-proceed, .jh-text') : document.getElementById('scenario-lbl');
+            if (el?.getClientRects().length && document.documentElement.scrollHeight >= window.innerHeight + y) {
+              window.scrollTo({ top: y, behavior: 'instant' });
+              done();
+            } else timer = setTimeout(check, 50);
+          }
+          check();
+          return () => clearTimeout(timer);
+        },
         update: cover.update.bind(cover), back: cover.back.bind(cover), unmount: cover.unmount.bind(cover),
       });
     },

@@ -447,7 +447,7 @@ const HOME_STAGE = 'off';
 let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
 
 function homeChoice() {
-  try { return !_homeChoiceFailed && localStorage.getItem('jr1:home') === '1'; }
+  try { return !_homeChoiceFailed&&localStorage.getItem('jr1:home')==='1'; }
   catch { return false; }
 }
 function setHomeChoice(on) {
@@ -460,65 +460,146 @@ function setHomeChoice(on) {
   return homeChoice();
 }
 function _homeEnabled() {
-  return HOME_STAGE === 'choice' ? homeChoice() :
-    HOME_STAGE === 'param' && new URLSearchParams(location.search).get('home') === 'new';
+  return HOME_STAGE==='choice' ? homeChoice() :
+    HOME_STAGE==='param'&&new URLSearchParams(location.search).get('home')==='new';
 }
 function _homeVisible() {
   const main = document.getElementById('main-app');
-  return main && !main.hidden && main.style.display !== 'none' && state.setup &&
-    !document.getElementById('login-busy') && !main.classList.contains('index-pending');
+  return main&&!main.hidden&&main.style.display!=='none'&&state.setup &&
+    !document.getElementById('login-busy')&&!main.classList.contains('index-pending');
 }
 function _homeReady() {
   try {
-    return _homeEnabled() && _homeVisible() && _authSeq !== 0 && !_ownerDrifted() && getStateOwner() === _whoNow();
+    return _homeEnabled()&&_homeVisible()&&_authSeq!==0&&!_ownerDrifted()&&getStateOwner()===_whoNow();
   } catch { return false; }
 }
-// 下載只含共用程式。換人可以沿用，畫面與等待時限則各自作廢。
+const _hBody = document.body.classList;
 const _homeAssets = new Map();
+function _homeFile(file) {
+  if (_homeAssets.has(file)) return _homeAssets.get(file).promise;
+  const css = file.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
+  if (css) el.rel = 'stylesheet';
+  const promise = new Promise((resolve, reject)=>{
+    function finish(ok) {
+      clearTimeout(timer); el.onload = el.onerror = null;
+      if (ok) return resolve();
+      el.remove();
+      _homeAssets.delete(file);
+      reject(new Error(file));
+    }
+    el.onerror = ()=>finish(false);
+    const timer = _homeExtra[file]&&setTimeout(el.onerror,10000);
+    el.onload = ()=>{
+      const [name,method] = _homeExtra[file]||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
+      const api = window['Journey'+name];
+      finish(css||api?.[method]&&(name==='HomeModel'||api.version==='1'));
+    };
+    el[css ? 'href' : 'src'] = 'ui/home/' + file;
+    document.head.append(el);
+  });
+  _homeAssets.set(file, { promise, el });
+  return promise;
+}
+const _homeExtra = {
+  'art.js':['Art','paint'], 'read-text.js':['ReadText','mount'], 'leaves.js':['Reading','mount'],
+  'resume.js':['Resume','check'], 'leaves.css':[]
+};
 function _homeLoad() {
   if (_homeFiles) return _homeFiles;
-  function load(file) {
-    if (_homeAssets.has(file)) return _homeAssets.get(file).promise;
-    const css = file.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
-    if (css) el.rel = 'stylesheet';
-    const promise = new Promise((resolve, reject) => {
-      function finish(ok) {
-        el.onload = el.onerror = null;
-        if (ok) return resolve();
-        el.remove();
-        _homeAssets.delete(file);
-        reject(new Error(file));
-      }
-      el.onerror = () => finish(false);
-      el.onload = () => finish(css || (file === 'home.js'
-        ? window.JourneyHome?.version === '1' && window.JourneyHome.mount
-        : window.JourneyHomeModel?.buildHomeView));
-      el[css ? 'href' : 'src'] = 'ui/home/' + file;
-      document.head.append(el);
-    });
-    _homeAssets.set(file, { promise, el });
-    return promise;
-  }
-  _homeFiles = Promise.all(['home.css', 'home.js', 'view-model.js'].map(load))
-    .catch(e => { _homeFiles = null; throw e; });
+  _homeFiles = Promise.all(['home.css', 'home.js', 'view-model.js'].map(_homeFile))
+    .catch(e=>{ _homeFiles = null; throw e; });
   return _homeFiles;
 }
-// 只預取共用檔案，不讀玩家進度。失敗留到可以掛載時再處理。
-const _homeWarm = _homeEnabled() && document.getElementById('home-root') ? _homeLoad() : null;
-_homeWarm?.catch(() => {});
+const _homeWarm = _homeEnabled()&&document.getElementById('home-root') ? _homeLoad() : null;
+_homeWarm?.catch(()=>{});
 
-// 新首頁的閱讀畫面還該不該開著：換了章、登入擋板出現時由正式流程呼叫（C2a-2 接上）
-function homeReadingCheck() {}
+const _resumeKey = 'jr1:resume';
+function _forget(r) {
+  r.away = r.record = null;
+  try { sessionStorage.removeItem(_resumeKey); } catch {}
+}
+function _save(r,p) {
+  if (!p||p.key!==chapterKey(selectedChapter)||!_homeReady()) return;
+  try {
+    r.away = false;
+    r.record = {owner:getStateOwner(), key:p.key, readerOpen:p===r.page, scrollY:Math.max(0,window.scrollY), at:Date.now()};
+    sessionStorage.setItem(_resumeKey, JSON.stringify(r.record));
+  } catch { _forget(r); }
+}
+function _restore(r,p,y) {
+  p.cancel = r.module.restore(y,r.page===p,()=>showToast('已回到剛才讀到的地方。'));
+}
+function _close(r,how) {
+  const p = r.page;
+  r.page = null;
+  _hBody.remove('home-reading');
+  if (!p) return;
+  p.cancel?.();
+  _forget(r);
+  try { p.ui?.unmount(); } catch {}
+  try { readerUnmount(); } catch {}
+  p.box?.remove();
+  r.module.cover(false);
+  if (how==='next') {
+    r.old = {key:p.key};
+    _rdTo('scenario-lbl');
+  } else if (how==='back') {
+    exitFocusMode({noScroll:true});
+    r.module?.cover(false,p.key);
+  } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
+}
+function homeReadingCheck() {
+  const r = _homeRun, p = r?.page||r?.old;
+  if (!p||p.key===chapterKey(selectedChapter)&&_homeReady()&&r.seq===_authSeq) return;
+  if (r.page) return _close(r);
+  p.cancel?.();
+  r.old = null;
+  _forget(r);
+}
+function _events(r) {
+  function visible(e) {
+    const a = r.record;
+    if (!a) return;
+    if (e.type==='pagehide'||document.visibilityState==='hidden') r.away = true;
+    else if (r.away) {
+      _forget(r);
+      if ((a.readerOpen ? r.page : r.old)?.key===a.key&&_homeReady()&&a.key===chapterKey(selectedChapter))
+        window.scrollTo({top:a.scrollY});
+    }
+  }
+  const events = [
+    [window,'pageshow',visible],[window,'pagehide',visible],[document,'visibilitychange',visible],
+    [document,'click',e=>{ if (r.old&&e.target.closest?.('#bible-link')) _save(r,r.old); }],
+    [document,'keydown',e=>{
+      if (r.page&&e.key==='Escape'&&!e.defaultPrevented&&!r.host.inert&&!document.querySelector('.container').inert) _close(r,'back');
+    }]
+  ];
+  for (const [el,k,f] of events) el.addEventListener(k,f);
+  r.detach = ()=>events.forEach(([el,k,f])=>el.removeEventListener(k,f));
+  try {
+    const raw = sessionStorage.getItem(_resumeKey);
+    if (raw == null) return;
+    sessionStorage.removeItem(_resumeKey);
+    _homeFile('resume.js').then(()=>{
+      if (r!==_homeRun||r.started) return;
+      const a = window.JourneyResume.check(raw,{owner:getStateOwner(), now:Date.now(), completed:state.completed, isReady:getChapterInfo});
+      if (a) return r.actions.startChapter(a.key,a);
+    }).catch(()=>{});
+  } catch {}
+}
 function homeUnmount(why) {
   const r = _homeRun;
-  // 換人：從新首頁進的章，不讓下一個人接著看（新首頁中途出錯、已經收掉也算）。不送 focus_exit，那時的帳號可能已經換了
-  if (why === 'owner' && (r || _homeEntered)) {
+  if (why==='owner'&&(r||_homeEntered)) {
     _homeEntered = false;
-    document.body.classList.remove('focus-mode');
+    _hBody.remove('focus-mode');
     _focusEnterAt = null;
   }
   if (!r) return;
   _homeRun = null;
+  r.detach?.();
+  r.old?.cancel?.();
+  if (r.old) _forget(r);
+  _close(r);
   clearTimeout(r.wait);
   r.off?.();
   r.observer?.disconnect();
@@ -532,107 +613,166 @@ function homeUnmount(why) {
   r.host.hidden = true;
   r.host.inert = false;
   r.host.style.removeProperty('--jh-size');
-  document.body.classList.remove('home-new');
+  _hBody.remove('home-new');
 }
 function _homeActions(r) {
-  const live = () => r === _homeRun && r.seq === _authSeq && _homeReady() && !r.host.inert;
+  const live = ()=>r===_homeRun&&r.seq===_authSeq&&_homeReady()&&!r.host.inert;
   return Object.freeze({
-    startChapter(id) {
+    read(id) {
+      const ch = getChapterInfo(id).chapter, content = chapterContent(ch), h = new Date().getHours();
+      const {gender,outfit,items,journey,days} = r.view;
+      return _rdZ({key:chapterKey(ch),label:chapterFull(ch),verseRef:content.verseRef,readTime:content.readTime,content,
+        bibleLink:BIBLE_LINKS[ch],readDone:chapterReadDone,xpReady:readXpAvailable(ch),done:isChapterDone(ch),
+        isGuest:!currentUser,isNight:h>21||h<5,reducedMotion:_rdCalm(),nextText:readerNextText(),
+        mood:{value:sessionMood,options:[...MOODS]},worn:{gender,outfit,items,journey,days}});
+    },
+    openReader(frame) {
+      const p = r.page;
+      return readerOpenIn({...frame,leave:()=>{ if (p===r.page) _save(r,p); }});
+    },
+    markRead(source) {
+      if (!live()||!r.page) return;
+      if (source==='bible_com') _save(r,r.page);
+      markAsRead(source);
+    },
+    setMood:v=>live()&&r.page&&setSessionMood(v),
+    nextStep:()=>live()&&_close(r,'next'),
+    leaveReading:why=>r===_homeRun&&_close(r,why||'back'),
+    startChapter(id,a) {
       if (!live()) return;
       const key = getChapterInfo(id)?.chapter;
       if (key == null) return;
-      const enter = () => {
+      r.started = true;
+      _close(r);
+      r.old?.cancel?.();
+      r.old = null;
+      _forget(r);
+      calShowChapter(key);
+      if (a&&!getScheduleChapters(_dayBarDate).map(chapterKey).includes(a.key)) return;
+      let opening;
+      const enter = ()=>{
         if (!live()) return;
-        if (_currentPage !== 'devotion') switchPage('devotion');
+        if (_currentPage!=='devotion') switchPage('devotion');
         _homeEntered = true;
         enterFocusMode(key);
-        document.querySelector('#focus-bar button')?.focus({ preventScroll: true });
+        const p = {key:chapterKey(key)};
+        if (a&&!a.readerOpen) {
+          r.old = p;
+          return _restore(r,p,a.scrollY);
+        }
+        r.page = p;
+        _hBody.add('home-reading');
+        opening = Promise.all(Object.keys(_homeExtra).map(_homeFile)).then(()=>{
+          if (r.page!==p) return;
+          homeReadingCheck();
+          if (r.page!==p) return;
+          r.module.cover(true);
+          p.box = document.createElement('div');
+          if (a) p.box.dataset.resume = '1';
+          r.host.append(p.box);
+          p.ui = window.JourneyReading.mount(p.box,r.actions.read(p.key),r.actions);
+          if (a) {
+            p.ui.restore();
+            _restore(r,p,a.scrollY);
+          }
+        }).catch(()=>{ if (r.page===p) _close(r); });
       };
-      if (chapterKey(selectedChapter) === chapterKey(key) && !isChapterDone(key) &&
-          _reflDraftOwner === _draftOwnerNow()) {
-        ++_openSeq;   // 同章保留選項，作廢仍在等待的開章請求
+      if ((!_hBody.contains('focus-mode')||getChapter(key))&&chapterKey(selectedChapter)===chapterKey(key)&&!isChapterDone(key) &&
+          _reflDraftOwner===_draftOwnerNow()) {
+        ++_openSeq;
         chapterNotice();
-        return enter();
+        enter(); return opening;
       }
-      return openChapter(key, enter).then(result => {
-        if (result === 'failed' && live()) showToast('這章還沒載入，請再試一次');
+      return openChapter(key, enter).then(result=>{
+        if (!a&&result==='failed'&&live()) showToast('這章還沒載入，請再試一次');
+        return opening;
       });
     },
-    leaveChapter: () => live() && exitFocusMode({ noScroll: true }),
-    openFeedback: () => live() && openFeedback(),
-    openFontSize: () => live() && openFontSizePicker(),
-    openBookIntro: key => live() && openBookDetail(key),
-    openPage: name => live() && showToast('這一頁還在製作中'),
+    leaveChapter: ()=>live()&&(r.page ? _close(r,'back') : exitFocusMode({noScroll:true})),
+    openFeedback: ()=>live()&&openFeedback(),
+    openFontSize: ()=>live()&&openFontSizePicker(),
+    openBookIntro: key=>live()&&openBookDetail(key),
+    openPage: name=>live()&&showToast('這一頁還在製作中'),
   });
 }
 function _homeFail(r) {
-  if (_homeRun !== r) return;
+  if (_homeRun!==r) return;
   homeUnmount();
   showToast('新首頁暫時打不開，請先用原本的首頁');
 }
 function _homeDraw(r, reason) {
-  if (r !== _homeRun) return;
-  if (!_homeReady() || r.seq !== _authSeq) return homeUnmount();
+  if (r!==_homeRun) return;
+  if (!_homeReady()||r.seq!==_authSeq) return homeUnmount();
   try {
-    const view = window.JourneyHomeModel.buildHomeView(state, {
+    const view = r.view = window.JourneyHomeModel.buildHomeView(state, {
       today: todayStr(), isGuest: !currentUser, achievements: ACHIEVEMENTS, unlockedAt: unlockedAchievements,
     });
     if (r.module) {
+      if (r.page) {
+        if (!r.page.ui) return;
+        r.page.ui.update(r.actions.read(r.page.key));
+        readerRefresh();
+        return;
+      }
+      if (r.old&&!_hBody.contains('focus-mode')) {
+        r.old.cancel?.();
+        r.old = null;
+        _forget(r);
+      }
       r.module.update(view, reason);
-      if (reason === 'refresh' && !document.body.classList.contains('focus-mode')) window.scrollTo({ top: 0 });
+      if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
       return;
     }
     clearTimeout(r.wait);
     const host = r.host, legacy = document.querySelector('.container');
     host.style.setProperty('--jh-size', 'var(--fs-body)');
-    r.module = window.JourneyHome.mount(host, view, _homeActions(r));
-    // B2 以舊主區記錄遮罩狀態。同步到封面，最後一層收掉才還原焦點。
-    const sync = () => {
-      if (r !== _homeRun) return;
+    r.module = window.JourneyHome.mount(host, view, r.actions = _homeActions(r));
+    const sync = ()=>{
+      if (r!==_homeRun) return;
       const was = host.inert;
       host.inert = legacy.inert;
-      if (was && !host.inert && !document.body.classList.contains('focus-mode') &&
+      if (was&&!host.inert&&(r.page||!_hBody.contains('focus-mode')) &&
           !document.getElementById('login-busy')) r.from?.focus({ preventScroll: true });
     };
-    r.remember = e => { r.from = e.target.closest('button'); };
+    r.remember = e=>{ r.from = e.target.closest('button'); };
     host.addEventListener('focusin', r.remember);
     host.addEventListener('click', r.remember, true);
     r.observer = new MutationObserver(sync);
     r.observer.observe(legacy, { attributes: true, attributeFilter: ['inert'] });
     sync();
     host.hidden = false;
-    r.off = onHomeChanged(reason => _homeDraw(r, reason));
+    _events(r);
+    r.off = onHomeChanged(reason=>_homeDraw(r, reason));
   } catch { _homeFail(r); }
 }
 window.homeSync = function homeSync() {
-  if (!_homeEnabled() || !_homeVisible()) return homeUnmount();
+  if (!_homeEnabled()||!_homeVisible()) return homeUnmount();
   const host = document.getElementById('home-root');
   if (!host) return homeUnmount();
-  if (_homeRun && _homeRun.seq !== _authSeq) homeUnmount();
+  if (_homeRun&&_homeRun.seq!==_authSeq) homeUnmount();
   if (!_authSeq) {
     if (!_homeRun) {
-      document.body.classList.add('home-new');
+      _hBody.add('home-new');
       _homeRun = { host, seq: 0, wait: setTimeout(homeUnmount, 3000) };
     }
     return;
   }
   if (!_homeReady()) return homeUnmount();
   if (_homeRun) return _homeRun.module ? _homeDraw(_homeRun, 'sync') : _homeRun.loading;
-  document.body.classList.add('home-new');
+  _hBody.add('home-new');
   const r = _homeRun = { host, seq: _authSeq };
-  r.wait = setTimeout(() => {
-    if (r !== _homeRun) return;
+  r.wait = setTimeout(()=>{
+    if (r!==_homeRun) return;
     for (const { el } of _homeAssets.values()) el.onerror?.();
     _homeFail(r);
   }, 10000);
   const files = _homeLoad();
-  // 掛載剛好接到尚未結束的預取，失敗也給一次正式載入機會。
-  const ready = files === _homeWarm ? files.catch(() => {
-    if (r !== _homeRun) return;
-    if (r.seq !== _authSeq || !_homeReady()) return homeUnmount();
+  const ready = files===_homeWarm ? files.catch(()=>{
+    if (r!==_homeRun) return;
+    if (r.seq!==_authSeq||!_homeReady()) return homeUnmount();
     return _homeLoad();
   }) : files;
-  return r.loading = ready.then(() => _homeDraw(r, 'mount'), () => _homeFail(r));
+  return r.loading = ready.then(()=>_homeDraw(r, 'mount'), ()=>_homeFail(r));
 };
 // ==== HOME ADAPTER END ====
 
