@@ -283,6 +283,17 @@ test('換人收掉時退出焦點模式，新的人不繼承；一般收掉不�
   x.w.document.body.classList.add('focus-mode');
   x.w.homeUnmount('owner');
   assert.equal(focus(), true, '新首頁沒開著時，舊畫面照舊');
+  // 進章後新首頁自己出錯收掉，再換人：一樣要退出
+  const y = world();
+  await y.mount();
+  y.btn('start').fire('click');
+  await tick();
+  y.w.unlockedAchievements = null; y.w.ACHIEVEMENTS = null;
+  y.notify('read');
+  assert.equal(y.active(), false);
+  assert.equal(y.w.document.body.classList.contains('focus-mode'), true);
+  y.w.homeUnmount('owner');
+  assert.equal(y.w.document.body.classList.contains('focus-mode'), false);
 });
 
 test('別的分頁換人立即清空，換回訪客或 LINE 失敗後重新掛上', async () => {

@@ -95,7 +95,7 @@
 21. 求助、字級視窗關掉後，焦點回到按下的那一顆；現行排除 `focus-mode` 的那條要把 `home-reading` 算進來。
 22. 轉接器除 C1 的動作外，可以新增：`read(key)`（整章副本與外連、已讀、XP、已完成）、`markRead`、`setMood`、`nextStep`、`leaveReading`、`openReader(frame)`（→ `readerOpenIn`），連同 C1 六個共 12 個。心情另外給 `{value, options}`，**不放進 C1 的 `view`**，也不進任何通知內容。
 
-23. CC 已備好的正式接口（12/30）：換人時正式流程呼叫 `homeUnmount('owner')`（退出 `focus-mode`、不送 `focus_exit`）；換章與登入擋板出現時呼叫 `homeReadingCheck()`（內容由轉接器寫）；開章前用 `calShowChapter(ch)` 把日期列對齊那一章，免得從補讀日回封面後，今天的情境題被 `day-mismatch` 藏住。
+23. CC 已備好的正式接口（12/30）：換人時正式流程呼叫 `homeUnmount('owner')`（退出 `focus-mode`、不送 `focus_exit`；新首頁先出錯收掉、之後才換人也算）；換章與登入擋板出現時呼叫 `homeReadingCheck()`（內容由轉接器寫）；開章前用 `calShowChapter(ch)` 把日期列對齊那一章，免得從補讀日回封面後，今天的情境題被 `day-mismatch` 藏住。
 
 ### 5.5 文字定稿（主編 2026-12-30；照抄，不自行增減）
 

@@ -444,7 +444,7 @@ async function loadFromFirestore(uid, opts) {
 
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
-let _homeRun, _homeFiles, _homeChoiceFailed = false;
+let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
 
 function homeChoice() {
   try { return !_homeChoiceFailed && localStorage.getItem('jr1:home') === '1'; }
@@ -511,12 +511,14 @@ _homeWarm?.catch(() => {});
 function homeReadingCheck() {}
 function homeUnmount(why) {
   const r = _homeRun;
-  if (!r) return;
-  _homeRun = null;
-  if (why === 'owner') {   // 換人：不讓下一個人接著上一個人的閱讀狀態。不送 focus_exit，那時的帳號可能已經換了
+  // 換人：從新首頁進的章，不讓下一個人接著看（新首頁中途出錯、已經收掉也算）。不送 focus_exit，那時的帳號可能已經換了
+  if (why === 'owner' && (r || _homeEntered)) {
+    _homeEntered = false;
     document.body.classList.remove('focus-mode');
     _focusEnterAt = null;
   }
+  if (!r) return;
+  _homeRun = null;
   clearTimeout(r.wait);
   r.off?.();
   r.observer?.disconnect();
@@ -542,6 +544,7 @@ function _homeActions(r) {
       const enter = () => {
         if (!live()) return;
         if (_currentPage !== 'devotion') switchPage('devotion');
+        _homeEntered = true;
         enterFocusMode(key);
         document.querySelector('#focus-bar button')?.focus({ preventScroll: true });
       };
