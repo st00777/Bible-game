@@ -11,6 +11,7 @@ const gear = require('../scripts/build-gear-refs.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const app = read('app.js');
 const flowSrc = app.match(/\/\/ ==== HOME FLOW START ====[\s\S]*?\/\/ ==== HOME FLOW END ====/)[0];
+const fn = n => { const i = app.indexOf('function ' + n + '('); assert.ok(i > 0, n); return app.slice(i, app.indexOf('\n}', i) + 2); };
 const tick = () => new Promise(r => setImmediate(r));
 const plain = v => JSON.parse(JSON.stringify(v));
 const env = { require, URLSearchParams, __dirname, structuredClone, setImmediate, queueMicrotask, console, setTimeout, clearTimeout, AbortController };
@@ -25,11 +26,11 @@ function data(ch, opts = {}) {
   Object.assign(w, {
     getChapter: k => byKey.get(core.chapterKey(k)) || null, getChapterInfo: core.getChapterInfo,
     window: w, choiceEmoji: core.choiceEmoji, saveStateNow: () => 'saved', saveTextNow: () => '已存好', chapterFull: k => '民數記 第' + String(k).replace(/\D/g, '') + '章',
-    bookOfChapter: () => ({ name: '民數記' }), getBookProgress: () => ({ done: 3, total: 36 }), devotionDays: () => 7, interactState: null, launchConfetti() {}, renderInteractUI() {},
-    commitAskEnabled: () => true, COMMIT_SLOTS: [{ k: 'bed', label: '🌙 睡前' }], commitSlotLabel: () => '睡前', COMMIT_LS_SLOT: 'c', localStorage: { getItem: () => 'bed' }, _homeFile() {}, _rdCalm: () => true,
+    bookOfChapter: core.bookOfChapter, getBookProgress: () => ({ done: 3, total: 36 }), devotionDays: () => 7, interactState: null, launchConfetti() {}, renderInteractUI() {},
+    commitAskEnabled: () => true, COMMIT_SLOTS: [{ k: 'bed', label: '🌙 睡前' }], commitSlotLabel: () => '睡前', COMMIT_LS_SLOT: 'c', localStorage: { getItem: () => 'bed' }, _homeFile() {}, _rdCalm: () => true, BOOKS: globalThis.BOOKS, chapterLabel: core.chapterLabel, renderRewardRecovery() {}, saveTextNow: () => '已存好',
   });
   x.run(app.match(/function _rdZ[^\n]+/)[0] + '\nvar _rdJ = o => JSON.parse(JSON.stringify(o));\n' + app.match(/function interactHintText\(\)[\s\S]*?\n\}/)[0]);
-  x.run(flowSrc);
+  x.run(['replayReward', 'applyWear'].map(fn).join('\n')); x.run('async ' + fn('copyText')); x.run(flowSrc);
   x.run(read('ui/home/gear-refs.js'));
   x.open(ch);
   return x;
@@ -92,6 +93,45 @@ test('領獎資料：XP 和真正加的一樣；補看不寫加 XP；同日另�
   }
 });
 
+test('補看領獎：走真的 replayReward，XP 給 0、不再發、只記已領；背包裡沒有的標出來', () => {
+  const x = data('NUM9'), { w } = x, c = byKey.get('NUM9'), got = []; w.state.completed.NUM9 = 'd'; w.state.items = [{ ...c.baseItem, chapter: 'NUM9' }]; w.state.rewardClaimed = {};
+  w.showReward = (i, b) => x.run('_presentReward')(i, b, [], 'S'); w.keep = v => got.push(v); x.run('_rewardPresenter = p => keep(rewardView(p))'); x.run('_openUndone = false');
+  assert.equal(x.run('flowView()').claimable, true); const xp = w.state.xp; x.run('replayReward()');
+  assert.equal(got[0].xp, 0); assert.equal(got[0].items[0].owned, true); assert.equal(w.state.items.length, 1); assert.equal(w.state.xp, xp); assert.equal(x.run('flowView()').claimable, false);
+  w.state.items = []; w.state.rewardClaimed = {}; x.run('replayReward()'); assert.equal(got[1].items[0].owned, false);
+});
+test('領獎與背包：兩件的出處各是各的，書卷色與來源短名都有；稱號、初始、改過名的', () => {
+  const x = data('NUM9'), { w } = x, c = byKey.get('NUM9'), refs = w.JourneyGearRefs.refs.NUM9.split(','), old = { slot: 'hat', name: '改過名', emoji: '🎩', chapter: '不存在' };
+  w.state.items = [{ ...c.baseItem, chapter: 'NUM9' }, { ...c.bonusItem, chapter: 'NUM9' }, core.starterItems('m')[0], { ...core.TITLE_LADDER[0], slot: 'title', chapter: 'title' }, old, null];
+  const v = plain(x.run('closetView()')); assert.equal(v.length, 5); v.slice(0, 2).forEach((i, n) => assert.ok(i.source.ref.endsWith(':' + refs[n].replace('*', ''))));
+  assert.deepEqual(v.map(i => i.from), [core.chapterLabel('NUM9'), core.chapterLabel('NUM9'), '初始裝備', '稱號', '舊收藏']); assert.ok(v[0].tone >= 0 && v[0].tone < 7); assert.deepEqual(v.slice(2).map(i => i.tone), [-1, -1, -1]); assert.equal(v[4].source, null);
+});
+test('穿一件：只動那一個部位、只送一次事件；同一件再按不送；卸下回沒穿的值；換了人不動', () => {
+  const x = data('NUM9'), { w } = x, c = byKey.get('NUM9'), hat = { slot: 'hat', emoji: '🎩', name: '合成帽', chapter: 'NUM9' };
+  const mw = {}; mw.window = mw; Object.assign(w, { JourneyHomeModel: require('../ui/home/view-model.js') }); Object.assign(w.state, { hat: '', body: '🧑', item: '', bg: '🌿', title: '', items: [hat, c.baseItem] });
+  const id = core.itemIdentity(hat), wear = (s, i) => { w.a = [s, i]; return x.run('wearItem(...a)'); }, saves = () => x.n('saveState');
+  const n = saves(); assert.equal(wear('hat', id), true); assert.deepEqual([w.state.hat, w.state.body, w.state.bg], ['🎩', '🧑', '🌿']); assert.equal(saves(), n + 1); assert.equal(x.ev('equipment_change').length, 1); assert.deepEqual([...w._wornDirty], ['hat']);
+  assert.equal(wear('hat', id), false); assert.equal(saves(), n + 1); w.drift = true; assert.equal(wear('hat', null), false); assert.equal(w.state.hat, '🎩'); w.drift = false;
+  assert.equal(wear('hat', null), true); assert.equal(w.state.hat, ''); assert.equal(wear('hat', '沒有這件'), false); assert.equal(wear('nose', null), false); assert.equal(x.ev('equipment_change').length, 2);
+});
+test('複製：成功與失敗分得出來，share 事件都送一次；舊畫面的字樣對得上', async () => {
+  for (const ok of [true, false]) for (const modern of [true, false]) {
+    const x = data('NUM9'), { w } = x; let text = ''; Object.assign(w, { isSecureContext: modern, navigator: { clipboard: { writeText: async t => { if (!ok) throw Error(); text = t; } } } });
+    w.document.createElement = () => ({ style: {}, focus() {}, select() { if (ok) text = this.value; } }); w.document.body.removeChild = () => {}; w.document.execCommand = () => ok;
+    assert.equal(await x.run("copyText('分享')"), ok); assert.equal(text, ok ? '分享' : ''); assert.equal(x.ev('share').length, 1);
+    const btn = {}; w.document.querySelector = () => btn; x.el('share-text').innerText = '分享'; x.run(fn('copyShare')); x.run('copyShare()'); await tick(); assert.match(btn.textContent, ok ? /已複製/ : /手動複製/);
+  }
+});
+test('別處先完成：字和完成鈕留著；按了完成才存最後一版、變成已完成', async () => {
+  const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('最後一版'); x.w.done.add('NUM9'); let v = x.run('flowView()'); assert.equal(v.done, false); assert.equal(v.claimable, false); assert.equal(v.session.draft, '最後一版'); assert.equal(v.wrote, true);
+  assert.equal((await x.run('completeChapter()')).reason, 'done'); await tick(); assert.ok(x.calls.some(c => c[0] === 'save' && c[1] === '最後一版')); assert.equal(x.run('flowView()').done, true);
+});
+test('默想沒存成、AI 被取消：等待狀態都會收掉，可以再按', async () => {
+  const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('甲'); x.net.save = false; assert.equal((await x.run('askCompanion()')).status, 'save-failed'); assert.equal(x.run('sessionView()').companion.waiting, false);
+  x.net.save = 'cloud'; let go; x.net.fetch = () => new Promise(r => { go = r; }); const a = x.run('askCompanion()'); await tick(); assert.equal(x.run('sessionView()').companion.waiting, true); x.run('cancelCompanion()'); assert.equal((await a).status, 'stale'); assert.equal(x.run('sessionView()').companion.waiting, false);
+});
+test('明天約定：給目前設定與選項', () => { assert.deepEqual(plain(data('NUM9').run('commitView()')), { on: true, slot: 'bed', slots: [{ k: 'bed', label: '睡前' }] }); });
+
 // ── 生命週期：用 home-reading 的假頁面，換一個假的 JourneyFlow ──
 const R = lib('test/home-reading.test.js', 'setup');
 async function open(opts = {}) {
@@ -106,19 +146,20 @@ async function open(opts = {}) {
       if (f.endsWith('wear.js')) w.JourneyWear = { version: '1', mount() {} };
       if (f.endsWith('flow.js')) w.JourneyFlow = { version: '1', mount(box, actions) {
         if (opts.badFlow) throw Error('x');
-        x.box = box; x.act = actions; log.push('mount'); return { update: () => log.push('update'), reward: v => log.push(['reward', v]), unmount: () => log.push('unmount') };
+        x.box = box; x.act = actions; log.push('mount'); return { show: () => log.push('show'), update: () => log.push('update'), reward: v => { log.push(['reward', v]); if (opts.badReward) throw Error('x'); return 7; }, unmount: () => log.push('unmount') };
       } };
       el.onload();
     });
   };
-  Object.assign(w, { setRewardPresenter(f) { w._rewardPresenter = f; if (!f) { log.push('gone'); w._rewardView = false; } }, _dropCeremony: () => log.push('drop'), cancelCompanion: () => log.push('cancel'), leaveReward: () => { log.push('leave'); w._rewardView = false; }, launchConfetti: () => log.push('confetti') });
+  Object.assign(w, { setRewardPresenter(f) { w._rewardPresenter = f; if (!f) { log.push('gone'); w._rewardView = false; } }, _finalizing: null, _chapterSession: 1, pendingProfileNudge: false, _saveWatch: null, openFontSizePicker() {}, _dropCeremony: () => log.push('drop'), cancelCompanion: () => log.push('cancel'), leaveReward: () => { log.push('leave'); w._rewardView = false; }, launchConfetti: () => log.push('confetti') });
   x.run('rewardView = v => v'); x.show = () => { w._rewardView = true; w._rewardPresenter({ n: 1 }); };
+  opts.before?.(w);
   await x.start(); x.click('直接閱讀'); await tick(); x.click('往下'); await tick(); await tick();
   return x;
 }
 test('往下：載入後蓋在閱讀上面，閱讀只藏起來；回看再回來是同一份，不重掛', async () => {
   const x = await open(), boxes = () => plain(x.host.children.slice(-2).map(b => !!b.hidden));
-  assert.deepEqual(boxes(), [true, false]); assert.ok(x.has('home-reading')); x.act.back(); assert.deepEqual(boxes(), [false, true]); x.click('往下'); await tick(); assert.deepEqual(boxes(), [true, false]);
+  assert.deepEqual(boxes(), [true, false]); assert.ok(x.has('home-reading')); x.act.back(); assert.deepEqual(boxes(), [false, true]); x.click('往下'); await tick(); assert.deepEqual(boxes(), [true, false]); assert.equal(x.log.filter(l => l === 'show').length, 2);
   assert.equal(x.log.filter(l => l === 'mount').length, 1); x.notify('read'); assert.ok(x.log.includes('update')); x.w.homeUnmount(); assert.deepEqual(x.log.slice(-3), ['cancel', 'gone', 'unmount']); x.accessible();
 });
 test('載不到、掛載出錯：落到舊畫面同一章的情境題', async () => {
@@ -131,17 +172,27 @@ test('領獎：離開時先收畫面再放行成就；Esc 走同一條；不經�
     assert.ok(x.log.indexOf('unmount') < x.log.indexOf('leave')); assert.ok(!x.log.includes('gone')); assert.equal(x.log.filter(l => l === 'leave').length, 1); x.accessible(); x.w.homeUnmount();
   }
 });
+test('完成中：返回、Esc、回看都不離開，通知也不重畫；結束後照常', async () => {
+  const x = await open(); x.w._finalizing = 1; const n = x.log.length; x.act.back(); x.act.finish(); x.emit('keydown', { key: 'Escape' }); x.notify('complete'); assert.equal(x.log.length, n); assert.equal(x.box.hidden, false); assert.ok(x.has('home-reading'));
+  x.w._finalizing = null; x.notify('save'); assert.ok(x.log.length > n); x.emit('keydown', { key: 'Escape' }); x.accessible(); x.w.homeUnmount();
+});
+test('領獎畫不出來、或畫面正在回看：丟回正式領獎視窗，不放彩紙', async () => {
+  let x = await open(); assert.equal(x.w._rewardPresenter({}), 7); x.w.homeUnmount(); x = await open({ badReward: true }); assert.throws(() => x.w._rewardPresenter({})); assert.ok(!x.log.includes('confetti')); x.w.homeUnmount();
+  x = await open(); x.act.back(); assert.throws(() => x.w._rewardPresenter({})); x.w.homeUnmount();
+});
 test('領獎中換人：獎勵與成就整個收掉，不放行給下一個人；畫面被收掉（同一人）則放行', async () => {
   let x = await open(); x.show(); x.w.homeUnmount('owner'); assert.ok(x.log.includes('drop') && !x.log.includes('gone') && !x.log.includes('leave'));
   x = await open(); x.show(); x.w.homeUnmount(); assert.ok(x.log.includes('gone'));
 });
 test('同日另一章：成就還在播就等，播完才開；中途收掉就不開', async () => {
-  const x = await open(); x.show(); x.w.showingAchievement = true; x.act.finish('NUM30'); await tick(); assert.ok(!x.calls.includes('openNUM30')); x.w.showingAchievement = false; x.advance(300); await tick(); assert.ok(x.calls.includes('openNUM30')); x.w.homeUnmount();
+  const x = await open(); x.show(); x.w.pendingProfileNudge = true; x.w._saveWatch = { checking: 1 }; x.act.finish('NUM30'); const not = async () => { await tick(); x.advance(300); await tick(); assert.ok(!x.calls.includes('openNUM30')); };
+  assert.equal(x.w.pendingProfileNudge, false); await not(); x.w._saveWatch.checking = 0; x.w.achievementQueue = [1]; await not(); x.w.achievementQueue = []; x.w.showingAchievement = true; await not(); x.w.showingAchievement = false; x.host.inert = true; await not(); x.host.inert = false;
+  x.advance(300); await tick(); assert.ok(x.calls.includes('openNUM30')); x.w.homeUnmount();
   const y = await open(); y.show(); y.w.showingAchievement = true; y.act.finish('NUM30'); await tick(); y.w.homeUnmount(); y.w.showingAchievement = false; y.advance(300); await tick(); assert.ok(!y.calls.includes('openNUM30'));
 });
 test('畫面收掉、換人、有視窗蓋著之後，留在手上的舊動作都不生效', async () => {
-  const x = await open(); let n = 0; for (const f of ['confirmChoice', 'setReflDraft', 'askCompanion', 'completeChapter', 'copyText', 'pickCommit', 'replayReward']) x.w[f] = () => n++;
-  x.host.inert = true; x.act.draft('a'); x.act.complete(); x.host.inert = false; x.w.homeUnmount(); for (const k of ['confirm', 'pick', 'draft', 'ask', 'complete', 'replay', 'copy', 'commit', 'wear', 'back', 'finish']) x.act[k]('B'); assert.equal(n, 0);
+  let n = 0; const x = await open({ before: w => { for (const f of ['confirmChoice', 'setReflDraft', 'askCompanion', 'completeChapter', 'copyText', 'pickCommit', 'replayReward', 'cancelCompanion', 'interactPick', 'interactUnpick', 'interactMatchTap', 'interactHint', 'interactClear', 'interactDone', 'interactSkip', 'wearItem', 'openFontSizePicker', 'openFeedback', '_flowFinish']) w[f] = () => { n++; }; w.interactView = () => ({ ready: true }); } });
+  x.host.inert = true; const all = Object.keys(x.act).filter(k => !['view', 'commitView', 'closet', 'worn'].includes(k)), look = all.filter(k => !['stopAsk', 'back'].includes(k)); look.forEach(k => x.act[k]('B')); assert.equal(n, 0); x.host.inert = false; look.forEach(k => x.act[k]('B')); assert.equal(n, look.length, '還在時每個都要通'); x.w.interactView = () => ({ ready: false }); x.act.interactDone(); assert.equal(n, look.length, '沒排滿不能送出'); x.act.back(); assert.equal(x.box.hidden, true); x.w.homeUnmount(); n = 0; all.forEach(k => x.act[k]('B')); assert.equal(n, 0); for (const k of ['view', 'commitView', 'closet', 'worn']) assert.equal(x.act[k](), null);
 });
 test('這一段只叫正式動作：沒有自己存檔、加分、發裝備、寫雲端', () => {
   assert.ok(Buffer.byteLength(flowSrc) <= 14336); assert.doesNotMatch(flowSrc, /saveState\(|db\.|fetch\(|state\.(?:xp|items|completed|level|streak|rewardClaimed)\s*(?:=[^=]|\.push|\[[^\]]*\]\s*=[^=])|computeCompletion|applyXp|innerHTML/);
