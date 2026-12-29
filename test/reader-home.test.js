@@ -23,7 +23,7 @@ function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const entry = make('reader-entry'), oldHost = make('reader-host'), host = make('frame');
   make('focus-bar'); make('scenario-lbl');
   const s = {
-    console, setTimeout, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date, document,
+    console, setTimeout: (f, ms) => setTimeout(f, ms > 5000 ? 30 : ms), clearTimeout, crypto: globalThis.crypto, TextEncoder, Promise, JSON, Object, Number, Date, document,
     matchMedia: () => ({ matches: false }), state: { completed: {} }, chapterReadDone: false, currentUser: null,
     choiceConfirmed: false, tracked: [], read: [], mounts: [], order: [], loads: [], failLoad: false,
   };
@@ -44,11 +44,11 @@ function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const create = document.createElement;
   document.createElement = tag => {
     const e = create(tag);
-    if (tag === 'script' || tag === 'link') setTimeout(() => { s.loads.push(e.src || e.href); s.failLoad ? e.onerror() : e.onload(); });
+    if (tag === 'script' || tag === 'link') setTimeout(() => { s.loads.push(e.src || e.href); if (s.hang) return; s.failLoad ? e.onerror() : e.onload(); });
     return e;
   };
   s.JourneyReader = { mount(h, ctx, actions) {
-    if (s.breakMount) throw new Error('壞掉');
+    if (s.breakMount) { h.append(create('p')); throw new Error('壞掉'); }
     const one = { host: h, ctx, actions, gone: 0, updates: [] };
     s.mounts.push(one);
     return { unmount() { one.gone++; }, update(n) { one.updates.push(n); } };
@@ -62,8 +62,9 @@ const deepFrozen = o => !o || typeof o !== 'object' || (Object.isFrozen(o) && Ob
 test('接口自成一塊、有自己的大小上限，不碰存檔、選章與手機儲存', () => {
   assert.ok(shell, '找不到 READER IN HOME 區塊');
   assert.equal(app.split('READER IN HOME START').length, 2);
-  assert.ok(Buffer.byteLength(shell[0]) <= 3072, Buffer.byteLength(shell[0]) + ' bytes 超過 3 KB');
-  assert.doesNotMatch(shell[1], /selectChapter\s*\(|openChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(|setTimeout|addEventListener|MutationObserver/);
+  assert.ok(Buffer.byteLength(shell[0]) <= 3584, Buffer.byteLength(shell[0]) + ' bytes 超過 3.5 KB');
+  assert.equal(shell[1].split('setTimeout(').length, 2, '只有載檔逾時可以用計時器');
+  assert.doesNotMatch(shell[1], /selectChapter\s*\(|openChapter\s*\(|finalizeCompletion|saveState|saveChapterRecord|flush\w*Pending|\bdb\.|firebase|localStorage|sessionStorage|fetch\(|setInterval|addEventListener|MutationObserver/);
 });
 
 test('掛在外框給的節點：舊掛載點、舊入口、reader-open 都不動，資料凍結並帶 shell 與 nextText', async () => {
@@ -130,7 +131,59 @@ test('這章沒有圖文、清單清空、檔案載不到、掛載出錯：回 t
   x = sandbox(); x.pick('NUM9'); x.s.failLoad = true; assert.equal(await x.open(x.frame()), 'text');
   x.s.failLoad = false; assert.equal(await x.open(x.frame()), 'opened', '再試一次就好');
   x = sandbox(); x.pick('NUM9'); x.s.breakMount = true; assert.equal(await x.open(x.frame()), 'text');
+  assert.equal(x.host.children.length, 0, '掛到一半壞掉要清乾淨');
   assert.deepEqual(x.s.tracked, []);
+});
+
+test('檔案一直沒回應：逾時改用文字；之後恢復就能重開', async () => {
+  const x = sandbox(); x.pick('NUM9'); x.s.hang = true;
+  assert.equal(await x.open(x.frame()), 'text');
+  x.s.hang = false; assert.equal(await x.open(x.frame()), 'opened');
+});
+
+test('載入失敗時人已經換了、或外框不見：回 stale，不是 text', async () => {
+  for (const act of ['_drift = true', `document.getElementById('frame').remove()`]) {
+    const x = sandbox(); x.pick('NUM9'); x.s.failLoad = true;
+    const p = x.open(x.frame()); vm.runInContext(act, x.s); assert.equal(await p, 'stale', act);
+  }
+});
+
+test('收掉上一頁時對方又開了一次：只有一次成功', async () => {
+  const x = sandbox(); x.pick('NUM9'); let inner;
+  await x.open(x.frame({ gone: () => { inner = x.open(x.frame()); } }));
+  const outer = await x.open(x.frame());
+  assert.deepEqual([outer, await inner], ['stale', 'opened']);
+  assert.equal(x.s.mounts.length, 2); assert.equal(x.s.mounts[1].gone, 0);
+  assert.equal(x.s.tracked.filter(t => t[0] === 'reader_open').length, 2);
+});
+
+test('外框開著時舊畫面掛載失敗：外框只收到一次通知', async () => {
+  const x = sandbox(); x.pick('NUM9'); let gone = 0;
+  await x.open(x.frame({ gone: () => gone++ })); x.s.breakMount = true;
+  await vm.runInContext('_rdOpen()', x.s);
+  assert.equal(gone, 1); assert.equal(x.s.mounts[0].gone, 1);
+  assert.match(x.entry.innerHTML, /再試一次/); assert.equal(x.entry.hidden, false);
+});
+
+test('外框開著時日期列換日不收；收掉之後照舊規則', async () => {
+  const x = sandbox(); x.pick('NUM9'); let gone = 0;
+  const day = Object.keys(x.s.SCHEDULE).find(d => x.s.SCHEDULE[d].includes('NUM9'));
+  const other = Object.keys(x.s.SCHEDULE).find(d => !x.s.SCHEDULE[d].includes('NUM9'));
+  await x.open(x.frame({ gone: () => gone++ }));
+  for (const d of [other, day, other]) vm.runInContext(`readerDay('${d}')`, x.s);
+  assert.equal(gone, 0);
+  vm.runInContext('readerUnmount()', x.s);
+  assert.equal(gone, 1); assert.equal(x.entry.hidden, true);
+  vm.runInContext(`readerDay('${day}')`, x.s); assert.equal(x.entry.hidden, false);
+});
+
+test('進度更新時，下一步的字跟著換；先收掉舊畫面再掛外框', async () => {
+  const x = sandbox(); x.pick('NUM9');
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.entry.hidden, true);
+  await x.open(x.frame()); assert.equal(x.s.mounts[0].gone, 1);
+  assert.equal(x.body.classList.contains('reader-open'), false);
+  x.s.state.completed.NUM9 = '2026-12-30'; vm.runInContext('readerRefresh()', x.s);
+  assert.equal(x.s.mounts[1].updates[0].nextText, '往下：這一章的題目與默想 ↓');
 });
 
 test('等待中換章、收掉、換人、外框節點不見：回 stale，什麼都不掛', async () => {
@@ -150,8 +203,8 @@ test('下一步的字：完成、已回應、互動章、回顧章、一般章�
   assert.equal(say('NUM9'), '往下：今日情境 ↓');
   assert.equal(say(inter), '往下：經文互動 ↓');
   assert.equal(say(review), '往下：本週回顧 ↓');
-  assert.equal(say(inter, 'choiceConfirmed = true'), '往下：回到我的回應 ↓');
-  assert.equal(say(inter, `state.completed[chapterKey(selectedChapter)] = '2026-12-30'`), '往下：回顧這一章 ↓');
+  assert.equal(say(inter, 'choiceConfirmed = true'), '往下：回到剛才那一題 ↓');
+  assert.equal(say(inter, `state.completed[chapterKey(selectedChapter)] = '2026-12-30'`), '往下：這一章的題目與默想 ↓');
   assert.equal(say('NOPE1'), '');
 });
 

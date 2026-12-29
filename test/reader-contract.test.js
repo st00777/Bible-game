@@ -156,6 +156,28 @@ test('民 26 順序檢查真的會抓：把名單和金句對調就失敗', asyn
   page.unmount();
 });
 
+test('民 9、民 20：圖剛好一個，排在金句與導言前面；把圖拿掉或移後會抓到', async () => {
+  const check = (root, name = 'figure') => {   // 民 9 的圖是雲彩對照，類別名叫 jr-cloud
+    const all = [...root.walk()], at = c => all.findIndex(n => n.classList.contains('jr-' + c));
+    return root.querySelectorAll('.jr-' + name).length === 1 && at(name) < at('verse') && at(name) < at('intro');
+  };
+  for (const [key, name] of [['NUM9', 'cloud'], ['NUM20', 'figure']]) {
+    const good = await mounted(key); const ok = check(good.root, name); good.page.unmount();
+    assert.ok(ok, key + ' 圖的位置不對');
+  }
+  const line = 'if (scene && !diagram) root.append(figure);', source = read('reader.js');
+  assert.equal(source.split(line).length, 2, '掛圖那一行改寫了，請同步更新這個對照');
+  const bad = await mounted('NUM20', { source: source.replace(line, '') });
+  assert.equal(check(bad.root), false); bad.page.unmount();
+});
+
+test('民 26 四節引文的內容真的顯示出來，不只留出處', async () => {
+  const verses = Object.fromEntries(refs.map((ref, i) => [ref, '測試引文' + '甲乙丙丁'[i]]));
+  const { root, page } = await mounted('NUM26', { ctx: { verses } });
+  for (const text of Object.values(verses)) assert.equal(root.textContent.split(text).length, 2, text);
+  page.unmount();
+});
+
 test('CC 經文小檔的參照指紋與 fixture 一致', t => {
   if (!fs.existsSync(bundleFile)) return t.skip('等待 CC 產生 verses.js');
   const bundle = require(bundleFile);

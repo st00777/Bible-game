@@ -63,7 +63,7 @@ function _rdMount(c, H) {   // H＝新首頁外框
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try {
-    _rd.k?.();
+    const k = _rd.k; _rd.k = _rd.u = null; k?.();
     const m = JourneyReader.mount(H ? H.host : _rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
       openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
@@ -74,7 +74,7 @@ function _rdMount(c, H) {   // H＝新首頁外框
         track(n, o);
       }, ...H?.acts }));
     _rd.k = m.unmount; _rd.u = m.update;
-  } catch (e) { readerUnmount(); return H || _rdBtn(1); }
+  } catch (e) { readerUnmount(); H?.host.replaceChildren(); return H || _rdBtn(1); }
   if (H) return 1;
   _rdE('reader-entry').hidden = true;
   return document.body.classList.add('reader-open') || 1;
@@ -93,7 +93,7 @@ async function _rdOpen() {
 function _rdBtn(x) {
   _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
 }
-// 選章、離開焦點模式、帳號變動、switchToOwner 都先收掉；可重複呼叫
+// 選章、離開焦點模式、換帳號都先收掉；可重複呼叫
 function readerUnmount() {
   const k = _rd.k, en = _rdE('reader-entry');
   _rd.t++; _rd.k = _rd.u = null;
@@ -109,13 +109,13 @@ function readerRefresh() {   // 進度變了：只換 +15 與已完成兩行字�
   } catch (e) {}
 }
 const _rdOff = () => !!(_rd.c && _rd.d) && !getScheduleChapters(_rd.d).map(chapterKey).includes(chapterKey(selectedChapter));
-function readerSync(ch) {   // 舊頁面配新程式時沒有容器：不擋開章
+function readerSync(ch) {   // 舊頁面沒容器：不擋開章
   _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
   readerUnmount(); if (_rd.c) _rdBtn(0);
 }
-function readerDay(ds) {   // 日期列的日期沒有目前這章：收掉，免得開出上一章；選回來再出現
+function readerDay(ds) {   // 日期列沒有目前這章：收掉；選回來再出現
   _rd.d = ds;
-  if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; readerUnmount(); }
+  if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; _rd.h || readerUnmount(); }
 }
 // ==== READER ADAPTER END ====
 // ==== READER IN HOME START ====
@@ -129,22 +129,35 @@ function chapterContent(ch) {
 function readerNextText() {
   const d = getChapter(selectedChapter);
   if (!d) return '';
-  if (isChapterDone(selectedChapter)) return '往下：回顧這一章 ↓';
-  if (choiceConfirmed) return '往下：回到我的回應 ↓';
+  if (isChapterDone(selectedChapter)) return '往下：這一章的題目與默想 ↓';
+  if (choiceConfirmed) return '往下：回到剛才那一題 ↓';
   if (interactKind(d) !== 'none') return '往下：經文互動 ↓';
   return chapterType(d) === 'review' ? '往下：本週回顧 ↓' : '往下：今日情境 ↓';
 }
 // frame＝{ host, proceed, close, openNotes?, leave?, gone? }。
-// 回 'opened'；'text'＝這章沒有圖文或載不到，外框改用文字閱讀；'stale'＝等待中換了章、換了人或被收掉，什麼都不要做。
-// leave：點外連的當下、記已讀之前（記位置用）。gone：閱讀頁被收掉（含換人、換日期），外框不要留空白。
+// 回 'opened'；'text'＝這章沒有圖文或載不到，外框改用文字閱讀；'stale'＝等待中換了章、換了人或被收掉。
+// 只有 'opened' 之後被收掉才會叫 gone（含外框自己收）。還沒開成就被取消只會回 'stale'：外框要自己看還是不是這一次、要不要改用文字。
+// leave：每次點外連、記已讀之前（記位置用）。
+const RD_WAIT_MS = 10000;
+async function _rdFiles() {   // 卡住不回應的檔案不能一直占著：逾時就放掉，下次重新載
+  const got = new Set(); let timer;
+  try {
+    await Promise.race([
+      Promise.all(_rdF.map(_rdLd).map((p, i) => p.then(() => got.add(_rdF[i])))),
+      new Promise((_, no) => { timer = setTimeout(() => { for (const f of _rdF) if (!got.has(f)) delete _rd.L[f]; no(new Error('timeout')); }, RD_WAIT_MS); }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
 async function readerOpenIn(frame) {
   if (_rdNo()) return 'stale';
   if (!_rd.c) return 'text';
+  const was = _rd.t;
   readerUnmount();
-  const t = _rd.t, ch = selectedChapter;
+  if (_rd.t !== was + 1) return 'stale';   // 收掉上一頁時，對方已經另外開了一次：以那一次為準
+  const t = _rd.t, ch = selectedChapter, live = () => t === _rd.t && !_rdNo() && frame.host.isConnected;
   let c;
-  try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t === _rd.t ? 'text' : 'stale'; }
-  if (t !== _rd.t || _rdNo() || !frame.host.isConnected) return 'stale';
+  try { await _rdFiles(); await _rdY(); c = await _rdCtx(ch); } catch (e) { return live() ? 'text' : 'stale'; }
+  if (!live()) return 'stale';
   const acts = {
     markRead(source) {
       if (source !== 'bible_com' && source !== 'already') return;
@@ -155,8 +168,10 @@ async function readerOpenIn(frame) {
   };
   if (frame.openNotes) acts.openNotes = () => frame.openNotes();
   if (_rdMount(_rdZ({ ...c, shell: true, nextText: readerNextText() }), { host: frame.host, acts }) !== 1) return 'text';
-  const drop = _rd.k;
-  _rd.k = () => { try { drop(); } finally { frame.gone?.(); } };
+  const drop = _rd.k, update = _rd.u;
+  _rd.h = true;   // 由外框管：日期列改到別天不收
+  _rd.k = () => { _rd.h = false; try { drop(); } finally { frame.gone?.(); } };
+  _rd.u = next => update({ ...next, nextText: readerNextText() });
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
   return 'opened';
 }
