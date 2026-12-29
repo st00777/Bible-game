@@ -282,7 +282,7 @@ function _storageFull() { showToast('⚠️ 手機儲存空間不足，請先清
 // 換成 owner 自己的那份（stash 裡有就拿出來，沒有就是全新），並標上歸屬
 function switchToOwner(owner) {
   readerUnmount();   // 新閱讀頁：換本機進度歸屬先收掉（READER ADAPTER）
-  homeUnmount();
+  homeUnmount('owner');
   const s = _readStash();
   const saved = s[owner];
   delete s[owner];
@@ -507,10 +507,16 @@ function _homeLoad() {
 const _homeWarm = _homeEnabled() && document.getElementById('home-root') ? _homeLoad() : null;
 _homeWarm?.catch(() => {});
 
-function homeUnmount() {
+// 新首頁的閱讀畫面還該不該開著：換了章、登入擋板出現時由正式流程呼叫（C2a-2 接上）
+function homeReadingCheck() {}
+function homeUnmount(why) {
   const r = _homeRun;
   if (!r) return;
   _homeRun = null;
+  if (why === 'owner') {   // 換人：不讓下一個人接著上一個人的閱讀狀態。不送 focus_exit，那時的帳號可能已經換了
+    document.body.classList.remove('focus-mode');
+    _focusEnterAt = null;
+  }
   clearTimeout(r.wait);
   r.off?.();
   r.observer?.disconnect();
@@ -1814,7 +1820,7 @@ function renderBookDetail(bookKey) {
 let _appOpenFired = false;
 auth.onAuthStateChanged(async user => {
   readerUnmount();   // 新閱讀頁：帳號變動先收掉（READER ADAPTER）
-  homeUnmount();
+  homeUnmount('owner');
   const prevUser = currentUser;
   currentUser = user;
   updateAuthUI();
@@ -1900,6 +1906,7 @@ function _loginBusy(mode) {
     document.body.appendChild(el);
   }
   _lockBehindBusy(true);
+  if (typeof homeReadingCheck === 'function') homeReadingCheck();
   setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) el.focus(); }, 0);   // 等文字放好再移焦點，讀屏才唸得到；換文字後焦點也不會掉
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
   if (mode === 'loading') { el.innerHTML = `<div style="${txt}"><div style="font-size:calc(34px * var(--fs-k));">☁️</div>正在讀取你的進度…</div>`; return Promise.resolve(false); }
@@ -2085,7 +2092,7 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 // 避免舊分頁拿舊資料蓋掉雲端主文件。換了帳號歸屬 → 重新整理，交給登入流程處理。
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
-  if (e.key === 'bible_state_owner') { readerUnmount(); homeUnmount(); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
+  if (e.key === 'bible_state_owner') { readerUnmount(); homeUnmount('owner'); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
   if (e.key !== 'bible_state' || !e.newValue) return;
   try {
     const mine = state;
@@ -2885,6 +2892,18 @@ function calChangeMonth(dir) {
   renderCalendar();
 }
 
+// 日期列對齊到某一章的日期（新首頁開章前用）：現在選的那天已經有這章、或這章沒有排程，就不動
+function calShowChapter(ch) {
+  const has = d => !!d && getScheduleChapters(d).some(c => chapterKey(c) === chapterKey(ch));
+  const ds = has(_dayBarDate) ? null : Object.keys(SCHEDULE).find(has);
+  if (!ds) return;
+  const [y, m, d] = ds.split('-').map(Number);
+  calYear = y; calMonth = m - 1; calWeek = calWeekOfMonth(y, m - 1, d);
+  calSelectedDate = ds;
+  renderCalendar();
+  updateDayInfoBar(ds, d);
+}
+
 function calGoToday() {
   calYear = calToday.getFullYear();
   calMonth = calToday.getMonth();
@@ -3035,6 +3054,7 @@ function selectChapter(ch) {
   selectedChapter = ch;
   restoreReflDraft();
   syncDayMismatch();   // 載入的章換了：和日期卡相符就把收起來的內容放回來
+  if (typeof homeReadingCheck === 'function') homeReadingCheck();
   _rewardGone();       // 打開了別章：新的領獎畫面一定已經不在，排隊中的成就要放行
   // B1: chapter_select（同時記起點，後續階段帶 elapsedSec 算各段停留）
   _chapterSelectAt = Date.now();
