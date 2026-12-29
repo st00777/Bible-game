@@ -99,9 +99,12 @@ test('.gitignore 仍排除服務帳號金鑰', () => {
 // 守門：轉接器載入清單裡的每個檔，都必須在 deploy.sh 的同步行與公開白名單裡。
 test('轉接器會載入的閱讀模組檔，全部都在 deploy.sh 同步清單與公開白名單', () => {
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  const m = app.match(/Promise\.all\(\[([^\]]+)\]\.map\(_rdLd\)\)/);
+  const m = app.match(/\b_rdF = \[([^\]]+)\]/);
   if (!app.includes('READER ADAPTER START')) return; // 沒有轉接器（例如 dev 分支）就不檢查
   assert.ok(m, '轉接器載入清單的寫法變了，這條守門抓不到——請一起更新本測試的比對方式');
+  // 清單只有一份，所有載入點都用它（2026-12-30：新首頁也會載入閱讀模組）
+  assert.deepEqual([...app.matchAll(/([^\s(]+)\.map\(_rdLd\)/g)].map(x => x[1]), ['_rdF', '_rdF']);
+  assert.equal(app.split('_rdLd').length - 1, 3, '一處定義、兩處走清單，不得用別的寫法直接載檔');
   const loads = m[1].split(',').map(x => x.trim().replace(/^'|'$/g, ''));
   const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
   const line = sh.split('\n').find(l => /cp -f ui\/reader\//.test(l)) || '';
