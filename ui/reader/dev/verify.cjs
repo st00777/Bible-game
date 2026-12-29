@@ -117,7 +117,7 @@ async function layout(before){
         return {ratio:+(Math.max(0,Math.min(f.bottom,bottom)-Math.max(f.top,top))/f.height).toFixed(3),
           marker:m.top>=top&&m.bottom<=bottom&&marker.contains(document.elementFromPoint(m.x+22,m.y+22)),
           first:!!first&&first.top>=top&&first.bottom<=bottom&&(first.bottom<=help.top||first.right<=help.left),
-          focus:document.activeElement===note,linked:marker.ariaExpanded==='true'&&document.querySelectorAll('.jr-entry')[i].ariaExpanded==='true'&&marker.getAttribute('aria-label').includes('已看'),
+          focus:document.activeElement===note,linked:marker.ariaExpanded==='true'&&document.querySelectorAll('.jr-entry')[i].ariaExpanded==='false'&&marker.getAttribute('aria-label').includes('已看'),
           geometry:[top,m.top,m.bottom,first?.top,first?.bottom,help.top]};
       },i);
       d.ms=Date.now()-t;
@@ -165,7 +165,7 @@ async function sampleCloud(p,steps){
       for(let t=0;t<=ms;t+=50){
         if(t)await new Promise(r=>setTimeout(r,Math.max(0,t-performance.now()+start)));
         const fire=+css('flame').opacity, show=+css('callout').opacity;
-        const travel=-new DOMMatrixReadOnly(css('pillar').transform).m42/(parseFloat(css('pillar').height)*.46);
+        const travel=-new DOMMatrixReadOnly(css('pillar').transform).m42/(parseFloat(css('pillar').height)*.22);
         const label=q('callout').textContent;
         const correct=['雲柱','火柱','雲彩收上去'][to]===label && [fire<=.5&&travel<=.5,fire>=.5,travel>=.5][to];
         const row=[to,t,Math.round(performance.now()-start),+fire.toFixed(3),+travel.toFixed(3),+show.toFixed(3),label];
@@ -177,6 +177,19 @@ async function sampleCloud(p,steps){
   },steps);
 }
 async function cloud(){
+  // 「看金句」：捲到的標題要在返回列下面看得到（舊畫面的返回列黏在頂端）
+  for(const size of [[390,844],[320,568]])for(const font of ['md','lg']){
+    const p=await page(9,size,font);await p.open();
+    await p.waitForFunction(()=>{const b=document.querySelector('.jr-direct');return b&&!b.disabled});
+    await p.locator('.jr-direct').tap();await pause(150);
+    const d=await p.evaluate(()=>{
+      const h=[...document.querySelectorAll('.jr-heading')].find(e=>e.textContent==='今日金句').getBoundingClientRect();
+      return {bar:document.querySelector('#focus-bar').getBoundingClientRect().bottom,top:h.top,bottom:h.bottom,
+        focus:document.activeElement===document.querySelector('.jr-verse')};
+    });
+    check(d.top>=d.bar&&d.bottom<=size[1]/2&&d.focus,'direct heading '+size[0]+' '+font,d);
+    await p.close();
+  }
   for(const reduce of [false,true]){
     const p=await page(9,[390,844],'md',{reduce});await p.open();
     await p.waitForSelector('.jr-ready');

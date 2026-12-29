@@ -109,7 +109,7 @@ test('民 26 名單依原節序，利未另計，分地四節只存出處', () =
 
 // 掛載後真正的先後順序（2026-12-30 由讀原始碼字串改成讀掛上去的節點）。
 // 介面卡 C2a：C2a-1 加上「導讀」標題後，在 intro 前面補 'intro-heading'，其餘不得更動。
-const NUM26_ORDER = ['purpose', 'roster', 'verse', 'figure', 'intro', 'rules', 'after'];
+const NUM26_ORDER = ['purpose', 'roster', 'verse', 'figure', 'intro-heading', 'intro', 'rules', 'after'];
 async function mounted(key, { source = read('reader.js'), ctx: extra = {}, actions = {} } = {}) {
   const { miniDom } = require('./helpers-mini-dom');
   const { document, body } = miniDom();
