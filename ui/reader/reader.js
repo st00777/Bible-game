@@ -284,25 +284,35 @@
 
   function reading(ctx) {
     const box = el('section', 'reading');
-    if (ctx.readDone) {
-      box.append(status('已讀 🏅'));
-      return { box, gain() {} };
-    }
-    const link = el('a', 'link', '前往閱讀完整章節', el('span', 'duration', '約' + ctx.readTime + '分鐘 →'));
+    const link = el('a', 'link', '到 Bible.com 讀整章', el('span', 'duration', '（約 ' + ctx.readTime + ' 分鐘）'));
     link.href = ctx.bibleLink;
     link.target = '_blank';
     link.rel = 'noopener';
     link.dataset.act = 'bible_com';
-    if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
-    const reward = el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'), hint = el('small', 'hint');
-    function gain(on) {   // 已完成或已領過：不再承諾 +15
-      reward.style.display = on ? '' : 'none';
-      hint.textContent = on ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀';
+    const already = button('already', 'already', '我已經讀過整章');
+    const row = el('div', 'read-actions', link, already);
+    const suggestion = el('p', 'encourage', '建議先讀整章，再往下走。');
+    const hint = el('small', 'hint');
+    let readDone = false;
+    function gain(on) {
+      if (readDone) return;
+      hint.textContent = '點連結或按「我已經讀過整章」，會記為已讀' + (on
+        ? '，加 15 XP。' : '；這章不再加 XP。');
     }
-    gain(ctx.xpReady !== false);
-    box.append(reward, el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
-      button('already', 'already', '✅ 我已經讀過這章了', hint));
-    return { box, gain };
+    function complete(focus) {
+      if (readDone) return;
+      readDone = true;
+      suggestion.remove();
+      hint.remove();
+      const message = status('已讀 🏅');
+      message.tabIndex = -1;
+      already.replaceWith(message);
+      if (focus) message.focus({ preventScroll: true });
+    }
+    if (!ctx.isNight) box.append(suggestion);
+    if (ctx.readDone) complete(false);
+    else gain(ctx.xpReady !== false);
+    return { box, row, gain, complete, showHint() { if (!readDone) box.append(hint); } };
   }
 
   function mount(host, ctx, actions) {
@@ -313,9 +323,11 @@
     const root = el('div', 'root');
     root.tabIndex = -1;
     if (ctx.isNight) root.classList.add('jr-night');
+    const shell = ctx.shell === true;
     const header = el('header', 'header',
-      el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
-      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級')));
+      el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')));
+    const tools = shell ? null : el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級'));
+    const read = reading(ctx);
     const body = el('div', 'body');
     const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
     const figure = el('figure', 'figure');
@@ -329,7 +341,9 @@
     } else {
       body.append(verse);
     }
-    if (guide.intro) body.append(el('p', 'intro', guide.intro));
+    const verseHeading = el('h3', 'heading', '今日金句');
+    verse.before(verseHeading);
+    if (guide.intro) body.append(el('h3', 'heading', '導讀'), el('p', 'intro', guide.intro));
     if (diagram) body.append(diagram.rules, diagram.after);
     if (guide.focus) body.append(el('section', 'focus', el('h3', 'heading', '今天看這裡'), el('p', 'text', guide.focus)));
 
@@ -338,13 +352,13 @@
     const points = [];
     let timer, image, cloudCleanup;
     if (study) {
-      // 自由略過：頁首「直讀金句」跳過整個圖區
-      const direct = button('direct', 'direct', '直讀金句 ↓');
+      // 自由略過：頁首「看金句」跳過整個圖區
+      const direct = button('direct', 'direct', '看金句');
       header.querySelector('.jr-title').append(direct);
       verse.tabIndex = -1;
       direct.addEventListener('click', () => {
         verse.focus({ preventScroll: true });
-        verse.scrollIntoView({ block: 'start', behavior: 'instant' });
+        verseHeading.scrollIntoView({ block: 'start', behavior: 'instant' });
       }, options);
       cloudCleanup = mountCloud(figure, ctx, actions, events.signal);
     } else if (scene) {
@@ -382,8 +396,6 @@
       body.append(list);
     }
     body.append(guidePanels(guide));
-    const { box: read, gain } = reading(ctx);
-    body.append(read);
     if (ctx.merged) {
       const siblings = ctx.merged.siblings.map(k => ctx.bookName + ' ' + k.slice(ctx.bookKey.length) + ' 章');
       body.append(el('p', 'notice', '今天另有' + siblings.join('、') + '，回到首頁就看得到。'));
@@ -396,7 +408,9 @@
     }
     finished(ctx);
     body.append(doneLine);
-    body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
+    const proceed = button('proceed', 'proceed', ctx.nextText ?? '往下：今日情境 ↓');
+    body.append(proceed);
+    if (actions.openNotes) body.append(button('notes', 'notes', '今天的心情（選填）'));
     if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
     // 先確定閱讀順序。保留原節點，讓 update 在排程途中也能改到即將顯示的兩行字。
     root.append(header);
@@ -405,7 +419,7 @@
     // 求助：貼在畫面底部，讀到哪裡都看得到、點一下就開（契約 6.3、K26）
     const blocks = [...root.children];
     root.replaceChildren();
-    root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
+    if (!shell) root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
     const help = root.lastElementChild;
     const jobs = [];
     let stage, artFailed = false;
@@ -418,7 +432,9 @@
     }
     for (const block of blocks) {
       jobs.push(() => {
-        if (block !== figure || !artFailed) root.insertBefore(block, help);
+        if (block === figure && artFailed) return;
+        if (help) root.insertBefore(block, help);
+        else root.append(block);
         if (block === header) void header.offsetHeight;
       });
       if (block === header) {
@@ -426,7 +442,10 @@
         const title = header.querySelector('.jr-title');
         appendLater(title, title.querySelector('.jr-time'));
         if (direct) appendLater(title, direct);
-        appendLater(header, header.querySelector('.jr-tools'));
+        if (tools) appendLater(header, tools);
+        appendLater(header, read.box);
+        appendLater(read.box, read.row);
+        jobs.push(read.showHint);
       }
       if (block === figure && study) {
         // 首段只顯示問題。圖說、圖層、選景列、解說與並讀區各自讓出主執行緒。
@@ -499,7 +518,7 @@
       const { marker, entry, seen, note } = points[idx];
       // 圖和清單共用一份說明及同一個 aria-controls 目標。
       const fromImage = control === marker;
-      const open = fromImage || note.hidden;
+      const open = fromImage || note.hidden || note.parentNode !== list;
       const previousTop = entry.getBoundingClientRect().top;
       if (fromImage) {
         for (const other of points) {
@@ -514,7 +533,8 @@
         entry.after(note);
       }
       note.hidden = !open;
-      for (const item of [marker, entry]) item.setAttribute('aria-expanded', String(open));
+      control.setAttribute('aria-expanded', String(open));
+      (fromImage ? entry : marker).setAttribute('aria-expanded', 'false');
       if (!seen.textContent) {
         seen.textContent = '已看';
         marker.setAttribute('aria-label', marker.getAttribute('aria-label') + '，已看');
@@ -541,15 +561,12 @@
         case 'feedback': return actions.openFeedback();
         case 'book': return actions.openBookIntro();
         case 'spot': return toggle(control);
+        case 'notes': return actions.openNotes();
         case 'already':
-        case 'bible_com': {
+        case 'bible_com':
+          read.complete(control.dataset.act === 'already');
           actions.markRead(control.dataset.act);
-          const message = status('已讀 🏅');
-          message.tabIndex = -1;
-          read.replaceChildren(message);
-          message.focus({ preventScroll: true });
           break;
-        }
       }
     }, options);
     root.addEventListener('keydown', event => {
@@ -587,10 +604,11 @@
       image.src = 'img/reader/' + scene.art + '.webp';
     }
     return {
-      // 進度變了：只換獎勵與已完成兩行字，焦點、展開的說明、位置都不動
+      // 原地換字，保留焦點與展開的說明。
       update(next) {
-        gain(next.xpReady);
-        finished(next);
+        if (next.nextText !== undefined) proceed.textContent = next.nextText;
+        if (next.xpReady !== undefined) read.gain(next.xpReady);
+        if (next.done !== undefined) finished(next);
       },
       unmount() {
         if (events.signal.aborted) return;
