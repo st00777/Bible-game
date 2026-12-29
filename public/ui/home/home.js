@@ -264,6 +264,20 @@
     mount(host, view, actions) {
       const cover = new Cover(host, view, actions);
       return Object.freeze({
+        cover(hidden, key) {
+          cover.root.hidden = hidden;
+          if (!key) return;
+          const buttons = [...cover.invite.querySelectorAll('button')];
+          (buttons.find(b => b.dataset.key === key) || buttons[0])?.focus({ preventScroll: true });
+        },
+        listen(events) {
+          events.push([document, 'keydown', e => {
+            if (e.key === 'Escape' && !e.defaultPrevented && document.body.classList.contains('home-reading') &&
+                !host.inert && !document.querySelector('.container').inert) actions.leaveReading();
+          }]);
+          for (const [el, type, fn] of events) el.addEventListener(type, fn);
+          return () => events.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
+        },
         update: cover.update.bind(cover), back: cover.back.bind(cover), unmount: cover.unmount.bind(cover),
       });
     },

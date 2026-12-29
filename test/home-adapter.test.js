@@ -16,7 +16,11 @@ const storage = app.split('\n').find(line => line.includes("if (e.key === 'bible
 const today = '2027-01-01';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+// 閱讀用的五個檔：按了開始（或有接續紀錄）才載。這支測試一律讓它們載不到，驗的是「退回舊畫面，和 C1 完全一樣」；
+// 載得到的情形在 test/home-reading.test.js。
+const READING = ['leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
 function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
+  const late = [];
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
   let timer = 0;
   class El {
@@ -61,10 +65,15 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   main.append(host, legacy);
   host.hidden = true;
   const document = {
-    activeElement: null, body: new El('body'), head: { append(el) { requests.push(el); } },
+    activeElement: null, body: new El('body'), head: { append(el) {
+      if (!READING.includes(el.url || el.href)) return requests.push(el);
+      late.push(el);
+      queueMicrotask(() => el.onerror());
+    } },
     createElement: tag => new El(tag),
     createElementNS: (namespaceURI, tag) => Object.assign(new El(tag), { namespaceURI }),
     getElementById: id => pages[id] || ({ 'main-app': main, 'home-root': w.oldHTML ? null : host, 'login-busy': w.busy })[id],
+    addEventListener() {}, removeEventListener() {}, visibilityState: 'visible',
     querySelector: sel => sel === '.container' ? legacy : sel === '#focus-bar button' ? back : null,
   };
   const store = new Map();
@@ -72,6 +81,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     document, URLSearchParams, location: { search: initial.search ?? '?home=new' }, oldHTML: initial.oldHTML,
     _openSeq: 0, _focusEnterAt: null, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
+    addEventListener() {}, removeEventListener() {}, calShowChapter() {}, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout(fn, ms) { timers.set(++timer, { fn, ms }); return timer; }, clearTimeout(id) { timers.delete(id); },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
     SCHEDULE: { [today]: chapters }, BOOKS: ['NUM', 'GEN', 'ACT'].map(key => ({
@@ -84,7 +94,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     readerUnmount() {}, reloadForOwner() { calls.push('reload'); }, _loginBusy(v) { w.busy = v; },
     showToast: msg => calls.push(msg), scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
-    openChapter: async (key, after) => { calls.push('open' + key); if (w.failChapter) return 'failed'; after(); return 'opened'; },
+    openChapter: async (key, after) => { calls.push('open' + key); if (w.failChapter) return 'failed'; w.selectedChapter = key; after(); return 'opened'; },
     enterFocusMode: key => { calls.push('enter' + key); document.body.classList.add('focus-mode'); },
     exitFocusMode: opts => { calls.push('leave' + opts.noScroll); document.body.classList.remove('focus-mode'); notify('refresh'); },
     openFeedback: () => calls.push('help'), openFontSizePicker: () => calls.push('font'), openBookDetail: key => calls.push('book' + key),
@@ -112,7 +122,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const active = () => document.body.classList.contains('home-new');
   const mount = async () => { const p = w.homeSync(); finish(); await p; assert.equal(host.hidden, false); };
   function advance(ms) { for (const [id, t] of timers) if (t.ms === ms) { timers.delete(id); t.fn(); } }
-  return { w, run, finish, mount, host, main, legacy, calls, requests, timers, advance, observers, listeners, notify, btn, active, images, store };
+  return { late, w, run, finish, mount, host, main, legacy, calls, requests, timers, advance, observers, listeners, notify, btn, active, images, store };
 }
 
 test('關閉、參數不符、舊頁面無容器，零請求、不改進度、不重開章', async () => {
@@ -396,6 +406,8 @@ test('合併日兩章都能按，優先未完成，完成日去重，兩章都�
   start().forEach(b => b.fire('click'));
   await tick();
   assert.deepEqual(x.calls, ['openNUM20', 'enterNUM20', 'openNUM21', 'enterNUM21']);
+  assert.ok(x.late.length > 0, '按了開始才載閱讀用的檔');
+  assert.equal(x.w.document.body.classList.contains('home-reading'), false, '載不到就露出舊畫面');
   x.w.state.completed.NUM20 = today;
   x.notify('complete');
   assert.deepEqual(start().map(b => b.dataset.key), ['NUM21', 'NUM20']);
@@ -413,7 +425,7 @@ test('凍結的動作只轉呼叫正式入口，同章且未完且同人才能�
   await x.mount();
   const actions = x.run('_homeActions(_homeRun)');
   assert.ok(Object.isFrozen(actions));
-  assert.deepEqual(Object.keys(actions).sort(), ['leaveChapter', 'openBookIntro', 'openFeedback', 'openFontSize', 'openPage', 'startChapter']);
+  assert.deepEqual(Object.keys(actions).sort(), ['leaveChapter', 'leaveReading', 'markRead', 'nextStep', 'openBookIntro', 'openFeedback', 'openFontSize', 'openPage', 'openReader', 'read', 'setMood', 'startChapter']);
   w.selectedChapter = 10;
   await actions.startChapter('ACT10');
   assert.deepEqual(x.calls, ['enter10']);
@@ -455,6 +467,7 @@ test('轉接器啟動就預取三檔，登入前不掛載、不顯示失敗，�
     const x = world(stage, ['NUM9'], { seq: 0, choice: true });
     assert.deepEqual(x.requests.map(el => el.url || el.href).sort(),
       ['ui/home/home.css', 'ui/home/home.js', 'ui/home/view-model.js']);
+    assert.equal(x.late.length, 0, '閱讀用的檔不能拖慢封面');
     assert.equal(x.active(), false);
     x.finish('ui/home/home.js');
     await tick();
