@@ -288,7 +288,7 @@ test('換人收掉時退出焦點模式，新的人不繼承；一般收掉不�
   await y.mount();
   y.btn('start').fire('click');
   await tick();
-  y.w.unlockedAchievements = null; y.w.ACHIEVEMENTS = null;
+  y.w.JourneyHomeModel = { buildHomeView() { throw Error('故障'); } };
   y.notify('read');
   assert.equal(y.active(), false);
   assert.equal(y.w.document.body.classList.contains('focus-mode'), true);
