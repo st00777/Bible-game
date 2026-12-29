@@ -20,10 +20,32 @@ test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換'
   assert.doesNotMatch(html, /(?:ui|img)\/home\//);
   assert.doesNotMatch(adapter, /ui\/reader|track\(|saveState\(|selectChapter\(|openMood|history\./);
   assert.match(app, /function initApp\(\)[\s\S]*?\n  homeSync\(\);\n\}/);
-  assert.match(app, /function switchToOwner\(owner\) \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\(\);/);
-  assert.match(app, /auth\.onAuthStateChanged\(async user => \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\(\);/);
-  assert.match(app, /readerUnmount\(\); homeUnmount\(\); if \(_driftHeld/);
+  assert.match(app, /function switchToOwner\(owner\) \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\('owner'\);/);
+  assert.match(app, /auth\.onAuthStateChanged\(async user => \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\('owner'\);/);
+  assert.match(app, /readerUnmount\(\); homeUnmount\('owner'\); if \(_driftHeld/);
   for (const event of ['focus_enter', 'chapter_select', 'question_view']) assert.ok(app.includes("track('" + event + "'"));
+});
+
+test('換章與登入擋板都會通知新首頁收掉閱讀畫面', () => {
+  assert.match(app, /\n  selectedChapter = ch;\n  restoreReflDraft\(\);\n  syncDayMismatch\(\);[^\n]*\n  if \(typeof homeReadingCheck === 'function'\) homeReadingCheck\(\);\n/);
+  assert.match(app, /_lockBehindBusy\(true\);\n  if \(typeof homeReadingCheck === 'function'\) homeReadingCheck\(\);/);
+});
+
+test('日期列對齊章節：跨月補讀會換月換週，合併日與同一天不動，沒排程不動', () => {
+  const src = app.match(/function calShowChapter\(ch\) \{[\s\S]*?\n\}/)[0];
+  const seen = [], w = vm.createContext({
+    SCHEDULE: { '2026-12-30': ['NUM17'], '2027-01-01': ['NUM20', 'NUM21'], '2026-08-01': [10] }, _dayBarDate: '2027-01-01',
+    getScheduleChapters: d => w.SCHEDULE[d] || [], chapterKey: c => typeof c === 'number' ? 'ACT' + c : c,
+    calWeekOfMonth: (y, m, d) => [y, m, d].join('/'), renderCalendar: () => seen.push('cal'),
+    updateDayInfoBar(ds, d) { w._dayBarDate = ds; seen.push(ds + '#' + d); },
+  });
+  vm.runInContext('var calYear, calMonth, calWeek, calSelectedDate;' + src, w);
+  w.calShowChapter('NUM21'); w.calShowChapter('DEU9');
+  assert.deepEqual(seen, []);
+  w.calShowChapter('NUM17');
+  assert.deepEqual([w.calYear, w.calMonth, w.calWeek, w.calSelectedDate], [2026, 11, '2026/11/30', '2026-12-30']);
+  w.calShowChapter('ACT10'); w.calShowChapter('NUM20');
+  assert.deepEqual(seen, ['cal', '2026-12-30#30', 'cal', '2026-08-01#1', 'cal', '2027-01-01#1']);
 });
 
 test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經文、不拼 HTML', () => {

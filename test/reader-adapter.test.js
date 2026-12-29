@@ -37,7 +37,7 @@ test('四個收掉時機與選章同步都接上（各在函式第一行／最�
   assert.match(app, /auth\.onAuthStateChanged\(async user => \{\n  readerUnmount\(\);/);
   assert.match(app, /function exitFocusMode\(opts\) \{\n  readerUnmount\(\);/);
   assert.match(app, /renderRewardRecovery\(ch\);[^\n]*\n  _restoreSession\(data\);\n  readerSync\(ch\);[^\n]*\n\}/);
-  assert.match(app, /if \(e\.key === 'bible_state_owner'\) \{ readerUnmount\(\); homeUnmount\(\); if \(_driftHeld && !_ownerDrifted\(\)\) _checkDrift\(\); else reloadForOwner\(\); return; \}/);
+  assert.match(app, /if \(e\.key === 'bible_state_owner'\) \{ readerUnmount\(\); homeUnmount\('owner'\); if \(_driftHeld && !_ownerDrifted\(\)\) _checkDrift\(\); else reloadForOwner\(\); return; \}/);
 });
 
 test('2026-12-24 新增的通知點：日期列、別的分頁存檔、雲端同步都會通知閱讀頁；同步那條和存檔分開', () => {

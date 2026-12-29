@@ -70,7 +70,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const store = new Map();
   const w = vm.createContext({
     document, URLSearchParams, location: { search: initial.search ?? '?home=new' }, oldHTML: initial.oldHTML,
-    _openSeq: 0, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
+    _openSeq: 0, _focusEnterAt: null, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     setTimeout(fn, ms) { timers.set(++timer, { fn, ms }); return timer; }, clearTimeout(id) { timers.delete(id); },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
@@ -268,6 +268,32 @@ test('甲登出、訪客、乙、甲，途中舊動作失效，載好只掛最�
   assert.equal(y.requests.length, 3);
   assert.equal(y.listeners.size, 1);
   assert.doesNotMatch(y.host.textContent, /甲/);
+});
+
+test('換人收掉時退出焦點模式，新的人不繼承；一般收掉不動', async () => {
+  const x = world();
+  const focus = () => x.w.document.body.classList.contains('focus-mode');
+  await x.mount();
+  x.w.document.body.classList.add('focus-mode');
+  x.w.homeUnmount();
+  assert.equal(focus(), true);
+  await x.mount();
+  x.w.homeUnmount('owner');
+  assert.equal(focus(), false);
+  x.w.document.body.classList.add('focus-mode');
+  x.w.homeUnmount('owner');
+  assert.equal(focus(), true, '新首頁沒開著時，舊畫面照舊');
+  // 進章後新首頁自己出錯收掉，再換人：一樣要退出
+  const y = world();
+  await y.mount();
+  y.btn('start').fire('click');
+  await tick();
+  y.w.JourneyHomeModel = { buildHomeView() { throw Error('故障'); } };
+  y.notify('read');
+  assert.equal(y.active(), false);
+  assert.equal(y.w.document.body.classList.contains('focus-mode'), true);
+  y.w.homeUnmount('owner');
+  assert.equal(y.w.document.body.classList.contains('focus-mode'), false);
 });
 
 test('別的分頁換人立即清空，換回訪客或 LINE 失敗後重新掛上', async () => {
