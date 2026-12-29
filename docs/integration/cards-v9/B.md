@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：**B-CC 已生效（2026-12-28 James 同意啟動 B）**；B1 等 B-CC 經叩叩覆核通過並合併後生效，B2 接在 B1 後。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已生效（B1 合併起），等叩叩開工**。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -10,7 +10,7 @@
 | 固定方向 | 第 9 版（試作 `4441d17`、交接 `7d78eee`）是設計基準，不合併、不複製它的計分、假帳號、存檔、AI、求助、測試入口。這一包**舊畫面看不出差別** |
 | 底 | A 的過渡組合（A2＋A3＋A4，仍讀整份內容檔）已合併、已上線的最新 `dev`。B 沒有用到分卷，不必等分卷公開；但驗收要用 `whole`，並在本機用 `split` 跑一次 |
 | 順序 | **B-CC（CC）→ B1（叩叩）→ B2（叩叩，疊在 B1 上）**，三個合成同一版上線 |
-| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → 先對 B1，B1 合併後改對 `dev` |
+| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → B1 已合併，直接從最新 `dev` 開、對 `dev` |
 | 已經做好、不要重做 | 每章一份默想草稿（`keepReflDraft`／`restoreReflDraft`，只在記憶體、按人＋章）；日期不符時收起內容（`syncDayMismatch`） |
 
 ## 2. 可以動的（叩叩）
@@ -140,6 +140,11 @@
 | `a1-book-detail.test.js` | 假的 `openOverlay` 照舊 |
 | `isolated-preview.test.js` | B-CC 若動到 AI 或 LINE 的 `fetch` 那一行，隔離建置的替換規則由 CC 一起改 |
 
+**B2 另外兩條**（B1 複審後加）：
+
+- 補 B1 的三處通知接線測試：刪掉 `homeChanged('complete')`、`homeChanged('reset')`、`homeChanged('tab')` 任何一行，`npm test` 都要失敗。可加在 `test/home-changed.test.js`，或用現有的假環境；只加測試，不改那三個函式。
+- 其他測試切到 `openOverlay`、`closeOverlay` 原文而缺少替身時，可以補替身，斷言不減，並在 PR 列出來。
+
 每一組新測試各附一次「故意改壞，有抓到」。
 
 ## 7. 失敗與回退
@@ -148,7 +153,7 @@
 
 ## 8. 交件
 
-team-and-handoff 第 6 節全部；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
+team-and-handoff 第 6 節全部；分卷首次下載量（B1 後是 300,813 B，已過提醒線；320,000 B 失敗，不可調高門檻）；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
 
 ## 9. 已答完
 
