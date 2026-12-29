@@ -18,7 +18,9 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 // 閱讀用的五個檔：按了開始（或有接續紀錄）才載。這支測試一律讓它們載不到，驗的是「退回舊畫面，和 C1 完全一樣」；
 // 載得到的情形在 test/home-reading.test.js。
-const READING = ['leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
+// C2b 的四個檔也一樣：載不到＝往下落到舊畫面的情境題，和 C2a 相同；載得到的情形在 test/home-flow.test.js。
+const flow = app.match(/\/\/ ==== HOME FLOW START ====[\s\S]*?\/\/ ==== HOME FLOW END ====/)[0];
+const READING = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
 function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const late = [];
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
@@ -81,6 +83,8 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     document, URLSearchParams, location: { search: initial.search ?? '?home=new' }, oldHTML: initial.oldHTML,
     _openSeq: 0, _focusEnterAt: null, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
+    _rewardView: false, _rewardPresenter: null, setRewardPresenter(fn) { w._rewardPresenter = fn; }, _dropCeremony() {}, cancelCompanion() {}, achievementQueue: [], showingAchievement: false,
+    askCompanion() {}, completeChapter() {}, confirmChoice() {}, setReflDraft() {}, replayReward() {}, copyText() {}, pickCommit() {}, interactPick() {}, interactUnpick() {}, interactMatchTap() {}, interactHint() {}, interactDone() {}, interactSkip() {},
     addEventListener() {}, removeEventListener() {}, calShowChapter() {}, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout(fn, ms) { timers.set(++timer, { fn, ms }); return timer; }, clearTimeout(id) { timers.delete(id); },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
@@ -103,6 +107,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const run = s => vm.runInContext(s, w);
   run(read('core.js'));
   if (initial.choice) store.set('jr1:home', '1');
+  run(flow);
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));
   for (const name of ['_homeBack', '_ownerDrifted', '_endLineLogin', '_checkDrift', 'switchPage']) run(routine(name));
   run('function storage(e) {' + storage + '}');

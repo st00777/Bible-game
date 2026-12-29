@@ -19,9 +19,9 @@ sync_public() {
   # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步轉接器會載入的五個檔；ui/reader/dev/（測試頁與 fixture）永不公開
   mkdir -p public/ui/reader
   cp -f ui/reader/reader.js ui/reader/reader.css ui/reader/cloud.css ui/reader/scenes.js ui/reader/verses.js public/ui/reader/
-  # 新首頁模組（C1、C2a）：只同步轉接器會載入的八個檔；圖在 img/home/，由下面的 img/ 同步涵蓋
+  # 新首頁模組（C1、C2a、C2b）：只同步轉接器會載入的檔；圖在 img/home/，由下面的 img/ 同步涵蓋
   mkdir -p public/ui/home
-  cp -f ui/home/home.js ui/home/home.css ui/home/view-model.js ui/home/leaves.js ui/home/leaves.css ui/home/art.js ui/home/read-text.js ui/home/resume.js public/ui/home/
+  cp -f ui/home/home.js ui/home/home.css ui/home/view-model.js ui/home/leaves.js ui/home/leaves.css ui/home/art.js ui/home/read-text.js ui/home/resume.js ui/home/gear-refs.js public/ui/home/
   # A1 圖片（封面／人物立繪）正本在根目錄 img/a1/，跟著同步；rsync --delete 讓刪圖也同步、不留孤兒
   mkdir -p img/a1 public/img
   rsync -a --delete --exclude art img/ public/img/
