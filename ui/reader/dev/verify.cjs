@@ -13,6 +13,7 @@ const save=()=>fs.writeFileSync(path.join(out,suite+'.json'),JSON.stringify(stat
 const check=(ok,key,details)=>{stats.checks.push({key,ok:!!ok,details});if(!ok){save();throw Error(key+' '+JSON.stringify(details??{}).slice(0,450))}};
 const date={9:'2026-12-22',20:'2027-01-01',26:'2027-01-06'};
 let browser,loopback;
+const version=/GAME_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(site,'content.js'),'utf8'))[1];   // 當作看過公告，免得公告擋住點按
 async function serve(){
   const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html'};
   loopback=require('node:http').createServer((req,res)=>{
@@ -49,15 +50,15 @@ async function page(n,size=[390,844],font='md',opts={}) {
     if(loopback)return r.continue();
     await r.fulfill({path:file});
   });
-  await p.addInitScript(({day,font,night})=>{
+  await p.addInitScript(({day,font,night,seen})=>{
     const D=Date,t=D.parse(day+'T'+(night?'23':'12')+':00:00+08:00')-D.now();
     window.Date=class extends D{constructor(...args){super(...(args.length?args:[D.now()+t]))}static now(){return D.now()+t}};
     if(!sessionStorage.seeded){
       const player={setup:true,name:'合成旅人',gender:'n',level:1,xp:10,streak:0,hat:'',body:'🧑',item:'',bg:'🌿',title:'',items:[],completed:{},rewardClaimed:{},rewardClaimedMigrated:true};
-      for(const [k,v] of Object.entries({login_choice_made:'1',tut_done:'1',last_seen_version:'2026.12.23',bible_state_owner:'guest',bible_state:JSON.stringify(player),fontSize:font}))localStorage.setItem(k,v);
+      for(const [k,v] of Object.entries({login_choice_made:'1',tut_done:'1',last_seen_version:seen,bible_state_owner:'guest',bible_state:JSON.stringify(player),fontSize:font}))localStorage.setItem(k,v);
       sessionStorage.seeded='1';
     }
-  },{day:date[n],font,night:!!opts.night});
+  },{day:date[n],font,night:!!opts.night,seen:version});
   await p.goto(base+'bible-game-v2.html'+(opts.user?'?fakeuser=a':''));
   await p.waitForFunction(ch=>typeof selectedChapter!=='undefined'&&selectedChapter===ch&&!document.querySelector('#login-busy'),'NUM'+n);
   await p.locator(n===20?'.merged-day-card:first-child':'#day-info-btn').tap();
