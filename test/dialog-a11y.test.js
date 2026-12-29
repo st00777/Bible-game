@@ -10,6 +10,7 @@ const tags = [...html.matchAll(/<div class="(?:overlay(?: center)?|month-picker-
 const ids = tags.map(m => m[1]);
 const helpers = app.slice(app.indexOf('let _scrollLockY = null;'), app.indexOf('// B1（2026-08-30）：說明頁曝光'));
 const achievement = app.slice(app.indexOf('function renderAchievementCard('), app.indexOf('function showNextAchievement('));
+const moreMenu = app.slice(app.indexOf('function closeMoreMenu('), app.indexOf("document.addEventListener('click', () => {", app.indexOf('function closeMoreMenu(')));
 
 function world() {
   const events = {}, warnings = [], els = {}, main = node('main'), opener = node('opener', main);
@@ -45,7 +46,7 @@ function world() {
     console: { warn: (...args) => warnings.push(args) },
     getComputedStyle: el => ({ zIndex: String(el.z), visibility: 'visible' }),
   };
-  vm.runInNewContext(helpers + '\n' + achievement, w);
+  vm.runInNewContext(helpers + '\n' + achievement + '\n' + moreMenu, w);
   return { ...w, els, events, node, main, opener, warnings, active: () => doc.activeElement,
     locked: () => doc.body.classList.contains('scroll-locked') };
 }
@@ -193,14 +194,15 @@ test('B2 更多選單：從「⋯」開的視窗，關閉後回到「⋯」按�
   item.focus(); x.openOverlay('diary-overlay');                                      // 鍵盤：焦點在選單項目上
   x.closeOverlay('diary-overlay');
   assert.equal(x.active(), more);
-  const late = { eventPhase: 1, target: item };                                      // iPhone：按鈕不取得焦點，等資料載入才開窗
-  x.document.activeElement = x.document.body; x.events.click(late); late.eventPhase = 0;
-  x.openOverlay('profile-overlay'); x.closeOverlay('profile-overlay');
+  x.document.activeElement = x.document.body;                                        // iPhone：按鈕不取得焦點
+  x.closeMoreMenu();                                                                 // 選單收起就還給「⋯」
   assert.equal(x.active(), more);
-  const other = { eventPhase: 1, target: { closest: () => null } };                  // 之後點過別處，就不算選單開的
-  x.document.activeElement = x.document.body; x.events.click(other); other.eventPhase = 0;
-  x.openOverlay('version-overlay'); x.closeOverlay('version-overlay');
-  assert.equal(x.active(), x.main);
+  x.openOverlay('profile-overlay'); x.closeOverlay('profile-overlay');               // 等資料載入才開的個人資料
+  assert.equal(x.active(), more);
+  x.openOverlay('tut-overlay'); x.closeMoreMenu();                                   // 視窗已經開了：不搶焦點
+  assert.equal(x.active(), x.els['tut-overlay']);
+  x.closeOverlay('tut-overlay'); more.focus = () => { throw Error('focus failed'); };
+  assert.doesNotThrow(() => x.closeMoreMenu());
 });
 
 test('B2 退路：開啟者停用或藏起來時退回主區；擋板在時不攔 Tab', () => {
