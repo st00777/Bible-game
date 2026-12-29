@@ -59,7 +59,7 @@ async function _rdCtx(ch) {
     merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
     reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
-function _rdMount(c, H) {   // H＝新首頁外框；呼叫前要先收掉舊的
+function _rdMount(c, H) {   // H＝新首頁外框
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try {
@@ -80,12 +80,14 @@ function _rdMount(c, H) {   // H＝新首頁外框；呼叫前要先收掉舊的
 }
 const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定不開
 async function _rdOpen() {
+  const w = _rd.t + 1;
   if (_rdNo()) return;
   readerUnmount();
-  const t = ++_rd.t, ch = selectedChapter;
+  if (_rd.t != w || _rd.c === false || _rd.o) return;
+  const t = w, ch = selectedChapter;
   let c;
   try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
-  if (t != _rd.t || _rd.o || _rdNo() || !_rdMount(c)) return;
+  if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
   _rdBtn(0);
   track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
   await _rdY(); t == _rd.t && _rdTo('reader-host');
@@ -93,7 +95,7 @@ async function _rdOpen() {
 function _rdBtn(x) {
   _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
 }
-// 選章、離開焦點模式、換帳號都先收掉；可重複呼叫
+// 選章、離開焦點模式、換帳號都先收掉
 function readerUnmount() {
   const k = _rd.k, en = _rdE('reader-entry');
   _rd.t++; _rd.k = _rd.u = null;
@@ -113,7 +115,7 @@ function readerSync(ch) {   // 舊頁面沒容器
   _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
   readerUnmount(); if (_rd.c) _rdBtn(0);
 }
-function readerDay(ds) {   // 日期列沒有目前這章：收掉；選回來再出現
+function readerDay(ds) {   // 日期列沒有這章：收掉；選回再出現
   _rd.d = ds;
   if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; _rd.h || readerUnmount(); }
 }

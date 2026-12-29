@@ -195,8 +195,16 @@ test('外框收到通知時同步換日或換章：舊畫面照換過之後的�
   await x.open(x.frame({ gone: () => vm.runInContext(`readerDay('${other}')`, x.s) }));
   await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.length, 1);
   x = sandbox(); x.pick('NUM9');
+  await x.open(x.frame({ gone: () => x.pick('NUM10') }));
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.length, 1, '不在試讀清單的章不開');
+  x = sandbox(); x.pick('NUM9');
   await x.open(x.frame({ gone: () => x.pick('NUM20') }));
-  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.at(-1).ctx.key, 'NUM20');
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.length, 1, '換章以後要重新按，不替玩家開');
+  assert.equal(x.entry.hidden, false);
+  x = sandbox(); x.pick('NUM9'); let again;
+  await x.open(x.frame({ gone: () => { again = x.open(x.frame()); } }));
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(await again, 'opened');
+  assert.equal(x.s.mounts.length, 2); assert.equal(x.s.mounts[1].host, x.host);
 });
 
 test('進度更新時，下一步的字跟著換；先收掉舊畫面再掛外框', async () => {
