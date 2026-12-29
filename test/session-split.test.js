@@ -447,3 +447,10 @@ test('歸屬對不上時想換章：自己完成的不會多一篇；完成後�
   }
   const c = world(); c.type('原文'); await c.openReal('NUM5'); c.w.done.add('NUM4'); await drift(c, 'NUM4'); await c.openReal('NUM4'); await tick(); await again(c); assert.deepEqual(saves(c), [['原文', 'u1']]);
 });
+
+test('B1 接線 complete：完成一章只發一次完成通知', async () => {
+  const x = world();
+  x.run("confirmChoice('B')");
+  assert.equal((await x.run('completeChapter()')).ok, true);
+  assert.equal(x.calls.filter(([name, reason]) => name === 'home' && reason === 'complete').length, 1);
+});
