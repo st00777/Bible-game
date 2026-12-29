@@ -225,6 +225,7 @@ function _storageFull() { showToast('⚠️ 手機儲存空間不足，請先清
 // 換成 owner 自己的那份（stash 裡有就拿出來，沒有就是全新），並標上歸屬
 function switchToOwner(owner) {
   readerUnmount();   // 新閱讀頁：換本機進度歸屬先收掉（READER ADAPTER）
+  homeUnmount();
   const s = _readStash();
   const saved = s[owner];
   delete s[owner];
@@ -383,6 +384,191 @@ async function loadFromFirestore(uid, opts) {
   if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
   return 'loaded';
 }
+
+// ==== HOME ADAPTER START ====
+const HOME_STAGE = 'off';
+let _homeRun, _homeFiles, _homeChoiceFailed = false;
+
+function homeChoice() {
+  try { return !_homeChoiceFailed && localStorage.getItem('jr1:home') === '1'; }
+  catch { return false; }
+}
+function setHomeChoice(on) {
+  try {
+    if (on) localStorage.setItem('jr1:home', '1');
+    else localStorage.removeItem('jr1:home');
+    _homeChoiceFailed = false;
+  } catch { _homeChoiceFailed = true; }
+  homeSync();
+  return homeChoice();
+}
+function _homeEnabled() {
+  return HOME_STAGE === 'choice' ? homeChoice() :
+    HOME_STAGE === 'param' && new URLSearchParams(location.search).get('home') === 'new';
+}
+function _homeVisible() {
+  const main = document.getElementById('main-app');
+  return main && !main.hidden && main.style.display !== 'none' && state.setup &&
+    !document.getElementById('login-busy') && !main.classList.contains('index-pending');
+}
+function _homeReady() {
+  try {
+    return _homeEnabled() && _homeVisible() && _authSeq !== 0 && !_ownerDrifted() && getStateOwner() === _whoNow();
+  } catch { return false; }
+}
+// 下載只含共用程式。換人可以沿用，畫面與等待時限則各自作廢。
+const _homeAssets = new Map();
+function _homeLoad() {
+  if (_homeFiles) return _homeFiles;
+  function load(file) {
+    if (_homeAssets.has(file)) return _homeAssets.get(file).promise;
+    const css = file.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
+    if (css) el.rel = 'stylesheet';
+    const promise = new Promise((resolve, reject) => {
+      function finish(ok) {
+        el.onload = el.onerror = null;
+        if (ok) return resolve();
+        el.remove();
+        _homeAssets.delete(file);
+        reject(new Error(file));
+      }
+      el.onerror = () => finish(false);
+      el.onload = () => finish(css || (file === 'home.js'
+        ? window.JourneyHome?.version === '1' && window.JourneyHome.mount
+        : window.JourneyHomeModel?.buildHomeView));
+      el[css ? 'href' : 'src'] = 'ui/home/' + file;
+      document.head.append(el);
+    });
+    _homeAssets.set(file, { promise, el });
+    return promise;
+  }
+  _homeFiles = Promise.all(['home.css', 'home.js', 'view-model.js'].map(load))
+    .catch(e => { _homeFiles = null; throw e; });
+  return _homeFiles;
+}
+// 只預取共用檔案，不讀玩家進度。失敗留到可以掛載時再處理。
+const _homeWarm = _homeEnabled() && document.getElementById('home-root') ? _homeLoad() : null;
+_homeWarm?.catch(() => {});
+
+function homeUnmount() {
+  const r = _homeRun;
+  if (!r) return;
+  _homeRun = null;
+  clearTimeout(r.wait);
+  r.off?.();
+  r.observer?.disconnect();
+  if (r.remember) {
+    r.host.removeEventListener('focusin', r.remember);
+    r.host.removeEventListener('click', r.remember, true);
+  }
+  r.from = null;
+  try { r.module?.unmount(); } catch {}
+  r.host.replaceChildren();
+  r.host.hidden = true;
+  r.host.inert = false;
+  r.host.style.removeProperty('--jh-size');
+  document.body.classList.remove('home-new');
+}
+function _homeActions(r) {
+  const live = () => r === _homeRun && r.seq === _authSeq && _homeReady() && !r.host.inert;
+  return Object.freeze({
+    startChapter(id) {
+      if (!live()) return;
+      const key = getChapterInfo(id)?.chapter;
+      if (key == null) return;
+      const enter = () => {
+        if (!live()) return;
+        if (_currentPage !== 'devotion') switchPage('devotion');
+        enterFocusMode(key);
+        document.querySelector('#focus-bar button')?.focus({ preventScroll: true });
+      };
+      if (chapterKey(selectedChapter) === chapterKey(key) && !isChapterDone(key) &&
+          _reflDraftOwner === _draftOwnerNow()) {
+        ++_openSeq;   // 同章保留選項，作廢仍在等待的開章請求
+        chapterNotice();
+        return enter();
+      }
+      return openChapter(key, enter).then(result => {
+        if (result === 'failed' && live()) showToast('這章還沒載入，請再試一次');
+      });
+    },
+    leaveChapter: () => live() && exitFocusMode({ noScroll: true }),
+    openFeedback: () => live() && openFeedback(),
+    openFontSize: () => live() && openFontSizePicker(),
+    openBookIntro: key => live() && openBookDetail(key),
+    openPage: name => live() && showToast('這一頁還在製作中'),
+  });
+}
+function _homeFail(r) {
+  if (_homeRun !== r) return;
+  homeUnmount();
+  showToast('新首頁暫時打不開，請先用原本的首頁');
+}
+function _homeDraw(r, reason) {
+  if (r !== _homeRun) return;
+  if (!_homeReady() || r.seq !== _authSeq) return homeUnmount();
+  try {
+    const view = window.JourneyHomeModel.buildHomeView(state, {
+      today: todayStr(), isGuest: !currentUser, achievements: ACHIEVEMENTS, unlockedAt: unlockedAchievements,
+    });
+    if (r.module) {
+      r.module.update(view, reason);
+      if (reason === 'refresh' && !document.body.classList.contains('focus-mode')) window.scrollTo({ top: 0 });
+      return;
+    }
+    clearTimeout(r.wait);
+    const host = r.host, legacy = document.querySelector('.container');
+    host.style.setProperty('--jh-size', 'var(--fs-body)');
+    r.module = window.JourneyHome.mount(host, view, _homeActions(r));
+    // B2 以舊主區記錄遮罩狀態。同步到封面，最後一層收掉才還原焦點。
+    const sync = () => {
+      if (r !== _homeRun) return;
+      const was = host.inert;
+      host.inert = legacy.inert;
+      if (was && !host.inert && !document.body.classList.contains('focus-mode') &&
+          !document.getElementById('login-busy')) r.from?.focus({ preventScroll: true });
+    };
+    r.remember = e => { r.from = e.target.closest('button'); };
+    host.addEventListener('focusin', r.remember);
+    host.addEventListener('click', r.remember, true);
+    r.observer = new MutationObserver(sync);
+    r.observer.observe(legacy, { attributes: true, attributeFilter: ['inert'] });
+    sync();
+    host.hidden = false;
+    r.off = onHomeChanged(reason => _homeDraw(r, reason));
+  } catch { _homeFail(r); }
+}
+window.homeSync = function homeSync() {
+  if (!_homeEnabled() || !_homeVisible()) return homeUnmount();
+  const host = document.getElementById('home-root');
+  if (!host) return homeUnmount();
+  if (_homeRun && _homeRun.seq !== _authSeq) homeUnmount();
+  if (!_authSeq) {
+    if (!_homeRun) {
+      document.body.classList.add('home-new');
+      _homeRun = { host, seq: 0, wait: setTimeout(homeUnmount, 3000) };
+    }
+    return;
+  }
+  if (!_homeReady()) return homeUnmount();
+  if (_homeRun) return _homeRun.module ? _homeDraw(_homeRun, 'sync') : _homeRun.loading;
+  document.body.classList.add('home-new');
+  const r = _homeRun = { host, seq: _authSeq };
+  r.wait = setTimeout(() => {
+    if (r !== _homeRun) return;
+    for (const { el } of _homeAssets.values()) el.onerror?.();
+    _homeFail(r);
+  }, 10000);
+  const files = _homeLoad();
+  // 掛載剛好接到尚未結束的預取，失敗也給一次正式載入機會。
+  const ready = files === _homeWarm ? files.catch(() => {
+    if (r !== _homeRun) return;
+    if (r.seq !== _authSeq || !_homeReady()) return homeUnmount();
+    return _homeLoad();
+  }) : files;
+  return r.loading = ready.then(() => _homeDraw(r, 'mount'), () => _homeFail(r));
+};
+// ==== HOME ADAPTER END ====
 
 function safeAvatarImg(url, fallbackEmoji) {
   if (url && /^https:\/\//.test(url)) {
@@ -1571,6 +1757,7 @@ function renderBookDetail(bookKey) {
 let _appOpenFired = false;
 auth.onAuthStateChanged(async user => {
   readerUnmount();   // 新閱讀頁：帳號變動先收掉（READER ADAPTER）
+  homeUnmount();
   const prevUser = currentUser;
   currentUser = user;
   updateAuthUI();
@@ -1841,7 +2028,7 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 // 避免舊分頁拿舊資料蓋掉雲端主文件。換了帳號歸屬 → 重新整理，交給登入流程處理。
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
-  if (e.key === 'bible_state_owner') { readerUnmount(); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
+  if (e.key === 'bible_state_owner') { readerUnmount(); homeUnmount(); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
   if (e.key !== 'bible_state' || !e.newValue) return;
   try {
     const mine = state;
@@ -2040,6 +2227,7 @@ function initApp() {
       });
     });
   }
+  homeSync();
 }
 
 // ── PR ② 焦點模式／日曆收合／出席燈／完成短畫面（2026-08-29）──

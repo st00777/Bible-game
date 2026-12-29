@@ -1,0 +1,151 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { gzipSync } = require('node:zlib');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const app = read('app.js'), html = read('bible-game-v2.html');
+const js = read('ui/home/home.js'), css = read('ui/home/home.css'), model = read('ui/home/view-model.js');
+const adapter = app.match(/\/\/ ==== HOME ADAPTER START ====[\s\S]*?\/\/ ==== HOME ADAPTER END ====/)[0];
+
+test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換', () => {
+  assert.match(adapter, /const HOME_STAGE = 'off';/);
+  assert.match(html, /id="main-app"[\s\S]*<div id="home-root" hidden><\/div>\s*<div class="container">/);
+  assert.match(html, /body\.home-new:not\(\.focus-mode\) \.container \{ display: none; \}/);
+  assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}/);
+  assert.doesNotMatch(html, /(?:ui|img)\/home\//);
+  assert.doesNotMatch(adapter, /ui\/reader|track\(|saveState\(|selectChapter\(|openMood|history\./);
+  assert.match(app, /function initApp\(\)[\s\S]*?\n  homeSync\(\);\n\}/);
+  assert.match(app, /function switchToOwner\(owner\) \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\(\);/);
+  assert.match(app, /auth\.onAuthStateChanged\(async user => \{\s*readerUnmount\(\);[^\n]*\n  homeUnmount\(\);/);
+  assert.match(app, /readerUnmount\(\); homeUnmount\(\); if \(_driftHeld/);
+  for (const event of ['focus_enter', 'chapter_select', 'question_view']) assert.ok(app.includes("track('" + event + "'"));
+});
+
+test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經文、不拼 HTML', () => {
+  // 此處唯一的 URI 是建立 SVG 節點的命名空間，不發請求。
+  const source = js.replace("document.createElementNS('http://www.w3.org/2000/svg', tag)", 'svgNode(tag)');
+  assert.doesNotMatch((source + model).replace(/\/\/[^\n]*/g, ''), /fetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|https?:|localStorage|sessionStorage|indexedDB|cookie|firebase|firestore|showModal|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|\.onclick|\btrack\b|[「」『』]|\d+:\d+/i);
+  assert.doesNotMatch(js, /\bstate\b|\b(?:verse|verseRef|reflectionText|aiResponse|currentUser|uid|history\.)\b|試玩|換旅人|七日選章|再\s*\d+\s*天|連續|斷簽/);
+  // 唯讀翻譯層可傳入現行文字。封面只有三句經審稿清單列管的引言。
+  const copy = [...js.matchAll(/'([^'\n]*[\u3400-\u9fff][^'\n]*)'/g)].map(m => m[1]).filter(t => t.length > 9);
+  assert.deepEqual(copy, ['等待和出發，都從抬頭開始。', '在兩次告別之間，會眾和牲畜都喝了水。', '讀到一長串人名，先把手指留在第 53 節。']);
+  assert.doesNotMatch(css, /@import|url\(|@font-face/);
+});
+
+test('模組私有作用域，瀏覽器載入兩次仍只公開兩個介面', () => {
+  const w = vm.createContext({ openFeedback: 1, show: 2, home: 3, days: 4 });
+  w.window = w;
+  for (let i = 0; i < 2; i++) {
+    vm.runInContext(model, w);
+    vm.runInContext(js, w);
+  }
+  assert.deepEqual(Object.keys(w).sort(), ['JourneyHome', 'JourneyHomeModel', 'days', 'home', 'openFeedback', 'show', 'window']);
+  assert.deepEqual([w.openFeedback, w.show, w.home, w.days], [1, 2, 3, 4]);
+  assert.equal(w.JourneyHome.version, '1');
+  assert.ok(Object.isFrozen(w.JourneyHomeModel));
+});
+
+test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小螢幕與字級都有規則', () => {
+  assert.doesNotMatch(css, /!important|\*|:root|\b(?:body|html)\b|--(?!jh-)|@keyframes|animation|transition/i);
+  const selectors = css.replace(/@(?:media|container)[^{]*\{/g, '').matchAll(/([^{}]+)\{/g);
+  let n = 0;
+  for (const [, group] of selectors) for (const selector of group.split(',')) {
+    assert.match(selector.trim(), /^\.jh-root\b/);
+    n++;
+  }
+  assert.ok(n > 30);
+  assert.match(css, /\.jh-root button \{[^}]*min-height: 44px;[^}]*min-width: 44px;/);
+  assert.match(css, /button:focus-visible/);
+  assert.match(css, /\.jh-root \.jh-bar \{[^}]*position: sticky;[^}]*top: 0;/);
+  assert.match(js, /button\('help', '求助'\)/);
+  assert.match(css, /orientation: landscape/);
+  assert.match(css, /max-width: 350px/);
+  assert.match(css, /var\(--jh-size/);
+  assert.match(adapter, /setProperty\('--jh-size', 'var\(--fs-body\)'\)/);
+});
+
+test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
+  assert.ok(Buffer.byteLength(adapter) <= 8192);
+  assert.ok(gzipSync(js).length + gzipSync(css).length <= 40000);
+  const files = ['avatar', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
+  const dir = path.join(__dirname, '../img/home');
+  assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), files);
+  for (const f of files) {
+    const bytes = fs.statSync(path.join(dir, f)).size;
+    if (f === 'dawn.webp') assert.equal(bytes, 471092);
+    else assert.ok(bytes > 0 && bytes <= 250000, f);
+  }
+});
+
+test('300 天合成玩家，亂序合併、跨日、裝備、稱號、退役成就照正式資料', () => {
+  const w = vm.createContext({ SCHEDULE: {}, CHAPTER_INDEX: [], BOOKS: [] });
+  vm.runInContext(read('core.js'), w);
+  vm.runInContext(model, w);
+  const pairs = [], items = [];
+  for (let i = 0; i < 300; i++) {
+    const day = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10);
+    const chapters = w.SCHEDULE[day] = ['NUM' + (i + 1)];
+    if (i === 299) chapters.push('NUM301');
+    for (const chapter of chapters) {
+      pairs.push([chapter, day]);
+      const item = { name: chapter, emoji: 'x', slot: 'hand', desc: '合成文字' };
+      items.push({ chapter, ...item });
+      w.CHAPTER_INDEX.push({ chapter, baseItem: item });
+    }
+  }
+  w.BOOKS.push({ name: '合成', prefix: 'NUM', key: 'NUM', entries: pairs.map(p => p[0]) });
+  const titles = w.titlesForBooks(1);
+  items.push(...titles);
+  const p = { completed: Object.fromEntries([...pairs].reverse()), items, item: 'x', title: titles[0].name, level: 32, xp: 40 };
+  const env = { today: pairs.at(-1)[1], achievements: [{ key: 'old', retired: true }, { key: 'new' }, { key: 'gone', retired: true }], unlockedAt: { old: '2026-03-01' } };
+  const v = w.JourneyHomeModel.buildHomeView(p, env);
+  assert.equal(v.days, w.totalDevotionDays(p.completed));
+  assert.deepEqual([v.days, v.chaptersDone, v.level, v.xp, v.lit], [300, 301, 32, 40, true]);
+  assert.equal(v.chapter, w.todayChapterFor(env.today, p.completed));
+  assert.deepEqual(Array.from(v.journey), pairs.map(p => p[0]));
+  assert.deepEqual(Array.from(v.items, i => i.id), items.map(w.itemIdentity));
+  assert.equal(v.outfit.hand.sources.length, 301);
+  assert.equal(v.outfit.title.sources[0].name, titles[0].name);
+  assert.deepEqual(Array.from(v.achievements, a => [a.key, a.unlockedAt]), [['old', '2026-03-01'], ['new', null]]);
+});
+
+test('20px 小油燈共用燈身，未亮沒有火，暖金火焰和微光只在已亮時出現', () => {
+  assert.match(css, /\.jh-root \.jh-lamp \{[^}]*width: 20px;[^}]*height: 20px;[^}]*color: #b1a58f;/);
+  assert.match(css, /\.jh-root \.jh-flame \{ display: none; \}/);
+  assert.match(css, /\.jh-root \.jh-lit \.jh-flame \{[^}]*display: inline;[^}]*filter: drop-shadow\(/);
+  assert.doesNotMatch(css, /\.jh-root \.jh-lamp \{[^}]*(?:gradient|shadow)/);
+});
+
+test('主鈕依內寬與字級整組換行，小於 16em 隱藏點，書本與文字一起置中', () => {
+  assert.match(css, /\.jh-root \.jh-merged \.jh-start \{[^}]*container-type: inline-size;/);
+  assert.match(css, /\.jh-root \.jh-start \{[^}]*justify-content: center;/);
+  assert.match(css, /\.jh-root \.jh-chapter-action \{[^}]*display: inline-flex;[^}]*align-items: center;/);
+  assert.match(css, /\.jh-root \.jh-chapter-action span \{ white-space: nowrap; \}/);
+  assert.match(css, /\.jh-root \.jh-separator \{ display: none; \}/);
+  assert.match(css, /@container \(min-width: 16em\) \{\s*\.jh-root \.jh-chapter-action \{ flex-wrap: nowrap; \}\s*\.jh-root \.jh-separator \{ display: inline; \}/);
+  assert.match(css, /@container \(width < 16em\) \{\s*\.jh-root \.jh-chapter-action \{ flex-direction: column; \}/);
+  // 用正式字級和 320px 直向至按鈕寬度上限核對切換點，不模擬瀏覽器字型。
+  const main = css.match(/\.jh-root \.jh-merged \.jh-start \{([^}]+)\}/)[1];
+  const scale = Number(main.match(/font-size: max\(15px, ([\d.]+)em\)/)[1]);
+  const padding = Number(main.match(/padding-inline: (\d+)px/)[1]);
+  for (const width of [320, 360, 390, 430, 844]) {
+    const inner = Math.min(width - 24, 320) - 2 * (padding + 1);
+    assert.ok(inner >= 16 * 16 * scale && inner < 16 * 19 * scale, String(width));
+  }
+});
+
+test('合併日金邊計入原本 44px 觸控高度，主鈕只調橫向空間與字級', () => {
+  const other = css.match(/\.jh-root \.jh-other \{([^}]+)\}/)[1];
+  assert.match(other, /border: 1px solid #d2af71;/);
+  assert.match(other, /box-sizing: border-box;/);
+  assert.match(other, /min-height: 44px;/);
+  assert.match(other, /margin-top: 8px;/);
+  assert.doesNotMatch(other, /(?:padding|padding-block|margin-bottom):/);
+  const main = css.match(/\.jh-root \.jh-merged \.jh-start \{([^}]+)\}/)[1];
+  assert.match(main, /width: min\(100%, 320px\)/);
+  assert.doesNotMatch(main, /(?:height|margin|padding-block|padding|line-height):/);
+  assert.match(css, /\.jh-root \.jh-trail \{[^}]*grid-template-columns: repeat\(3,/);
+});
