@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-28",
+  "source": "8460948faadb186ffdde9297893a230b33f64adc",
+  "base": "e468793",
+  "env": {
+    "node": "v24.18.0",
+    "browser": "本機 Google Chrome 無畫面，390×844 模擬"
+  },
+  "npmTest": {
+    "tests": 439,
+    "pass": 439,
+    "fail": 0,
+    "skipped": 0
+  },
+  "mutations": {
+    "total": 68,
+    "caught": 68
+  },
+  "browserWhole": {
+    "checks": 27,
+    "pass": 27
+  },
+  "browserSplitLocalOnly": {
+    "checks": 27,
+    "pass": 27
+  },
+  "reliability": {
+    "scenarios": 49,
+    "checks": 156,
+    "pass": 156,
+    "fail": 0,
+    "note": "S29 前面因兩支同一毫秒送出撞編號失敗過一次（origin/dev 也重現，另案），測試已錯開 20 毫秒。S7b、S8 舊版底 31155f3，S11、S11b、S13b 用 4698ed8，其餘 origin/main"
+  },
+  "notVerified": [
+    "真手機",
+    "真 LINE 登入",
+    "真帳號"
+  ],
+  "fuzz": {
+    "tool": "tools/phase8/fuzz-session.js",
+    "runs": 21946,
+    "fail": 0,
+    "contrast_60s_from_seed_100000": {
+      "4d9b57f": "299/778",
+      "73688c2": "279/780",
+      "d7895b9": "266/779",
+      "1a99763": "276/782",
+      "03acb79": "274/780",
+      "71b0181": "255/780",
+      "4991d5b": "257/779",
+      "3d7beca": "255/779",
+      "474b7de": "0/778"
+    },
+    "note": "474b7de 只少一則提示、沒有資料問題，亂數檢查不看提示，由 test/content-split.test.js 新增的一條守住"
+  }
+}

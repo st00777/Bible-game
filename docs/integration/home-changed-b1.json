@@ -1,0 +1,359 @@
+{
+  "pr": 362,
+  "base": "3fd0ca500ab51f120d83af91b8637faa18452bb9",
+  "code": "64f3fe650f726157ef085798b1a930799160ab81",
+  "card": "docs/integration/cards-v9/B.md",
+  "environment": {
+    "macOS": "15.5",
+    "node": "v24.18.0",
+    "chrome": "159.0.8154.113",
+    "headless": true,
+    "realDevices": false,
+    "synthetic": true,
+    "services": "tools/reliability/fake-firebase.js"
+  },
+  "diff": {
+    "appHunks": 12,
+    "redrawOnly": [
+      "loadFromFirestore:279-281",
+      "storage:1750",
+      "_finalizeOnce:3423-3424",
+      "doReset:3911-3912"
+    ],
+    "html": "app.js preload + script version only",
+    "publicChanged": false
+  },
+  "npm": {
+    "command": "CUNP1_CACHE=$HOME/bible-work/.cunp1-cache npm test",
+    "tests": 447,
+    "passed": 446,
+    "failed": 1,
+    "skipped": 0,
+    "failure": "test/hosting-allowlist.test.js:59 public/bible-game-v2.html differs from root; public/ unchanged pending CC sync"
+  },
+  "sessionSplit": {
+    "command": "node tools/phase8/check-session-split.js OLD NEW",
+    "pre360": {
+      "old": "e468793",
+      "whole": {
+        "passed": 27,
+        "failed": []
+      },
+      "split": {
+        "passed": 27,
+        "failed": []
+      }
+    },
+    "direct": {
+      "old": "3fd0ca5",
+      "whole": {
+        "passed": 25,
+        "failed": [
+          "❌ 逾時：約 10 秒出現備用文字和領取鈕；舊版還卡著　10.0 秒",
+          "❌ LINE 回來：圖慢 10 秒，舊版被拖住、新版不等圖　舊 0.3 秒、新 0.5 秒"
+        ]
+      },
+      "split": {
+        "passed": 25,
+        "failed": [
+          "❌ 逾時：約 10 秒出現備用文字和領取鈕；舊版還卡著　10.0 秒",
+          "❌ LINE 回來：圖慢 10 秒，舊版被拖住、新版不等圖　舊 0.6 秒、新 0.6 秒"
+        ]
+      },
+      "reason": "Both sides already implement the timeout and early LINE callback. Two legacy negative controls require pre-360."
+    }
+  },
+  "fuzz": {
+    "command": "node tools/phase8/fuzz-session.js 120",
+    "summary": "跑 1378 失敗 0"
+  },
+  "home": {
+    "timeZone": "Asia/Taipei",
+    "date": "2026-12-18",
+    "hours": [
+      "10:30",
+      "22:30"
+    ],
+    "scenarioChapter": "NUM4",
+    "viewportAndFont": [
+      [
+        390,
+        844,
+        "sm"
+      ],
+      [
+        390,
+        844,
+        "md"
+      ],
+      [
+        390,
+        844,
+        "lg"
+      ],
+      [
+        360,
+        740,
+        "md"
+      ],
+      [
+        360,
+        740,
+        "lg"
+      ],
+      [
+        320,
+        568,
+        "md"
+      ],
+      [
+        320,
+        568,
+        "lg"
+      ],
+      [
+        844,
+        390,
+        "md"
+      ],
+      [
+        844,
+        390,
+        "lg"
+      ]
+    ],
+    "rendering": "Playwright touch emulation, reduced motion, system fonts, software rendering, partial raster disabled. Flush previous viewport paint and remove temporary style before sampling. Scroll origin (0,0). Compare decoded RGBA, no tolerance or masks.",
+    "exploratory": [
+      {
+        "mode": "default full-page",
+        "pairs": 108,
+        "differingPairs": 12
+      },
+      {
+        "mode": "same 3fd0ca5 vs itself",
+        "pairs": 108,
+        "differingPairs": 22
+      },
+      {
+        "mode": "software rendering without invalidation",
+        "pairs": 216,
+        "differingPairs": 28
+      }
+    ],
+    "evidence": "~/bible-work/evidence/362/repaint.cjs + repaint.json + repaint/",
+    "errors": [],
+    "pairs": 216,
+    "matrix": {
+      "22/boot/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/boot/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/boot/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/boot/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/complete/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/complete/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/complete/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/complete/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/wear/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/wear/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/wear/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/wear/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/reset/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/reset/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/reset/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/reset/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/tab/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/tab/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/tab/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/tab/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/cloud/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "22/cloud/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/cloud/viewport": {
+        "pairs": 9,
+        "differentPixels": 0
+      },
+      "10/cloud/full": {
+        "pairs": 9,
+        "differentPixels": 0
+      }
+    },
+    "account": [
+      "events complete,save,refresh,wear,reset,tab,tab,save,sync,sync,sync,cloud B wear,sync",
+      "events complete,save,refresh,wear,reset,tab,tab,save,sync,sync,sync,cloud B wear,sync"
+    ],
+    "assertion": "After A to B every observed callback sees B uid, owner and name; login-busy suppresses notifications."
+  },
+  "wear": {
+    "chapterCount": 329,
+    "genderVariants": 3,
+    "perChapter": 2,
+    "roundTrips": 1974,
+    "slots": [
+      "hat",
+      "body",
+      "item",
+      "bg",
+      "title"
+    ],
+    "twoPhones": "simulated delayed concurrent transactions, persisted hat + item on both and cloud"
+  },
+  "title": {
+    "completion": "PHM1",
+    "saves": 1,
+    "passes": 2
+  },
+  "mutations": [
+    {
+      "file": "home-changed",
+      "name": "首頁通知",
+      "change": "取消失效",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "帳號切換",
+      "change": "忽略登入擋板",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "稱號門檻",
+      "change": "允許第三輪",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "換裝：五部位",
+      "change": "同值照存",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "衣櫃：保留",
+      "change": "移除開櫃快照篩選",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "已讀與開發者",
+      "change": "已讀不通知",
+      "caught": true
+    },
+    {
+      "file": "home-changed",
+      "name": "全部章節",
+      "change": "漏手持",
+      "caught": true
+    },
+    {
+      "file": "main-doc-sync",
+      "name": "applyWear：兩支手機",
+      "change": "手持不標記",
+      "caught": true
+    },
+    {
+      "file": "phase7-save-contract",
+      "name": "換裝接對",
+      "change": "不標記",
+      "caught": true
+    }
+  ],
+  "rollback": {
+    "detected": 316,
+    "current": 0,
+    "rollback": 0,
+    "fields": 15,
+    "unchanged": true
+  },
+  "split": {
+    "volumes": 28,
+    "estimatedFirstBytes": 300813
+  },
+  "sizes": {
+    "app.js": {
+      "bytes": 278542,
+      "gzip": 92579
+    },
+    "bible-game-v2.html": {
+      "bytes": 151345,
+      "gzip": 37246
+    },
+    "test/home-changed.test.js": {
+      "bytes": 7471,
+      "gzip": 3026
+    }
+  },
+  "unverified": [
+    "public sync by CC",
+    "production",
+    "physical devices",
+    "real account data and services",
+    "screen readers",
+    "weak network",
+    "combined B rollback"
+  ]
+}

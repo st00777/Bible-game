@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：**草稿，未生效，不可以開工**：要等 A 的過渡組合（[A2](A2.md)＋[A3](A3.md)＋[A4](A4.md)）上線並終驗，**而且 James 另外同意 B 施工**（2026-12-27）。這不是部署授權。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已審過合併（12/29，[B2 複審](../dialog-a11y-b2-review.md)）**，三包都在 `dev`。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -10,7 +10,7 @@
 | 固定方向 | 第 9 版（試作 `4441d17`、交接 `7d78eee`）是設計基準，不合併、不複製它的計分、假帳號、存檔、AI、求助、測試入口。這一包**舊畫面看不出差別** |
 | 底 | A 的過渡組合（A2＋A3＋A4，仍讀整份內容檔）已合併、已上線的最新 `dev`。B 沒有用到分卷，不必等分卷公開；但驗收要用 `whole`，並在本機用 `split` 跑一次 |
 | 順序 | **B-CC（CC）→ B1（叩叩）→ B2（叩叩，疊在 B1 上）**，三個合成同一版上線 |
-| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → 先對 B1，B1 合併後改對 `dev` |
+| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → B1 已合併，直接從最新 `dev` 開、對 `dev` |
 | 已經做好、不要重做 | 每章一份默想草稿（`keepReflDraft`／`restoreReflDraft`，只在記憶體、按人＋章）；日期不符時收起內容（`syncDayMismatch`） |
 
 ## 2. 可以動的（叩叩）
@@ -18,7 +18,7 @@
 | 包 | 檔案與函式 |
 |---|---|
 | B1 | `app.js`：新增 `homeChanged`、`onHomeChanged`、`applyWear`；改 `refreshHome`、`saveWardrobe`、`markAsRead` 與 `unlockAllItems` 裡的重畫那一行；第 3 節列出的紅區重畫行。`test/home-changed.test.js`（新） |
-| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新） |
+| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新）。複審時 CC 另加：容器不畫框的一條 CSS、`closeMoreMenu` 把焦點還給「⋯」、隔離預覽建置器的比對字串 |
 
 ## 3. 不可以動，以及紅區裡允許替換的重畫行
 
@@ -67,17 +67,31 @@
 | 2 | `confirmChoice(k)` | `'A'`–`'D'` → 布林 | 從 `selectChoice` 的第二次點擊抽出：設 `choiceConfirmed`、`sessionChoice`、送 `choice_confirm`、解鎖完成鈕。已確認、沒有這個選項回 `false`。舊畫面改呼叫它 |
 | 3 | `setSessionMood(v)` | 五個既有選項之一或 `null` → 無 | 其他值不收。`null`＝先不說，不留任何痕跡 |
 | 4 | `saveReflection()` | → `Promise<{ok, where}>`，`where`＝`cloud`／`phone`／`guest`／`none` | 包在存檔修復版的 `saveReflVersion(text)` 外面（它回 `'cloud'`／`'phone'`／`false`，同樣的字沿用同一個識別碼），不另寫一份。文字沒變不另存；`submit_reflection` 每次開章只送一次。訪客回 `guest`，畫面不得說已保存。換章、換人後回 `ok:false` |
-| 5 | `askCompanion()` | → `Promise<{status, text}>`，`status`＝`ok`／`fallback`／`stale`／`save-failed` | 先 `saveReflection()`，成功才送 AI。帶請求序號；換章、換人、已完成、玩家選了直接完成，一律 `stale`：**不寫 `lastAiResponse`、不送 `ai_response_received`**。逾時用 `AI_FALLBACK_TEXT` |
+| 5 | `askCompanion()` | → `Promise<{status, text}>`，`status`＝`ok`／`fallback`／`stale`／`save-failed` | 先 `saveReflection()`，成功才送 AI。帶請求序號；換章、換人、已完成、玩家選了直接完成，一律 `stale`：**不寫 `lastAiResponse`、不送 `ai_response_received`**。逾時用 `AI_FALLBACK_TEXT`。**逾時 `AI_TIMEOUT_MS = 10000`**，從送出 AI 請求起算、含收完內容，不含先存默想；逾時要真的中斷請求。`ai_response_received` 逾時時多帶 `timedOut: true` |
 | 6 | `completeChapter()` | → `Promise<{ok, reason}>` | 取消還在等的 AI → `finalizeCompletion()`（存最後一版、清空詢問、連點上鎖都在它裡面；回 `true`＝真的完成，`false`＝玩家取消、默想存不進、或途中換章換人）。**沒呼叫過 `askCompanion` 就不會有任何 AI 請求。** 雙重失敗、清空詢問、連點上鎖沿用存檔修復版 |
 | 7 | 同步後通知 | — | `_syncMainDoc` 每一輪之後，另接一條 `homeChanged('sync')`，畫面出錯不影響存檔（K41） |
 | 8 | 領獎交接 | `setRewardPresenter(fn)` | 有登記就把 `{item, bonus, newTitles, chapter, shareText}` 交給它；沒登記或它丟例外，走原本的 `showReward`。`reward_view`、`title_unlocked`、`_focusRewarded` 照送。`_currentStep` 也要認得新的領獎畫面，否則離開步驟會記錯 |
 | 9 | 離開領獎 | `leaveReward()`；內部有 `holdAchievements()`、`releaseAchievements()` | 新領獎畫面開著時，成就照常判定、照常存，只把儀式排在後面。`leaveReward()` 補上 `closeReward()` 原本做的事：送 `reward_close`、離開焦點模式（`focus_exit`）、放行成就，**成就播完**才問個人資料。畫面被收掉時也要放行。舊畫面不受影響 |
 | 10 | 本章進行狀態 | — | 換到別章再回來時，除了默想，也把「已確認的選擇、互動結果、心情、已讀」按人＋章放回，不重送埋點。第 9 版合併日兩章各自續讀靠這個；**文字草稿已經有了，不重做** |
 | 11 | LINE 登入不等圖片 | — | `handleLineCallback()` 改在開機流程**最後**呼叫，不等整頁 `load`。不能更早：它會先清掉網址的 `code`，開機那段還要讀它才知道該顯示哪個畫面 |
-| 12 | 成就彩帶 | — | 程式呼叫的 `showConfetti` **不存在**（實際叫 `launchConfetti`），所以現在成就儀式沒有彩帶，和 K30 的敘述不同。要不要順手修見第 9 節 |
+| 12 | 成就彩帶 | — | 程式呼叫的 `showConfetti` **不存在**（實際叫 `launchConfetti`），所以現在成就儀式沒有彩帶，和 K30 的敘述不同。**James 12/28 同意修**：改叫 `launchConfetti()`，每張新解鎖的成就卡放一次；從成就頁回顧舊徽章不放 |
 | 13 | 存檔狀態 | `saveStateNow()` → `'saved'`／`'phone'`／`'unsaved'`／`'checking'`／`'guest'`／`null`；文字用 `SAVE_TEXT` | 存檔修復版已提供。CC 在 B 另接一條通知：狀態變了就 `homeChanged('save')`。新畫面只讀，不自己判斷「存好了沒」；`null`＝這一頁還沒完成過任何章，不顯示 |
 
 第 4–6 項的埋點意義會變，CC 同時寫 `docs/metric-changelog.md`：新版「送默想」不等於「看了 AI」。
+
+**實際接口（B-CC 已做，B1、C2b 照這裡用；和上表不同時以這裡為準）**
+
+- `askCompanion(onSaved)`：`onSaved(where)` 在默想存好、開始等 AI 時呼叫。回 `ok`、`fallback` 以外的，都沒有回應可以顯示。`_reflSentText`＝目前這一則回應針對的那一版文字；和輸入欄不同就要標「針對你前一版寫的」。
+- **離開閱讀畫面時，C2b 要自己呼叫 `cancelCompanion()`**。退出焦點模式不會取消（舊畫面離開後回應仍會出現在下方，維持原樣）。
+- `completeChapter()` 的 `reason`：`''` 成功、`done` 早已完成或途中在別處完成（沒有發獎，不會交出領獎畫面）、`choice` 情境題沒確認、`busy`、`cancelled` 玩家選回去寫、`save-failed`、`moved` 換了章或人，或登入還沒確認完（最先判斷，優先於 `done`；確認後再按一次即可）。
+- 寫過默想又清空再完成，一定先問一次；切到別章再回來也記得。
+- `setRewardPresenter(fn)`：`fn` 要同步畫好；丟例外就退回原本的領獎畫面。畫面拆掉要呼叫 `setRewardPresenter(null)`，成就才會放行。
+- **換章以前先呼叫 `leaveReward()`**。直接換章只會放行成就與個人資料提問，不送 `reward_close`、不離開焦點模式。
+- 換人時，排隊中、正在播的成就與提問全部收掉，不必由畫面處理；**新領獎畫面本身要自己收掉**，此時不要呼叫 `leaveReward()`（會直接返回）。
+- 這一章在別處完成時，還沒存的那一版會自動存進默想歷史並留在輸入欄；`completeChapter()` 回 `done` 之後，同一畫面再改的字不會再存，C2b 收到就要換成已完成的樣子；C2b 不必另外補存，但換章一定要走 `openChapter()`。別的分頁換了人、這一頁還沒跟上時，`openChapter()` 會提示並回 `stale`，畫面不要自己先換。
+- `finalizeCompletion()` 只有真的在這一頁完成才回 `true`。
+- `homeChanged('sync')` 每一輪同步各一次；第二輪還在跑時，第一輪的就會先到。
+- `saveStateNow()` 還有第七種值 `'partial'`（進度和默想都存好，但那一章雲端早有一筆沒留下文字的紀錄）；文字一樣用 `SAVE_TEXT`。
 
 ### 4.4 B2：視窗規則
 
@@ -96,9 +110,11 @@
 ## 5. 驗收
 
 **B-CC**
-1. 舊畫面完成一章（有寫、沒寫、互動章、改字）：玩家資料逐欄相同、事件序列相同。
+1. 舊畫面完成一章（有寫、沒寫、互動章、改字）：玩家資料逐欄相同、事件序列相同（AI 10 秒內有回時；唯一例外是第 3a 條）。
 2. 只呼叫 `completeChapter()`：AI 請求 0 次。AI 還在等時直接完成：立刻完成，晚回的不進紀錄。
 3. LINE 回來時，讓一張圖慢 10 秒：登入時間不變。沒有角色的人失敗後仍回到有登入按鈕的畫面。
+   - 3a. AI 9.9 秒回：照常顯示。10 秒沒回：顯示備用文字、可以領裝備、`timedOut: true`；之後才到的回應不改畫面、不進紀錄、不送第二筆事件。只回標頭、內容卡住，也算逾時。
+   - 3b. 新解鎖成就：彩帶出現一次、每張各一次；回顧舊徽章沒有彩帶；連跳兩張時彩帶會自己清掉，不留在頁面上。
 
 **B1**
 4. 舊首頁在這些情況前後逐像素相同：開機、完成一章、雲端帶回新進度、另一個分頁完成、換裝、重置。
@@ -118,11 +134,16 @@
 
 | 測試 | 怎麼處理（不減任何斷言） |
 |---|---|
-| `main-doc-sync.test.js` | 它切函式原文來跑，假環境的空函式清單要加 `homeChanged`、`onHomeChanged`。`saveWardrobe` 兩條測試照跑，並加測直接呼叫 `applyWear`。`submitReflection`、`completeDevotional` 的切段起訖由 CC 在 B-CC 換 |
+| `main-doc-sync.test.js` | 它切函式原文來跑，假環境的空函式清單要加 `homeChanged`、`onHomeChanged`（`_tellHome` 已有）。`saveWardrobe` 兩條測試照跑，並加測直接呼叫 `applyWear`。`submitReflection`、`completeDevotional` 的切段起訖由 CC 在 B-CC 換 |
 | `phase7-save-contract.test.js` | 沿用同一個假環境。把裡面手寫的「正確寫法」換成真的 `applyWear`，結果要相同 |
 | `refl-draft.test.js`、`day-mismatch.test.js` | 不換 |
 | `a1-book-detail.test.js` | 假的 `openOverlay` 照舊 |
 | `isolated-preview.test.js` | B-CC 若動到 AI 或 LINE 的 `fetch` 那一行，隔離建置的替換規則由 CC 一起改 |
+
+**B2 另外兩條**（B1 複審後加）：
+
+- 補 B1 的三處通知接線測試：刪掉 `homeChanged('complete')`、`homeChanged('reset')`、`homeChanged('tab')` 任何一行，`npm test` 都要失敗。可加在 `test/home-changed.test.js`，或用現有的假環境；只加測試，不改那三個函式。
+- 其他測試切到 `openOverlay`、`closeOverlay` 原文而缺少替身時，可以補替身，斷言不減，並在 PR 列出來。
 
 每一組新測試各附一次「故意改壞，有抓到」。
 
@@ -132,11 +153,11 @@
 
 ## 8. 交件
 
-team-and-handoff 第 6 節全部；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
+team-and-handoff 第 6 節全部；分卷首次下載量（B2 後是 302,589 B，已過提醒線；320,000 B 失敗，不可調高門檻）；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
 
-## 9. 還沒答完的
+## 9. 已答完
 
-| 問題 | 誰答 |
+| 問題 | 答案 |
 |---|---|
-| AI 等多久算逾時。契約 3.3 引過叩叩的 4 秒做法，但沒有正式回應時間的數字可對 | CC 看雲端函式紀錄後定 |
-| 成就彩帶的錯名要不要在 B 修：修了，舊畫面會多出彩帶，不算「畫面相同」 | James（建議修，列進該版公告） |
+| AI 等多久算逾時 | **10 秒**（CC 2026-12-28 定；283 次玩家端＋84 次伺服器端紀錄，依據見 [`ai-latency-2026-12-28.md`](../ai-latency-2026-12-28.md)）。原本引過的 4 秒會砍掉約 12% 的正常回應，不採用 |
+| 成就彩帶錯名 | **修，列入驗收 3b**（James 2026-12-28）。舊畫面會多出彩帶，列進該版公告 |

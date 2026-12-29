@@ -12,8 +12,10 @@ const vm = require('../tools/phase7/view-model.js');
 const crown = { emoji: '👑', name: 'c', slot: 'hat', chapter: 'GEN1' };
 const withHat = hat => { const p = player(['GEN1'], { hat }); p.items.push(crown); return p; };
 const relogin = async (C, uid) => { const x = world({ shared: C }); await x.login(uid); return x.state(); };   // 換一支全新的手機登入
-// 正確寫法：意圖 → 改欄位＋標記「這支手機換過」→ saveState（和 saveWardrobe 相同）
-const apply = (x, intent) => { if (!intent) return; const { field, value } = intent; x.w.eval(`state[${JSON.stringify(field)}] = ${JSON.stringify(value)}; if (currentUser) _wornDirty.add(${JSON.stringify(field)}); saveState();`); };
+// 用正式換裝入口驗證 wearIntent → 手機 → 雲端。
+const apply = (x, intent) => {
+  if (intent) x.w.applyWear({ [intent.field]: intent.value });
+};
 
 test('換裝接錯：只改 state 沒有標記 → 下一次同步被雲端舊的蓋回去', async () => {
   const x = world({ local: withHat(''), owner: 'u1', cloud: { u1: withHat('') } });
@@ -74,7 +76,9 @@ test('沒有真的換就不能送：把畫面上的舊值再送一次，會脫�
     const C = makeCloud({ u1: withHat('') }), a = world({ local: withHat(''), owner: 'u1', shared: C }), b = world({ local: withHat(''), owner: 'u1', shared: C });
     await a.login('u1'); await b.login('u1');
     apply(b, vm.wearIntent(b.state(), 'hat', 'GEN1|hat|c|👑')); await b.w.eval('flushToFirestore()');
-    apply(a, careful ? vm.wearIntent(a.state(), 'hat', null) : { field: 'hat', value: '' });   // a 還不知道 b 戴了帽子，本來就沒戴
+    // a 還不知道 b 戴了帽子。保留反例，刻意繞過 applyWear 強送舊值。
+    if (careful) apply(a, vm.wearIntent(a.state(), 'hat', null));
+    else a.w.eval("state.hat = ''; _wornDirty.add('hat'); saveState()");
     await a.finish('NUM4'); return C.docs.u1.hat;
   };
   assert.equal(await run(false), '', '接錯：帽子被脫掉'); assert.equal(await run(true), '👑', '接對：帽子還在');
