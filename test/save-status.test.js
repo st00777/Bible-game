@@ -90,6 +90,8 @@ test('擋板：歸屬變回自己就收起來並重跑登入處理；都存好�
   drifted = false; x.w.currentUser = { uid: 'u2' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.length, settle.length], [1, 0], '歸屬先變回來、本頁還登入著別人：繼續擋，不能拿乙重跑登入');
   x.w.currentUser = { uid: 'u1' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.at(-1), settle.join()], ['busy:null', 'u1']);
   drifted = true; x.run("reloadForOwner(); _chMem.u1 = []; _checkDrift()"); assert.equal(x.calls.at(-1), 'reload');
+  const g = world(); let back = 0; Object.assign(g.w, { _ownerDrifted: () => false, _whoNow: () => 'guest', _memOwner: 'guest', currentUser: null, _homeBack: () => { back++; } });
+  g.run("_driftHeld = true; _checkDrift()"); assert.equal(back, 1, '訪客沒有登入流程可跑，要直接讓新首頁掛回來');
 });
 test('登出與 LINE 登入前都先查「只在記憶體裡的進度」', () => {
   const src = between('async function _askLogout(', 'let _lineLoginPending = false;');
