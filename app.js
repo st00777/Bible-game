@@ -59,11 +59,10 @@ async function _rdCtx(ch) {
     merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
     reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: h > 21 || h < 5 });
 }
-function _rdMount(c, H) {   // H＝新首頁外框
+function _rdMount(c, H) {   // H＝新首頁外框；呼叫前要先收掉舊的
   const go = i => { readerUnmount(); _rdTo(i); },
     W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
   try {
-    const k = _rd.k; _rd.k = _rd.u = null; k?.();
     const m = JourneyReader.mount(H ? H.host : _rdE('reader-host'), c, Object.freeze({
       markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
       openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
@@ -82,6 +81,7 @@ function _rdMount(c, H) {   // H＝新首頁外框
 const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定不開
 async function _rdOpen() {
   if (_rdNo()) return;
+  readerUnmount();
   const t = ++_rd.t, ch = selectedChapter;
   let c;
   try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }

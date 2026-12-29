@@ -186,7 +186,17 @@ test('外框開著、舊畫面正在載入時換日：不會掛上日期不符�
   const other = Object.keys(x.s.SCHEDULE).find(d => !x.s.SCHEDULE[d].includes('NUM9'));
   await x.open(x.frame());
   const p = vm.runInContext('_rdOpen()', x.s); vm.runInContext(`readerDay('${other}')`, x.s); await p;
-  assert.equal(x.s.mounts.length, 1); assert.equal(x.s.mounts[0].gone, 0);
+  assert.equal(x.s.mounts.length, 1); assert.equal(x.s.mounts[0].gone, 1, '按舊入口就先收掉外框');
+});
+
+test('外框收到通知時同步換日或換章：舊畫面照換過之後的來', async () => {
+  let x = sandbox(); x.pick('NUM9');
+  const other = Object.keys(x.s.SCHEDULE).find(d => !x.s.SCHEDULE[d].includes('NUM9'));
+  await x.open(x.frame({ gone: () => vm.runInContext(`readerDay('${other}')`, x.s) }));
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.length, 1);
+  x = sandbox(); x.pick('NUM9');
+  await x.open(x.frame({ gone: () => x.pick('NUM20') }));
+  await vm.runInContext('_rdOpen()', x.s); assert.equal(x.s.mounts.at(-1).ctx.key, 'NUM20');
 });
 
 test('進度更新時，下一步的字跟著換；先收掉舊畫面再掛外框', async () => {
