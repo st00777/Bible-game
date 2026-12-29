@@ -176,3 +176,32 @@ test('B2 點擊：日記卡沒有自動取得焦點，關詳情仍回到那張�
   assert.equal(card.focusOptions.focusVisible, undefined);
   assert.equal(card.tabIndex, -1);
 });
+
+// ── 以下 CC 複審補（2026-12-29）──
+test('B2 外框：20 個視窗容器與主區被移焦點時都不畫框，按鈕不受影響', () => {
+  const rule = html.match(/\n([^\n{}]*)\{outline:none;\}/)?.[1].split(',');
+  assert.deepEqual(rule, ['.overlay:focus', '.month-picker-overlay:focus', '.container:focus']);
+});
+
+test('B2 更多選單：從「⋯」開的視窗，關閉後回到「⋯」按鈕，不是整個主區', () => {
+  const x = world(), more = x.node('more-menu-btn', x.main), item = x.node('menu-item', x.node('more-menu'));
+  item.closest = s => s === '#more-menu' ? x.els['more-menu'] : s.includes('button') ? item : null;
+  const click = { eventPhase: 1, target: item };
+  x.events.click(click); x.openOverlay('fontsize-overlay'); click.eventPhase = 0;   // 手指點
+  x.closeOverlay('fontsize-overlay');
+  assert.equal(x.active(), more);
+  item.focus(); x.openOverlay('diary-overlay');                                      // 鍵盤：焦點在選單項目上
+  x.closeOverlay('diary-overlay');
+  assert.equal(x.active(), more);
+});
+
+test('B2 退路：開啟者停用或藏起來時退回主區；擋板在時不攔 Tab', () => {
+  const x = world();
+  x.openOverlay('tut-overlay'); x.opener.disabled = true; x.closeOverlay('tut-overlay');
+  assert.equal(x.active(), x.main);
+  x.opener.disabled = false; x.opener.focus();
+  x.openOverlay('tut-overlay'); x.opener.focus = () => {}; x.closeOverlay('tut-overlay');   // 藏起來的元素移焦無效
+  assert.equal(x.active(), x.main);
+  x.openOverlay('tut-overlay'); x.node('login-busy').focus();
+  x.events.keydown({ key: 'Tab', preventDefault() { assert.fail('擋板在，不該攔'); } });
+});

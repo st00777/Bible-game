@@ -4015,7 +4015,9 @@ function _syncDialogs() {
     const top = _topDialog();
     const prev = _activeDialog;
     const trigger = _dialogClick?.eventPhase && _dialogClick.target.closest?.('button, [onclick]');
-    const from = trigger || document.activeElement;
+    const hit = trigger || document.activeElement;
+    // 「⋯」選單點完就收起來，焦點回不去選單裡的項目，改記「⋯」按鈕（CC 複審補）。
+    const from = hit?.closest?.('#more-menu') ? document.getElementById('more-menu-btn') || hit : hit;
     // 記在被蓋住的那一層，成就卡從領獎下面露出時，仍能回到最初的按鈕。
     if (prev !== top) {
       if (!prev || prev.classList.contains('show')) _dialogBack.set(prev || main, from);
