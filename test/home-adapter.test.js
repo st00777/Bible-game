@@ -63,6 +63,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const document = {
     activeElement: null, body: new El('body'), head: { append(el) { requests.push(el); } },
     createElement: tag => new El(tag),
+    createElementNS: (namespaceURI, tag) => Object.assign(new El(tag), { namespaceURI }),
     getElementById: id => pages[id] || ({ 'main-app': main, 'home-root': w.oldHTML ? null : host, 'login-busy': w.busy })[id],
     querySelector: sel => sel === '.container' ? legacy : sel === '#focus-bar button' ? back : null,
   };
@@ -606,8 +607,15 @@ test('出席燈只在今天有完成時亮，詳情開著同步也不重複或�
   await x.mount();
   const brand = x.btn('days');
   const days = brand.querySelectorAll('span').find(el => el.className === 'jh-days');
-  const lamp = days.querySelector('span');
-  assert.equal(lamp.className, 'jh-lamp');
+  const lamp = days.querySelector('svg');
+  assert.equal(lamp.namespaceURI, 'http://www.w3.org/2000/svg');
+  assert.equal(lamp.getAttribute('class'), 'jh-lamp');
+  assert.equal(lamp.getAttribute('viewBox'), '0 0 24 24');
+  assert.equal(lamp.getAttribute('focusable'), 'false');
+  const [bowl, flame] = lamp.children;
+  assert.equal(bowl.getAttribute('stroke'), 'currentColor');
+  assert.equal(flame.getAttribute('class'), 'jh-flame');
+  assert.deepEqual(flame.querySelectorAll('path').map(path => path.getAttribute('fill')), ['#ffb43f', '#fff6bd']);
   assert.equal(lamp.getAttribute('aria-hidden'), 'true');
   const details = x.host.querySelector('header').querySelector('p');
   brand.fire('click');
@@ -617,6 +625,8 @@ test('出席燈只在今天有完成時亮，詳情開著同步也不重複或�
   x.notify('cloud');
   x.notify('sync');
   assert.ok(days.classList.contains('jh-lit'));
+  assert.equal(days.querySelector('svg'), lamp);
+  assert.equal(lamp.children[0], bowl);
   assert.equal(details.querySelector('span').textContent, '今天的燈已亮');
   assert.equal(details.textContent.match(/今天的燈已亮/g).length, 1);
   brand.fire('click');
@@ -625,6 +635,7 @@ test('出席燈只在今天有完成時亮，詳情開著同步也不重複或�
   x.notify('tab');
   brand.fire('click');
   assert.ok(!days.classList.contains('jh-lit'));
+  assert.equal(lamp.children[0], bowl);
   assert.equal(details.textContent, '累積靈修 1 天 · 完成 1 章');
 });
 
@@ -656,4 +667,27 @@ test('合併日主次鈕都明示章名，專屬題名、通用章、回顧、�
   await single.mount();
   assert.equal(single.btn('start').textContent, '開始今日靈修');
   assert.ok(!single.btn('start').parent.classList.contains('jh-merged'));
+});
+
+test('合併日主鈕的章名、分隔點、動作分開排，讀屏及載入後的分組不變', async () => {
+  const x = world('param', ['NUM20', 'NUM21']);
+  x.w.state.completed.NUM20 = today;
+  await x.mount();
+  const btn = x.btn('start');
+  const copy = btn.children[0];
+  assert.equal(copy.className, 'jh-chapter-action');
+  assert.deepEqual(copy.children.map(part => part.textContent), ['民數記 第21章', ' · ', '開始今日靈修']);
+  assert.equal(copy.children[1].className, 'jh-separator');
+  const wait = deferred();
+  x.w.openChapter = () => wait.promise;
+  copy.children[0].fire('click');
+  assert.equal(btn.textContent, '正在翻開…');
+  wait.resolve('failed');
+  await tick();
+  assert.equal(btn.children[0], copy);
+  assert.equal(btn.getAttribute('aria-label'), '開始今日靈修，民數記 第21章');
+  x.w.state.completed.NUM21 = today;
+  x.notify('complete');
+  assert.equal(x.btn('start').children[0].children[2].textContent, '回顧這一章');
+  assert.equal(x.btn('start').getAttribute('aria-label'), '回顧這一章，民數記 第20章');
 });

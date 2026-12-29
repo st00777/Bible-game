@@ -25,7 +25,9 @@ test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換'
 });
 
 test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經文、不拼 HTML', () => {
-  assert.doesNotMatch((js + model).replace(/\/\/[^\n]*/g, ''), /fetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|https?:|localStorage|sessionStorage|indexedDB|cookie|firebase|firestore|showModal|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|\.onclick|\btrack\b|[「」『』]|\d+:\d+/i);
+  // 此處唯一的 URI 是建立 SVG 節點的命名空間，不發請求。
+  const source = js.replace("document.createElementNS('http://www.w3.org/2000/svg', tag)", 'svgNode(tag)');
+  assert.doesNotMatch((source + model).replace(/\/\/[^\n]*/g, ''), /fetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|https?:|localStorage|sessionStorage|indexedDB|cookie|firebase|firestore|showModal|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|\.onclick|\btrack\b|[「」『』]|\d+:\d+/i);
   assert.doesNotMatch(js, /\bstate\b|\b(?:verse|verseRef|reflectionText|aiResponse|currentUser|uid|history\.)\b|試玩|換旅人|七日選章|再\s*\d+\s*天|連續|斷簽/);
   // 唯讀翻譯層可傳入現行文字。封面只有三句經審稿清單列管的引言。
   const copy = [...js.matchAll(/'([^'\n]*[\u3400-\u9fff][^'\n]*)'/g)].map(m => m[1]).filter(t => t.length > 9);
@@ -48,7 +50,7 @@ test('模組私有作用域，瀏覽器載入兩次仍只公開兩個介面', ()
 
 test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小螢幕與字級都有規則', () => {
   assert.doesNotMatch(css, /!important|\*|:root|\b(?:body|html)\b|--(?!jh-)|@keyframes|animation|transition/i);
-  const selectors = css.replace(/@media[^{]*\{/g, '').matchAll(/([^{}]+)\{/g);
+  const selectors = css.replace(/@(?:media|container)[^{]*\{/g, '').matchAll(/([^{}]+)\{/g);
   let n = 0;
   for (const [, group] of selectors) for (const selector of group.split(',')) {
     assert.match(selector.trim(), /^\.jh-root\b/);
@@ -110,11 +112,29 @@ test('300 天合成玩家，亂序合併、跨日、裝備、稱號、退役成�
   assert.deepEqual(Array.from(v.achievements, a => [a.key, a.unlockedAt]), [['old', '2026-03-01'], ['new', null]]);
 });
 
-test('出席燈有提環、燈座，暖光限亮燈狀態', () => {
-  assert.match(css, /\.jh-root \.jh-lamp::before \{[^}]*border-radius:/);
-  assert.match(css, /\.jh-root \.jh-lamp::after \{[^}]*border-block:/);
-  assert.match(css, /\.jh-root \.jh-lit \.jh-lamp \{[^}]*radial-gradient\([^}]*box-shadow:/);
+test('20px 小油燈共用燈身，未亮沒有火，暖金火焰和微光只在已亮時出現', () => {
+  assert.match(css, /\.jh-root \.jh-lamp \{[^}]*width: 20px;[^}]*height: 20px;[^}]*color: #b1a58f;/);
+  assert.match(css, /\.jh-root \.jh-flame \{ display: none; \}/);
+  assert.match(css, /\.jh-root \.jh-lit \.jh-flame \{[^}]*display: inline;[^}]*filter: drop-shadow\(/);
   assert.doesNotMatch(css, /\.jh-root \.jh-lamp \{[^}]*(?:gradient|shadow)/);
+});
+
+test('主鈕依內寬與字級整組換行，小於 16em 隱藏點，書本與文字一起置中', () => {
+  assert.match(css, /\.jh-root \.jh-merged \.jh-start \{[^}]*container-type: inline-size;/);
+  assert.match(css, /\.jh-root \.jh-start \{[^}]*justify-content: center;/);
+  assert.match(css, /\.jh-root \.jh-chapter-action \{[^}]*display: inline-flex;[^}]*align-items: center;/);
+  assert.match(css, /\.jh-root \.jh-chapter-action span \{ white-space: nowrap; \}/);
+  assert.match(css, /\.jh-root \.jh-separator \{ display: none; \}/);
+  assert.match(css, /@container \(min-width: 16em\) \{\s*\.jh-root \.jh-chapter-action \{ flex-wrap: nowrap; \}\s*\.jh-root \.jh-separator \{ display: inline; \}/);
+  assert.match(css, /@container \(width < 16em\) \{\s*\.jh-root \.jh-chapter-action \{ flex-direction: column; \}/);
+  // 用正式字級和 320px 直向至按鈕寬度上限核對切換點，不模擬瀏覽器字型。
+  const main = css.match(/\.jh-root \.jh-merged \.jh-start \{([^}]+)\}/)[1];
+  const scale = Number(main.match(/font-size: max\(15px, ([\d.]+)em\)/)[1]);
+  const padding = Number(main.match(/padding-inline: (\d+)px/)[1]);
+  for (const width of [320, 360, 390, 430, 844]) {
+    const inner = Math.min(width - 24, 320) - 2 * (padding + 1);
+    assert.ok(inner >= 16 * 16 * scale && inner < 16 * 19 * scale, String(width));
+  }
 });
 
 test('合併日金邊計入原本 44px 觸控高度，主鈕只調橫向空間與字級', () => {

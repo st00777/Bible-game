@@ -37,9 +37,44 @@
     const el = event.target;
     if (el.dataset.file) el.hidden = false;
   }
+  function oilLamp() {
+    const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
+    function path(d, fill) {
+      const part = svg('path');
+      part.setAttribute('d', d);
+      part.setAttribute('fill', fill);
+      return part;
+    }
+    const lamp = svg('svg');
+    lamp.setAttribute('class', 'jh-lamp');
+    lamp.setAttribute('viewBox', '0 0 24 24');
+    lamp.setAttribute('aria-hidden', 'true');
+    lamp.setAttribute('focusable', 'false');
+    const bowl = path('M1.5 14.5Q12 16.5 22.5 14.5C21 19 17 21 12 21S3 19 1.5 14.5Z M8.5 23H15.5 M12 15V13', '#101f2b');
+    bowl.setAttribute('stroke', 'currentColor');
+    bowl.setAttribute('stroke-width', '1.6');
+    bowl.setAttribute('stroke-linejoin', 'round');
+    bowl.setAttribute('stroke-linecap', 'round');
+    const flame = svg('g');
+    flame.setAttribute('class', 'jh-flame');
+    flame.append(
+      path('M12 14C6 14 4.5 8 9 4C9 5.6 9.6 6.5 10.4 7C10.3 4.5 13 3 12 .3C19 4 20 14 12 14Z', '#ffb43f'),
+      path('M12 14C9 14 9 11 12.6 7.5C12.4 10 14.8 10.7 14 12.7Q13.5 14 12 14Z', '#fff6bd')
+    );
+    lamp.append(bowl, flame);
+    return lamp;
+  }
+
   function chapterButton(ch, primary, today, merged) {
     const verb = ch.done ? '回顧這一章' : today ? '開始今日靈修' : '開始靈修';
-    const el = button('start', merged ? ch.label + ' · ' + verb : verb, primary ? 'start' : 'other');
+    const el = button('start', '', primary ? 'start' : 'other');
+    if (primary && merged) {
+      const copy = node('span', 'chapter-action');
+      copy.append(node('span', '', ch.label), node('span', 'separator', ' · '), node('span', '', verb));
+      el.append(copy);
+    } else {
+      el.append(node('span', '', primary ? verb : ch.label + ' · ' + verb));
+    }
     el.dataset.key = ch.key;
     el.setAttribute('aria-label', verb + '，' + ch.label);
     return el;
@@ -58,10 +93,8 @@
       this.brand.setAttribute('aria-expanded', 'false');
       this.person = node('span', 'person');
       this.days = node('span', 'days');
-      const lamp = node('span', 'lamp');
-      lamp.setAttribute('aria-hidden', 'true');
       this.total = node('span');
-      this.days.append(lamp, this.total);
+      this.days.append(oilLamp(), this.total);
       const summary = node('span', 'summary');
       summary.append(this.person, this.days);
       this.brand.append(node('strong', '', '靈修冒險'), summary);
@@ -151,16 +184,16 @@
     }
 
     markButton(btn) {
-      this.busy = { btn, text: btn.textContent, label: btn.getAttribute('aria-label') };
+      this.busy = { btn, copy: btn.children[0], label: btn.getAttribute('aria-label') };
       btn.setAttribute('aria-busy', 'true');
-      btn.textContent = '正在翻開…';
+      btn.replaceChildren(node('span', '', '正在翻開…'));
       btn.setAttribute('aria-label', btn.textContent);
     }
 
     restoreButton() {
       if (!this.busy) return;
-      const { btn, text, label } = this.busy;
-      btn.textContent = text;
+      const { btn, copy, label } = this.busy;
+      btn.replaceChildren(copy);
       btn.setAttribute('aria-label', label);
       btn.removeAttribute('aria-busy');
       this.busy = null;
