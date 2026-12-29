@@ -477,7 +477,7 @@ function flowView() {
   const session = sessionView(), type = chapterType(data), s = saveStateNow();
   return _rdZ({
     key: chapterKey(selectedChapter), label: chapterFull(selectedChapter), type, done: isChapterDone(selectedChapter), isGuest: !currentUser,
-    scene: data.scene, question: data.q || '', choices: (data.choices || []).map(c => ({ k: c.k, text: c.text, emoji: choiceEmoji(c) })),
+    scene: data.scene, verse: data.verse, verseRef: data.verseRef, question: data.q || '', choices: (data.choices || []).map(c => ({ k: c.k, text: c.text, emoji: choiceEmoji(c) })),
     reply: session.choice ? data.responses[session.choice] : '', review: type === 'review' ? reviewChapters(data, state.completed).map(({ label, done }) => ({ label, done })) : [],
     interact: interactView(), reflectionTitle: data.reflectionTitle, reflection: data.reflection, session,
     claimable: isChapterDone(selectedChapter) && !(state.rewardClaimed && state.rewardClaimed[chapterKey(selectedChapter)]), save: { state: s, text: saveTextNow(s) },
