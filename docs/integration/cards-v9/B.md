@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已生效（B1 合併起），等叩叩開工**。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已審過合併（12/29，[B2 複審](../dialog-a11y-b2-review.md)）**，三包都在 `dev`。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -18,7 +18,7 @@
 | 包 | 檔案與函式 |
 |---|---|
 | B1 | `app.js`：新增 `homeChanged`、`onHomeChanged`、`applyWear`；改 `refreshHome`、`saveWardrobe`、`markAsRead` 與 `unlockAllItems` 裡的重畫那一行；第 3 節列出的紅區重畫行。`test/home-changed.test.js`（新） |
-| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新） |
+| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新）。複審時 CC 另加：容器不畫框的一條 CSS、`closeMoreMenu` 把焦點還給「⋯」、隔離預覽建置器的比對字串 |
 
 ## 3. 不可以動，以及紅區裡允許替換的重畫行
 
@@ -153,7 +153,7 @@
 
 ## 8. 交件
 
-team-and-handoff 第 6 節全部；分卷首次下載量（B1 後是 300,813 B，已過提醒線；320,000 B 失敗，不可調高門檻）；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
+team-and-handoff 第 6 節全部；分卷首次下載量（B2 後是 302,589 B，已過提醒線；320,000 B 失敗，不可調高門檻）；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
 
 ## 9. 已答完
 

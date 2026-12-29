@@ -156,3 +156,28 @@ test('全部章節：三種角色的基本與默想裝備逐件穿脫，與卸�
   assert.ok(count > 0);
   t.diagnostic(CHAPTERS.length + ' 章，' + count + ' 件次，含卸下同值 ' + same + ' 件次');
 });
+
+test('B1 接線 reset：訪客重置後訂閱者讀到空進度', async () => {
+  const w = world();
+  w.currentUser = null;
+  w.state.completed.NUM4 = '2026-12-18';
+  Object.assign(w, { getStateOwner: () => 'guest', _chapterSession: 1, allChapterInfo: () => [] });
+  vm.runInContext(section('function canResetProgress()', '// ══ OVERLAY HELPERS'), w);
+  const seen = [];
+  w.onHomeChanged(reason => seen.push([reason, Object.keys(w.state.completed)]));
+  await w.doReset('progress');
+  assert.deepEqual(seen, [['reset', []]]);
+});
+
+test('B1 接線 tab：另一分頁更新後才通知並重畫', () => {
+  const w = world();
+  let receive;
+  w.currentUser = null;
+  w.window = { addEventListener(type, fn) { if (type === 'storage') receive = fn; } };
+  w.loadState = () => ({ ...w.state, name: '乙' });
+  vm.runInContext(section("window.addEventListener('storage', e => {", '// ══ UTILS'), w);
+  const seen = [];
+  w.onHomeChanged(reason => seen.push([reason, w.get('av-name').textContent]));
+  receive({ key: 'bible_state', newValue: '{}' });
+  assert.deepEqual(seen, [['tab', '乙']]);
+});
