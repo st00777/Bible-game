@@ -10,12 +10,13 @@
 
   // ── 裝置分身：遊戲看到的 localStorage 加前綴 ──
   let LS = realLS;
+  let phoneFull = false;   // true＝這個頁面的手機儲存一律寫不進（比真的空間滿更嚴）
   if (device) {
     const pre = `dev:${device}:`;
     const keys = () => { const out = []; for (let i = 0; i < realLS.length; i++) { const k = realLS.key(i); if (k.startsWith(pre)) out.push(k.slice(pre.length)); } return out; };
     LS = {
       getItem: k => realLS.getItem(pre + k),
-      setItem: (k, v) => realLS.setItem(pre + k, String(v)),
+      setItem: (k, v) => { if (phoneFull && !k.startsWith('__')) throw Object.assign(new Error('QuotaExceededError (fake)'), { name: 'QuotaExceededError' }); realLS.setItem(pre + k, String(v)); },
       removeItem: k => realLS.removeItem(pre + k),
       key: i => keys()[i] ?? null,
       get length() { return keys().length; },
@@ -86,6 +87,8 @@
   let mode = LS.getItem('__fakemode') || 'ok';
   let latency = 30;
   let queue = [];
+  let failPath = null;     // 只拒絕路徑符合的寫入（模式維持 ok，不會觸發「恢復連線」事件）
+  const rejectsPath = ops => failPath && ops.some(o => failPath.test(o.path));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const unavailable = msg => Object.assign(new Error(msg || 'Failed to get document because the client is offline.'), { code: 'unavailable' });
   const denied = () => Object.assign(new Error('Missing or insufficient permissions. (fake fail)'), { code: 'permission-denied' });
@@ -101,7 +104,7 @@
   function write(ops, label) {
     ops.forEach(o => { if (o.data) rejectUndefined(o.data, ''); });
     log.push({ t: Date.now(), mode, label, paths: ops.map(o => o.type + ' ' + o.path) });
-    if (mode === 'fail') return Promise.reject(denied());
+    if (mode === 'fail' || rejectsPath(ops)) return Promise.reject(denied());
     if (mode === 'offline') return new Promise((res, rej) => queue.push({ ops, res, rej }));
     return sleep(latency).then(() => { applyOps(ops); });
   }
@@ -163,7 +166,7 @@
         const result = await fn(tx);
         await sleep(latency);
         log.push({ t: Date.now(), mode, label: 'txn#' + attempt, paths: ops.map(o => o.type + ' ' + o.path) });
-        if (mode === 'fail') throw denied();
+        if (mode === 'fail' || rejectsPath(ops)) throw denied();
         if (mode === 'offline') throw unavailable('Transaction failed: client is offline.');
         if (!ops.length) return result;
         if (applyOps(ops, reads)) return result;
@@ -251,6 +254,9 @@
     set readLatency(v) { readLatency = v; },
     set latency(v) { latency = v; }, get latency() { return latency; },
     queued: () => queue.length,
+    set failPath(r) { failPath = r; }, get failPath() { return failPath; },
+    set phoneFull(v) { phoneFull = !!v; }, get phoneFull() { return phoneFull; },
+    aiCalls: () => log.filter(l => l.label === 'fetch-blocked' && String(l.url).includes('aireflection')).length,
     setNextUser(k) { nextUser = USERS[k] || { uid: k, displayName: k }; return nextUser; },
     login(k) { this.setNextUser(k); return auth.signInWithPopup(); },
     logout() { return auth.signOut(); },

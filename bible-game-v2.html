@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
+<link rel="preload" as="script" href="app.js?v=e75e4185ef">
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
@@ -267,6 +268,17 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .cal-day.cal-today .cal-dot{background:var(--purple);}
 .today-tag{position:absolute;top:-6px;left:50%;transform:translateX(-50%);background:var(--warm-ink);color:white;font-size:calc(7px * var(--fs-k));font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;}
 .day-info-bar{background:linear-gradient(135deg,#FFF8E7,#FFF3D4);border:2px solid var(--sand-dark);border-radius:16px;padding:13px 15px;margin-bottom:14px;display:flex;align-items:center;gap:11px;animation:popIn .35s var(--ease-out) backwards .18s;}
+/* 選的日期和下面載入的章不相符：先收起下面的內容（只收起，不清空，默想草稿還在），留一行說明 */
+.day-mismatch-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}   /* 平常看不到、也不佔位置；不用 display:none，讀屏才會在文字出現時唸出來 */
+#page-devotion.day-mismatch .day-mismatch-note{position:static;width:auto;height:auto;margin:0 0 14px;padding:12px 14px;overflow:visible;clip-path:none;white-space:normal;font-size:calc(var(--fs-body) - 2px);line-height:1.7;color:var(--text);background:#FFF8E7;border:2px dashed var(--sand-dark);border-radius:14px;}
+#page-devotion.day-mismatch #day-info-bar ~ *:not(#day-mismatch-note){display:none !important;}
+#chapter-load{padding:12px 14px;margin-bottom:14px;color:var(--text);background:var(--sand-light,#FFF8E7);border-radius:12px;line-height:1.6;}
+#chapter-load button{margin-left:8px;min-height:44px;}
+#page-devotion.day-mismatch #day-info-bar ~ #chapter-load:not([hidden]){display:block!important;}
+#page-devotion #chapter-load:not([hidden]) ~ #day-mismatch-note{display:none!important;}
+#page-devotion.chapter-empty #chapter-load ~ *{display:none!important;}
+#page-devotion.index-pending > :not(#chapter-load){display:none!important;}
+#main-app.index-pending .nav-tabs{display:none!important;}
 .day-info-icon{font-size:26px;flex-shrink:0;}
 .day-info-date{font-size:calc(var(--fs-body) - 4px);color:var(--text-soft);margin-bottom:3px;}
 .day-info-chapter{font-size:var(--fs-body);font-weight:900;}
@@ -407,6 +419,11 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .complete-btn{width:100%;background:var(--green-btn);border:none;border-radius:17px;padding:17px;color:white;font-family:'Noto Sans TC',sans-serif;font-size:calc(15px * var(--fs-k));font-weight:900;letter-spacing:.08em;cursor:pointer;box-shadow:0 6px 20px rgba(76,175,80,.45);transition:background .3s,border-color .3s,color .3s,box-shadow .3s,transform .3s;display:flex;align-items:center;justify-content:center;gap:8px;animation:popIn .35s var(--ease-out) backwards .3s;}
 .complete-btn:disabled{background:#DDD;color:#5F5F5F;box-shadow:none;cursor:not-allowed;transform:none;}
 .complete-btn.done{background:linear-gradient(135deg,#1976D2,#1565C0);color:white;}
+.save-state{margin:2px 0 10px;text-align:center;font-size:calc(13px * var(--fs-k));line-height:1.6;color:var(--text-soft);}
+.save-state[data-s="unsaved"]{padding:8px 12px;border-radius:10px;background:#FFF1E0;color:#7A3B00;font-weight:700;}
+.save-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:90;padding:11px 14px;border-radius:12px;background:#FFF8E7;border:2px solid var(--sand-dark);color:var(--text);font-size:calc(14px * var(--fs-k));font-weight:700;line-height:1.6;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18);}
+.save-bar[data-s="unsaved"]{background:#FFF1E0;border-color:#C9782B;color:#7A3B00;}
+.save-state[hidden],.save-bar[hidden],.refl-claim-hint[hidden]{display:none;}
 .refl-claim-hint{margin-top:16px;margin-bottom:10px;text-align:center;font-size:calc(var(--fs-body) - 2px);font-weight:400;line-height:1.6;color:var(--text-soft);}
 
 /* Already done banner */
@@ -416,6 +433,8 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .done-banner-sub{font-size:calc(12px * var(--fs-k));color:#14539A;line-height:1.6;}
 
 /* Overlay base */
+/* 視窗容器、主區由程式移焦點（B2）：容器本身不畫框，舊瀏覽器不認得 focusVisible 選項也一樣；裡面的按鈕照常有鍵盤提示 */
+.overlay:focus,.month-picker-overlay:focus,.container:focus{outline:none;}
 .overlay{position:fixed;inset:0;background:rgba(61,43,31,.75);z-index:100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s;backdrop-filter:blur(4px);padding-top:max(20px, env(safe-area-inset-top));}
 .overlay.center{align-items:center;padding:20px;}
 .overlay.show{opacity:1;pointer-events:all;}
@@ -811,7 +830,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 <!-- Overlays -->
 
 <!-- Tutorial -->
-<div class="overlay center" id="mood-overlay">
+<div class="overlay center" id="mood-overlay" role="dialog" aria-modal="true" aria-label="今天的心情" tabindex="-1">
   <div class="mood-card">
     <div class="mood-q">今天，你帶著什麼來？</div>
     <div class="mood-chips">
@@ -825,7 +844,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
   </div>
 </div>
 
-<div class="overlay" id="tut-overlay">
+<div class="overlay" id="tut-overlay" role="dialog" aria-modal="true" aria-label="遊戲說明" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -856,7 +875,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Reset modal -->
-<div class="overlay center" id="reset-overlay">
+<div class="overlay center" id="reset-overlay" role="dialog" aria-modal="true" aria-label="重置進度" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔄</div>
     <div class="sheet-title">重置進度</div>
@@ -868,7 +887,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Feedback (曠野呼聲) sheet -->
-<div class="overlay" id="feedback-overlay">
+<div class="overlay" id="feedback-overlay" role="dialog" aria-modal="true" aria-label="曠野呼聲" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
@@ -940,7 +959,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Feedback: guest needs login prompt -->
-<div class="overlay center" id="feedback-login-prompt">
+<div class="overlay center" id="feedback-login-prompt" role="dialog" aria-modal="true" aria-label="具名留言需要先登入" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🆔</div>
     <div class="sheet-title">具名留言需要先登入</div>
@@ -951,7 +970,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Diary overview -->
-<div class="overlay" id="diary-overlay">
+<div class="overlay" id="diary-overlay" role="dialog" aria-modal="true" aria-label="靈修日記" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -964,7 +983,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Diary detail card -->
-<div class="overlay center" id="diary-detail-overlay">
+<div class="overlay center" id="diary-detail-overlay" role="dialog" aria-modal="true" aria-label="日記詳情" tabindex="-1">
   <div class="modal" style="max-width:400px;text-align:left;max-height:85vh;overflow-y:scroll;">
     <div id="diary-detail-content"></div>
     <button class="sky-btn" onclick="closeOverlay('diary-detail-overlay')">關閉</button>
@@ -972,7 +991,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- My Messages overview (曠野呼聲 v2 多輪對話) -->
-<div class="overlay" id="my-msgs-overlay">
+<div class="overlay" id="my-msgs-overlay" role="dialog" aria-modal="true" aria-label="我的留言" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -985,7 +1004,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- My Message Thread (Phase 2C 多輪對話 thread view) -->
-<div class="overlay" id="my-msg-thread-overlay">
+<div class="overlay" id="my-msg-thread-overlay" role="dialog" aria-modal="true" aria-label="留言對話" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div class="thread-header">
@@ -1004,7 +1023,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Font size picker -->
-<div class="overlay center" id="fontsize-overlay">
+<div class="overlay center" id="fontsize-overlay" role="dialog" aria-modal="true" aria-label="字體大小" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔤</div>
     <div class="sheet-title">字體大小</div>
@@ -1019,7 +1038,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Achievement unlock ceremony -->
-<div class="overlay center" id="ach-unlock-overlay">
+<div class="overlay center" id="ach-unlock-overlay" role="dialog" aria-modal="true" aria-label="成就徽章" tabindex="-1">
   <div class="modal">
     <div id="ach-unlock-content"></div>
     <button class="green-btn" onclick="closeOverlay('ach-unlock-overlay')">繼續靈修旅程 →</button>
@@ -1027,7 +1046,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- A1 書卷詳情頁（純新增 view，不碰主流程；只讀 state.completed）-->
-<div class="overlay" id="book-detail-overlay">
+<div class="overlay" id="book-detail-overlay" role="dialog" aria-modal="true" aria-label="書卷詳情" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1039,7 +1058,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Wardrobe -->
-<div class="overlay center" id="ward-overlay">
+<div class="overlay center" id="ward-overlay" role="dialog" aria-modal="true" aria-label="我的衣櫃" tabindex="-1">
   <div class="modal" style="max-width:400px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <div style="font-size:calc(17px * var(--fs-k));font-weight:900;">👗 我的衣櫃</div>
@@ -1065,10 +1084,12 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- Reward modal -->
-<div class="overlay center" id="reward-overlay">
+<div class="overlay center" id="reward-overlay" role="dialog" aria-modal="true" aria-label="今日裝備" tabindex="-1">
   <div class="modal">
     <div class="rw-attend" id="rw-attend"><div class="rw-fire">🔥 今天出席了</div><div class="rw-fire-sub" id="rw-fire-sub"></div></div>
     <div class="sheet-title" id="reward-title">裝備獲得！</div>
+    <!-- 這次完成存好了沒（甲案，app.js renderSaveState）：存好、存在手機、還沒存好，三種照實顯示 -->
+    <div class="save-state" id="save-state" role="status" aria-live="polite" hidden></div>
     <div class="reward-av" id="reward-av">
       <span class="r-hat" id="r-hat"></span>
       <span id="r-body">🧑</span>
@@ -1085,8 +1106,11 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
   </div>
 </div>
 
+<!-- 還沒存好時，關掉領獎畫面後仍要一直看得到 -->
+<div class="save-bar" id="save-bar" role="status" aria-live="polite" hidden></div>
+
 <!-- Confirm prompt -->
-<div class="overlay center" id="confirm-overlay">
+<div class="overlay center" id="confirm-overlay" role="dialog" aria-modal="true" aria-label="確認操作" tabindex="-1">
   <div class="modal">
     <div style="font-size:26px;margin-bottom:10px;" id="cp-icon">⭐</div>
     <div class="sheet-title" id="cp-title"></div>
@@ -1187,8 +1211,12 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
       <button class="day-info-btn" id="day-info-btn" onclick="confirmDaySelection()">開始靈修</button>
     </div>
 
+    <div id="chapter-load" role="status" aria-live="polite" hidden><span></span><button type="button" class="day-info-btn" hidden>重試</button></div>
+    <!-- 選的日期和下面的內容不相符時的說明（平常不顯示；app.js syncDayMismatch） -->
+    <div class="day-mismatch-note" id="day-mismatch-note" role="status" aria-live="polite"></div>
     <div id="reader-entry" hidden></div>   <!-- 新閱讀頁入口鈕容器：轉接器填入按鈕 -->
     <div id="reader-host"></div>           <!-- 新閱讀頁掛載點：模組全部 DOM 都在 .jr-root 底下 -->
+
     <!-- Verse + Reading Steps card -->
     <div class="verse-card" id="verse-card">
       <div class="verse-lbl-row">
@@ -1307,6 +1335,35 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
     <div style="margin-bottom:20px;">
       <div class="sheet-title" style="text-align:left;margin-bottom:4px;">📢 更新公告</div>
       <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);">靈修冒險的最新版本與功能更新</div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.29 · 成就彩帶、不必久等</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>解鎖新成就時會放彩帶</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>切到別章再回來，選過的答案、心情、已讀都還在</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>AI 回應太久時，先顯示備用文字，可以先領裝備</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>同一章已在別支手機完成時，會顯示「已完成」</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>太長的提示會換行；視窗關掉後，鍵盤焦點回到原本的按鈕</span></div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.28 · 網路不穩時更容易載入</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>網路不穩、內容沒載到時會自動再試一次，還是不行可以按鈕重試</span></div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.27 · 民數記更好讀、申命記開始</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>申命記 1–14 章</span></div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>曠野呼聲表單加上求助提醒</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>民數記 12–36 章的導讀與回應改得更精簡好讀</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>在日曆選了別的日期時，下面不是那一天的內容會先收起來，避免讀錯章</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>默想寫到一半去看別的日期，回來時寫的字還在</span></div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>完成後會顯示這次存好了沒；還沒存好會提醒你先別關掉，並自動再存</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>默想送出後又改了字，領裝備時會存最後一版，先前那版也保留</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>使徒行傳 26 章、歌羅西書 4 章、利未記 19 章幾處文字更正</span></div>
     </div>
 
     <div class="log-entry">
@@ -1655,16 +1712,27 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-<!-- 讀經進度（期 2 章日拆開）：schedule.js 必須在 content.js 之前（content.js 載完即跑 validateContent 會讀 SCHEDULE）；defer 依出現順序執行 -->
+<!-- 純邏輯先就緒，目錄與分卷失敗時由載入器回退整包。 -->
+<script src="core.js?v=a65cf99463"></script>
+<script>
+  // 在 defer 腳本執行前準備失敗狀態。載入器缺檔時，登入與首頁都能走既有的重新整理流程。
+  // 目錄會提供實際公告資料，載入器初始化完成才接手；回退版則直接讀整包。
+  globalThis.GAME_VERSION = '';
+  globalThis.SUPPRESS_VERSION_POPUP = true;
+  globalThis.ContentStore = {
+    available: () => typeof CHAPTERS !== 'undefined',
+    ready: Promise.resolve({ ok: false, reason: 'network' }),
+    load() { return this.ready; }
+  };
+</script>
 <script src="schedule.js" defer></script>
 <script src="content.js" defer></script>
-<!-- 純邏輯層（issue #6）：零 DOM 依賴的規則函式掛成全域，Node 可測；正本在根目錄，deploy.sh 同步到 public/ -->
-<script src="core.js"></script>
+<script src="content-loader.js?v=dcbd5678e1" data-mode="whole" defer></script>
 <!-- 曠野呼聲狀態機／容錯讀取單一正本（issue #5）：正本在 repo 根 shared/，public/ 複本由 scripts/sync-shared.js 同步 -->
-<script src="shared/feedback-schema.js"></script>
+<script src="shared/feedback-schema.js?v=d945d72e8c"></script>
 
 <!-- Month picker -->
-<div class="month-picker-overlay" id="month-picker-overlay">
+<div class="month-picker-overlay" id="month-picker-overlay" role="dialog" aria-modal="true" aria-label="選擇月份" tabindex="-1">
   <div class="month-picker-modal">
     <div style="font-size:calc(16px * var(--fs-k));font-weight:900;text-align:center;margin-bottom:4px;" id="picker-year-title">2026年</div>
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);text-align:center;">點選月份跳轉</div>
@@ -1675,7 +1743,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 
 <!-- Version notice -->
 <!-- 新約之旅・終點（2026-08-28 起一次性儀式；9/06 後不再出現。全體數字＝2026-08-24 快照，寫死不查詢）-->
-<div class="overlay center" id="nt-finale-overlay">
+<div class="overlay center" id="nt-finale-overlay" role="dialog" aria-modal="true" aria-label="新約之旅終點" tabindex="-1">
   <div class="modal" style="max-width:380px;background:linear-gradient(180deg,#FFFDF8 0%,#F5E6C8 100%);">
     <div style="font-size:40px;margin-bottom:6px;">✨</div>
     <div class="sheet-title" style="font-size:calc(20px * var(--fs-k));">新約之旅・終點</div>
@@ -1692,7 +1760,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
   </div>
 </div>
 
-<div class="overlay center" id="version-overlay">
+<div class="overlay center" id="version-overlay" role="dialog" aria-modal="true" aria-label="遊戲更新" tabindex="-1">
   <div class="modal" style="max-width:360px;">
     <div style="font-size:32px;margin-bottom:10px;">🎉</div>
     <div class="sheet-title">遊戲已更新！</div>
@@ -1702,10 +1770,10 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
     <button class="sky-btn" onclick="switchPage('changelog');closeVersionNotice()">查看完整更新公告</button>
   </div>
 </div>
-<script src="app.js" defer></script>
+<script src="app.js?v=e75e4185ef" defer></script>
 
 <!-- ══ E1: Profile / 個人資料 sheet ══ -->
-<div class="overlay" id="profile-overlay">
+<div class="overlay" id="profile-overlay" role="dialog" aria-modal="true" aria-label="個人資料" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1767,7 +1835,7 @@ body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏�
 </div>
 
 <!-- ══ E1: Profile gentle nudge (領獎後輕量提示) ══ -->
-<div class="overlay center" id="profile-nudge-overlay">
+<div class="overlay center" id="profile-nudge-overlay" role="dialog" aria-modal="true" aria-label="個人資料提問" tabindex="-1">
   <div class="modal">
     <div class="profile-nudge-icon" id="profile-nudge-icon">🌱</div>
     <div class="sheet-title" id="profile-nudge-title">想問你一個問題嗎？</div>

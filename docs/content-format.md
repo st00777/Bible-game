@@ -124,6 +124,14 @@ interact: { kind: 'match', prompt: '…', pairs: [ { l:'「只管站住」', r:'
 - 裝備名稱和 desc 必須來自同一個神學層次，不能跨層混用
 - **verse / baseItem.desc / bonusItem.desc 引用的經文必須在本章範圍內，不可跨章引用**
 
+## 整章經文守門（新書卷開工時要更新）
+
+版本庫是公開的，任何檔案都不可以含近乎整章的經文，`npm test` 會檢查。它只認得雜湊檔裡有的章，所以**每開一卷新書，抓完章頁就跑一次**，把雜湊檔跟內容一起提交（檔裡只有雜湊，沒有經文）：
+
+```
+CUNP1_CACHE=~/bible-work/.cunp1-cache node scripts/full-scripture-guard.js --write
+```
+
 ## 經文驗證（`npm run verify:scripture`，2026-12-20 改嚴格逐節判定）
 
 工具：`scripts/verify-scripture.js`（命令列）＋`scripts/scripture-strict.js`（判定邏輯）。用法與參數見檔頭註解；來源規則見 CLAUDE.md「經文來源查驗標準」。

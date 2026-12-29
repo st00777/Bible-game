@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
+    "build:content": "node scripts/build-content.js --out",
+    "check:content-build": "node scripts/build-content.js --check",
     "validate:content": "node scripts/validate-content.js",
     "check:runway": "node scripts/check-runway.js",
     "verify:scripture": "node scripts/verify-scripture.js",
@@ -18,6 +20,7 @@
     "core": "node scripts/core-metric.js",
     "ga4": "node scripts/ga4-insights.js",
     "logs": "node scripts/check-ai-logs.js",
+    "ai-latency": "node scripts/ai-latency.js",
     "line-logs": "node scripts/check-line-logs.js",
     "_retired_migrate_feedback_v2": "已完成的一次性 migration（2026-05-24），腳本移至 archive/scripts/；防誤觸 --apply 改寫正式資料",
     "ga4:rt": "node scripts/ga4-realtime.js"

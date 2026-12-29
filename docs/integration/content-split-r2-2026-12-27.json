@@ -1,0 +1,390 @@
+{
+  "base": "40ec6929b75ca1267612c4f1b1af914298c00780",
+  "revisionBase": "3d2f31d53609c160bb39d3225ce429601a5f36be",
+  "code": "e391d279388afa4bafe77fd0d46ea8d645cc1076",
+  "node": "v24.18.0",
+  "localOnly": true,
+  "synthetic": true,
+  "tests": {
+    "pass": 344,
+    "fail": 0,
+    "skip": 0,
+    "dayDraftSteps": 10,
+    "S42": 3,
+    "S43": 2,
+    "S44": 3,
+    "S45": 3,
+    "equivalentChapters": 329,
+    "newTestsFailedBefore": 4,
+    "newTestsPassedAfter": 4,
+    "browserSimulations": {
+      "withoutHasOwn": true,
+      "withoutHasSelector4000ms": true,
+      "loaderRetry": true,
+      "loaderAndIndexRetry": true
+    }
+  },
+  "inputs": [
+    {
+      "file": "bible-game-v2.html",
+      "bytes": 150878,
+      "gzipBytes": 37075,
+      "sha256": "7714ae6d0a66babd0ef4920e5d4fcc7593c5a84a3a2887ac8e89a35f5158fd5f"
+    },
+    {
+      "file": "app.js",
+      "bytes": 257160,
+      "gzipBytes": 85230,
+      "sha256": "5582f326bbf7a9477adda111e5b857bc053840643fb8b1e5f705631bd5a4de7e"
+    },
+    {
+      "file": "core.js",
+      "bytes": 37171,
+      "gzipBytes": 14487,
+      "sha256": "a65cf9946340ec308f207d194127e954c74f3a1b50eaf73bc3e5737ac5a2eb7e"
+    },
+    {
+      "file": "schedule.js",
+      "bytes": 10209,
+      "gzipBytes": 3039,
+      "sha256": "c5371dcd1b450db9c13f8f053aae4eebe06e2b9d6003dd66638d7248d7c90874"
+    },
+    {
+      "file": "shared/feedback-schema.js",
+      "bytes": 6412,
+      "gzipBytes": 2734,
+      "sha256": "d945d72e8cf1099eba377b40165aea11379fc2d44afba33f43add07c8821830e"
+    },
+    {
+      "file": "content-loader.js",
+      "bytes": 4879,
+      "gzipBytes": 2042,
+      "sha256": "7cb4bd97af975ed61b1c1b2915a08e8313e3b7934719c52454eb10223b049913"
+    }
+  ],
+  "index": {
+    "file": "index.js",
+    "bytes": 238224,
+    "gzipBytes": 73287,
+    "sha256": "4c49ff0eb2133f6ac42ff7b115687397242bae5d2846346fcdfbdaf6ff11bd4f"
+  },
+  "volumes": [
+    {
+      "file": "vol/ACT.json",
+      "bytes": 62631,
+      "gzipBytes": 22223,
+      "sha256": "7756e7edf256c8c68c311d955599c727c6b6ab76fb5aacb09f16525b75e30191",
+      "chapters": 19
+    },
+    {
+      "file": "vol/COL.json",
+      "bytes": 18059,
+      "gzipBytes": 8034,
+      "sha256": "266efb885cda8534bfdab71ac1d1d721a42f5fa8a035e9f314f95d280731dc14",
+      "chapters": 4
+    },
+    {
+      "file": "vol/COR1.json",
+      "bytes": 60625,
+      "gzipBytes": 19605,
+      "sha256": "01570dcb1dfebc6e35b73211ecddda3935127b8c263ae36865e3ab45565573aa",
+      "chapters": 16
+    },
+    {
+      "file": "vol/COR2.json",
+      "bytes": 48925,
+      "gzipBytes": 15966,
+      "sha256": "157d80b0b494ca61d83a999b58f829b20f2f5a3bd708d159f3d6c6dfe48122f6",
+      "chapters": 13
+    },
+    {
+      "file": "vol/DEU.json",
+      "bytes": 76361,
+      "gzipBytes": 26906,
+      "sha256": "6f6be46ad8a9bf90b739de4355c4d1e76366acb79a0ba5231f6d079697dceaa3",
+      "chapters": 14
+    },
+    {
+      "file": "vol/EPH.json",
+      "bytes": 32080,
+      "gzipBytes": 12377,
+      "sha256": "03e9ffb1f9a4297f2bea94aa72bbd8785788b2fa538047fc3569bb4dc4664545",
+      "chapters": 6
+    },
+    {
+      "file": "vol/EXO.json",
+      "bytes": 279694,
+      "gzipBytes": 90443,
+      "sha256": "3ebe69ad17c0f4ff15654bd24eec4efa302a3d99992162155bba30cdc4a56adb",
+      "chapters": 40
+    },
+    {
+      "file": "vol/GAL.json",
+      "bytes": 24324,
+      "gzipBytes": 9602,
+      "sha256": "32899a9c8c0143a3b34707f1c584a0b7fdef992f35316cdb2abb49b367e8f657",
+      "chapters": 6
+    },
+    {
+      "file": "vol/GEN.json",
+      "bytes": 289482,
+      "gzipBytes": 98263,
+      "sha256": "72086410235dcec3479d5590a39a9434798ab8239684f89f1bf302434388e3c8",
+      "chapters": 50
+    },
+    {
+      "file": "vol/HEB.json",
+      "bytes": 64653,
+      "gzipBytes": 23635,
+      "sha256": "6ce9c15eb0fb539135332bdbbcbf78b26aeb14966071608b0af3fc2e32fd6912",
+      "chapters": 13
+    },
+    {
+      "file": "vol/JAS.json",
+      "bytes": 25600,
+      "gzipBytes": 10045,
+      "sha256": "678e89a10e3547746464f3dcbcf331a20b4dca4434e47e2cdee3a74958e78133",
+      "chapters": 5
+    },
+    {
+      "file": "vol/JN1.json",
+      "bytes": 25034,
+      "gzipBytes": 8891,
+      "sha256": "201b0a1c016c2a6f72164ebb12359a3eedd83146b7830a6d389c3c8fb02dc19a",
+      "chapters": 5
+    },
+    {
+      "file": "vol/JN2.json",
+      "bytes": 4918,
+      "gzipBytes": 2378,
+      "sha256": "005598bd565413aabad9552052985bb68acfa64de6767cacb8473c1c2b876542",
+      "chapters": 1
+    },
+    {
+      "file": "vol/JN3.json",
+      "bytes": 4976,
+      "gzipBytes": 2325,
+      "sha256": "3e60b7f33d9a6f871284d0fea2b12afb6ac771a9d3e2f13c5b79418b6bf68d94",
+      "chapters": 1
+    },
+    {
+      "file": "vol/JUD.json",
+      "bytes": 5535,
+      "gzipBytes": 2554,
+      "sha256": "89a8701667f4fb625854bf082dfa90df6cec51e9648bc7ead07b70a4668b80fd",
+      "chapters": 1
+    },
+    {
+      "file": "vol/LEV.json",
+      "bytes": 164329,
+      "gzipBytes": 50881,
+      "sha256": "29fc39973ae0ab933f35630e56e758aab69120bb891644bc5b94c3bb01e700a0",
+      "chapters": 27
+    },
+    {
+      "file": "vol/NUM.json",
+      "bytes": 173629,
+      "gzipBytes": 56120,
+      "sha256": "c9b183e382cc29e60164f0551a68fa7744ec2938ae11139dcf382b695abdbe86",
+      "chapters": 36
+    },
+    {
+      "file": "vol/PE1.json",
+      "bytes": 28357,
+      "gzipBytes": 10415,
+      "sha256": "0ecc3771f3236811fed79fa92ee459dd2e321528ea0e50b75d20883745bec584",
+      "chapters": 5
+    },
+    {
+      "file": "vol/PE2.json",
+      "bytes": 17649,
+      "gzipBytes": 6881,
+      "sha256": "0c308d5a6f63c5c765968dda548b4bb565b835304190e3bfcf4185b7b8aef3d4",
+      "chapters": 3
+    },
+    {
+      "file": "vol/PHM.json",
+      "bytes": 6796,
+      "gzipBytes": 3244,
+      "sha256": "c4a9692075f33d7d937c4e0dd719546fe7740d9d950c513304a43c7c783a4827",
+      "chapters": 1
+    },
+    {
+      "file": "vol/PHP.json",
+      "bytes": 22276,
+      "gzipBytes": 8902,
+      "sha256": "dfadf6a666cc7766037bb5bd7f7fe8d4391f0cf1adf9f475a81299e554ed22ca",
+      "chapters": 4
+    },
+    {
+      "file": "vol/REV.json",
+      "bytes": 86230,
+      "gzipBytes": 30584,
+      "sha256": "e81e01c179b6982a183706172e3b0f5e40ce0514dda4a27dfb54ea75a58a03fa",
+      "chapters": 22
+    },
+    {
+      "file": "vol/ROM.json",
+      "bytes": 57892,
+      "gzipBytes": 19677,
+      "sha256": "1544e36dfad5a91ec03543bb0f2978c01f2ab79aa56876113608beeded3107d6",
+      "chapters": 16
+    },
+    {
+      "file": "vol/TH1.json",
+      "bytes": 25137,
+      "gzipBytes": 10236,
+      "sha256": "3829f42e0f9f314e89ef06d734e0770377c64fd34ad780c4c6935f91e37f7088",
+      "chapters": 5
+    },
+    {
+      "file": "vol/TH2.json",
+      "bytes": 15525,
+      "gzipBytes": 6385,
+      "sha256": "3c9f2ede73c935f2825599fc7521c5369ed0124a61a4a61eb0f095e1af2efc74",
+      "chapters": 3
+    },
+    {
+      "file": "vol/TIM1.json",
+      "bytes": 28166,
+      "gzipBytes": 11180,
+      "sha256": "3289885c2d86a2daa2d91bd6a86c37754153790e9f7676ad89d384dbde62f7de",
+      "chapters": 6
+    },
+    {
+      "file": "vol/TIM2.json",
+      "bytes": 19903,
+      "gzipBytes": 8003,
+      "sha256": "b132e62fb56fa6a2f4b316b899756f3ee356d2341a3abd1ab176052a8cc89fd4",
+      "chapters": 4
+    },
+    {
+      "file": "vol/TIT.json",
+      "bytes": 15949,
+      "gzipBytes": 6777,
+      "sha256": "d2babcbc352153010a5966043ec9c01d53dcf31d9132f187225e3454e1704a51",
+      "chapters": 3
+    }
+  ],
+  "initialGzipBytes": 316157,
+  "compression": "gzipSync per file, largest volume, no third-party assets",
+  "requests": {
+    "normal": [
+      "/content/index.js",
+      "/content/vol/NUM.json"
+    ],
+    "volume": [
+      "/content/index.js",
+      "/content/vol/NUM.json",
+      "/content/vol/NUM.json",
+      "/content.js"
+    ],
+    "index": [
+      "/content/index.js",
+      "/content.js"
+    ],
+    "all": [
+      "/content/index.js",
+      "/content/vol/NUM.json",
+      "/content/vol/NUM.json",
+      "/content.js",
+      "/content/vol/NUM.json"
+    ],
+    "noindex": [
+      "/content/index.js",
+      "/content.js",
+      "/content/index.js",
+      "/content/vol/NUM.json"
+    ],
+    "offline": [
+      "/content/index.js",
+      "/content/vol/NUM.json"
+    ],
+    "back": [
+      "/content.js"
+    ],
+    "races": [
+      "/content/index.js",
+      "/content/vol/NUM.json",
+      "/content/vol/GEN.json",
+      "/content/vol/EXO.json",
+      "/content/vol/ACT.json",
+      "/content/vol/LEV.json",
+      "/content/vol/ROM.json",
+      "/content/vol/GAL.json"
+    ],
+    "merged": [
+      "/content/index.js",
+      "/content/vol/NUM.json",
+      "/content/vol/GEN.json",
+      "/content/vol/GEN.json",
+      "/content.js",
+      "/content/vol/EXO.json",
+      "/content/vol/GEN.json",
+      "/content/vol/GEN.json"
+    ]
+  },
+  "performance": {
+    "browser": "Chrome 159.0.8154.113",
+    "bytesPerSecond": 200000,
+    "latencyMs": 150,
+    "cpuSlowdown": 4,
+    "metric": "ms to enabled start button with day label",
+    "before": [
+      4374,
+      4325,
+      4299,
+      4296,
+      4305
+    ],
+    "after": [
+      1723,
+      1716,
+      1718,
+      1706,
+      1709
+    ]
+  },
+  "pixelDifferences": {
+    "390-home1": 0,
+    "390-book1": 0,
+    "390-ward1": 0,
+    "390-diary1": 0,
+    "390-home1.3": 0,
+    "390-book1.3": 0,
+    "390-ward1.3": 0,
+    "390-diary1.3": 0,
+    "390-reward1.3": 0,
+    "390-reward1": 0,
+    "360-home1": 0,
+    "360-book1": 0,
+    "360-ward1": 0,
+    "360-diary1": 0,
+    "360-home1.3": 0,
+    "360-book1.3": 0,
+    "360-ward1.3": 0,
+    "360-diary1.3": 0,
+    "360-reward1.3": 0,
+    "360-reward1": 0,
+    "320-home1": 0,
+    "320-book1": 0,
+    "320-ward1": 0,
+    "320-diary1": 0,
+    "320-home1.3": 0,
+    "320-book1.3": 0,
+    "320-ward1.3": 0,
+    "320-diary1.3": 0,
+    "320-reward1.3": 0,
+    "320-reward1": 0,
+    "844-home1": 0,
+    "844-book1": 0,
+    "844-ward1": 0,
+    "844-diary1": 0,
+    "844-home1.3": 0,
+    "844-book1.3": 0,
+    "844-ward1.3": 0,
+    "844-diary1.3": 0,
+    "844-reward1.3": 0,
+    "844-reward1": 0
+  }
+}

@@ -25,19 +25,39 @@
   }
 
   // 章節查表唯一入口（issue #3）：接受三種形態 10（數字）、'10'（字串化數字）、'ACT10' / 'ROM3'（存檔 key）。
-  // 索引在第一次查詢時才建（content.js 是 defer 載入，core.js 載入當下 CHAPTERS 還不在）。
-  let CHAPTERS_BY_KEY = null;
-  function getChapter(ch) {
-    if (!CHAPTERS_BY_KEY) {
-      CHAPTERS_BY_KEY = new Map();
-      CHAPTERS.forEach(c => {
-        CHAPTERS_BY_KEY.set(String(c.chapter), c);      // 10 → '10'；'ROM3' → 'ROM3'
-        CHAPTERS_BY_KEY.set(chapterKey(c.chapter), c);  // 10 → 'ACT10'（字串 key 兩者相同，覆寫無害）
-      });
+  // 目錄永遠不能當作整章。整包備援的 const CHAPTERS 優先於分卷。
+  let fullIndex = null, infoIndex = null, whole = null;
+  function addRows(index, rows) {
+    for (const row of rows) {
+      index.set(String(row.chapter), row);
+      index.set(chapterKey(row.chapter), row);
     }
-    return CHAPTERS_BY_KEY.get(String(ch)) || null;
+    return index;
   }
-  function resetChapterIndex() { CHAPTERS_BY_KEY = null; }  // 測試換表／內容熱更新時用
+  function allChapterInfo() {
+    if (whole) return whole;
+    if (typeof CHAPTERS !== 'undefined') return CHAPTERS;
+    return typeof CHAPTER_INDEX !== 'undefined' ? CHAPTER_INDEX : [];
+  }
+  function getChapterInfo(ch) {
+    if (whole || typeof CHAPTERS !== 'undefined') return getChapter(ch);
+    if (!infoIndex) infoIndex = addRows(new Map(), allChapterInfo());
+    return infoIndex.get(String(ch)) || null;
+  }
+  function registerChapters(list) {
+    if (whole || typeof CHAPTERS !== 'undefined') return;
+    fullIndex = addRows(fullIndex || new Map(), list);
+  }
+  function getChapter(ch) {
+    if (!fullIndex && typeof CHAPTERS !== 'undefined') fullIndex = addRows(new Map(), CHAPTERS);
+    return fullIndex?.get(String(ch)) || null;
+  }
+  function resetChapterIndex() {
+    // 整包是稍後注入的全域詞法宣告，回退時直接重建，避免沿用載入前的查詢結果。
+    whole = typeof CHAPTERS !== 'undefined' ? CHAPTERS : null;
+    fullIndex = whole ? addRows(new Map(), whole) : null;
+    infoIndex = null;
+  }
 
   // ── 日期與日曆 ────────────────────────────────────────────
   function dateStr(d) {
@@ -138,25 +158,36 @@
   function pickDefaultChapterFrom(chapters, completed) {
     if (!chapters || chapters.length === 0) return null;
     // v2.12 hotfix: 同 selectChapter 的型別寬鬆化處理
-    const undone = chapters.find(c => !isChapterDoneIn(c, completed) && getChapter(c));
+    const undone = chapters.find(c => !isChapterDoneIn(c, completed) && getChapterInfo(c));
     if (undone) return undone;
-    const firstAvail = chapters.find(c => getChapter(c));
+    const firstAvail = chapters.find(c => getChapterInfo(c));
     return firstAvail || null;
+  }
+  // 選的那一天「有可以讀的章」，但畫面下方載入的不是其中任何一章 → 日期卡和下面的內容不相符。
+  // 用途只有一個：決定要不要先把下面的內容收起來（2026-12-25，盲測兩輪都指出選了日期後下面仍是上一章）。
+  // 只算有內容的章（availChapters）；那一天沒有可以讀的章（休息日、內容還沒建）不算不相符，維持原樣。
+  function dayContentMismatch(availChapters, loadedChapter) {
+    if (loadedChapter == null || loadedChapter === '') return false;
+    // 使徒行傳的章代碼是數字，有時會被字串化（'10'），先統一成存檔用的代碼再比
+    const norm = c => (/^\d+$/.test(String(c)) ? `ACT${c}` : chapterKey(c));
+    const keys = (availChapters || []).map(norm);
+    if (!keys.length) return false;
+    return !keys.includes(norm(loadedChapter));
   }
   // 今日章節：今天排程有內容就挑；沒有就退回最近一個有內容的過去日期；再沒有就第一章
   function todayChapterFor(today, completed) {
-    const todays = getScheduleChapters(today).filter(c => getChapter(c));
+    const todays = getScheduleChapters(today).filter(c => getChapterInfo(c));
     const pick = pickDefaultChapterFrom(todays, completed);
     if (pick) return pick;
     const availableDates = Object.keys(SCHEDULE)
-      .filter(d => d <= today && getScheduleChapters(d).some(c => getChapter(c)))
+      .filter(d => d <= today && getScheduleChapters(d).some(c => getChapterInfo(c)))
       .sort();
     if (availableDates.length > 0) {
       const lastChapters = getScheduleChapters(availableDates[availableDates.length - 1])
-        .filter(c => getChapter(c));
-      return pickDefaultChapterFrom(lastChapters, completed) || CHAPTERS[0].chapter;
+        .filter(c => getChapterInfo(c));
+      return pickDefaultChapterFrom(lastChapters, completed) || allChapterInfo()[0]?.chapter;
     }
-    return CHAPTERS[0].chapter;
+    return allChapterInfo()[0]?.chapter;
   }
 
   // ── 初始裝備（建角色時依性別入袋；2026-12-22 自 app.js 搬來，經文照 CUNP1 重引）──────
@@ -288,7 +319,7 @@
       const s = [].concat(...Object.values(STARTER_ITEMS)).find(same);
       return s ? { desc: s.desc, id: '' } : null;
     }
-    const c = item.chapter == null ? null : getChapter(item.chapter);
+    const c = item.chapter == null ? null : getChapterInfo(item.chapter);
     if (!c) return null;
     for (const [field, data] of [['base', c.baseItem], ['bonus', c.bonusItem]]) {
       // 依性別給不同裝備的格式（resolveItem）目前沒有章節使用，仍一併查
@@ -340,14 +371,14 @@
   function reviewChapters(data, completed) {
     const keys = data && Array.isArray(data.reviewOf) ? data.reviewOf : [];
     return keys.map(k => {
-      const ch = getChapter(k);
+      const ch = getChapterInfo(k);
       if (!ch) return null;
       return { key: ch.chapter, emoji: ch.sceneEmoji || '📖', label: chapterLabel(ch.chapter), done: isChapterDoneIn(ch.chapter, completed || {}) };
     }).filter(Boolean);
   }
   // 選項若帶 ref（指回某一章），回該章的場景 emoji，讓回顧章的四格看得出各指哪一幕；沒有 ref 回空字串。
   function choiceEmoji(choice) {
-    const ch = choice && choice.ref ? getChapter(choice.ref) : null;
+    const ch = choice && choice.ref ? getChapterInfo(choice.ref) : null;
     return ch && ch.sceneEmoji ? ch.sceneEmoji : '';
   }
 
@@ -425,7 +456,7 @@
   //   · 依帳號分開存（key 帶 uid），換帳號不會互相看到、不會送錯人
   //   · 一筆＝{ key: 章節存檔 key, id: reflections 的 doc id, text, ts }；key+id 相同視為同一篇（重送不會變兩筆）
   //   · 默想是悄悄話：佇列只拿來重送，畫面上不顯示
-  const REFL_PENDING_MAX = 50;   // 上限，防壞掉的筆數無限累積（正常情況幾乎都是 0～1 筆）
+  const REFL_PENDING_MAX = 50;   // 手機最多放幾篇（正常情況幾乎都是 0～1 筆）。滿了由 app.js 當成「手機存不進」，不默默丟掉最舊的（2026-12-27）
   function reflPendingKey(uid) { return `refl_pending_v1:${uid}`; }
   function parseReflPending(raw) {
     let a;
@@ -435,7 +466,7 @@
   }
   function addReflPending(list, item) {
     const rest = list.filter(p => !(p.key === item.key && p.id === item.id));
-    return rest.concat([item]).slice(-REFL_PENDING_MAX);
+    return rest.concat([item]);
   }
   function removeReflPending(list, key, id) {
     return list.filter(p => !(p.key === key && p.id === id));
@@ -450,7 +481,7 @@
   //   一筆＝{ key, opId, date, timeOfDay, choiceSelected, hasReflection, hasRead,
   //           reflectionText?, mood?, interact?, aiResponse?, aiIsFallback?, statsInc:{欄位:1}, ts, tries }
   //   補送時用交易先查「這章在雲端有沒有紀錄」→ 沒有才建立並加統計（planChapterWrite），所以重送幾次都只算一次。
-  const CHAPTER_PENDING_MAX = 200;
+  const CHAPTER_PENDING_MAX = 200;   // 手機最多放幾筆；多出來的由 app.js 留在這一頁的記憶體，不丟掉舊的（2026-12-27）
   function chapterPendingKey(uid) { return `chapter_pending_v1:${uid}`; }
   function parseChapterPending(raw) {
     let a;
@@ -462,11 +493,12 @@
   // 同一章再進佇列（例：本機先無默想完成、之後不可能再完成，但防萬一）→ 保留最早那筆，默想資訊取有的那一份
   function upsertChapterPending(list, entry) {
     const old = list.find(p => p.key === entry.key);
-    if (!old) return list.concat([entry]).slice(-CHAPTER_PENDING_MAX);
+    if (!old) return list.concat([entry]);
     const merged = Object.assign({}, old);
     if (entry.hasReflection && !old.hasReflection) {
       ['hasReflection', 'reflId', 'reflectionText', 'aiResponse', 'aiIsFallback'].forEach(k => { if (entry[k] !== undefined) merged[k] = entry[k]; });
       merged.statsInc = Object.assign({}, old.statsInc, { reflectionCount: 1 });
+      merged.opId = entry.opId;   // 換成新的識別碼：舊的那次還在路上，它送達後只能清掉它自己，不能把剛補上默想的這筆一起清掉（2026-12-27）
     }
     return list.map(p => p.key === entry.key ? merged : p);
   }
@@ -477,7 +509,10 @@
   //   create  ＝雲端還沒有這章 → 建立紀錄＋統計照 statsInc 加＋profile.totalDays +1
   //   upgrade ＝雲端已有、但當時沒默想，這次有 → 只補默想欄位＋reflectionCount +1
   //   noop    ＝雲端已有（別的裝置、別的分頁或上次補送其實已成功）→ 什麼都不加
+  //   wait    ＝知道是哪一篇默想、但還拿不到那篇的文字 → 先不寫、留在待送（2026-12-27）。
+  //             先寫的話會變成「有默想但沒有字」，之後又被當成 noop，日記就永遠看不到那一篇
   function planChapterWrite(existing, entry) {
+    if (entry.hasReflection && entry.reflId && !entry.reflectionText && !(existing && existing.hasReflection)) return { op: 'wait', chapterData: null, statsInc: {}, profileInc: 0 };
     const RECORD_FIELDS = ['date', 'timeOfDay', 'choiceSelected', 'hasReflection', 'hasRead',
       'reflectionText', 'mood', 'interact', 'aiResponse', 'aiIsFallback'];
     if (!existing) {
@@ -553,18 +588,18 @@
   }
 
   return {
-    chapterKey, getChapter, resetChapterIndex,
+    chapterKey, getChapter, resetChapterIndex, getChapterInfo, allChapterInfo, registerChapters,
     dateStr, calDateStr, calWeekOfMonth, calWeeksInMonth, timeOfDay, formatThreadTime,
     shouldShowVersionNotice, statHourFlags,
     chapterLabel, chapterFull, bookOfChapter,
     getScheduleChapters, findScheduleDate, isMakeupChapterOn,
-    isChapterDoneIn, bookProgress, pickDefaultChapterFrom, todayChapterFor,
+    isChapterDoneIn, bookProgress, pickDefaultChapterFrom, dayContentMismatch, todayChapterFor,
     STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
     totalDevotionDays, bestStreak, UNVERIFIED_ITEMS, currentItemVerse, verifiedItemVerse, equippedVerses,
     chapterType, reviewChapters, choiceEmoji,
     interactKind, seededShuffle, interactLayout, interactSummary,
-    reflPendingKey, parseReflPending, addReflPending, removeReflPending,
-    chapterPendingKey, parseChapterPending, upsertChapterPending, removeChapterPending, planChapterWrite,
+    REFL_PENDING_MAX, reflPendingKey, parseReflPending, addReflPending, removeReflPending,
+    CHAPTER_PENDING_MAX, chapterPendingKey, parseChapterPending, upsertChapterPending, removeChapterPending, planChapterWrite,
     itemIdentity, mergeSyncState, ownerAction,
   };
 });

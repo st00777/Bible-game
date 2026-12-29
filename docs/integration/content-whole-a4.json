@@ -1,0 +1,145 @@
+{
+  "base": "16059d22e517cfa3e41d9ac810cdd229960f633d",
+  "baseline": "f99e0b47166eb0d21da487553322109039c9a491",
+  "code": "d9391d90f78eefbcb8f33faa3a1a93f0b5cad7d1",
+  "node": "v24.18.0",
+  "chrome": "159.0.8154.113",
+  "localOnly": true,
+  "synthetic": true,
+  "tests": {
+    "pass": 361,
+    "fail": 0,
+    "skip": 0,
+    "mutationsDetected": 3
+  },
+  "whole": {
+    "initialGzipBytes": {
+      "before": 737410,
+      "after": 743072,
+      "delta": 5662
+    },
+    "assets": [
+      {
+        "file": "core.js",
+        "bytes": 37171,
+        "gzipBytes": 14487,
+        "sha256": "a65cf9946340ec308f207d194127e954c74f3a1b50eaf73bc3e5737ac5a2eb7e"
+      },
+      {
+        "file": "schedule.js",
+        "bytes": 10209,
+        "gzipBytes": 3039,
+        "sha256": "c5371dcd1b450db9c13f8f053aae4eebe06e2b9d6003dd66638d7248d7c90874"
+      },
+      {
+        "file": "content-loader.js",
+        "bytes": 6769,
+        "gzipBytes": 2778,
+        "sha256": "dcbd5678e1c5fdda1c282d54b56b745a3114ea3f1c560dad76e364eeb04e0666"
+      },
+      {
+        "file": "shared/feedback-schema.js",
+        "bytes": 6412,
+        "gzipBytes": 2734,
+        "sha256": "d945d72e8cf1099eba377b40165aea11379fc2d44afba33f43add07c8821830e"
+      },
+      {
+        "file": "app.js",
+        "bytes": 258463,
+        "gzipBytes": 85669,
+        "sha256": "9df8510d1a8e5b22ba4d39f4dacd811d3677e54bb299ac85ba8d277e8ff6bdcf"
+      },
+      {
+        "file": "content.js",
+        "bytes": 1871703,
+        "gzipBytes": 597190,
+        "sha256": "72b68fffe38529a7bd9630005eef5a84ad6b93bc3d482f0246a29894d097df8e"
+      },
+      {
+        "file": "bible-game-v2.html",
+        "bytes": 151002,
+        "gzipBytes": 37175,
+        "sha256": "59629df2deca61e073dd66269715975f0a561cceec7a8809529d917aa223c4e1"
+      }
+    ],
+    "cases": {
+      "normal": {
+        "requests": [
+          "/content.js"
+        ],
+        "elapsedMs": 539
+      },
+      "failOnce": {
+        "requests": [
+          "/content.js",
+          "/content.js"
+        ],
+        "elapsedMs": 451
+      },
+      "failTwice": {
+        "requests": [
+          "/content.js",
+          "/content.js",
+          "/content.js"
+        ],
+        "elapsedMs": 535
+      },
+      "slow": {
+        "requests": [
+          "/content.js"
+        ],
+        "elapsedMs": 10482
+      },
+      "newPage": {
+        "requests": [
+          "/content.js"
+        ],
+        "elapsedMs": 448
+      },
+      "oldPage": {
+        "requests": [
+          "/content.js"
+        ],
+        "elapsedMs": 442
+      },
+      "newContent": {
+        "requests": [
+          "/content.js"
+        ],
+        "elapsedMs": 449
+      },
+      "rollback": {
+        "requests": [
+          "/content.js",
+          "/content.js"
+        ],
+        "elapsedMs": 570
+      }
+    }
+  },
+  "performance": {
+    "bytesPerSecond": 200000,
+    "latencyMs": 150,
+    "cpuSlowdown": 4,
+    "metric": "ms to enabled start button with day label",
+    "before": [
+      4327,
+      4303,
+      4312,
+      4303,
+      4295
+    ],
+    "after": [
+      4228,
+      4239,
+      4208,
+      4236,
+      4240
+    ]
+  },
+  "split": {
+    "initialGzipBytes": 294139,
+    "chapters": 329,
+    "volumes": 28
+  }
+}
