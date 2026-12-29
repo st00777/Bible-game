@@ -93,7 +93,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
       },
     },
     currentUser: null, unlockedAchievements: {}, firestoreSaveTimer: null, sessionHasRead: false, chapterReadDone: false, selectedChapter: 'NUM4', CHAPTERS: [{ chapter: 'GEN1' }],
-    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {}, _reflDraftOwner: null, _draftOwnerNow: () => null, _openUndone: true,   // B-CC（2026-12-28）
+    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {}, homeSync() { calls.push(['back', w.currentUser && w.currentUser.uid, w.eval('getStateOwner()'), w.eval('state.name'), w.eval('_lineLoginPending')]); }, _reflDraftOwner: null, _draftOwnerNow: () => null, _openUndone: true,   // B-CC（2026-12-28）
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
@@ -681,4 +681,34 @@ test('applyWear：兩支手機同時換不同部位，同步後兩邊都保留',
     assert.equal(s.hat, '👑');
     assert.equal(s.item, '📖');
   }
+});
+
+// ── 新首頁掛回來（C1 前置，2026-12-30）：每一條登入／未登入的路都要通知，而且通知時資料已經是現在這個人的 ──
+const backs = x => x.calls.filter(c => c[0] === 'back');
+test('同一個人回訪：不等雲端讀完就掛回來，讀完再通知一次', async () => {
+  const x = world({ local: player(['NUM4']), owner: 'u1', cloud: { u1: player(['NUM4']) } }); x.net.slow = 60;
+  const p = x.w.authChange({ uid: 'u1' }); await tick(5);
+  assert.deepEqual(backs(x), [['back', 'u1', 'u1', '甲', false]]); await p; assert.equal(backs(x).length, 2);
+});
+test('訪客開啟、登出換回訪客、換成別的帳號：最後都有掛回來，過程中不會拿上一個人的資料', async () => {
+  const x = world({ local: player(['NUM4'], { name: '訪客' }), owner: 'guest', cloud: { u1: player(['NUM5']), u2: player(['NUM6'], { name: '乙' }) } });
+  await x.logout(); assert.deepEqual(backs(x), [['back', null, 'guest', '訪客', false]]);
+  await x.login('u1'); assert.deepEqual(backs(x).at(-1), ['back', 'u1', 'u1', '甲', false]);
+  await x.login('u2'); assert.deepEqual(backs(x).at(-1), ['back', 'u2', 'u2', '乙', false]);
+  await x.logout(); assert.deepEqual(backs(x).at(-1), ['back', null, 'guest', '訪客', false]);
+  for (const [, uid, owner] of backs(x)) assert.equal(owner, uid || 'guest');
+  const last = x.calls.map(c => c[0]); assert.ok(last.lastIndexOf('back') > last.lastIndexOf('busy'), '擋板收掉之後才通知');
+});
+test('LINE 登入失敗：放開擋板後掛回來', async () => {
+  const x = world({ local: player(['NUM4'], { name: '訪客' }), owner: 'guest', flags: { line_state: 'x' } });
+  x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
+  assert.deepEqual(backs(x), [['back', null, 'guest', '訪客', false]]);
+});
+test('手上還是上一個人的進度時不掛回來：LINE 驗證失敗但登入通知還沒到、換人換到一半出錯', async () => {
+  const x = world({ local: player(['NUM4']), owner: 'u1' });
+  x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
+  assert.equal(x.w.eval('_lineLoginPending'), false); assert.deepEqual(backs(x), []);
+  const y = world({ local: player(['NUM4']), owner: 'u1', cloud: { u2: player(['NUM6'], { name: '乙' }) } });
+  y.w.eval('switchToOwner = () => { throw new Error("空間不足"); }'); await y.login('u2');
+  assert.equal(y.state().name, '甲'); assert.deepEqual(backs(y), []);
 });

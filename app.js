@@ -253,6 +253,12 @@ function _tellHome(reason) {
   try { if (typeof homeChanged === 'function') homeChanged(reason); } catch (e) { console.error('[home]', e); }
 }
 
+// 帳號判定完、擋板收掉以後，讓新首頁掛回來（homeSync 由 C1 提供；該不該掛由它自己判斷，還沒有就什麼都不做）
+function _homeBack() {
+  if (getStateOwner() !== (currentUser ? currentUser.uid : 'guest')) return;   // 登入通知還沒到、或換人換到一半出錯：手上還是上一個人的進度，不掛
+  try { if (typeof homeSync === 'function') homeSync(); } catch (e) { console.error('[home]', e); }
+}
+
 // ── 雲端主文件同步（2026-12-22 改為交易）──────────────────────────
 // 不變式：進度只會增加。每次都用交易「讀雲端最新版 → 和手機取聯集 → 寫回」，從不把手機這份直接蓋上去。
 // 所以舊分頁、舊手機、逾時後才送達的寫入，都清不掉雲端已有的進度。交易一定讀伺服器，不會把手機快取當成雲端。
@@ -486,7 +492,7 @@ function handleLineLoginClick() {
 
 let _lineLoginPending = false;   // 從 LINE 回來、還在換登入憑證：這段時間擋住畫面，不讓人先建角色或完成章節
 function _endLineLogin() {
-  _lineLoginPending = false; _loginBusy(null);
+  _lineLoginPending = false; _loginBusy(null); _homeBack();
   if (!currentUser && !state.setup) _backToWelcome();
 }
 // 還沒有角色的人登入沒成功 → 回到有登入按鈕的歡迎畫面，不能停在建立角色頁（那裡沒有登入入口）
@@ -1236,6 +1242,7 @@ function _checkDrift() {
   if (_whoNow() !== _memOwner) return;   // 歸屬先變回來、這一頁的登入通知還沒到：拿錯人重跑會把對方登出，繼續擋著，等通知來收
   _driftHeld = false; _loginBusy(null);
   if (currentUser) _runSettle(currentUser, ++_authSeq).then(() => { flushReflPending(); flushChapterPending(); flushAchPending(); });
+  else _homeBack();
 }
 
 let achievementQueue = [];
@@ -1586,6 +1593,7 @@ auth.onAuthStateChanged(async user => {
     } else if (owner === 'legacy') {
       setStateOwner('guest');   // 改版前就以訪客身分在玩的裝置
     }
+    _homeBack();
     return;
   }
   await _runSettle(user, seq);
@@ -1623,7 +1631,7 @@ function _runSettle(user, seq) {
     if (r.ok) return settle();
     stuck = true;
   });
-  const p = work.then(() => { if (seq === _authSeq) _loginBusy(stuck ? 'slow' : null); });
+  const p = work.then(() => { if (seq === _authSeq) { _loginBusy(stuck ? 'slow' : null); _homeBack(); } });
   _ownerSettled = p;
   return p;
 }
@@ -1694,6 +1702,7 @@ async function _settleOwnerForUser(user, seq) {
   // 手機上收著這個帳號自己的進度（可能有還沒上雲端的）→ 拿回來合併，不能拿訪客那份蓋過去
   if ((action === 'fromGuest' || action === 'fromLegacy') && _worthKeeping((_readStash()[user.uid] || {}).state)) action = 'switch';
   if (action === 'same' && state.setup) {   // 已在主畫面，原地同步（舊行為），斷網也照常能玩
+    _homeBack();   // 同一個人回訪：不等雲端讀完，免得先看到舊首頁
     await loadFromFirestore(user.uid);
     return;
   }
