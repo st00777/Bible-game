@@ -1,6 +1,6 @@
 # 新版整合工程介面卡 A–D（總表）
 
-> 2026-12-27 起草，同日 CC 審過一輪。**「已審」不等於「已生效」：第 3 節條件勾完、CC 在這張表寫上「已生效」，叩叩才能動工。[A2](A2.md)、[A3](A3.md)、[A4](A4.md) 已上正式站（12/28）；B-CC、B1、B2 已上正式站（12/29，版號 2026.12.29），自動與真機終驗都過（James 12/30）；**C1 已合進 `integration/home`（12/30，開關關著）**，C2a 看卡片第 10 節，C2b 以後都還沒生效。** 這不是部署授權，每次上正式站另問 James。
+> 2026-12-27 起草，同日 CC 審過一輪。**「已審」不等於「已生效」：第 3 節條件勾完、CC 在這張表寫上「已生效」，叩叩才能動工。[A2](A2.md)、[A3](A3.md)、[A4](A4.md) 已上正式站（12/28）；B-CC、B1、B2 已上正式站（12/29，版號 2026.12.29），自動與真機終驗都過（James 12/30）；**C1 已合進 `integration/home`（12/30，開關關著）**，**C2a 兩包都已完成（12/30，開關關著）**，C2b 以後都還沒生效，要 James 另外同意。** 這不是部署授權，每次上正式站另問 James。
 > 依據：[`phase8-handoff.md`](../phase8-handoff.md) 8.11（最新，其他節不同時以它為準）、[評估](../v8-integration-evaluation-2026-12-27.md)第 10 節、叩叩工程對帳（本機證據資料夾，第 7 節逐列落點見下）。
 > 規則正本：[`team-and-handoff.md`](../../agents/team-and-handoff.md)、[契約 K01–K50](../codex-integration-contract.md)。卡片只寫這一包的事，不放寬任何一條。
 > 起草時 `main` 與 `dev` 都在 9f62453：申 3–14、日期修正、默想草稿保留**都已上線**，8.11 那張進度表還停在上線前。
@@ -20,7 +20,7 @@
 | [B](B.md) B-CC | 默想／AI／完成拆開、成就排隊、LINE 不等圖 | **CC** | `fix/p8b-session-split` → `dev` | `app.js` 紅區 | A 過渡組合上線＋**James 同意 B 施工** | 叩叩唯讀回審＋審查員 | ✅ **已上正式站（2026-12-29，`main` 440df5d）**，James 12/30 真機確認通過（逾時定 10 秒） |
 | [B](B.md) B1、B2 | 首頁通知、換裝；視窗無障礙 | 叩叩 | `codex/p8b1-…`、`codex/p8b2-…` → `dev` | `app.js`、頁面視窗標記 | B-CC | CC；上線問 James（三個同一版） | ✅ **已上正式站（2026-12-29，`main` 440df5d）**，James 12/30 真機確認通過。結果見[上線卡](../../release-card-b-2026-12-29.md) |
 | [C1](C1.md) | 封面、字標、開關、唯讀翻譯層 | 叩叩 | `codex/p8c1-shell` → `integration/home` | `ui/home/**`、轉接器 | — | CC、美術審 | ✅ **已審過合併進 `integration/home`（12/30，PR #373）**，開關關著、沒有上正式站；弱網慢 0.12 秒 James 12/30 接受（只限 C1） |
-| [C2a](C2a.md) | 翻頁、章畫、閱讀、心情、接續 | 叩叩 | 先 `integration/reader`、再 `integration/home` | `ui/reader/**`、`ui/home/**` | C1；CC 接口合進 `integration/reader` | CC、主編 | CC、主編、叩叩都讀過；James 12/30 同意接續並由 CC 派工。**C2a-1 ✅ 已審過合併（12/30，PR #377）**，已併到 `integration/home`；C2a-2 等 CC 備好圖檔、樣式與等嚴檢查 |
+| [C2a](C2a.md) | 翻頁、章畫、閱讀、心情、接續 | 叩叩 | 先 `integration/reader`、再 `integration/home` | `ui/reader/**`、`ui/home/**` | C1；CC 接口合進 `integration/reader` | CC、主編 | CC、主編、叩叩都讀過；James 12/30 同意接續並由 CC 派工。**C2a-1 ✅ 已審過合併（12/30，PR #377）**，已併到 `integration/home`；**C2a-2 ✅ 已審過簽收（12/30，三輪、1,005 秒）**，開關仍關著 |
 | [C2b](C2b.md) | 回應、默想、AI、領獎、穿戴 | 叩叩接畫面 | `codex/p8c2b-…` → `integration/home` | `ui/home/**` | C2a、B-CC | CC、主編 | 草稿；存檔狀態接口已補、AI 逾時已定 10 秒，缺裝備出處表 |
 | [C2c](C2c.md) | 月曆、回顧、旅人、日記 | 叩叩 | `codex/p8c2c-…` → `integration/home` | `ui/home/**` | C1；衣櫃入口等 C2b | CC、主編 | 草稿 |
 | [C3–C5](C3-C5.md) | 登入求助設定；教學；美術清單 | 叩叩 | `codex/p8c3-…`、`p8c4-…`、`p8c5-…` → `integration/home` | `ui/home/**`、求助視窗位置 | C3 等 C1；C4 等 C3；C5 等 C1 | CC、主編、美術審；圖檔 James 認定 | 草稿 |

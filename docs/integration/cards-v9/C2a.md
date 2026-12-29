@@ -46,7 +46,7 @@
 3. 圖慢、圖壞、沒有畫布、途中離開、途中換人：都能進閱讀或回首頁，舊動畫不會把人帶回來。
 4. 沒有專屬章畫的章：扉頁文字用章名與金句出處；通用圖標明是通用圖。
 5. **試作寫死在程式裡的章節說明（`chapters.js` 的 `visual()`）不帶入**：裡面有經文引句與講解，不在 `content.js`，沒有經過經文驗證與主編。
-5a. **人物與裝備照第 9 版疊在畫上**（`view` 的 `gender`、`outfit`、`items`、`journey`、`days`），圖只用 CC 放進 `img/home/leaf/` 的檔。清單由 CC 用指紋對過 `art-clearance`；標題、替代文字、看畫提示用主編定稿，不抄原稿。
+5a. **人物與裝備照第 9 版疊在畫上**（`view` 的 `gender`、`outfit`、`items`、`journey`、`days`），圖只用 CC 放進 `img/home/leaf/` 的檔；唯一例外是民 9（只有民 9）疊的 `img/reader/num9-cloud-pillar.webp`。清單由 CC 用指紋對過 `art-clearance`；標題、替代文字、看畫提示用主編定稿，不抄原稿。
 5b. **閱讀時的畫面狀態**：開章照舊 `openChapter` → `enterFocusMode`（`focus_enter` 照送一次），同時加 `body.home-reading`：新首頁露出、舊畫面藏住（兩條樣式由 CC 放在 HTML）。「往下」拿掉它，露出舊畫面並捲到 `#scenario-lbl`；「返回」先拿掉它，再 `exitFocusMode({ noScroll: true })`。`homeUnmount()` 一定要拿掉它，這時自然落回舊畫面的同一章。
 5c. 閱讀中收到 `update(view)`：只記下最新的，不重畫閱讀頁、不搶焦點；回封面才用。
 6. 一般章用試作的文字閱讀版面，資料只讀正式欄位：導言、今天看這裡（只出現一次）、大綱、難處說明都找得到（K20）。
@@ -93,7 +93,9 @@
 19. 下列每一條都要測，之後畫面一定有一邊看得到，而且可以按：往下、返回、Esc、換帳號、登出、別的分頁換人、`HOME_STAGE` 關掉、首頁掛載或更新失敗、登入擋板出現、章載不到、翻頁途中離開。
 20. 換人之後新帳號從封面或舊首頁開始，不繼承上一個人的 `focus-mode`。
 21. 求助、字級視窗關掉後，焦點回到按下的那一顆；現行排除 `focus-mode` 的那條要把 `home-reading` 算進來。
-22. 轉接器除 C1 的動作外，可以新增：`read(key)`（整章副本與外連、已讀、XP、已完成）、`markRead`、`setMood`、`nextStep`、`leaveReading`。心情另外給 `{value, options}`，**不放進 C1 的 `view`**，也不進任何通知內容。
+22. 轉接器除 C1 的動作外，可以新增：`read(key)`（整章副本與外連、已讀、XP、已完成）、`markRead`、`setMood`、`nextStep`、`leaveReading`、`openReader(frame)`（→ `readerOpenIn`），連同 C1 六個共 12 個。心情另外給 `{value, options}`，**不放進 C1 的 `view`**，也不進任何通知內容。
+
+23. CC 已備好的正式接口（12/30）：換人時正式流程呼叫 `homeUnmount('owner')`（退出 `focus-mode`、不送 `focus_exit`；新首頁先出錯收掉、之後才換人也算）；換章與登入擋板出現時呼叫 `homeReadingCheck()`（內容由轉接器寫）；開章前用 `calShowChapter(ch)` 把日期列對齊那一章，免得從補讀日回封面後，今天的情境題被 `day-mismatch` 藏住。
 
 ### 5.5 文字定稿（主編 2026-12-30；照抄，不自行增減）
 
@@ -144,7 +146,7 @@
 
 ## 7. 失敗與回退
 
-閱讀模組載不到：退回文字閱讀。圖 4 秒沒到：退回文字。整包回退＝`HOME_STAGE` 關掉，或把 `READER_CHAPTERS` 清空只關圖文。
+新首頁自己的閱讀檔載不到（10 秒）：露出舊畫面同一章。圖文模組載不到：退回文字閱讀。扉頁章畫等 2.4 秒就能往下走；圖文頁裡的插畫 4 秒沒到，模組自己退回文字。整包回退＝`HOME_STAGE` 關掉，或把 `READER_CHAPTERS` 清空只關圖文。
 
 ## 8. 交件
 
@@ -165,6 +167,7 @@ team-and-handoff 第 6 節全部；C2a-1 附上表逐列「做到／沒做到」
 - [x] CC 接口審過並合進 `integration/reader`（12/30，PR #376；叩叩回審五輪、審查員兩項必改都已修）
 - [x] 新文字主編定稿（第 5.5 節）
 - [x] 叩叩以施工者身分讀過卡片（12/30：C2a-1 可以施工；C2a-2 要先補，已補進 5.4、5.4a、第 6 節，派工前再讀一次）
-- C2a-2 另加：[x] C2a-1 審過合併（12/30，PR #377，三輪、313 秒）　[x] CC 合回 `integration/home`（12/30）　[ ] 放好圖檔與兩條樣式　[ ] CC 換好第 6 節的等嚴檢查　[ ] 副本附上第 9 版指定來源（去掉經文引句）、章畫文字表、假資料
+- C2a-2 另加：[x] C2a-1 審過合併（12/30，PR #377，三輪、313 秒）　[x] CC 合回 `integration/home`（12/30）　[x] 放好圖檔與兩條樣式（PR #380）　[x] CC 換好第 6 節的等嚴檢查　[x] 副本附上第 9 版指定來源（去掉經文引句）、章畫文字表、假資料
+- [x] **C2a-2 審過簽收（12/30，三輪、1,005 秒）**，見 [`home-c2a2-delivery.md`](../home-c2a2-delivery.md)
 
 **次數上限**（[`cc-dispatch-trial.md`](../../agents/cc-dispatch-trial.md) 第 7 節）：C2a-1、C2a-2 各自初版＋兩次修正，叩叩施工累計各兩小時。到了還沒過就停，交 James。
