@@ -106,3 +106,6 @@ public/img/art/
 # 新閱讀頁經文小檔：授權確認前不進公開版本庫（James 2026-12-27）。本機用 npm run build:reader-verses 產生
 /ui/reader/verses.js
 /public/ui/reader/verses.js
+# 分卷產物僅在版本庫外產生及驗收
+/content/
+/public/content/

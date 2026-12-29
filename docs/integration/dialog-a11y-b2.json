@@ -1,0 +1,453 @@
+{
+  "pr": 363,
+  "base": "b5b6abff1b4ecf83eed8fa3ad69d979f33b9e41c",
+  "implementation": "1420b36d513fb78fb8ad47857c7597f9f50a5a48",
+  "spec": "docs/integration/cards-v9/B.md 4.4, 5.8–13, 6–8",
+  "environment": {
+    "os": "macOS 15.5",
+    "node": "v24.18.0",
+    "chrome": "159.0.8154.113",
+    "headless": true,
+    "realDevices": false,
+    "synthetic": true,
+    "backend": "tools/reliability/fake-firebase.js",
+    "evidence": "~/bible-work/evidence/363/"
+  },
+  "npm": {
+    "tests": 438,
+    "pass": 436,
+    "fail": 2,
+    "skipped": 0,
+    "failures": [
+      "public mirror not synced by design (CC only)",
+      "scripts/build-isolated-preview.js:105 exact legacy feedback-overlay tag no longer matches. Build failed before isolated-preview cases ran."
+    ]
+  },
+  "sizes": {
+    "app.js": {
+      "raw": 281852,
+      "gzip": 93816
+    },
+    "bible-game-v2.html": {
+      "raw": 152815,
+      "gzip": 37458
+    },
+    "test/dialog-a11y.test.js": {
+      "raw": 8119,
+      "gzip": 3025
+    }
+  },
+  "splitFirstDownload": {
+    "previous": 300813,
+    "bytes": 302255,
+    "level": "warn",
+    "delta": 1442,
+    "failAt": 320000,
+    "remaining": 17745
+  },
+  "focus": {
+    "entry": "container",
+    "method": "Guest setup then open via shared entries with more-menu-btn focused. 60 genuine Tab and 6 Shift+Tab per dialog per mode. Escape leaves open. Four stacks tested separately.",
+    "modes": [
+      "whole",
+      "split"
+    ],
+    "identicalRecords": true,
+    "perMode": [
+      {
+        "id": "mood-overlay",
+        "entry": "mood-overlay",
+        "name": "今天的心情",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 6,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "tut-overlay",
+        "entry": "tut-overlay",
+        "name": "遊戲說明",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 3,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "reset-overlay",
+        "entry": "reset-overlay",
+        "name": "重置進度",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 3,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "feedback-overlay",
+        "entry": "feedback-overlay",
+        "name": "曠野呼聲",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 16,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "feedback-login-prompt",
+        "entry": "feedback-login-prompt",
+        "name": "具名留言需要先登入",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "diary-overlay",
+        "entry": "diary-overlay",
+        "name": "靈修日記",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "diary-detail-overlay",
+        "entry": "diary-detail-overlay",
+        "name": "日記詳情",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "my-msgs-overlay",
+        "entry": "my-msgs-overlay",
+        "name": "我的留言",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "my-msg-thread-overlay",
+        "entry": "my-msg-thread-overlay",
+        "name": "留言對話",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "fontsize-overlay",
+        "entry": "fontsize-overlay",
+        "name": "字體大小",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 4,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "ach-unlock-overlay",
+        "entry": "ach-unlock-overlay",
+        "name": "成就徽章",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "book-detail-overlay",
+        "entry": "book-detail-overlay",
+        "name": "書卷詳情",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "ward-overlay",
+        "entry": "ward-overlay",
+        "name": "我的衣櫃",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 7,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "reward-overlay",
+        "entry": "reward-overlay",
+        "name": "今日裝備",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "confirm-overlay",
+        "entry": "confirm-overlay",
+        "name": "確認操作",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "month-picker-overlay",
+        "entry": "month-picker-overlay",
+        "name": "選擇月份",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "nt-finale-overlay",
+        "entry": "nt-finale-overlay",
+        "name": "新約之旅終點",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 1,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "version-overlay",
+        "entry": "version-overlay",
+        "name": "遊戲更新",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "profile-overlay",
+        "entry": "profile-overlay",
+        "name": "個人資料",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 8,
+        "returned": "more-menu-btn"
+      },
+      {
+        "id": "profile-nudge-overlay",
+        "entry": "profile-nudge-overlay",
+        "name": "個人資料提問",
+        "tab": 60,
+        "reverse": 6,
+        "targets": 2,
+        "returned": "more-menu-btn"
+      }
+    ],
+    "closedTabPerMode": 60,
+    "stacks": [
+      "reward > ward > .r-tryon",
+      "reward above later achievement > achievement > opener",
+      "diary > detail > .diary-card",
+      "feedback > login prompt > submit"
+    ],
+    "busyInaccessiblePerMode": 20,
+    "removedOpenerFallback": true,
+    "focusThrows": "147 restored, then scrolled to 247",
+    "exceptions": {
+      "whole": [],
+      "split": []
+    }
+  },
+  "player": [
+    {
+      "version": "whole",
+      "guest": true,
+      "feedbackPromptReturned": true,
+      "complete": true,
+      "wardReturned": true,
+      "achievementAfterReward": true,
+      "unlocked": true
+    },
+    {
+      "version": "split",
+      "guest": true,
+      "feedbackPromptReturned": true,
+      "complete": true,
+      "wardReturned": true,
+      "achievementAfterReward": true,
+      "unlocked": true
+    }
+  ],
+  "mixedRollbackDual": {
+    "oldJS": 20,
+    "oldPage": 20,
+    "mutantDiff": 303464,
+    "currentDiff": 0,
+    "rollbackDiff": 0,
+    "unchangedFields": 15,
+    "dual": {
+      "pages": 1,
+      "samePageFrames": 2,
+      "rounds": 5,
+      "bothKept": true
+    }
+  },
+  "visuals": {
+    "old": "b5b6abf",
+    "mode": "whole",
+    "matrix": [
+      [
+        390,
+        844,
+        "md"
+      ],
+      [
+        390,
+        844,
+        "sm"
+      ],
+      [
+        390,
+        844,
+        "lg"
+      ],
+      [
+        360,
+        740,
+        "md"
+      ],
+      [
+        360,
+        740,
+        "lg"
+      ],
+      [
+        320,
+        568,
+        "md"
+      ],
+      [
+        320,
+        568,
+        "lg"
+      ],
+      [
+        844,
+        390,
+        "md"
+      ],
+      [
+        844,
+        390,
+        "lg"
+      ]
+    ],
+    "timeZone": "Asia/Taipei",
+    "hours": [
+      "10:30",
+      "22:30"
+    ],
+    "date": "2026-12-18",
+    "sampleMs": [
+      0,
+      150,
+      450
+    ],
+    "method": "Open and close, compare viewport PNG decoded RGBA without mask or tolerance. CSS transitions and independent animations paused at matched times. System fonts, software rendering. 20 at 390x844 md day. Wardrobe, tutorial, month picker at remaining 17 combinations.",
+    "pairs": 426,
+    "differingPixels": 0,
+    "byDialog": {
+      "mood-overlay": 6,
+      "tut-overlay": 108,
+      "reset-overlay": 6,
+      "feedback-overlay": 6,
+      "feedback-login-prompt": 6,
+      "diary-overlay": 6,
+      "diary-detail-overlay": 6,
+      "my-msgs-overlay": 6,
+      "my-msg-thread-overlay": 6,
+      "fontsize-overlay": 6,
+      "ach-unlock-overlay": 6,
+      "book-detail-overlay": 6,
+      "ward-overlay": 108,
+      "reward-overlay": 6,
+      "confirm-overlay": 6,
+      "month-picker-overlay": 108,
+      "nt-finale-overlay": 6,
+      "version-overlay": 6,
+      "profile-overlay": 6,
+      "profile-nudge-overlay": 6
+    },
+    "animationProfilesChecked": 40,
+    "firstPass": "Two achievement midpoint frames differed until independent bounce animation was also sampled by time. Cold auto-open differed by 616 pixels due to default focus ring, corrected in implementation and rerun."
+  },
+  "mutations": [
+    {
+      "bad": "HTML 靜態 inert 並漏標名稱",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 標記：19 個一般視窗與月份選擇器都有名稱，不把 inert 寫死"
+    },
+    {
+      "bad": "漏記日記卡觸控來源",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 點擊：日記卡沒有自動取得焦點，關詳情仍回到那張卡"
+    },
+    {
+      "bad": "漏掉自動開窗的外框處理",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 開關：開機全關、逐個移焦、重開不搶焦點、關閉回原處"
+    },
+    {
+      "bad": "取消開機同步",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 開關：開機全關、逐個移焦、重開不搶焦點、關閉回原處"
+    },
+    {
+      "bad": "同層反轉文件順序",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 疊層：衣櫃看 z-index，同層成就按文件順序，保留首次捲動鎖"
+    },
+    {
+      "bad": "成就跳過共用入口",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 疊層：衣櫃看 z-index，同層成就按文件順序，保留首次捲動鎖"
+    },
+    {
+      "bad": "忽略觸發者已移除",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 焦點退路：開啟者被移除時回下層，再回主區"
+    },
+    {
+      "bad": "反向也跳第一個",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 鍵盤：雙向循環，跳過隱藏和停用，無按鈕時留在容器，不攔 Esc"
+    },
+    {
+      "bad": "略過擋板優先檢查",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 登入擋板：不解除 inert，擋板收起後重建只有最上層可操作"
+    },
+    {
+      "bad": "移焦失敗向外拋",
+      "command": "node --test (targeted)",
+      "failure": "✖ B2 容錯：移入與返回都拋例外，視窗仍可關閉、解鎖與復位"
+    },
+    {
+      "bad": "刪除 complete 接線",
+      "command": "npm test",
+      "failure": "✖ B1 接線 complete：完成一章只發一次完成通知"
+    },
+    {
+      "bad": "刪除 reset 接線",
+      "command": "npm test",
+      "failure": "✖ B1 接線 reset：訪客重置後訂閱者讀到空進度"
+    },
+    {
+      "bad": "刪除 tab 接線",
+      "command": "npm test",
+      "failure": "✖ B1 接線 tab：另一分頁更新後才通知並重畫"
+    }
+  ],
+  "unverified": [
+    "real iPhone / Android / LINE",
+    "screen readers",
+    "real accounts and backend",
+    "weak network",
+    "public sync",
+    "isolated preview build",
+    "full B rollback",
+    "deployment"
+  ]
+}

@@ -98,7 +98,7 @@ test('情境一-e 本機佇列同一章合併時，保留第一次作答的 cont
   const merged = core.upsertChapterPending([first], later);
   assert.equal(merged.length, 1);
   assert.equal(merged[0].contentRev, 0);
-  assert.equal(merged[0].opId, '1');
+  assert.equal(merged[0].opId, '2');   // 2026-12-27：補上默想就換新的識別碼（只用來清佇列），答案與 contentRev 仍是第一次的
 });
 
 // ═══ 情境二：新舊客戶端混用 ══════════════════════════════════════

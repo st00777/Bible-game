@@ -1,0 +1,276 @@
+{
+  "base": "a4b6c9a6314eab80469229f4e141445276e7f0fe",
+  "main": "9f624538ce0058b3444dee4bb3410c52eac6f988",
+  "node": "v24.18.0",
+  "zlib": "1.2.12",
+  "compression": "gzipSync (defaults, per file)",
+  "sources": [
+    {
+      "file": "content.js",
+      "bytes": 1871445,
+      "gzipBytes": 597096,
+      "sha256": "285d6cb0280ae0f7eeb2a47588405c6131ba6ce8047d6deaf3e627a55a6e8b56"
+    },
+    {
+      "file": "schedule.js",
+      "bytes": 10209,
+      "gzipBytes": 3039,
+      "sha256": "c5371dcd1b450db9c13f8f053aae4eebe06e2b9d6003dd66638d7248d7c90874"
+    }
+  ],
+  "chapters": 329,
+  "books": 28,
+  "volumeCount": 28,
+  "prelistedWithoutContent": 20,
+  "scheduledDays": 303,
+  "combinedDays": 26,
+  "index": {
+    "file": "index.js",
+    "bytes": 238071,
+    "gzipBytes": 73182,
+    "sha256": "f3dd6b1b9c1d2163fcd181415f3389590c32e78f8b2c782c26c2e4543dcd0a35",
+    "chapters": 329
+  },
+  "volumes": [
+    {
+      "file": "vol/ACT.json",
+      "bytes": 62631,
+      "gzipBytes": 22223,
+      "sha256": "7756e7edf256c8c68c311d955599c727c6b6ab76fb5aacb09f16525b75e30191",
+      "chapters": 19
+    },
+    {
+      "file": "vol/ROM.json",
+      "bytes": 57892,
+      "gzipBytes": 19677,
+      "sha256": "1544e36dfad5a91ec03543bb0f2978c01f2ab79aa56876113608beeded3107d6",
+      "chapters": 16
+    },
+    {
+      "file": "vol/COR1.json",
+      "bytes": 60625,
+      "gzipBytes": 19605,
+      "sha256": "01570dcb1dfebc6e35b73211ecddda3935127b8c263ae36865e3ab45565573aa",
+      "chapters": 16
+    },
+    {
+      "file": "vol/COR2.json",
+      "bytes": 48925,
+      "gzipBytes": 15966,
+      "sha256": "157d80b0b494ca61d83a999b58f829b20f2f5a3bd708d159f3d6c6dfe48122f6",
+      "chapters": 13
+    },
+    {
+      "file": "vol/GAL.json",
+      "bytes": 24324,
+      "gzipBytes": 9602,
+      "sha256": "32899a9c8c0143a3b34707f1c584a0b7fdef992f35316cdb2abb49b367e8f657",
+      "chapters": 6
+    },
+    {
+      "file": "vol/EPH.json",
+      "bytes": 32080,
+      "gzipBytes": 12377,
+      "sha256": "03e9ffb1f9a4297f2bea94aa72bbd8785788b2fa538047fc3569bb4dc4664545",
+      "chapters": 6
+    },
+    {
+      "file": "vol/PHP.json",
+      "bytes": 22276,
+      "gzipBytes": 8902,
+      "sha256": "dfadf6a666cc7766037bb5bd7f7fe8d4391f0cf1adf9f475a81299e554ed22ca",
+      "chapters": 4
+    },
+    {
+      "file": "vol/COL.json",
+      "bytes": 18059,
+      "gzipBytes": 8034,
+      "sha256": "266efb885cda8534bfdab71ac1d1d721a42f5fa8a035e9f314f95d280731dc14",
+      "chapters": 4
+    },
+    {
+      "file": "vol/TH1.json",
+      "bytes": 25137,
+      "gzipBytes": 10236,
+      "sha256": "3829f42e0f9f314e89ef06d734e0770377c64fd34ad780c4c6935f91e37f7088",
+      "chapters": 5
+    },
+    {
+      "file": "vol/TH2.json",
+      "bytes": 15525,
+      "gzipBytes": 6385,
+      "sha256": "3c9f2ede73c935f2825599fc7521c5369ed0124a61a4a61eb0f095e1af2efc74",
+      "chapters": 3
+    },
+    {
+      "file": "vol/TIM1.json",
+      "bytes": 28166,
+      "gzipBytes": 11180,
+      "sha256": "3289885c2d86a2daa2d91bd6a86c37754153790e9f7676ad89d384dbde62f7de",
+      "chapters": 6
+    },
+    {
+      "file": "vol/TIM2.json",
+      "bytes": 19903,
+      "gzipBytes": 8003,
+      "sha256": "b132e62fb56fa6a2f4b316b899756f3ee356d2341a3abd1ab176052a8cc89fd4",
+      "chapters": 4
+    },
+    {
+      "file": "vol/TIT.json",
+      "bytes": 15949,
+      "gzipBytes": 6777,
+      "sha256": "d2babcbc352153010a5966043ec9c01d53dcf31d9132f187225e3454e1704a51",
+      "chapters": 3
+    },
+    {
+      "file": "vol/PHM.json",
+      "bytes": 6796,
+      "gzipBytes": 3244,
+      "sha256": "c4a9692075f33d7d937c4e0dd719546fe7740d9d950c513304a43c7c783a4827",
+      "chapters": 1
+    },
+    {
+      "file": "vol/HEB.json",
+      "bytes": 64653,
+      "gzipBytes": 23635,
+      "sha256": "6ce9c15eb0fb539135332bdbbcbf78b26aeb14966071608b0af3fc2e32fd6912",
+      "chapters": 13
+    },
+    {
+      "file": "vol/JAS.json",
+      "bytes": 25600,
+      "gzipBytes": 10045,
+      "sha256": "678e89a10e3547746464f3dcbcf331a20b4dca4434e47e2cdee3a74958e78133",
+      "chapters": 5
+    },
+    {
+      "file": "vol/PE1.json",
+      "bytes": 28357,
+      "gzipBytes": 10415,
+      "sha256": "0ecc3771f3236811fed79fa92ee459dd2e321528ea0e50b75d20883745bec584",
+      "chapters": 5
+    },
+    {
+      "file": "vol/PE2.json",
+      "bytes": 17649,
+      "gzipBytes": 6881,
+      "sha256": "0c308d5a6f63c5c765968dda548b4bb565b835304190e3bfcf4185b7b8aef3d4",
+      "chapters": 3
+    },
+    {
+      "file": "vol/JN1.json",
+      "bytes": 25034,
+      "gzipBytes": 8891,
+      "sha256": "201b0a1c016c2a6f72164ebb12359a3eedd83146b7830a6d389c3c8fb02dc19a",
+      "chapters": 5
+    },
+    {
+      "file": "vol/JN2.json",
+      "bytes": 4918,
+      "gzipBytes": 2378,
+      "sha256": "005598bd565413aabad9552052985bb68acfa64de6767cacb8473c1c2b876542",
+      "chapters": 1
+    },
+    {
+      "file": "vol/JN3.json",
+      "bytes": 4976,
+      "gzipBytes": 2325,
+      "sha256": "3e60b7f33d9a6f871284d0fea2b12afb6ac771a9d3e2f13c5b79418b6bf68d94",
+      "chapters": 1
+    },
+    {
+      "file": "vol/JUD.json",
+      "bytes": 5535,
+      "gzipBytes": 2554,
+      "sha256": "89a8701667f4fb625854bf082dfa90df6cec51e9648bc7ead07b70a4668b80fd",
+      "chapters": 1
+    },
+    {
+      "file": "vol/REV.json",
+      "bytes": 86230,
+      "gzipBytes": 30584,
+      "sha256": "e81e01c179b6982a183706172e3b0f5e40ce0514dda4a27dfb54ea75a58a03fa",
+      "chapters": 22
+    },
+    {
+      "file": "vol/GEN.json",
+      "bytes": 289482,
+      "gzipBytes": 98263,
+      "sha256": "72086410235dcec3479d5590a39a9434798ab8239684f89f1bf302434388e3c8",
+      "chapters": 50
+    },
+    {
+      "file": "vol/EXO.json",
+      "bytes": 279694,
+      "gzipBytes": 90443,
+      "sha256": "3ebe69ad17c0f4ff15654bd24eec4efa302a3d99992162155bba30cdc4a56adb",
+      "chapters": 40
+    },
+    {
+      "file": "vol/LEV.json",
+      "bytes": 164329,
+      "gzipBytes": 50881,
+      "sha256": "29fc39973ae0ab933f35630e56e758aab69120bb891644bc5b94c3bb01e700a0",
+      "chapters": 27
+    },
+    {
+      "file": "vol/NUM.json",
+      "bytes": 173629,
+      "gzipBytes": 56120,
+      "sha256": "c9b183e382cc29e60164f0551a68fa7744ec2938ae11139dcf382b695abdbe86",
+      "chapters": 36
+    },
+    {
+      "file": "vol/DEU.json",
+      "bytes": 76361,
+      "gzipBytes": 26906,
+      "sha256": "6f6be46ad8a9bf90b739de4355c4d1e76366acb79a0ba5231f6d079697dceaa3",
+      "chapters": 14
+    }
+  ],
+  "largestVolume": {
+    "file": "vol/GEN.json",
+    "bytes": 289482,
+    "gzipBytes": 98263,
+    "sha256": "72086410235dcec3479d5590a39a9434798ab8239684f89f1bf302434388e3c8",
+    "chapters": 50
+  },
+  "estimatedInitialDownload": {
+    "baseFiles": [
+      {
+        "file": "bible-game-v2.html",
+        "bytes": 148327,
+        "gzipBytes": 36283,
+        "sha256": "749889ff30b6e02211f50a29bff6b8ac1e1cb5bb386c6c24235f531141c586f0"
+      },
+      {
+        "file": "app.js",
+        "bytes": 231435,
+        "gzipBytes": 76548,
+        "sha256": "840138d0b82168926a06580e6abb25e7e667ddc184169972b41e78e67c578d80"
+      },
+      {
+        "file": "core.js",
+        "bytes": 35561,
+        "gzipBytes": 13986,
+        "sha256": "9e9abfa41dbf9dabc2b8308c77a948167a01a7fabf6823ea61efed16e623d4a8"
+      },
+      {
+        "file": "schedule.js",
+        "bytes": 10209,
+        "gzipBytes": 3039,
+        "sha256": "c5371dcd1b450db9c13f8f053aae4eebe06e2b9d6003dd66638d7248d7c90874"
+      },
+      {
+        "file": "shared/feedback-schema.js",
+        "bytes": 6412,
+        "gzipBytes": 2734,
+        "sha256": "d945d72e8cf1099eba377b40165aea11379fc2d44afba33f43add07c8821830e"
+      }
+    ],
+    "loaderIncluded": false,
+    "formula": "sum(baseFiles.gzipBytes) + index.gzipBytes + largestVolume.gzipBytes",
+    "gzipBytes": 304035
+  }
+}

@@ -9,7 +9,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 // 允許公開的檔案（新增要公開的檔案＝在這裡加一行，審過才上）
-const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'core.js', 'shared/feedback-schema.js'];
+const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'content-loader.js', 'core.js', 'shared/feedback-schema.js'];
 // 書桌主畫面樣品（2026-12-11 James 同意上預覽站給目標朋友試走；靜態頁＋圖，不含金鑰、不連 Firebase）
 PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'hub/book-cover.webp', 'hub/book-page-r.webp', 'hub/book-page-l.webp');
 // 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開轉接器會載入的五個檔（第二輪加 cloud.css）；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/
@@ -62,6 +62,28 @@ test('新閱讀頁經文未放行：verses.js 不受版控、部署一開始就�
   const fn = sh.slice(sh.indexOf('sync_public() {'));
   assert.ok(fn.indexOf('return 1') > 0 && fn.indexOf('return 1') < fn.indexOf('mkdir -p public'), '同步公開檔案前要先中止');
   assert.match(sh, /^set -euo pipefail$/m);
+});
+
+// 分卷產物的供應方式待 James 核准（介面卡 A2 第 2.1 節）：核准前不追蹤、不同步、不部署
+test('分卷產物不進 public/：版本庫沒有追蹤、部署腳本不複製，缺產物時兩條部署路都先擋下', () => {
+  const { execFileSync } = require('node:child_process');
+  assert.equal(execFileSync('git', ['ls-files', '--', 'content/', 'public/content/'], { cwd: ROOT, encoding: 'utf8' }), '');
+  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
+  assert.match(sh, /cp -f [^\n]*\bcontent-loader\.js\b[^\n]* public\//);
+  assert.doesNotMatch(sh, /^\s*(cp|rsync|node scripts\/build-content)[^\n]*\bcontent\//m);
+  for (const cmd of ['hosting', 'channel']) {
+    const body = sh.slice(sh.indexOf(`\n  ${cmd})`), sh.indexOf(';;', sh.indexOf(`\n  ${cmd})`)));
+    assert.ok(body.indexOf('sync_public') < body.indexOf('check_content_supply') && body.indexOf('check_content_supply') < body.indexOf('firebase'), cmd);
+  }
+});
+
+// 過渡組合（介面卡 A4）：公開的頁面直接讀整包，不能引用分卷；要的每一支腳本 public/ 都有，而且和根目錄正本相同
+test('public/ 的頁面只引用 public/ 有的腳本，內容和正本相同', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/bible-game-v2.html'), 'utf8');
+  const own = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="(?!https?:|data:|#)([^"?]+\.js)/g)].map(m => m[1]);
+  assert.ok(own.includes('content.js') && !own.some(f => f.startsWith('content/')));
+  for (const f of ['bible-game-v2.html', ...new Set(own)])
+    assert.ok(fs.readFileSync(path.join(ROOT, 'public', f)).equals(fs.readFileSync(path.join(ROOT, f))), f + ' 和正本不同，請跑 bash deploy.sh sync');
 });
 
 test('admin/ 只含白名單檔案', () => {

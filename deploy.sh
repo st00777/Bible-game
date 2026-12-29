@@ -15,7 +15,7 @@ sync_public() {
   echo "✖ 新閱讀頁經文尚未放行，這個版本不可部署。" >&2; return 1
   mkdir -p public
   node scripts/sync-shared.js
-  cp -f index.html bible-game-v2.html app.js schedule.js content.js core.js public/
+  cp -f index.html bible-game-v2.html app.js schedule.js content.js content-loader.js core.js public/
   # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步轉接器會載入的五個檔；ui/reader/dev/（測試頁與 fixture）永不公開
   mkdir -p public/ui/reader
   cp -f ui/reader/reader.js ui/reader/reader.css ui/reader/cloud.css ui/reader/scenes.js ui/reader/verses.js public/ui/reader/
@@ -49,14 +49,29 @@ check_fallback_text() {
   echo "▶ fallback 文案一致 ✓（${a}）"
 }
 
+# 分卷產物（content/）怎麼對外供應還沒核准（介面卡 A2 第 2.1 節）：頁面已經引用、public/ 卻沒有，就不准部署。
+# 核准後要改的是這一段和 test/hosting-allowlist.test.js，不要只刪檢查。
+check_content_supply() {
+  if grep -q 'src="content/index.js' public/bible-game-v2.html && [ ! -f public/content/index.js ]; then
+    echo "✖ 頁面要讀分卷目錄，但 public/ 沒有分卷產物（供應方式待 James 核准），中止部署"; exit 1
+  fi
+}
+
 echo "== 分支 / HEAD =="
 git rev-parse --abbrev-ref HEAD
 git rev-parse --short HEAD
 echo
 
 case "$CMD" in
+  sync)
+    # 不部署，只做部署前那一步同步（phase8-handoff 8.1 準備②）：根目錄正本 → public/；
+    # 另外 scripts/sync-shared.js 會把 shared/ 的正本補到 public/shared、admin/shared、functions/lib（已一致時不寫入）。
+    # 合併前補 public/、或本機檢查白名單時用。
+    sync_public
+    ;;
   hosting)
     sync_public
+    check_content_supply
     echo "▶ 固定測試站：firebase deploy --only hosting:main  (→ bible-game-bcb84.web.app)"
     firebase deploy --only hosting:main 2>&1 | tee deploy.log
     ;;
@@ -64,6 +79,7 @@ case "$CMD" in
     CH="${2:-dev}"
     EXP="${3:-30d}"
     sync_public
+    check_content_supply
     # ⚠️ 紀律：channel:deploy 用 --only main（不是 hosting:main）
     echo "▶ Preview channel '$CH' (expires $EXP)：firebase hosting:channel:deploy $CH --only main --expires $EXP"
     firebase hosting:channel:deploy "$CH" --only main --expires "$EXP" 2>&1 | tee deploy.log
@@ -77,7 +93,8 @@ case "$CMD" in
     firebase deploy --only functions 2>&1 | tee deploy.log
     ;;
   *)
-    echo "用法：bash deploy.sh <hosting|channel|functions> [channel名稱] [expires]"
+    echo "用法：bash deploy.sh <sync|hosting|channel|functions> [channel名稱] [expires]"
+    echo "  sync                  只同步，不部署（public/ 與 shared 的三份複本）"
     echo "  hosting               固定測試站  firebase deploy --only hosting:main"
     echo "  channel [名稱] [天數]  preview     firebase hosting:channel:deploy <名稱:dev> --only main --expires <天數:30d>"
     echo "  functions             後端        firebase deploy --only functions（全部）"
