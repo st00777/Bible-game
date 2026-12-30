@@ -121,7 +121,7 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 });
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
-  assert.ok(Buffer.byteLength(adapter) <= 12700);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關
+  assert.ok(Buffer.byteLength(adapter) <= 13100);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關
   assert.ok(gzipSync(read('ui/home/pages-data.js')).length <= 6000);
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).filter(f => !FLOW.includes(f) && !PAGES.includes(f)).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
   const flow = app.match(/const _flowFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);

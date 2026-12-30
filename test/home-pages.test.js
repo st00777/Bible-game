@@ -137,6 +137,13 @@ test('開章再返回：整頁藏著、捲動位置還在；領完獎或收掉�
   x = await open(); let go; x.w.openChapter = (k, after) => { const n = ++x.w._openSeq; return new Promise(r => { go = () => { if (n === x.w._openSeq) after(); r('stale'); }; }); }; x.act.read('NUM9'); await tick(); x.act.home(); go(); await tick(8); assert.ok(!x.has('home-reading'), '還在下載就回封面：不再跳進閱讀'); x.w.homeUnmount();
   x = await open(); x.w.failChapter = true; x.act.read('NUM9'); await tick(8); assert.equal(x.box.hidden, false); x.act.home(); assert.ok(x.log.includes('unmount')); x.accessible(); x.w.homeUnmount();
 });
+test('章載好了、閱讀模組還在下載：取消、Esc、載不到都留在原頁，不丟位置', async () => {
+  for (const how of ['cancel', 'esc', 'fail']) {
+    const x = await open({ delay: 'ui/home/leaves.js', ...(how === 'fail' ? { fail: 'ui/home/leaves.js' } : {}) }); x.w.scrollY = 321; x.act.read('NUM9'); await tick(8); assert.ok(x.run('_homeRun.page') && !x.run('_homeRun.page.ui'), how);
+    if (how === 'cancel') x.act.cancelRead(); if (how === 'esc') x.emit('keydown', { key: 'Escape', preventDefault() {} }); x.finishLate?.(); await tick(8);
+    assert.equal(x.run('_homeRun.page'), null, how); assert.equal(x.box.hidden, false); assert.equal(x.w.scrollY, 321, how); assert.ok(!x.has('home-reading') && !x.has('focus-mode') && !x.log.includes('unmount'), how); assert.equal(x.calls.includes('這章還沒載入，請再試一次'), how === 'fail'); x.w.homeUnmount();
+  }
+});
 test('Esc：先問畫面有沒有上一層，沒有才回封面；檔案載不到會說，可以再開', async () => {
   let x = await open(); x.deep = true; const esc = () => x.emit('keydown', { key: 'Escape', preventDefault() {} }); esc(); assert.ok(!x.log.includes('unmount')); x.deep = false; esc(); assert.ok(x.log.includes('unmount')); x.accessible(); x.w.homeUnmount();
   x = await open({ failPage: 'ui/home/pages.js' }); assert.ok(x.calls.includes('這一頁暫時打不開，請再試一次')); assert.equal(x.run('_homeRun.pages'), null); x.accessible(); x.w.homeUnmount();
