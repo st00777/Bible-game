@@ -99,7 +99,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     isChapterDone: key => !!w.state.completed[w.chapterKey(key)],
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     readerUnmount() {}, reloadForOwner() { calls.push('reload'); }, _loginBusy(v) { w.busy = v; },
-    scrollY: 0, matchMedia: () => ({ matches: false }), showToast: msg => calls.push(msg), scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
+    scrollY: 0, matchMedia: () => ({ matches: false }), showToast: msg => calls.push(msg), broken: [], _homeBroken: on => { w.broken.push(on); }, scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
     openChapter: async (key, after) => { calls.push('open' + key); if (w.failChapter) return 'failed'; w.selectedChapter = key; after(); return 'opened'; },
     enterFocusMode: key => { calls.push('enter' + key); document.body.classList.add('focus-mode'); },
     exitFocusMode: opts => { calls.push('leave' + opts.noScroll); document.body.classList.remove('focus-mode'); notify('refresh'); },
@@ -357,6 +357,7 @@ test('載入失敗、逾時、掛載或更新出錯，退舊版有提示且可�
     if (failure === 'mount') w.JourneyHome = original;
     await x.mount();
     if (failure.includes('.')) assert.equal(x.requests.length, 4, '只重試失敗的檔案');
+    assert.deepEqual([...w.broken].slice(-2), [true, false], '開不成與之後開成都要回報（舊說明靠它補開）');
   }
 });
 
