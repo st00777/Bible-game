@@ -65,7 +65,7 @@ function setup(page = 'traveler',overrides = {}) {
   const box = new Node('div');
   const window = { scrollY:0,scrollTo({top}) { this.scrollY = top; scroll.push(top); } };
   const context = vm.createContext({ window,document,clearTimeout,setTimeout });
-  for (const name of ['Art','Wear','Calendar','Pages']) {
+  for (const name of ['Art','Wear','Calendar','Settings','Pages']) {
     const code = source(name.toLowerCase()+'.js');
     vm.runInContext(code,context);
     const mod = window['Journey'+name];
@@ -322,7 +322,7 @@ test('invalid views stop quietly and gzip stays below the page budget',() => {
   const x = setup('history',{traveler:() => null});
   assert.equal(x.all('h1').length,0);
   assert.equal(x.ui.back(),false); x.ui.unmount(); x.ui.update();
-  const files = ['pages.js','calendar.js','pages.css','pages-data.js'];
+  const files = ['settings.js','pages.js','calendar.js','pages.css','pages-data.js'];
   assert.ok(files.reduce((sum,f) => sum + gzipSync(source(f)).length,0) <= 24000);
 });
 test('volume keeps the chapter button when an unread chapter becomes a memory',async () => {
