@@ -108,6 +108,8 @@ function settingsView(r) {
   return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
     font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: HOME_STAGE === 'choice' });
 }
+// 教學：給人看的數字都是現有進度。auto＝第一次用新首頁自己出現的；upgrade＝已經完成過至少一章的人
+const guideView = (r, p) => _rdZ({ auto: p.page === 'welcome', upgrade: r.view.chaptersDone > 0, isGuest: !currentUser, days: r.view.days, chapters: r.view.chaptersDone, items: r.view.items.length });
 // 更新公告：文字只有舊畫面那一份，這裡照抄成資料
 let _news;
 const changelogView = () => _news?.length ? _news : _news = _rdZ([...document.querySelectorAll('#page-changelog .log-entry')].map(e => ({
@@ -125,7 +127,8 @@ function _pageActions(r, p, live) {
     return (login ? kind : currentUser.uid.startsWith('line:') ? 'line' : 'google') === 'line' ? handleLineLoginClick() : handleAuthClick();
   };
   return Object.freeze({
-    settings: see(() => settingsView(r)), changelog: see(changelogView),
+    settings: see(() => settingsView(r)), changelog: see(changelogView), guide: see(() => guideView(r, p)),
+    openGuide: on(() => { track('tutorial_open', { source: 'menu' }); return true; }), tour: on(() => _tourOpen(r, p)),
     login: on(sign(true)), logout: on(sign(false)), openProfile: on(openProfileSheet), openMessages: on(openMyMessages), openReset: on(() => openOverlay('reset-overlay')),
     setFont: on(k => { if (['sm', 'md', 'lg'].includes(k)) setFontSize(k); }), setCommit: on(v => { if (!!v !== commitAskEnabled()) toggleCommitAsk(); }),
     setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (HOME_STAGE === 'choice') setHomeChoice(false); }),
@@ -135,7 +138,7 @@ function _pageActions(r, p, live) {
     loadChapter: see(id => late(getChapter(id) ? true : ContentStore.load(id).then(x => x.ok && !!getChapter(id)))), loadPeople: see(() => late(ContentStore.loadExtra().then(x => x.ok || ContentStore.extraReady()))),
     openDiary: on(async () => {
       if (!currentUser) return 'guest';
-      if (!p.opened) { p.opened = true; track('diary_open'); }   // 讀不到再按「再試一次」不重複記
+      if (!p.asked) { p.asked = true; track('diary_open'); }   // 讀不到再按「再試一次」不重複記
       const ask = p.ask = {}, d = await readDiary();
       if (!mine() || p.ask !== ask) return 'stale';
       if (d.status === 'ok') p.diary = { entries: d.entries, later: {} };
@@ -149,7 +152,7 @@ function _pageActions(r, p, live) {
       readLaterNote(currentUser.uid, key, e.reflectionText || '', e.completedAt).then(t => { if (!mine() || p.diary !== d || t === null) return; const old = d.later[key] || ''; d.later[key] = t; if (t !== old && p.on) p.ui?.update(); });
       return entryView(p, key);
     }),
-    closeDiary: () => { p.ask = p.diary = null; p.opened = false; },
+    closeDiary: () => { p.ask = p.diary = null; p.asked = false; },
     read: on(id => { const k = _pageChapter(id); if (!k.ready) return; const y = window.scrollY; if (r.page) { _close(r, 'back'); window.scrollTo(0, y); } p.y = y; return r.actions.startChapter(k.key); }),
     cancelRead: on(cancel),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
     wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),

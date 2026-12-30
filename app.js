@@ -450,10 +450,10 @@ async function loadFromFirestore(uid, opts) {
 // ==== HOME PAGES START ====
 // 新首頁的月曆、旅程回顧、我的旅人、日記：開關、藏起來、收掉（CC，2026-12-30；介面卡 C2c 第 4 節）。
 // 資料出口與動作在 ui/home/pages-data.js，按了入口才載，首頁不變重。這裡不寫任何進度。
-const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
+const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'guide.js': ['Guide', 'tour'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
 function _pagesOpen(r, page, live) {
   if (r.pages || r.page) return r.pages?.wait;
-  const p = r.pages = { page, on: false, y: 0, from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
+  const p = r.pages = { page, on: false, y: 0, opened: Date.now(), from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
   return p.wait = Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
     if (r.pages !== p) return;
     if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return _pagesClose(r);
@@ -485,12 +485,13 @@ function _pagesClose(r, home) {   // home＝回封面，焦點還給原來那個
   try { p.ui?.unmount(); } catch (e) {}
   p.box?.remove();
   if (!home || r !== _homeRun) return;
+  if (p.page === 'welcome' && p.on && !p.quiet) _guideDone(r, p.opened);   // 自己離開改版卡（略過、返回、Esc）＝看過了
   ++_openSeq; chapterNotice();   // 按了開章、還在下載就回封面：那一次作廢
   r.module.cover(false);
   window.scrollTo({ top: p.from });
-  (r.host.querySelector(`[data-act="${p.page}"]`) || r.host.querySelector('[data-act="settings"]'))?.focus({ preventScroll: true });   // 公告從版本彈窗直接開：封面沒有它的鈕，焦點給設定
+  (r.host.querySelector(`[data-act="${p.page === 'welcome' ? 'start' : p.page}"]`) || r.host.querySelector('[data-act="settings"]'))?.focus({ preventScroll: true });   // 公告從版本彈窗直接開：封面沒有它的鈕，焦點給設定
 }
-function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
+function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
 // 開著跨過午夜：到點、或回到前景時日期變了，整頁重畫一次
 function _pagesClock(r) {
   const now = new Date(), check = () => { if (r === _homeRun && r.view && r.view.today !== todayStr()) _homeDraw(r, 'day'); };
@@ -500,6 +501,53 @@ function _pagesClock(r) {
   return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
 }
 // ==== HOME PAGES END ====
+
+// ==== HOME GUIDE START ====
+// 改版教學：什麼時候出現、看過沒有、帶路的開關（CC，2026-12-30；介面卡 C4 第 4 節）。畫面在 ui/home/guide.js。只讀進度，一個字都不寫。
+// 看過了只記在這支手機、每個人各一筆（jr1:guide:{帳號}，訪客 guest），值只有教學版本。不確定是誰就不讀不寫；手機存不進去就只記這次。
+const GUIDE_VERSION = '1';
+const _guideMem = new Set();
+let _bootPrompts = false;   // 開機那幾個彈窗（儀式、公告）還沒輪完
+function guideSeen() {
+  if (!_homeReady() || _guideMem.has(_whoNow())) return true;
+  try { return localStorage.getItem('jr1:guide:' + _whoNow()) === GUIDE_VERSION; } catch (e) { return false; }
+}
+function _guideDone(r, opened) {   // 自己看完或略過才算；被收掉（換人、擋板）不記、不送事件
+  if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return;
+  const first = !guideSeen();
+  _guideMem.add(_whoNow());
+  try { localStorage.setItem('jr1:guide:' + _whoNow(), GUIDE_VERSION); } catch (e) {}
+  if (!first) return;
+  const source = Object.keys(state.completed || {}).length ? 'upgrade' : 'first';
+  track('tutorial_open', { source });
+  track('tutorial_close', { source, noRepeat: true, dwellSec: Math.round((Date.now() - opened) / 1000) });
+}
+// 第一次用新首頁時問一次。排在公告後面；已經開始讀經、開了別頁，這次就不問。先在背後載好，載入中按什麼都不會被擋
+function _guideOffer() {
+  const r = _homeRun, idle = () => r === _homeRun && r.seq === _authSeq && !r.offered && !!r.module && !r.tour && !_bootPrompts && !guideSeen();
+  if (!r || !idle() || r.host.inert) return;
+  const busy = () => r.started || r.page || r.pages || _hBody.contains('focus-mode');
+  if (busy()) { r.offered = true; return; }
+  Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
+    if (!idle() || r.host.inert) return;   // 被視窗蓋住：關掉後會再叫一次
+    r.offered = true;
+    if (!busy()) r.actions.openPage('welcome');
+  }).catch(() => {});
+}
+// 帶路：先回封面，再一處一處指。voluntary＝從改版卡進來的，走完或略過才算看過
+function _tourOpen(r, p) {
+  const auto = p.page === 'welcome', opened = p.opened;
+  p.quiet = true;
+  _pagesClose(r, true);
+  if (r !== _homeRun || r.tour) return;
+  window.scrollTo({ top: 0 });
+  const t = r.tour = {};
+  const end = () => { if (r.tour !== t) return; r.tour = null; if (auto) _guideDone(r, opened); };
+  try { t.ui = window.JourneyGuide.tour(r.host, Object.freeze({ isGuest: !currentUser, end })); }
+  catch (e) { if (r.tour === t) r.tour = null; }
+}
+function _tourClose(r) { const t = r.tour; r.tour = null; try { t?.ui?.close(); } catch (e) {} }
+// ==== HOME GUIDE END ====
 
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
@@ -664,6 +712,7 @@ function homeUnmount(why) {
   r.detach?.();
   r.old?.cancel?.();
   if (r.old) _forget(r);
+  _tourClose(r);
   _close(r);
   _pagesClose(r);
   r.clock?.();
@@ -711,6 +760,7 @@ function _homeActions(r) {
       const key = getChapterInfo(id)?.chapter;
       if (key == null) return;
       r.started = true;
+      _tourClose(r);
       _close(r);
       r.old?.cancel?.();
       r.old = null;
@@ -793,6 +843,7 @@ function _homeDraw(r, reason) {
         _forget(r);
       }
       r.module.update(view, r.pages ? 'pages' : reason);
+      try { r.tour?.ui?.update(); } catch { _tourClose(r); }
       if (r.pages) return _pagesUpdate(r);
       if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
       return;
@@ -807,6 +858,8 @@ function _homeDraw(r, reason) {
       host.inert = legacy.inert;
       if (was&&!host.inert&&(r.page||!_hBody.contains('focus-mode')) &&
           !document.getElementById('login-busy')) r.from?.focus({ preventScroll: true });
+      if (was!==host.inert) try { r.tour?.ui?.pause(host.inert); } catch { _tourClose(r); }
+      if (was&&!host.inert) _guideOffer();
     };
     r.remember = e=>{ r.from = e.target.closest('button'); };
     host.addEventListener('focusin', r.remember);
@@ -818,6 +871,7 @@ function _homeDraw(r, reason) {
     _events(r);
     r.clock = _pagesClock(r);
     r.off = onHomeChanged(reason=>_homeDraw(r, reason));
+    _guideOffer();
   } catch { _homeFail(r); }
 }
 window.homeSync = function homeSync() {
@@ -2408,7 +2462,7 @@ function finishSetup() {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();
-  if (!localStorage.getItem('tut_done')) openTutorial('setup');
+  if (!localStorage.getItem('tut_done') && !_homeEnabled()) openTutorial('setup');   // 新首頁有自己的教學；舊說明寫的是舊位置
 }
 
 // ── Screen routing ────────────────────────────────────────
@@ -5596,9 +5650,10 @@ document.addEventListener('DOMContentLoaded', () => {
         show: () => maybeShowNtFinale(), delay: 0 },   // 期間／預覽／已看過／等其他 overlay 的判定都在 maybeShowNtFinale 內
       { id: 'version', when: () => shouldShowVersionNotice(localStorage.getItem('last_seen_version'), GAME_VERSION, _suppress),
         show: () => { _versionNoticeShown = true; showVersionNotice(); }, delay: 600 },
-      { id: 'tutorial', when: () => !localStorage.getItem('tut_done'),
+      { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_homeEnabled(),
         show: () => openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
     ];
+    _bootPrompts = true;
     startupPromptNext();
   } else if (localStorage.getItem('login_choice_made') === '1' || new URLSearchParams(location.search).get('code')) {
     // Returning from LINE redirect OR previously chose login/guest — show setup
@@ -5676,7 +5731,7 @@ let _activeStartupPrompt = null;   // 目前由隊列開出、顯示中的 promp
 function startupPromptNext(delayMs) {
   _activeStartupPrompt = null;
   const p = _startupQueue.shift();
-  if (!p) return;
+  if (!p) { _bootPrompts = false; _guideOffer(); return; }
   if (p.when()) {
     setTimeout(() => { _activeStartupPrompt = p.id; p.show(); }, delayMs != null ? delayMs : p.delay);
   } else {

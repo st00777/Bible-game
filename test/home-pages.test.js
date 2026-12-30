@@ -20,12 +20,13 @@ async function open(opts = {}) {
   const append = x.d.head.append;
   x.d.head.append = el => {
     const f = el.url || el.href;
-    if (!/\/(?:pages|calendar|wear|flow|gear-refs)[.-]/.test(f)) return append(el);
+    if (!/\/(?:pages|calendar|wear|flow|gear-refs|guide)[.-]/.test(f)) return append(el);
     queueMicrotask(() => {
       if (opts.failPage === f) return el.onerror();
       if (f.endsWith('flow-data.js')) w.JourneyFlowData = { version: '1', loaded: () => true };
       if (f.endsWith('gear-refs.js')) w.JourneyGearRefs = { version: '1', refs: {} };
       if (f.endsWith('wear.js')) w.JourneyWear = { version: '1', mount() {} };
+      if (f.endsWith('guide.js')) w.JourneyGuide = { version: '1', draw() {}, tour(host, o) { log.push('tour'); x.tour = o; return { update: () => log.push('tour update'), pause: v => log.push('tour pause ' + v), close: () => log.push('tour close') }; } };
       if (f.endsWith('calendar.js')) w.JourneyCalendar = { version: '1', mount() {} };
       if (f.endsWith('pages-data.js')) x.run(dataSrc);
       if (f.endsWith('pages.js')) w.JourneyPages = { version: '1', mount(box, act, page) { x.box = box; x.act = act; log.push('mount ' + page); return { show: () => log.push('show'), update: () => log.push('update'), back: () => { log.push('back'); return !!x.deep; }, unmount: () => log.push('unmount') }; } };
@@ -45,7 +46,7 @@ async function open(opts = {}) {
   x.run('async ' + fn('readDiary')); x.run('if (typeof gearView === "undefined") gearView = i => i');
   x.emit = (type, extra, el = x.d) => { for (const e of [...x.events].sort((a, b) => !!b.capture - !!a.capture)) if (e.el === el && e.type === type) e.fn({ type, ...extra }); };   // 先聽的先跑，和瀏覽器一樣
   opts.before?.(w, x);
-  x.run(`_homeDraw(_homeRun, 'day')`); x.run(`_homeRun.actions.openPage('${opts.page || 'calendar'}')`); await tick();
+  x.run(`_homeDraw(_homeRun, 'day')`); if (opts.page !== null) x.run(`_homeRun.actions.openPage('${opts.page || 'calendar'}')`); await tick();
   return x;
 }
 const month = (x, m) => plain(x.act.calendar(m)), day = (x, d) => month(x, d.slice(0, 7)).days.find(i => i.date === d);
@@ -153,5 +154,5 @@ test('Esc：先問畫面有沒有上一層，沒有才回封面；檔案載不�
 test('這兩段只叫正式動作：不存檔、不加分、不發裝備、不寫雲端、不寫手機', () => {
   const src = dataSrc .replace('groups.set(', '') + app.match(/\/\/ ==== HOME PAGES START ====[\s\S]*?\/\/ ==== HOME PAGES END ====/)[0];
   assert.doesNotMatch(src, /saveState\(|\.set\(|\.add\(|\.delete\(|runTransaction|localStorage|sessionStorage|fetch\(|innerHTML|completeChapter|state\.\w+\s*=[^=]|applyXp/);
-  assert.deepEqual([...src.matchAll(/track\('([^']+)'/g)].map(m => m[1]).sort(), ['diary_detail', 'diary_open']);
+  assert.deepEqual([...src.matchAll(/track\('([^']+)'/g)].map(m => m[1]).sort(), ['diary_detail', 'diary_open', 'tutorial_open']);
 });

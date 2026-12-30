@@ -72,7 +72,7 @@ test('全部清掉：連新首頁的選擇、自己的帶路記號、讀到哪�
 const page = (o = {}) => open({ page: 'settings', ...o });
 test('設定：不含帳號代碼；訪客、LINE、Google 分得出來；名字小組字級新回覆都照正式版', async () => {
   const x = await page({ before: w => { w.groupName = () => '甲組'; w._unread = true; w.document.documentElement.classList = { contains: k => k === 'fs-lg' }; } }), v = plain(x.act.settings());
-  assert.deepEqual([v.name, v.isGuest, v.account, v.group, v.unread, v.font, v.commit, v.homeSwitch, v.version], ['甲', false, 'Google', '甲組', true, 'lg', true, false, 'x']); assert.deepEqual(v.show, { night: false, calm: false, plain: false }); assert.ok(!/uid|email/.test(JSON.stringify(v))); assert.ok(Object.isFrozen(x.act.settings().show));
+  assert.deepEqual([v.name, v.isGuest, v.account, v.group, v.unread, v.font, v.commit, v.homeSwitch, v.version], ['甲', false, 'Google', '甲組', true, 'lg', true, false, 'x']); assert.deepEqual(v.show, { night: x.run('_nightHour()'), calm: false, plain: false }); assert.ok(!/uid|email/.test(JSON.stringify(v))); assert.ok(Object.isFrozen(x.act.settings().show));
   x.w.currentUser = { uid: 'line:u1' }; x.w.owner = x.w._memOwner = 'line:u1'; assert.equal(plain(x.act.settings()).account, 'LINE'); x.w.currentUser = null; x.w.owner = x.w._memOwner = 'guest'; assert.deepEqual([plain(x.act.settings()).isGuest, plain(x.act.settings()).account], [true, '']); x.w.homeUnmount();
 });
 test('登入登出只叫正式動作；寫到一半先問，選留下就不動；方向不對不動', async () => {
