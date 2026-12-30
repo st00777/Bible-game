@@ -156,3 +156,10 @@ test('這兩段只叫正式動作：不存檔、不加分、不發裝備、不�
   assert.doesNotMatch(src, /saveState\(|\.set\(|\.add\(|\.delete\(|runTransaction|localStorage|sessionStorage|fetch\(|innerHTML|completeChapter|state\.\w+\s*=[^=]|applyXp/);
   assert.deepEqual([...src.matchAll(/track\('([^']+)'/g)].map(m => m[1]).sort(), ['diary_detail', 'diary_open', 'tutorial_open']);
 });
+test('最早期的存檔：搬移標記不算一章；徒的數字鍵讀得到日期；slot:item 的手持收在「手持」；存檔一個字不動（2026-12-31）', async () => {
+  const x = await open({ page: 'history', before: w => { Object.assign(w.state.completed, { migrated: '2026-03-31', 14: '2026-03-14' }); w.state.items.push({ slot: 'item', emoji: '🪵', name: '早期手持', chapter: 'ACT14' }, { emoji: '🧵', name: '沒有部位' }); } }), before = x.run('JSON.stringify(state)');
+  await tick(); const t = plain(x.act.trail()), tr = plain(x.act.traveler()); assert.ok(!t.some(c => /migrated/i.test(c.key + c.full))); assert.equal(tr.chapters, t.length);
+  assert.deepEqual(t.filter(c => c.key === 'ACT14').map(c => [c.done, c.date]), [[true, '2026-03-14']]); assert.ok(plain(x.act.memory('ACT14')).index >= 0);
+  const g = plain(x.act.closet()); assert.equal(g.find(i => i.name === '早期手持').slot, 'hand'); assert.equal(tr.itemCount, g.filter(i => ['hat', 'body', 'hand', 'bg', 'title'].includes(i.slot)).length, '總數＝五個分頁加起來');
+  assert.equal(x.run('JSON.stringify(state)'), before);
+});

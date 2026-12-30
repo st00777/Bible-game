@@ -54,7 +54,8 @@ function outfit(state) {
 }
 // 旅程順序：完成日 → 同一天照排程。不能靠物件的鍵順序（跨裝置合併後會亂）。日期壞掉的排最前面，不丟掉
 function journey(completed) {
-  const c = completed || {}, keys = Object.keys(c).filter(k => c[k]);
+  // 'migrated' 是 2026-04 搬移舊進度時留下的日期標記，不是章（存檔照留，只是不當成一章）
+  const c = completed || {}, keys = Object.keys(c).filter(k => c[k] && k !== 'migrated');
   if (keys.length < 2) return keys;
   const order = new Map();
   let n = 0;
