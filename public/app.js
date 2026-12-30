@@ -594,6 +594,7 @@ function _flowShow(p, on) {
 // key＝同日另一章：成就都判定完、播完再開；個人資料的提問留到下一次領獎，不蓋在剛打開的章上
 function _flowFinish(r, key) {
   if (_finishing()) return;
+  _pagesClose(r);   // 「回首頁」就是回封面，不回月曆
   if (!_rewardView || _ownerDrifted()) return _close(r, 'back');
   _rewardPresenter = null;
   if (key) pendingProfileNudge = false;
@@ -615,6 +616,59 @@ function _flowLeave(r, why) {
   return r.page && _rewardView ? _flowFinish(r) : _close(r, why);
 }
 // ==== HOME FLOW END ====
+
+// ==== HOME PAGES START ====
+// 新首頁的月曆、旅程回顧、我的旅人、日記：開關、藏起來、收掉（CC，2026-12-30；介面卡 C2c 第 4 節）。
+// 資料出口與動作在 ui/home/pages-data.js，按了入口才載，首頁不變重。這裡不寫任何進度。
+const _pageFiles = { 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
+function _pagesOpen(r, page, live) {
+  if (r.pages || r.page) return r.pages?.wait;
+  const p = r.pages = { page, on: false, y: 0 }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
+  return p.wait = Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
+    if (r.pages !== p) return;
+    if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return _pagesClose(r);
+    p.box = document.createElement('div');
+    r.host.append(p.box);
+    p.ui = window.JourneyPages.mount(p.box, window.JourneyPagesData.actions(r, p, live), page);
+    p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
+    document.addEventListener('keydown', p.key, true);   // 先聽：讀經時這裡藏著、不理；不然同一次 Esc 收完閱讀又會把這頁也收掉
+    _pagesShow(r, true);
+  }).catch(() => { if (r.pages !== p) return; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
+}
+// 讀某一章時整頁藏著、不拆掉：返回時還在同一天、同一個捲動位置（按下去時就記，開章會先捲到頂）
+function _pagesShow(r, on) {
+  const p = r.pages;
+  if (!p || p.on === on) return;
+  if (!p.ui) return _pagesClose(r);   // 還沒載好就開了別章：作廢
+  p.on = on; p.box.hidden = !on;
+  if (!on) return;
+  r.module.cover(true);
+  p.ui.update();
+  window.scrollTo({ top: p.y });
+  p.ui.show();   // 第一次把標題當焦點；回來時還給剛才按的那一顆
+}
+function _pagesClose(r, home) {   // home＝回封面，焦點還給原來那個入口
+  const p = r.pages;
+  if (!p) return;
+  r.pages = p.ask = p.diary = null;
+  document.removeEventListener('keydown', p.key, true);
+  try { p.ui?.unmount(); } catch (e) {}
+  p.box?.remove();
+  if (!home || r !== _homeRun) return;
+  r.module.cover(false);
+  window.scrollTo({ top: 0 });
+  r.host.querySelector(`[data-act="${p.page}"]`)?.focus({ preventScroll: true });
+}
+function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
+// 開著跨過午夜：到點、或回到前景時日期變了，整頁重畫一次
+function _pagesClock(r) {
+  const now = new Date(), check = () => { if (r === _homeRun && r.view && r.view.today !== todayStr()) _homeDraw(r, 'day'); };
+  const wake = () => { if (document.visibilityState !== 'hidden') check(); };
+  let timer = setTimeout(function tick() { check(); timer = setTimeout(tick, 3600000); }, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 500);
+  document.addEventListener('visibilitychange', wake);
+  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
+}
+// ==== HOME PAGES END ====
 
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
@@ -662,7 +716,7 @@ function _homeFile(file) {
       reject(new Error(file));
     }
     el.onerror = ()=>finish(false);
-    const api = _homeExtra[file]||_flowFiles[file];
+    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file];
     const timer = api&&setTimeout(el.onerror,10000);
     el.onload = ()=>{
       const [name,method] = api||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
@@ -714,14 +768,16 @@ function _close(r,how) {
   try { p.ui?.unmount(); } catch {}
   try { readerUnmount(); } catch {}
   p.box?.remove();
-  r.module.cover(false);
+  const pages = how === 'back' && r.pages;
+  if (!pages) { _pagesClose(r); r.module.cover(false); }
   if (how === 'next') {
     r.old = {key:p.key};
     _rdTo('scenario-lbl');
   }
   if (how === 'back') {
     exitFocusMode({noScroll:true});
-    r===_homeRun&&r.module?.cover(false,p.key);
+    if (r!==_homeRun) return;
+    pages ? _pagesShow(r,true) : r.module?.cover(false,p.key);
   } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
 }
 function homeReadingCheck() {
@@ -773,6 +829,8 @@ function homeUnmount(why) {
   r.old?.cancel?.();
   if (r.old) _forget(r);
   _close(r);
+  _pagesClose(r);
+  r.clock?.();
   clearTimeout(r.wait);
   r.off?.();
   r.observer?.disconnect();
@@ -841,6 +899,7 @@ function _homeActions(r) {
           homeReadingCheck();
           if (r.page!==p) return;
           r.module.cover(true);
+          _pagesShow(r,false);
           p.box = document.createElement('div');
           if (a) p.box.dataset.resume = '1';
           r.host.append(p.box);
@@ -866,7 +925,7 @@ function _homeActions(r) {
     openFeedback: ()=>live()&&openFeedback(),
     openFontSize: ()=>live()&&openFontSizePicker(),
     openBookIntro: key=>live()&&openBookDetail(key),
-    openPage: name=>live()&&showToast('這一頁還在製作中'),
+    openPage: name=>live()&&_pagesOpen(r,name,live),
   });
 }
 function _homeFail(r) {
@@ -893,7 +952,8 @@ function _homeDraw(r, reason) {
         r.old = null;
         _forget(r);
       }
-      r.module.update(view, reason);
+      r.module.update(view, r.pages ? 'pages' : reason);
+      if (r.pages) return _pagesUpdate(r);
       if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
       return;
     }
@@ -916,6 +976,7 @@ function _homeDraw(r, reason) {
     sync();
     host.hidden = false;
     _events(r);
+    r.clock = _pagesClock(r);
     r.off = onHomeChanged(reason=>_homeDraw(r, reason));
   } catch { _homeFail(r); }
 }
@@ -2149,6 +2210,7 @@ auth.onAuthStateChanged(async user => {
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
   _dropCeremony();
   profileCache = null; renderGroupChip(); renderSaveState();   // 「存好了沒」的提示跟著帳號走：換人就看不到上一個人的
+  _dropDiary();
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
     // R3：登出（或本來就是訪客）。本機若是某個帳號的進度 → 收起來，換回訪客自己那份，回到歡迎畫面。
@@ -4990,7 +5052,30 @@ function switchToAnonFeedback() {
 
 // ── Diary (靈修日記) ──────────────────────────────────────
 
-let diaryData = [];
+let diaryData = [], _diaryAsk = null;   // _diaryAsk：最近一次打開；換人或重開後，晚到的舊結果不畫
+
+// 讀日記：舊日記視窗與新畫面共用。讀的途中換了人、登出：回 stale，內容不交出去。每次都重新讀，不留快取
+async function readDiary() {
+  if (!currentUser) return { status: 'guest', entries: [] };
+  const uid = currentUser.uid, seq = _authSeq, mine = () => currentUser?.uid === uid && seq === _authSeq && !_ownerDrifted() && stateBelongsToCurrentUser();
+  if (!mine()) return { status: 'stale', entries: [] };
+  try {
+    const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
+    if (!mine()) return { status: 'stale', entries: [] };
+    const entries = [];
+    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
+    return { status: 'ok', entries };
+  } catch (e) { console.warn('Diary load error:', e); return { status: mine() ? 'failed' : 'stale', entries: [] }; }
+}
+// 換了人：舊日記視窗裡的文字也不能留給下一個人
+function _dropDiary() {
+  diaryData = []; _diaryAsk = null;
+  for (const id of ['diary-detail', 'diary']) {
+    const box = document.getElementById(id + (id === 'diary' ? '-list' : '-content'));
+    if (box) box.innerHTML = '';
+    if (document.getElementById(id + '-overlay')?.classList.contains('show')) closeOverlay(id + '-overlay');
+  }
+}
 
 async function openDiary() {
   if (!currentUser) {
@@ -5003,21 +5088,11 @@ async function openDiary() {
   document.getElementById('diary-list').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
   openOverlay('diary-overlay');
 
-  try {
-    const snapshot = await db.collection('users').doc(currentUser.uid)
-      .collection('chapters').orderBy('completedAt', 'desc').get();
-    diaryData = [];
-    snapshot.forEach(doc => {
-      const d = doc.data();
-      if (d.reflectionText || d.hasReflection) {
-        diaryData.push({ key: doc.id, ...d });
-      }
-    });
-    renderDiaryList(diaryData);
-  } catch(e) {
-    console.warn('Diary load error:', e);
-    document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>';
-  }
+  const ask = _diaryAsk = {}, { status, entries } = await readDiary();
+  if (ask !== _diaryAsk) return;
+  if (status !== 'ok') { document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>'; return; }
+  diaryData = entries;
+  renderDiaryList(diaryData);
 }
 
 function renderDiaryList(entries) {
