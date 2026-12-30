@@ -155,6 +155,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, MARK), '隔離預覽產物：由 scripts/build-isolated-preview.js 產生，下次建置會整個清掉重建。\n');   // 點開頭的檔案不會被部署（firebase.iso.json 的 ignore）
 write('app.js', app);
+write('app.web.js', require('./web-app.js').webApp(app));   // 頁面載的是這一份
 write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);

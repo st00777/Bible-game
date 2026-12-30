@@ -38,6 +38,7 @@
 ```
 bible-game-v2.html      遊戲主體（結構與樣式；主邏輯已抽至 app.js）
 app.js                  遊戲主邏輯（2026-09-01 自 HTML 抽出；SDK 與本檔皆 defer）
+app.web.js              app.js 去掉註解的版本，頁面載的是這份；自動產生，不要手改
 schedule.js             讀經進度 SCHEDULE（日期→章節、合併日只在這裡；換進度＝整份換檔）
 content.js              靈修內容（每週更新這個）；末尾 validateContent() 五張表自檢
 core.js                 零 DOM 依賴的純邏輯（chapterKey／進度／日曆／完成計分…），Node 可測
@@ -56,7 +57,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 **重要原則**：
 - 每次更新靈修內容只需修改 `content.js`（第八階段 A 上線後，另要重新產生分卷）；記得改 `GAME_VERSION` 和 `VERSION_NOTES`
 - 機制邏輯在 `app.js`、結構樣式在 `bible-game-v2.html`；純規則（不碰 DOM／state）放 `core.js` 並補 `test/core.test.js`
-- 改完 `app.js`／`core.js`／`content-loader.js`／`shared/` 先跑 `node scripts/build-content.js --write-whole`（更新頁面上的檔案指紋）；只改內容或進度表不用
+- 改完 `app.js`／`core.js`／`content-loader.js`／`shared/` 先跑 `node scripts/build-content.js --write-whole`（更新 `app.web.js` 與頁面上的檔案指紋）；只改內容或進度表不用
 - 改完 HTML／app.js／content／shared 跑 `npm test`（含 HTML 標籤平衡、inline script 與 app.js 編譯檢查）
 
 ---

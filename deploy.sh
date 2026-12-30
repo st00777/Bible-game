@@ -15,7 +15,7 @@ sync_public() {
   echo "✖ 新閱讀頁經文尚未放行，這個版本不可部署。" >&2; return 1
   mkdir -p public
   node scripts/sync-shared.js
-  cp -f index.html bible-game-v2.html app.js schedule.js content.js content-loader.js core.js public/
+  cp -f index.html bible-game-v2.html app.js app.web.js schedule.js content.js content-loader.js core.js public/
   # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步轉接器會載入的五個檔；ui/reader/dev/（測試頁與 fixture）永不公開
   mkdir -p public/ui/reader
   cp -f ui/reader/reader.js ui/reader/reader.css ui/reader/cloud.css ui/reader/scenes.js ui/reader/verses.js public/ui/reader/
