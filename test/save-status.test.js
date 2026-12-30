@@ -44,6 +44,14 @@ test('兩邊都失敗：回 false、不留在待送；恢復後同樣的字只�
   assert.equal(x.run("_readReflPending('u1')").length, 0); x.net.fail = false;
   assert.equal(await x.run("saveReflVersion('甲')"), 'cloud'); assert.deepEqual(x.texts('NUM4'), ['甲']);
 });
+test('兩邊都失敗的默想留在這一頁、照帳號分開：算「只在記憶體」；手機有空間就搬進手機、雲端收到就放掉（2026-12-31）', async () => {
+  const x = world(), mem = u => x.run(`(_reflMem['${u}'] || []).map(p => p.text).join()`); x.net.full = x.net.fail = true;
+  assert.equal(x.run('_onlyInMemory()'), false); await x.run("saveReflVersion('甲')"); await x.run("saveReflVersion('甲')");
+  assert.equal(mem('u1'), '甲', '同一版不重複'); assert.equal(x.run('_onlyInMemory()'), true); assert.equal(x.run('_needResend()'), true);
+  x.w.currentUser = { uid: 'u2' }; assert.deepEqual([x.run("_allReflPending('u2').length"), x.run('_needResend()'), x.run('_onlyInMemory()')], [0, false, true], '換了人：不算乙的，但還不能放掉');
+  x.net.full = false; x.run('reloadForOwner()'); assert.equal(x.calls.at(-1), 'reload'); assert.equal(mem('u1'), ''); assert.deepEqual(x.run("_readReflPending('u1').map(p => p.text).join()"), '甲'); assert.equal(x.run("_readReflPending('u2').length"), 0);
+  const y = world(); y.net.full = y.net.fail = true; await y.run("saveReflVersion('乙')"); y.net.fail = false; assert.equal(await y.run("saveReflVersion('乙')"), 'cloud'); assert.equal(y.run('_onlyInMemory()'), false); assert.deepEqual(y.texts('NUM4'), ['乙']);
+});
 test('雲端失敗、手機正常：留在待送；默想滿 50 篇時不丟舊的，改說存不進', async () => {
   const x = world(); x.net.fail = true; assert.equal(await x.run("saveReflVersion('甲')"), 'phone'); assert.equal(x.run("_readReflPending('u1')").length, 1);
   x.run("_writeReflPending('u1', Array.from({ length: 50 }, (_, i) => ({ key: 'GEN1', id: 'q' + i, text: 't', ts: 1 })))");

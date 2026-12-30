@@ -319,6 +319,7 @@ function _tellHome(reason) {
 
 function _homeBack() {
   if (getStateOwner() !== (currentUser ? currentUser.uid : 'guest')) return;
+  if (typeof _tutHold === 'function' && _tutHold()) return;
   try { if (typeof homeSync === 'function') homeSync(); } catch (e) { console.error('[home]', e); }
 }
 
@@ -557,6 +558,18 @@ function _tourClose(r, own) {
 }
 function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r.module?.cover(false); } }
 
+
+
+let _homeBroke = false, _tutShown = false;
+const _tutByHome = () => _homeEnabled() && !_homeBroke;
+function _homeBroken(on) { _homeBroke = on; if (on) setTimeout(_tutAfterBreak, 500); }
+
+function _tutAfterBreak(n = 0) {
+  if (!_homeBroke || _tutShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
+  if (document.querySelector('.overlay.show, .month-picker-overlay.show, #login-busy') || _hBody.contains('focus-mode')) { if (n < 240) setTimeout(_tutAfterBreak, 500, n + 1); return; }
+  openTutorial('first');
+}
+const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-overlay')?.classList.contains('show');
 
 
 const HOME_STAGE = 'off';
@@ -832,6 +845,7 @@ function _homeActions(r) {
 function _homeFail(r) {
   if (_homeRun!==r) return;
   homeUnmount();
+  _homeBroken(true);
   showToast('新首頁暫時打不開，請先用原本的首頁');
 }
 function _homeDraw(r, reason) {
@@ -880,6 +894,7 @@ function _homeDraw(r, reason) {
     r.observer.observe(legacy, { attributes: true, attributeFilter: ['inert'] });
     sync();
     host.hidden = false;
+    _homeBroken(false);
     _events(r);
     r.clock = _pagesClock(r);
     r.off = onHomeChanged(reason=>_homeDraw(r, reason));
@@ -1007,7 +1022,7 @@ function updateAuthUI() {
 async function _askLogout(normal) {
   if (_onlyInMemory()) { showToast('☁️ 還有進度沒存好，先再存一次…'); await resendNow(); }
   if (!currentUser) return;
-  if (confirm(_onlyInMemory() ? '你剛完成的進度還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
+  if (confirm(_onlyInMemory() ? '你剛完成的進度或默想還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
 }
 function handleAuthClick() {
   if (currentUser) {
@@ -1034,7 +1049,7 @@ function handleLineLoginClick() {
     return;
   }
 
-  if (_onlyInMemory() && !confirm('上一個帳號剛完成的進度還沒存好。\n用 LINE 登入會離開這一頁，那筆進度可能會不見。\n還是要繼續嗎？')) return;
+  if (_onlyInMemory() && !confirm('上一個帳號剛完成的進度或默想還沒存好。\n用 LINE 登入會離開這一頁，沒存好的可能會不見。\n還是要繼續嗎？')) return;
   const stateArr = new Uint8Array(16);
   crypto.getRandomValues(stateArr);
   const state = Array.from(stateArr).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1769,7 +1784,7 @@ let _resendTimer = null, _resendN = 0;
 function _needResend() {
   const uid = currentUser?.uid;
   if (!uid) return false;
-  if (_readReflPending(uid).length || _readChapterPending(uid).length || Object.keys(_achPending[uid] || {}).length) return true;
+  if (_allReflPending(uid).length || _readChapterPending(uid).length || Object.keys(_achPending[uid] || {}).length) return true;
   return saveStateNow() === 'checking' && !_saveWatch.checking;
 }
 function scheduleResend() {
@@ -1787,7 +1802,7 @@ function resendNow() {
 }
 
 function _onlyInMemory() {
-  if (Object.values(_chMem).some(l => l.length)) return true;
+  if (Object.values(_chMem).some(l => l.length) || Object.values(_reflMem).some(l => l.length)) return true;
   if (!_achKept && Object.values(_achPending).some(b => Object.keys(b).length)) return true;
   const w = _saveWatch;
   return !_localKept && (_mainDirty || !!w && w.who !== 'guest' && Object.keys(w.chapters).some(k => !(_mainSaved.uid === w.who && _mainSaved.keys.has(k))));
@@ -1795,6 +1810,7 @@ function _onlyInMemory() {
 let _driftHeld = false;
 function reloadForOwner() {
   Object.keys(_chMem).forEach(uid => { if (_chMem[uid].length) _writeChapterPending(uid, _readChapterPending(uid)); });
+  Object.keys(_reflMem).forEach(_reflMemToPhone);
   if (_onlyInMemory()) { _driftHeld = true; _loginBusy('drift'); return; }
   location.reload();
 }
@@ -2226,7 +2242,7 @@ function _loginBusy(mode) {
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
   if (mode === 'loading') { el.innerHTML = `<div style="${txt}"><div style="font-size:calc(34px * var(--fs-k));">☁️</div>正在讀取你的進度…</div>`; return Promise.resolve(false); }
   if (mode === 'drift') {
-    el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">⚠️</div><b>另一個分頁換了帳號</b><br>這一頁還有上一個帳號剛完成、沒存好的進度。<br>先在另一個分頁登入回原本的帳號，這一頁會接著存。<br>現在重新整理，那筆進度可能會不見。
+    el.innerHTML = `<div style="${txt}max-width:320px;"><div style="font-size:calc(34px * var(--fs-k));">⚠️</div><b>另一個分頁換了帳號</b><br>這一頁還有上一個帳號剛完成、沒存好的進度或默想。<br>先在另一個分頁登入回原本的帳號，這一頁會接著存。<br>現在重新整理，沒存好的可能會不見。
       <button class="sky-btn" id="login-busy-reload" style="margin-top:16px;">不等了，重新整理</button></div>`;
     document.getElementById('login-busy-reload').onclick = () => location.reload();
     return Promise.resolve(false);
@@ -2474,7 +2490,7 @@ function finishSetup() {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();
-  if (!localStorage.getItem('tut_done') && !_homeEnabled()) openTutorial('setup');
+  if (!localStorage.getItem('tut_done') && !_tutByHome()) openTutorial('setup');
 }
 
 
@@ -3806,19 +3822,21 @@ function _writeReflDoc(uid, p) {
 let _reflFlushing = null;
 function flushReflPending() {
   if (_reflFlushing) return _reflFlushing;
-  if (!currentUser || !_readReflPending(currentUser.uid).length) return Promise.resolve();
+  if (!currentUser) return Promise.resolve();
+  _reflMemToPhone(currentUser.uid);
+  if (!_allReflPending(currentUser.uid).length) return Promise.resolve();
   _reflFlushing = _flushReflOnce().finally(() => { _reflFlushing = null; scheduleResend(); });
   return _reflFlushing;
 }
 async function _flushReflOnce() {
   const user = currentUser;
   let sent = 0, refused = 0;
-  for (const p of _readReflPending(user.uid)) {
+  for (const p of _allReflPending(user.uid)) {
     if (currentUser?.uid !== user.uid) break;
     try { await _writeReflDoc(user.uid, p); }
     catch(e) { console.warn('Reflection resend error:', e); if (_refusedOne(e) && ++refused < 3) continue; break; }
-    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id));
-    refused = 0; sent++;
+    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id)); _forgetReflMem(user.uid, p);
+    _reflStored(user.uid, p); refused = 0; sent++;
   }
   if (sent) showToast('☁️ 之前沒送出的默想已補存');
 }
@@ -4000,6 +4018,18 @@ let _lastReflMs = 0;
 
 function _newReflId() { _lastReflMs = Math.max(Date.now(), _lastReflMs + 1); return String(_lastReflMs); }
 
+
+const _reflMem = {};
+const _forgetReflMem = (uid, p) => { _reflMem[uid] = (_reflMem[uid] || []).filter(q => !(q.key === p.key && q.id === p.id)); };
+function _reflMemToPhone(uid) { (_reflMem[uid] || []).forEach(p => { if (_writeReflPending(uid, addReflPending(_readReflPending(uid), p))) _forgetReflMem(uid, p); }); }
+const _allReflPending = uid => _readReflPending(uid).concat(_reflMem[uid] || []);
+
+function _reflStored(uid, p) {
+  (_reflVersions.get(`${uid}|${p.key}`) || new Map()).forEach(v => { if (v.id === p.id) v.ok = 'cloud'; });
+  const late = _reflDraftOwner === uid && _reflLate.get(p.key);
+  if (late && late.bad && late.raw.trim() === p.text) { late.bad = false; _tellHome('save'); }
+}
+
 async function saveReflVersion(text) {
   const uid = currentUser.uid, key = chapterKey(selectedChapter), slot = `${uid}|${key}`;
   if (!_reflVersions.has(slot)) _reflVersions.set(slot, new Map());
@@ -4010,13 +4040,15 @@ async function saveReflVersion(text) {
   if (v.ok) return v.ok;
   const item = { key, id: v.id, text, ts: Date.now() };
   const kept = _writeReflPending(uid, addReflPending(_readReflPending(uid), item));
+  _forgetReflMem(uid, item);
+  if (!kept) _reflMem[uid].push(item);
   try {
     await _writeReflDoc(uid, item);
     v.ok = 'cloud';
-    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id));
+    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _forgetReflMem(uid, item);
   } catch(e) {
     console.warn('Reflection save error:', e);
-    if (!kept) return false;
+    if (!kept) { scheduleResend(); return false; }
     v.ok = 'phone'; scheduleResend();
   }
   return v.ok;
@@ -4818,7 +4850,7 @@ function closeOverlay(id) {
 
 let _tutOpenAt = null;
 function openTutorial(source) {
-  _tutOpenAt = Date.now();
+  _tutOpenAt = Date.now(); _tutShown = true;
   track('tutorial_open', { source: source || 'unknown' });
   openOverlay('tut-overlay');
 }
@@ -5692,8 +5724,8 @@ document.addEventListener('DOMContentLoaded', () => {
         show: () => maybeShowNtFinale(), delay: 0 },
       { id: 'version', when: () => shouldShowVersionNotice(localStorage.getItem('last_seen_version'), GAME_VERSION, _suppress),
         show: () => { _versionNoticeShown = true; showVersionNotice(); }, delay: 600 },
-      { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_homeEnabled(),
-        show: () => _homeEnabled() ? startupPromptNext() : openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
+      { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_tutByHome(),
+        show: () => _tutByHome() ? startupPromptNext() : openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
     ];
     _bootPrompts = true;
     startupPromptNext();
