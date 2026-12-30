@@ -15,6 +15,8 @@ sync_public() {
   echo "✖ 新閱讀頁經文尚未放行，這個版本不可部署。" >&2; return 1
   mkdir -p public
   node scripts/sync-shared.js
+  # 頁面載的 app.web.js 要和 app.js 是同一版，不然玩家會靜靜拿到舊程式
+  node -e "const r=f=>require('fs').readFileSync(f,'utf8');process.exit(require('./scripts/web-app.js').webApp(r('app.js'))===r('app.web.js')?0:1)" || { echo "✖ app.web.js 不是最新的，請先跑 node scripts/build-content.js --write-whole" >&2; return 1; }
   cp -f index.html bible-game-v2.html app.js app.web.js schedule.js content.js content-loader.js core.js public/
   # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步轉接器會載入的五個檔；ui/reader/dev/（測試頁與 fixture）永不公開
   mkdir -p public/ui/reader

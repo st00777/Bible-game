@@ -33,10 +33,14 @@ test('字串、樣板、正規式裡像註解的字不會被拿掉', () => {
     '走 */ const z = (a.length) / 2; // `走',
     'function f() { return /"\\//.source; }',
     "const q = 'it\\'s // 留';",
+    'const w = a.length                    / 2 / 1; // 走',
+    'const v = [1].in / 2; // 走',
+    'a = 1; // 走\u2028b = 2;',
   ].join('\n');
   const out = stripComments(src), [x, y] = tokens([src, out]);
   assert.deepEqual(y.out, x.out);
   assert.equal(y.notes, 0);
   assert.equal(out.match(/留/g).length, src.match(/留/g).length);
   assert.doesNotMatch(out, /走/);
+  for (const bad of ["a = 'x", 'a = `x', 'a = `${1', 'a = /x', 'a /* x']) assert.throws(() => webApp(bad), bad);
 });

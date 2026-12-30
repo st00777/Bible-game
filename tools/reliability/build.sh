@@ -34,6 +34,8 @@ if tag and 'src="content-loader.js' in s:
     hook='''<script>(()=>{const f=Node.prototype.appendChild;Node.prototype.appendChild=function(n){if(n.tagName==='SCRIPT'&&n.getAttribute('src')==='content.js'){const w=localStorage.getItem('__whole');if(w==='fail')n.src='no-such-file.js';else if(+w){setTimeout(()=>f.call(this,n),+w);return n}}return f.call(this,n)}})()</script>'''
     open(sys.argv[2].replace('index.html','noindex.html'),'w',encoding='utf-8').write(s.replace(tag,'').replace('<head>','<head>'+hook,1))
 PY
+# 頁面載去掉註解的 app.web.js 時：從這份副本的 app.js 現做（不可直接複製根目錄那份，那份連正式專案）
+if grep -q 'src="app.web.js' "$OUT/index.html"; then node -e "const f=require('fs'),d=process.argv[1];f.writeFileSync(d+'/app.web.js',require(process.argv[2]).webApp(f.readFileSync(d+'/app.js','utf8')))" "$(cd "$OUT" && pwd)" "$S/scripts/web-app.js"; fi
 rm "$OUT/bible-game-v2.html"
 if [ "$REV" = WORKTREE ]; then git -C "$S" rev-parse --short HEAD > "$OUT/SOURCE"; echo "+worktree" >> "$OUT/SOURCE"; else git -C "$S" rev-parse --short "$REV" > "$OUT/SOURCE"; fi
 echo built "$OUT"

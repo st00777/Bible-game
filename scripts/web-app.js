@@ -8,36 +8,39 @@ const HEAD = '// 自動產生，請改 app.js';
 function stripComments(src) {
   let out = '', i = 0;
   const templates = [];   // 每一層 `${` 裡面還沒關的大括號數
-  const until = end => { while (i < src.length && !end(src[i])) out += src[i] === '\\' ? src[i++] + src[i++] : src[i++]; };
+  const take = () => { if (i >= src.length) throw Error('掃描到檔尾還沒收尾，不產生 app.web.js'); out += src[i++]; };
+  const until = end => { while (i < src.length && !end(src[i])) { if (src[i] === '\\') take(); take(); } take(); };
   const template = () => {   // 停在 ` 或 ${ 之後
     while (i < src.length) {
-      if (src[i] === '\\') out += src[i++] + src[i++];
-      else if (src[i] === '`') { out += src[i++]; return; }
+      if (src[i] === '\\') { take(); take(); }
+      else if (src[i] === '`') { take(); return; }
       else if (src[i] === '$' && src[i + 1] === '{') { out += '${'; i += 2; templates.push(0); return; }
-      else out += src[i++];
+      else take();
     }
+    take();   // 沒收尾：停
   };
   while (i < src.length) {
     const c = src[i], d = src[i + 1];
     if (c === '/' && d === '/') {
-      while (i < src.length && src[i] !== '\n') i++;
+      while (i < src.length && !/[\n\r\u2028\u2029]/.test(src[i])) i++;
       let end = out.length;
       while (out[end - 1] === ' ' || out[end - 1] === '\t') end--;
       out = out.slice(0, end);
     } else if (c === '/' && d === '*') {
       const end = src.indexOf('*/', i + 2) + 2;
+      if (end < 2) throw Error('註解沒有收尾');
       out += src.slice(i, end).replace(/[^\n]+/g, '') || ' ';
       i = end;
-    } else if (c === "'" || c === '"') { out += src[i++]; until(x => x === c); out += src[i++]; }
+    } else if (c === "'" || c === '"') { take(); until(x => x === c); }
     else if (c === '`') { out += src[i++]; template(); }
-    else if (c === '/' && /(?:^|[(,=:[!&|?{};+\-*%~^<>\n]|\b(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await))$/.test(out.slice(-12).trimEnd())) {
+    else if (c === '/' && /(?:^|[(,=:[!&|?{};+\-*%~^<>]|(?<![.\w$])(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await))$/.test(out.slice(-400).trimEnd())) {
       out += src[i++];   // 正規式：[] 裡的 / 不算結尾
       for (let set = false; i < src.length && (set || src[i] !== '/');) {
-        if (src[i] === '\\') { out += src[i++] + src[i++]; continue; }
+        if (src[i] === '\\') { take(); take(); continue; }
         if (src[i] === '[') set = true; else if (src[i] === ']') set = false;
-        out += src[i++];
+        take();
       }
-      out += src[i++];
+      take();
     } else {
       if (templates.length && c === '{') templates[templates.length - 1]++;
       if (templates.length && c === '}' && templates[templates.length - 1]-- === 0) { templates.pop(); out += src[i++]; template(); continue; }

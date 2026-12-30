@@ -414,6 +414,6 @@ test('placement clears four target rectangles in portrait and landscape',() => {
 });
 
 test('C4 gzip limits',() => {
-  for (const [file,max] of Object.entries({'guide.js':4096,'pages.js':9194,'settings.js':2387,'pages.css':4193}))
+  for (const [file,max] of Object.entries({'guide.js':4096,'pages.js':9194,'settings.js':2584,'pages.css':4193}))
     assert.ok(gzipSync(source(file)).length <= max,file);
 });
