@@ -40,3 +40,4 @@
 | 2026-12-30（integration/home，**未上正式站**） | `diary_open`、`diary_detail` | 新首頁的日記也送這兩個既有事件，參數不變。`diary_open` 在讀取前就送；讀不到再按「再試一次」不重複記（C3 修正） | 和舊畫面可比 |
 | 2026-12-30（新首頁打開後才起算） | `page_switch`；`diary_open` | ① 從版本彈窗在新首頁打開公告，也記 `page_switch {page:"changelog", from:"home"}`；從設定頁按進公告不記。② 新首頁的日記讀不到再按「再試一次」，不再重複記 `diary_open` | 開關關著時都沒有變化 |
 | 2026-12-30（C4，integration/home，**未上正式站**） | `tutorial_open`、`tutorial_close` | 新首頁的改版教學沿用這兩個事件，`source` 多 `upgrade`（有完成紀錄的人）與沿用 `first`（還沒完成過的人）。這兩種要等玩家自己看完、略過或去開別的地方才**一起**補送；換人、擋板收掉不送。從設定打開遊戲說明＝`source:"menu"`，只有打開、沒有對應的 `tutorial_close` | 新首頁開放後，`upgrade`／`first` 的打開數不等於曝光數，不能和舊教學比完成率；開關關著時都沒有變化 |
+| 2026-12-31（D，integration/home，**未上正式站**） | `tutorial_open`（`source: first`）；`chapter_select`／`question_view`；各步 `elapsedSec` | ① 新首頁開不成、退回舊首頁時，沒看過說明的人會補開一次舊說明，也送 `first`。② 封面按「開始」時，若同一章已經選好，不再重送 `chapter_select`、`question_view`（舊首頁會再送一次），所以 `elapsedSec` 從開站選章起算，含停在封面的時間 | 新首頁開放後，停留時長會比舊首頁長一點，不可直接比；`chapter_select` 次數會變少，漏斗看人數不看次數 |
