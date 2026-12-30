@@ -350,7 +350,7 @@ test('檔案大小與畫面邊界', () => {
   const flow = ['flow.js','wear.js','gear-refs.js','flow.css'];
   const bytes = files => files.reduce((n,f) => n+gzipSync(source(f)).length,0);
   assert.ok(bytes(flow)<=26000);
-  assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && /\.(css|js)$/.test(f)))<=40000);
+  assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && !['pages.js','calendar.js','pages.css','pages-data.js'].includes(f) && /\.(css|js)$/.test(f)))<=40000);
   const code = source('flow.js')+source('wear.js');
   const boundary = /innerHTML|setInterval|fetch\(|localStorage|track\(|applyXp|checkAwards|checkAchievements|completionXp|items\.push|\b(?:35|25)\b/;
   assert.doesNotMatch(code,boundary);

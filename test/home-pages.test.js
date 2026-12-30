@@ -37,7 +37,7 @@ async function open(opts = {}) {
     orderBy: () => ({ get: async () => { x.reads.push('list ' + uid); if (x.hold) await x.hold; if (x.down) throw Error('down'); return snap(x.cloud[uid]); } }),
     doc: key => ({ collection: () => ({ get: async () => { x.reads.push('notes ' + key); if (x.hold) await x.hold; return snap(x.notes[key]); } }) }),
   }) }) }) };
-  Object.assign(w, { stateBelongsToCurrentUser: () => w.currentUser?.uid === w.owner, MAIN_DOC_TIMEOUT_MS: 1e4, _withTimeout: p => p, pending: [], chPending: [], _readReflPending: () => w.pending, _readChapterPending: () => w.chPending, _reflLate: new Map(),
+  Object.assign(w, { stateBelongsToCurrentUser: () => w.currentUser?.uid === w.owner, _otherOwner: () => false, MAIN_DOC_TIMEOUT_MS: 1e4, _withTimeout: p => p, pending: [], chPending: [], _readReflPending: () => w.pending, _readChapterPending: () => w.chPending, _reflLate: new Map(),
     ContentStore: { extraReady: () => !!x.extra, load: async () => ({ ok: true }), loadExtra: async () => { x.extra = true; return { ok: true }; } }, CHARACTERS: opts.people || {}, bookOfChapter: k => w.BOOKS.find(b => String(k).startsWith(b.key)), getChapter: k => w.CHAPTER_INDEX.find(c => c.chapter === k) || null, interactSummary: () => null, unlockedAchievements: {}, reviewAchievement: k => log.push('review ' + k), wearItem: (...a) => log.push('wear ' + a), openFontSizePicker: () => log.push('font'), closetView: () => ({}), console: { warn() {} } });
   x.run('var _rdJ = o => JSON.parse(JSON.stringify(o)), _track = track; track = (n, d) => _track(n, d || {}); function getBookProgress(b) { return bookProgress(b, state.completed); } ' + fn('booksCompleted'));
   x.run('async ' + fn('readDiary')); x.run('if (typeof gearView === "undefined") gearView = i => i');
@@ -57,7 +57,11 @@ test('月曆：每月天數、星期、閏年都對；今天＝裝置日期；�
   }
   assert.equal(month(x).month, '2027-01'); assert.deepEqual(month(x).days.filter(d => d.when === 'today').map(d => d.date), ['2027-01-01']);
   assert.equal(day(x, '2026-11-30').when, 'past'); assert.equal(day(x, '2027-02-28').when, 'future');
+  assert.deepEqual(month(x).months.slice(0, 4).concat(month(x).months.slice(-2)), ['2026-11', '2026-12', '2027-01', '2027-02', '2028-01', '2028-02']);
   assert.equal(month(x, '2020-01').month, '2026-11'); assert.equal(month(x, '2030-01').month, '2028-02'); x.w.homeUnmount();
+});
+test('今天在排程外面：月份連過去，今天選得到', async () => {
+  const x = await open({ before: w => { w.todayStr = () => '2027-04-05'; } }), v = month(x); assert.equal(v.month, '2027-04'); assert.deepEqual(v.months, ['2027-01', '2027-02', '2027-03', '2027-04']); assert.equal(v.days[4].when, 'today'); assert.equal(v.days[4].state, 'none'); x.w.homeUnmount();
 });
 test('合併日：零章、一章、兩章；只算讀得到的章；還沒有內容的是準備中', async () => {
   const x = await open({ before: w => { Object.assign(w.SCHEDULE, { '2027-01-05': ['NUM9', 'NUM30'], '2027-01-06': ['DEU1'], '2027-01-07': ['NUM9', 'DEU1'] }); } }), at = d => { const v = day(x, d); return [v.state, v.done, v.total, v.chapters.length]; };
@@ -79,7 +83,7 @@ test('章回顧：裝備照背包原樣；兩件才有日記入口，訪客沒�
   const items = [{ name: '甲', emoji: 'x', slot: 'hand', chapter: 'NUM9' }, { name: '乙', emoji: 'y', slot: 'hat', chapter: 'NUM9' }, { name: '丙', emoji: 'z', slot: 'hat', chapter: 'NUM30' }];
   for (const guest of [false, true]) {
     const x = await open({ guest, before: w => { w.state.completed = { NUM9: '2026-12-01', NUM30: '2026-12-02' }; w.state.items = items; } }), before = JSON.stringify(x.w.state);
-    assert.equal(x.act.memory('NUM9').items.length, 2); assert.equal(x.act.memory('NUM9').diary, !guest); assert.equal(x.act.memory('NUM30').diary, false); assert.equal(JSON.stringify(x.w.state), before); x.w.homeUnmount();
+    assert.equal(x.act.memory('NUM9').items.length, 2); assert.equal(x.act.memory('NUM9').diary, !guest); assert.equal(x.act.memory('NUM30').diary, false); assert.equal(JSON.stringify(x.w.state), before); x.w.state.items = [{ name: '舊', emoji: 'x', slot: 'hat', chapter: 3 }, { name: '起', emoji: 'x', slot: 'hat', chapter: 'starter' }]; assert.deepEqual(plain(x.act.closet()).map(i => [i.key, i.ready]), [['ACT3', false], [null, false]]); x.w.homeUnmount();
   }
 });
 const row = (t, more) => ({ reflectionText: t, hasReflection: true, date: '2026-12-01', ...more });
@@ -93,8 +97,11 @@ test('日記最後一版：之後又存下的那版另外給；補送的舊版�
   const x = await open({ page: 'traveler' }); const at = n => ({ completedAt: { toMillis: () => n } }); x.cloud.a = { NUM9: row('第二版', at(250)), NUM30: row('定稿', at(250)), ACT3: row('甲', at(250)) }; x.notes.ACT3 = { 100: { reflectionText: '甲' }, 200: { reflectionText: '放棄的乙' } };
   x.notes.NUM9 = { 300: { reflectionText: '第三版' }, 100: { reflectionText: '第一版' }, 200: { reflectionText: '第二版' } }; x.notes.NUM30 = { 100: { reflectionText: '草稿' }, 200: { reflectionText: '定稿' } };
   await x.act.openDiary(); x.log.length = 0; x.act.openEntry('NUM9'); await tick(); assert.deepEqual([x.act.entry('NUM9').text, x.act.entry('NUM9').later], ['第二版', '第三版']); assert.deepEqual(x.log, ['update']);
-  x.act.openEntry('NUM30'); await tick(); assert.equal(x.act.entry('NUM30').later, ''); x.act.openEntry('ACT3'); await tick(); assert.equal(x.act.entry('ACT3').later, '', '完成前改掉的不算後來的版本'); x.act.openEntry('NUM9'); await tick(); assert.equal(x.reads.filter(r => r === 'notes NUM9').length, 1);
-  assert.equal(x.act.entry('NUM30').pending, false); x.w.pending = [{ key: 'NUM30', id: '1', text: '還沒送' }]; assert.equal(x.act.entry('NUM30').pending, true); x.w.chPending = [{ key: 'NUM8', hasReflection: true }]; assert.equal(x.act.diary().waiting, 1); x.w.homeUnmount();
+  x.act.openEntry('NUM30'); await tick(); assert.equal(x.act.entry('NUM30').later, ''); x.act.openEntry('ACT3'); await tick(); assert.equal(x.act.entry('ACT3').later, '', '完成前改掉的不算後來的版本'); x.act.openEntry('NUM9'); await tick(); assert.equal(x.reads.filter(r => r === 'notes NUM9').length, 2, '每次點開都重看，補送完才看得到');
+  assert.equal(x.act.entry('NUM30').pending, false); x.w.pending = [{ key: 'NUM30', id: '1', text: '還沒送' }]; assert.equal(x.act.entry('NUM30').pending, true); x.w.chPending = [{ key: 'NUM8', hasReflection: true }]; assert.equal(x.act.diary().waiting, 1);
+  x.w._otherOwner = () => true; assert.equal(x.act.entry('NUM30').pending, false, '上一個人留下的提示不算'); x.w._otherOwner = () => false;
+  x.cloud.a.NUM8 = row('補送的'); x.w.chPending = []; x.act.diary(); await tick(); assert.equal(x.act.diary().waiting, 0); assert.ok(x.act.entry('NUM8'), '補送完自動重讀');
+  x.cloud.a = { NUM9: { hasReflection: true } }; x.notes.NUM9 = { 100: { reflectionText: '早' }, 200: { reflectionText: '晚' } }; await x.act.openDiary(); assert.equal(x.act.entry('NUM9').kept, false); x.act.openEntry('NUM9'); await tick(); assert.deepEqual([x.act.entry('NUM9').text, x.act.entry('NUM9').later, x.act.entry('NUM9').kept], ['晚', '', true]); x.w.homeUnmount();
 });
 test('換帳號：列表或默想歷史晚回，都不交給下一個人；畫面收掉、舊動作全部失效', async () => {
   for (const how of ['list', 'note', 'drift']) {
