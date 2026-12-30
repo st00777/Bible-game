@@ -32,7 +32,7 @@ function world({ uid = 'u1' } = {}) {
     currentUser: uid ? { uid } : null, _authSeq: 1, owner: uid || 'guest', getStateOwner: () => w.owner, done: new Set(), isChapterDone: c => c != null && (w.done.has(core.chapterKey(c)) || !!w.state.completed[core.chapterKey(c)]),
     getChapter: c => (c ? { chapter: c, reflectionTitle: '題', baseItem: { slot: 'hat', name: '帽', emoji: '🎩' }, bonusItem: { slot: 'bg', name: '景', emoji: '🌄' }, choices: ['A', 'B', 'C', 'D'].map(k => ({ k, text: k })), responses: { A: '回A', B: '回B', C: '回C', D: '回D' }, ...(w.extra || {}) } : null),
     selectedChapter: null, pendingChoice: null, choiceConfirmed: false, reflSubmitted: false, _reflEditStart: null, sessionChoice: null, sessionMood: null, sessionHasRead: false, interactState: null, sessionInteract: null, chapterReadDone: false,
-    lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false, _readXpGiven: new Set(), _readXpKey: c => c,
+    _homeRun: null, lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false, _readXpGiven: new Set(), _readXpKey: c => c,
     _paintRead: g => { w.chapterReadDone = true; calls.push(['read', g]); }, renderInteractResult: (d, r, live, back) => calls.push(['interact', r, live, back]), renderChoices: () => { ['A', 'B', 'C', 'D'].forEach(k => { els['choice-' + k] = mkEl('choice-' + k); }); el('complete-btn').disabled = true; },
     track: (n, p) => calls.push(['track', n, JSON.parse(JSON.stringify(p || {}))]), _elapsed: o => o, showToast: t => calls.push(['toast', t]), showConfirm: async (i, t) => { calls.push(['ask', t]); return w.goBack; },
     // 默想的假雲端與假手機：net.save＝cloud 成功、phone 雲端失敗但手機有存、false 兩邊都失敗
@@ -479,6 +479,7 @@ test('同步進來時輸入欄是空的、沒在用：跟著鎖上並說明；�
   const y = world(); y.w.document.activeElement = y.el('refl-text'); y.w.done.add('NUM4'); y.run('_syncRefl()'); assert.deepEqual(lock(y), OPEN);
   const z = world(); z.type('甲'); z.type(''); z.w.done.add('NUM4'); z.run('_syncRefl()'); assert.deepEqual(lock(z), OPEN);
   const e = world(); e.run('_reflEditStart = 1'); e.w.done.add('NUM4'); e.run('_syncRefl()'); assert.deepEqual(lock(e), OPEN, '在原本的輸入欄點過、寫過又清空');
+  const h = world(); h.w.document.body.classList.contains = c => c === 'home-new'; h.w.done.add('NUM4'); h.run('_syncRefl()'); assert.equal(h.el('refl-text').readOnly, false, '新首頁：不鎖');
   const n = world(); n.w.done.add('NUM4'); n.run('_syncRefl()'); n.type('新畫面才動筆'); assert.equal(n.el('refl-text').value, '新畫面才動筆'); assert.deepEqual(lock(n), OPEN);
 });
 test('homeChanged 每次都重新判斷鎖定，自己重置的除外', () => {
@@ -505,6 +506,7 @@ test('別處已完成、字還沒存就關頁或切走：先存；平常寫到�
 test('別的分頁重置進度：已完成的章變回沒完成，重新打開、恢復可寫，舊的字不留；換了人不動', async () => {
   const x = world({ uid: null }); await full(x, '甲'); await x.run('completeChapter()'); assert.equal(lock(x).ro, true);
   x.w.state = { ...x.w.state, completed: {} }; x.run('_syncRefl()'); assert.deepEqual(lock(x), OPEN); assert.equal(x.el('refl-text').value, ''); assert.equal(x.run('_reflDrafts.size'), 0);
+  const h = world({ uid: null }); await full(h, '甲'); await h.run('completeChapter()'); let left = ''; h.w._homeRun = { page: {}, actions: { leaveReading: w => { left = w; } } }; h.w.state = { ...h.w.state, completed: {} }; h.run('_syncRefl()'); assert.equal(left, 'back', '新首頁回封面');
   const y = world(); await full(y, '甲'); await y.run('completeChapter()'); y.w.owner = 'u2'; y.w.state = { ...y.w.state, completed: {} }; y.run('_syncRefl()'); assert.equal(lock(y).ro, true);
 });
 test('補存失敗放回輸入欄：看得到、唯讀；新畫面回報已完成時也鎖上', async () => {

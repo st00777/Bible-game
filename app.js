@@ -3294,7 +3294,7 @@ function restoreReflDraft() {
 // 寫到一半才知道別處完成了（_openUndone）：不鎖，還能接著寫，按完成、換章或離開這一頁時會存。只有還沒動筆的空欄才跟著鎖。
 function _lockRefl() {
   const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
-  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta;
+  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta && !document.body.classList.contains('home-new');   // 新首頁看不到這裡的說明，也不知道那邊點進去了沒：不鎖，寫了照樣存
   const on = isChapterDone(selectedChapter) && (!_openUndone || idle);
   ta.readOnly = on;
   if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
@@ -3310,6 +3310,7 @@ function _syncRefl() {
   if (isChapterDone(selectedChapter) || !document.getElementById('refl-text').readOnly) return _lockRefl();
   _reflDraftOwner = null;
   selectChapter(selectedChapter);
+  if (_homeRun?.page) _homeRun.actions.leaveReading('back');   // 新首頁停在這章的完成頁：答案已清掉，回封面重新開始
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {

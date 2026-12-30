@@ -66,6 +66,10 @@ test('改版卡畫不出來、擋板出現、接續讀經：收掉、不記；�
   const y = await start(); await y.offer(); y.run('_homeVisible = () => false; homeReadingCheck()'); assert.ok(!y.run('_homeRun.pages')); assert.deepEqual(plain(y.marks()), []);
   const z = await start(); await z.offer(); z.run("_homeRun.actions.startChapter('NUM9', { key: 'NUM9', readerOpen: true, scrollY: 0 })"); await tick(); assert.ok(!z.run('_homeRun.pages')); assert.deepEqual(plain(z.marks()), []);
 });
+test('打開說明：連按只算一次；等的時候開了視窗就不切、不記', async () => {
+  const y = await start({ page: 'settings' }); assert.deepEqual([...await Promise.all([y.act.openGuide(), y.act.openGuide()])], [true, false]); assert.equal(y.sent.length, 1);
+  const x = await start({ page: 'settings' }), w = x.act.openGuide(); x.host.inert = true; assert.equal(await w, false); assert.equal(x.sent.length, 0);
+});
 test('教學檔載不到：月曆照開；從設定打開說明會提示、不記事件', async () => {
   const x = await start(), f = x.run('_homeFile'); x.w._homeFile = n => n === 'guide.js' ? Promise.reject(Error('x')) : f(n); x.run("_homeRun.actions.openPage('calendar')"); await tick(); assert.equal(x.mounts(), 'mount calendar'); assert.equal(await x.act.openGuide(), false); assert.deepEqual(plain(x.sent), []);
 });

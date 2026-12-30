@@ -20,7 +20,7 @@ function world({ uid = 'u1' } = {}) {
   const w = {
     ...core, console: { warn() {} }, setTimeout: () => 1, clearTimeout() {}, Promise, JSON, Object, Map, Set, Math, Date, String,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { if (net.full) throw new Error('quota'); store.set(k, String(v)); }, removeItem: k => store.delete(k) },
-    document: { getElementById: el }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
+    document: { getElementById: el, body: { classList: { contains: () => false } } }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
     currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _memOwner: uid || 'guest', _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
     unlockedAchievements: {}, stateBelongsToCurrentUser: () => true, lastReflId: null, lastReflKey: null, _retryDelay: () => 1, SYNC_RETRY_MS: 1, _withTimeout: p => p, isChapterDone: () => false,
     flushReflPending: async () => {}, flushChapterPending: async () => {}, db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async d => { if (net.fail) throw new Error('denied'); net.ach = d; } }) }) }) }) },

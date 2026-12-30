@@ -129,8 +129,11 @@ function _pageActions(r, p, live) {
   return Object.freeze({
     settings: see(() => settingsView(r)), changelog: see(changelogView), guide: see(() => guideView(r, p)),
     openGuide: on(async () => {   // 檔案現載；true＝可以切過去
+      if (p.asking) return false;
+      p.asking = true;
       const ok = await _homeFile('guide.js').then(() => true, () => false);
-      if (!mine()) return false;
+      p.asking = false;
+      if (!mine() || r.host.inert) return false;   // 等的時候開了別的視窗：不切
       if (ok) track('tutorial_open', { source: 'menu' }); else showToast('這一頁暫時打不開，請再試一次');
       return ok;
     }), tour: on(() => _tourOpen(r, p)),
