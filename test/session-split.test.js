@@ -37,7 +37,7 @@ function world({ uid = 'u1' } = {}) {
     track: (n, p) => calls.push(['track', n, JSON.parse(JSON.stringify(p || {}))]), _elapsed: o => o, showToast: t => calls.push(['toast', t]), showConfirm: async (i, t) => { calls.push(['ask', t]); return w.goBack; },
     // 默想的假雲端與假手機：net.save＝cloud 成功、phone 雲端失敗但手機有存、false 兩邊都失敗
     _readReflPending: () => [], _writeReflPending: () => net.save !== false, _writeReflDoc: async (uid, it) => { calls.push(['save', it.text, it.id, uid]); if (net.saveHold) await net.saveHold; if (net.save !== 'cloud') throw Error('down'); }, scheduleResend() {},
-    homeChanged: reason => calls.push(['home', reason]),
+    homeChanged: reason => { calls.push(['home', reason]); if (reason !== 'reset') w._syncRefl(); },   // 和 app.js 的 homeChanged 一樣
     state: { items: [], completed: {}, xp: 10, level: 1, streak: 0, gender: 'm' }, todayStr: () => '2026-12-28', booksCompleted: () => 0, _wornDirty: new Set(), watchChapterSave() {}, saveState: () => calls.push('saveState'), flushToFirestore() {}, renderAvatar() {}, renderChapterGrid() {}, renderSaveState() {}, checkAchievements: async () => {},
     saveChapterRecord: (ch, c, has, read, t) => calls.push(['finish', t, w.lastAiResponse]), showReward: (i, b, has) => calls.push(['reward', has]),
     _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
@@ -478,6 +478,7 @@ test('同步進來時輸入欄是空的、沒在用：跟著鎖上並說明；�
   const s = x.run('_chapterSession'); await x.run('completeDevotional()'); assert.equal(x.run('_chapterSession'), s + 1); assert.equal(lock(x).locked, true);
   const y = world(); y.w.document.activeElement = y.el('refl-text'); y.w.done.add('NUM4'); y.run('_syncRefl()'); assert.deepEqual(lock(y), OPEN);
   const z = world(); z.type('甲'); z.type(''); z.w.done.add('NUM4'); z.run('_syncRefl()'); assert.deepEqual(lock(z), OPEN);
+  const e = world(); e.run('_reflEditStart = 1'); e.w.done.add('NUM4'); e.run('_syncRefl()'); assert.deepEqual(lock(e), OPEN, '在原本的輸入欄點過、寫過又清空');
   const n = world(); n.w.done.add('NUM4'); n.run('_syncRefl()'); n.type('新畫面才動筆'); assert.equal(n.el('refl-text').value, '新畫面才動筆'); assert.deepEqual(lock(n), OPEN);
 });
 test('homeChanged 每次都重新判斷鎖定，自己重置的除外', () => {
@@ -490,6 +491,10 @@ test('等存檔或等 AI 時別處完成、而且還在改字：先存那一版�
     assert.deepEqual(lock(x), OPEN, at); assert.equal(x.el('refl-text').value, '乙'); assert.equal(x.el('complete-btn').disabled, false); assert.deepEqual(saves(x).map(v => v[0]), ['甲', '乙']);
     x.el('refl-text').value = '丙'; await x.run('completeDevotional()'); await tick(); assert.deepEqual(saves(x).map(v => v[0]), ['甲', '乙', '丙']); assert.equal(x.el('refl-text').value, '丙'); assert.equal(lock(x).ro, true); assert.equal(x.n('finish'), 0);
   }
+});
+test('等存檔時只按了換行準備接著寫：也不鎖', async () => {
+  const x = world(); await full(x, '甲'); const [p, go] = hold(); x.net.saveHold = p; const c = x.run('completeDevotional()'); await tick(); x.el('refl-text').value = '甲\n'; x.w.done.add('NUM4'); x.run('_syncRefl()'); go(); await c; await tick();
+  assert.deepEqual(lock(x), OPEN); assert.equal(x.el('refl-text').value, '甲\n'); assert.equal(x.el('complete-btn').disabled, false);
 });
 test('別處已完成、字還沒存就關頁或切走：先存；平常寫到一半不存', async () => {
   for (const ev of ['pagehide', 'visibilitychange']) {

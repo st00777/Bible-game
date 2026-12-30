@@ -117,7 +117,7 @@ test('別的分頁換了帳號：這一頁有只在記憶體裡的東西就先�
   x.net.full = false; x.run('reloadForOwner()'); assert.equal(x.calls.at(-1), 'reload', '有空間了：先寫回手機再重新整理'); assert.equal(x.run("_phoneChapters('u1').length"), 1);
 });
 test('領取上鎖：同一次開章連點只跑一次；跑完或取消都解鎖，等待中不能改字', async () => {
-  const x = world(); let go, n = 0; x.w.selectedChapter = 'NUM4'; x.w.isChapterDone = () => false; x.w._openUndone = true; x.w._reflWrote = x.w.reflSubmitted = false; x.w.document.getElementById = id => (/^refl-(card|locked-note)$/.test(id) ? null : (x.els[id] ||= { value: '' })); x.run(app.slice(app.indexOf('function _lockRefl() {'), app.indexOf('let _chapterSession = 0;'))); x.w._finalizeOnce = () => { n++; return new Promise(r => { go = r; }); };
+  const x = world(); let go, n = 0; x.w.selectedChapter = 'NUM4'; x.w.isChapterDone = () => false; x.w._openUndone = true; x.w._reflWrote = x.w.reflSubmitted = false; x.w._reflEditStart = null; x.w.document.getElementById = id => (/^refl-(card|locked-note)$/.test(id) ? null : (x.els[id] ||= { value: '' })); x.run(app.slice(app.indexOf('function _lockRefl() {'), app.indexOf('let _chapterSession = 0;'))); x.w._finalizeOnce = () => { n++; return new Promise(r => { go = r; }); };
   const p = x.run('finalizeCompletion()'); assert.equal(await x.run('finalizeCompletion()'), false); assert.equal(n, 1); assert.equal(x.els['refl-text'].readOnly, true);
   go(false); assert.equal(await p, false); assert.equal(x.els['refl-text'].readOnly, false); x.run('finalizeCompletion()'); assert.equal(n, 2);
 });

@@ -2604,7 +2604,7 @@ function restoreReflDraft() {
 // 寫到一半才知道別處完成了（_openUndone）：不鎖，還能接著寫，按完成、換章或離開這一頁時會存。只有還沒動筆的空欄才跟著鎖。
 function _lockRefl() {
   const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
-  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && document.activeElement !== ta;
+  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta;
   const on = isChapterDone(selectedChapter) && (!_openUndone || idle);
   ta.readOnly = on;
   if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
@@ -3330,7 +3330,7 @@ async function completeDevotional() {
   if (_doneHere()) { if (_openUndone && !_showDoneElsewhere()) _ownerToast(); return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
-  const reflText = document.getElementById('refl-text').value.trim();
+  const rawText = document.getElementById('refl-text').value, reflText = rawText.trim();
 
   if (!reflText && !_reflWrote) {   // 寫過又清空的，由 finalizeCompletion 問「默想已經清空」，不重複問
     const goBack = await showConfirm('⭐','要先填寫默想嗎？','填寫默想可以獲得默想裝備 ⭐\n要回去填，還是直接完成？','回去填默想','直接完成');
@@ -3345,7 +3345,7 @@ async function completeDevotional() {
     const ok = await submitReflection();
     if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
     if (_doneHere()) {   // 等 AI 時別的分頁或別支手機已經完成這一章
-      if (document.getElementById('refl-text').value.trim() !== reflText) {   // 等的時候還在改字：先存這一版，不打斷，寫好再按一次
+      if (document.getElementById('refl-text').value !== rawText) {   // 等的時候還在改字（只按了換行也算）：先存這一版，不打斷，寫好再按一次
         _saveLate(); btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！';
         showToast('這章剛在別處完成了。你可以接著寫，寫好再按一次完成'); return;
       }
