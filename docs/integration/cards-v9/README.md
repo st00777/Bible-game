@@ -22,7 +22,7 @@
 | [C1](C1.md) | 封面、字標、開關、唯讀翻譯層 | 叩叩 | `codex/p8c1-shell` → `integration/home` | `ui/home/**`、轉接器 | — | CC、美術審 | ✅ **已審過合併進 `integration/home`（12/30，PR #373）**，開關關著、沒有上正式站；弱網慢 0.12 秒 James 12/30 接受（只限 C1） |
 | [C2a](C2a.md) | 翻頁、章畫、閱讀、心情、接續 | 叩叩 | 先 `integration/reader`、再 `integration/home` | `ui/reader/**`、`ui/home/**` | C1；CC 接口合進 `integration/reader` | CC、主編 | CC、主編、叩叩都讀過；James 12/30 同意接續並由 CC 派工。**C2a-1 ✅ 已審過合併（12/30，PR #377）**，已併到 `integration/home`；**C2a-2 ✅ 已審過簽收（12/30，三輪、1,005 秒）**，開關仍關著 |
 | [C2b](C2b.md) | 回應、默想、AI、領獎、穿戴 | 叩叩接畫面 | `codex/p8c2b-…` → `integration/home` | `ui/home/**` | C2a、B-CC | CC、主編 | **已完成（12/30）**，見卡片第 11 節 |
-| [C2c](C2c.md) | 月曆、回顧、旅人、日記 | 叩叩 | `codex/p8c2c-…` → `integration/home` | `ui/home/**` | C1；衣櫃入口等 C2b | CC、主編 | 草稿 |
+| [C2c](C2c.md) | 月曆、回顧、旅人、日記 | 叩叩 | `codex/p8c2c-…` → `integration/home` | `ui/home/**` | C1；衣櫃入口等 C2b | CC、主編 | **已生效**（12/30），施工中 |
 | [C3–C5](C3-C5.md) | 登入求助設定；教學；美術清單 | 叩叩 | `codex/p8c3-…`、`p8c4-…`、`p8c5-…` → `integration/home` | `ui/home/**`、求助視窗位置 | C3 等 C1；C4 等 C3；C5 等 C1 | CC、主編、美術審；圖檔 James 認定 | 草稿 |
 | [D](D.md) | 交叉驗收、三段上線條件 | 四方 | 不合併新功能 | 證據 | C 全部 | James | 草稿 |
 
@@ -54,7 +54,7 @@
 | ~~2~~ | ~~A2 → A3 → A4~~（12/28 已上正式站，鎖已放開） | 🔒 | 🔒 | 🔒 標籤區；公告仍由 CC | CC；過渡期流程不變 |
 | ~~3~~ | ~~B-CC（CC）~~（PR #360 合併即放開） | — | — | — | — |
 | ~~4~~ | ~~B1 → B2（叩叩）~~（PR #362、#363 合併即放開） | — | — | — | — |
-| 5（下一個 C2c，要另外問 James） | C1 → C2a → C2b → C2c → C3 → C4（`integration/home` 上） | 各包只動 `HOME ADAPTER`，一次一包 | — | C1 掛載點、C3 求助位置 | CC |
+| 5（C2c 進行中，James 12/30 同意；C3 要另外問） | C1 → C2a → C2b → C2c → C3 → C4（`integration/home` 上） | 各包只動 `HOME ADAPTER`，一次一包 | — | C1 掛載點、C3 求助位置 | CC |
 
 - `content.js`、`schedule.js` 任何時候只有 CC 能動。急修或每週內容要動同一檔時 CC 優先，叩叩之後把底合回來。
 - C5 只動新檔，可以並行。C2c 的月曆與回顧可先寫新檔，轉接器等輪到。
@@ -62,7 +62,7 @@
 ## 5. 叩叩最早能開始什麼
 
 1. 下一包是 C2a-1（只動閱讀模組），接口合進 `integration/reader` 就由 CC 派工（✅ 12/30，PR #376）；審過合併、CC 合回 `integration/home` 之後才是 C2a-2。
-2. C2c 以後照第 3 節依序，每一包都要另外問 James。
+2. C3 以後照第 3 節依序，每一包都要另外問 James。
 
 ## 6. 叩叩第 7 節發卡清單落在哪
 
