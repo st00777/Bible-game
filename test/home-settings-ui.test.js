@@ -110,9 +110,10 @@ function setup(page = 'settings',options = {}) {
 
 test('C3 gzip budgets against starting snapshot',() => {
   const bytes = f => gzipSync(source(f)).length;
-  assert.ok(bytes('settings.js') <= 3072);
-  assert.ok(bytes('pages.js') <= 8474+1024);
-  assert.ok(bytes('pages.css') <= 2862+1331);
+  assert.ok(bytes('leaves.css') <= 5009);
+  assert.ok(bytes('settings.js') <= 2584);
+  assert.ok(bytes('pages.js') <= 9044);
+  assert.ok(bytes('pages.css') <= 4119);
   assert.ok(bytes('home.js')+bytes('home.css') <= 4009+2925+307);
 });
 
@@ -135,6 +136,13 @@ function logins(x) {
   x.action('用 LINE','login','line');
   x.action('用 Google','login','google');
 }
+function artNote(x) {
+  const note = '本遊戲美術採用 AI 生成及程式繪製，部分插畫為經文情境的視覺詮釋。歌羅西書第 3 章現代情境插畫中的遠景建築為台北 101。';
+  assert.ok(x.box.textContent.endsWith(note));
+  assert.equal(x.all('p').filter(p => p.className === 'jh-fine' && p.textContent === note).length,1);
+  assert.match(x.button('重置進度').className,/jh-map/);
+}
+
 test('guest settings, profile, reset, help and home',() => {
   const x = setup();
   assert.deepEqual(x.all('button').slice(0,2).map(b => b.textContent),['返回','求助']);
@@ -147,6 +155,7 @@ test('guest settings, profile, reset, help and home',() => {
   logins(x);
   assert.ok(img.hidden);
   x.action('個人資料','openProfile');
+  artNote(x);
   x.action('重置進度','openReset');
   x.action('求助','openFeedback');
   x.action('回首頁','home');
@@ -179,6 +188,7 @@ for (const account of ['LINE','Google']) test(account+' account and reply state'
   x.action('我的留言','openMessages');
   x.action('個人資料','openProfile');
   x.action('換回原本的首頁','oldHome');
+  artNote(x);
   x.action('重置進度','openReset');
   x.action('登出','logout');
 });

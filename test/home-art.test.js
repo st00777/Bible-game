@@ -1,0 +1,92 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { check } = require('../tools/phase7/art-manifest');
+const root = path.resolve(__dirname,'..');
+const read = file => fs.readFileSync(path.join(root,file),'utf8');
+const list = JSON.parse(read('docs/integration/art-list-v9.json'));
+
+test('清單逐檔對正本、公開副本與認定表第 4 節', t => {
+  const { rows,warnings } = check(root);
+  for (const warning of warnings) t.diagnostic(warning);
+  const section = read('docs/integration/art-clearance-2026-12-27.md').split(/^## 4\./m)[1].split(/^## /m)[0];
+  const approved = section.split('\n').filter(l => l.startsWith('|') && l.includes('James 同意'))
+    .map(l => l.split('|').slice(1,-1).map(v => v.trim()))
+    .map(([id,file,size,hash,allowed,source,decision]) => {
+      assert.equal(allowed,'是',id);
+      assert.match(decision,/^James 同意 12\/27$/,id);
+      return [id,file,Number(size.replaceAll(',','')),hash,source];
+    });
+  assert.deepEqual(list.圖.map(r => {
+    assert.equal(r.認定,'James 書面同意');
+    assert.equal(r.認定日期,'2026-12-27');
+    return [r.編號,'`'+r.第9版原檔+'`',r.大小,'`'+r.指紋+'`',r.來源狀態];
+  }).sort(),approved.sort());
+  for (const r of rows) {
+    if (r.檔名.startsWith('img/home/') || fs.existsSync(path.join(root,'public/img/reader')))
+      assert.ok(fs.readFileSync(path.join(root,r.檔名)).equals(fs.readFileSync(path.join(root,'public',r.檔名))),r.檔名);
+  }
+});
+
+test('暫存副本多一張、少一張、同大小改一個位元組都會被擋下', t => {
+  const dir = fs.mkdtempSync(path.join(root,'.c5-'));
+  t.after(() => fs.rmSync(dir,{ recursive:true,force:true }));
+  for (const f of ['img/home','img/reader','docs/integration/art-list-v9.json'])
+    fs.cpSync(path.join(root,f),path.join(dir,f),{ recursive:true });
+  check(dir);
+  const extra = path.join(dir,'img/home/leaf/extra.webp');
+  const file = path.join(dir,'img/reader/num20-rock.webp');
+  fs.copyFileSync(file,extra);
+  assert.throws(() => check(dir),/清單外檔案 img\/home\/leaf\/extra.webp/);
+  fs.unlinkSync(extra);
+  const bytes = fs.readFileSync(file);
+  fs.unlinkSync(file);
+  assert.throws(() => check(dir),/缺檔 img\/reader\/num20-rock.webp/);
+  bytes[0] ^= 1;
+  fs.writeFileSync(file,bytes);
+  assert.throws(() => check(dir),/指紋 img\/reader\/num20-rock.webp/);
+});
+
+test('章畫站位與文字、通用圖、閱讀圖各層和清單雙向相符', () => {
+  const { scenes,poses,rows } = check(root);
+  // 只在測試沙盒中取出閉包的兩張表，連程式多出來的章也檢查。
+  const window = {};
+  vm.runInNewContext(read('ui/home/art.js').replace('window.JourneyArt =','window.tables = { scenes,poses }; window.JourneyArt ='),{ window });
+  assert.deepEqual(JSON.parse(JSON.stringify(window.tables)),{ scenes,poses });
+  const g = list.通用圖;
+  const fallback = window.JourneyArt.forChapter('DEU1',{ label:g.標題,verseRef:g.看畫提示 });
+  assert.deepEqual({...fallback},{ plate:path.basename(g.檔名,'.webp'),title:'用章名',look:'用當天金句的出處',alt:g.替代文字,generic:true });
+  const reader = vm.runInNewContext(read('ui/reader/scenes.js')+'\nREADER_SCENES');
+  const expected = [];
+  for (const [章,s] of Object.entries(reader)) {
+    if (章 === 'NUM9') assert.equal(s.layers.length,3);
+    for (const layer of s.layers || ['']) {
+      const file = 'img/reader/' + s.art + (layer ? '-' + layer : '') + '.webp';
+      expected.push([file,[{ 章,標題:'',替代文字:s.alt,看畫提示:'' }]]);
+    }
+  }
+  assert.deepEqual(rows.filter(r => r.用途 === '閱讀圖').map(r => [r.檔名,r.文字]).sort(),expected.sort());
+});
+
+test('介面圖片網址限清單內檔案，禁止內嵌圖片', () => {
+  const files = new Set(check(root).rows.map(r => r.檔名));
+  function verify(url,file) {
+    const name = url.replace(/^(?:\.\.?\/)*\/?/,'').split(/[?#]/)[0];
+    assert.ok(files.has(name),file + ' ' + url);
+  }
+  for (const file of fs.readdirSync(path.join(root,'ui'),{ recursive:true })) {
+    if (!/\.(?:[cm]?js|css|html|json|svg)$/i.test(file)) continue;
+    const code = read('ui/' + file);
+    assert.doesNotMatch(code,/data\s*:\s*image/i,file);
+    for (const [,url] of code.matchAll(/url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi))
+      if (!url.startsWith('#')) verify(url,file);
+    for (const [,url] of code.matchAll(/['"`]([^'"\s`]+\.(?:webp|png|jpe?g|gif|svg|avif|bmp|ico)(?:[?#][^'"`]*)?)['"`]/gi))
+      verify(url,file);
+  }
+  const cover = read('ui/home/home.js');
+  for (const [,id] of cover.matchAll(/(?:picture\(|\['\w+', '[^']+', )'([^']+)'/g))
+    verify('img/home/' + id + '.webp','home.js');
+});

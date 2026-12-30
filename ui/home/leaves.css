@@ -60,6 +60,10 @@
   height:min(66.667cqw,var(--jh-side));
   transition:width .46s cubic-bezier(.23,1,.36,1),height .46s cubic-bezier(.23,1,.36,1);
 }
+.jh-root .jh-sheet.jh-spread:has(> .jh-comic) {
+  width:min(100cqw,calc(var(--jh-side) * 1.344));
+  height:min(74.405cqw,var(--jh-side));
+}
 @media (prefers-reduced-motion:reduce) {
   .jh-root .jh-sheet.jh-spread { transition:none; }
 }
@@ -177,8 +181,8 @@
   background:var(--jh-accent); border-color:var(--jh-accent); color:var(--jh-paper);
 }
 .jh-root .jh-comic, .jh-root .jh-paint { position:absolute; inset:0; overflow:hidden; background:#243f48; }
-.jh-root .jh-comic { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:43% 57%; gap:2px; }
-.jh-root .jh-comic .panel { object-fit:contain; }
+.jh-root .jh-comic { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1fr 2fr; gap:2px; }
+.jh-root .jh-comic .panel { min-height:0; object-fit:contain; }
 .jh-root .jh-comic .panel:last-child { grid-column:1/-1; }
 .jh-root .jh-paint .column { height:auto; }
 .jh-root .jh-paint .actor img { width:auto; height:auto; }
