@@ -345,6 +345,12 @@ test('圖章延遲、特例、失敗退回圖示', () => {
     pic.onerror(); assert.ok(!icon.hidden && pic.hidden);
   }
   assert.equal(art.jewel({...hat,slot:'title'}).children.length,1);
+  // 沒有專屬圖的背景、衣服顯示自己的圖示，不退回同一張通用圖（收藏裡才分得出是哪一件）
+  for (const slot of ['bg','body','hat','hand']) {
+    const all = art.jewel({slot,emoji:'🌆'}).children;
+    assert.equal(all.length,1);
+    assert.equal(all[0].textContent,'🌆');
+  }
 });
 test('檔案大小與畫面邊界', () => {
   const flow = ['flow.js','wear.js','gear-refs.js','flow.css'];

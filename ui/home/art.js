@@ -136,7 +136,7 @@
     ring.setAttribute('aria-hidden', 'true');
     ring.style.setProperty('--jh-ring', ['#bd7137','#32817a','#916289','#426f9b','#977126','#985946','#738445'][tone] || '#bd7137');
     const key = slot + '|' + emoji;
-    const style = gear[key] || ({ bg:'march', body:'linen' })[slot];
+    const style = gear[key];   // 沒有專屬圖就顯示自己的圖示：背景、衣服若都退回同一張圖，收藏與衣櫃裡會分不出是哪一件
     const tile = ({ 'hat|🕊️':6, 'body|🫀':3, 'body|🗒️':2 })[key] ??
       ({ plum:0, pine:1, scroll:2, linen:4, lamp:5, straw:7, turban:8 })[style];
     const icon = part('', 'span');
