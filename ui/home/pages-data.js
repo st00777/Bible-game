@@ -58,14 +58,14 @@ function peopleView() {
   const met = all.filter(({ p }) => state.completed[window.JourneyHomeModel.keyOf(p.unlock)]);
   return _rdZ({ met: met.length, total: all.length, list: met.map(({ c, p }) => ({ who: c.name, title: p.title, desc: p.desc || '', ref: p.ref || '', chapter: _pageChapter(p.unlock) })) });
 }
-// 章紀錄之後又存下的一版（這一章在別處先完成，最後寫的那版只進了默想歷史）。沒有、讀不到、換了人都回 ''
-async function readLaterNote(uid, key, text) {
-  const seq = _authSeq, all = [];
-  try { (await _withTimeout(db.collection('users').doc(uid).collection('chapters').doc(key).collection('reflections').get(), MAIN_DOC_TIMEOUT_MS)).forEach(d => all.push([Number(d.id) || 0, d.data().reflectionText || ''])); } catch (e) { return ''; }
+// 章紀錄寫好之後才存下的一版（在別處先完成，這支手機最後寫的只進了默想歷史）。沒有、換了人回 ''；讀不到回 null，下次再試。
+// 識別碼就是寫下的時間；早於完成時間的是完成前改掉的草稿（改成乙又改回甲），不能當成後來的版本。補送晚到的寧可少給
+async function readLaterNote(uid, key, text, at) {
+  const seq = _authSeq, all = [], done = at?.toMillis ? at.toMillis() : at?.seconds * 1000;
+  try { (await _withTimeout(db.collection('users').doc(uid).collection('chapters').doc(key).collection('reflections').get(), MAIN_DOC_TIMEOUT_MS)).forEach(d => all.push([Number(d.id) || 0, d.data().reflectionText || ''])); } catch (e) { return null; }
   if (currentUser?.uid !== uid || seq !== _authSeq || _ownerDrifted()) return '';
-  all.sort((a, b) => a[0] - b[0]);   // 識別碼就是寫下的時間；補送的舊版晚到也不會被當成最後一版
-  const last = all[all.length - 1];
-  return last && last[1] && last[1] !== text && all.some(a => a[1] === text) ? last[1] : '';
+  const last = all.sort((a, b) => a[0] - b[0]).pop();
+  return last && last[0] > done && last[1] !== text ? last[1] : '';
 }
 const _diaryName = e => { const i = getChapterInfo(e.key); return { full: _pageChapter(e.key).full, title: i?.reflectionTitle || '', book: bookOfChapter(e.key)?.name || '其他' }; };
 // 還沒存上雲端的默想（手機待送、或這一頁沒存成的）
@@ -90,7 +90,7 @@ function entryView(p, key) {
   const ch = getChapter(key), sum = ch && e.interact ? interactSummary(ch) : null, pick = ch && e.choiceSelected ? (ch.choices || []).find(c => c.k === e.choiceSelected) : null;
   return _rdZ({ key, ..._diaryName(e), chapter: _pageChapter(key), date: e.date || '', time: { morning: '清晨', afternoon: '下午', evening: '傍晚', night: '深夜' }[e.timeOfDay] || '', loaded: !!ch, ready: !!getChapterInfo(key),
     choice: pick ? { k: pick.k, text: pick.text } : null, reply: pick ? ch.responses?.[pick.k] || '' : '', lines: sum ? _rdJ(sum.lines) : [], prompt: ch?.reflection || '',
-    text: e.reflectionText || '', kept: !!e.reflectionText, later: p.diary.later[key] || '', ai: e.aiResponse || e.aiResponseGemma || e.aiResponseGemini || '', pending: _diaryPending(e) });
+    text: e.reflectionText || '', kept: !!e.reflectionText, later: p.diary.later[key] || '', ai: e.aiResponse || e.aiResponseGemma || e.aiResponseGemini || '', aiFallback: e.aiIsFallback === true, pending: _diaryPending(e) });
 }
 // 給畫面的動作。看的：不是這個人、畫面收掉了＝null。做的：視窗蓋著、正在讀某一章時不動、回 undefined
 function _pageActions(r, p, live) {
@@ -114,7 +114,7 @@ function _pageActions(r, p, live) {
       const d = p.diary, e = d?.entries.find(x => x.key === key);
       if (!e) return null;
       track('diary_detail', { chapter: key });
-      if (e.reflectionText && !(key in d.later)) readLaterNote(currentUser.uid, key, e.reflectionText).then(t => { if (!mine() || p.diary !== d) return; d.later[key] = t; if (t) p.ui?.update(); });
+      if (e.reflectionText && !(key in d.later)) readLaterNote(currentUser.uid, key, e.reflectionText, e.completedAt).then(t => { if (!mine() || p.diary !== d || t === null) return; d.later[key] = t; if (t) p.ui?.update(); });
       return entryView(p, key);
     }),
     closeDiary: () => { p.ask = p.diary = null; },

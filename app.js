@@ -655,6 +655,7 @@ function _pagesClose(r, home) {   // home＝回封面，焦點還給原來那個
   try { p.ui?.unmount(); } catch (e) {}
   p.box?.remove();
   if (!home || r !== _homeRun) return;
+  ++_openSeq; chapterNotice();   // 按了開章、還在下載就回封面：那一次作廢
   r.module.cover(false);
   window.scrollTo({ top: 0 });
   r.host.querySelector(`[data-act="${p.page}"]`)?.focus({ preventScroll: true });

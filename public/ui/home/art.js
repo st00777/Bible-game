@@ -94,12 +94,6 @@
       const item = outfit[slot];
       if (item && item.status !== 'empty') return gear[slot + '|' + item.value] || fallback;
     }
-    const bg = look('bg','march');
-    if (bg) {
-      const ring = part('surround');
-      ring.append(image(bg, ''), part('', 'i'));
-      place.append(ring);
-    }
     const id = pose + (gender === 'm' ? 1 : 0), cloth = look('body','linen') || 'plain';
     const actor = part('actor ' + id + ' ' + cloth + (x < 50 ? ' reverse' : ''));
     const names = Object.values(outfit).filter(o => o.status === 'one').map(o => o.sources[0].name);
@@ -125,6 +119,12 @@
       actor.append(pack);
     }
     place.append(actor, image(plate,'occlusion ' + edge));
+    const bg = look('bg','march');
+    if (bg) {   // 背景徽章放最上層、人物的另一邊，才不會被人物或前景蓋住
+      const ring = part('surround' + (x < 50 ? '' : ' left'));
+      ring.append(image(bg, ''), part('', 'i'));
+      layer.append(ring);
+    }
     return box;
   }
   function stamp(key, index) {
