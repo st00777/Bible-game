@@ -127,5 +127,68 @@
     place.append(actor, image(plate,'occlusion ' + edge));
     return box;
   }
-  window.JourneyArt = Object.freeze({ version: '1', forChapter, paint });
+  function stamp(key, index) {
+    return image(badge(key, Math.max(0, index)), 'jh-stamp');
+  }
+
+  function jewel({ slot, emoji, tone }) {
+    const ring = part('jh-jewel', 'span');
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.setProperty('--jh-ring', ['#bd7137','#32817a','#916289','#426f9b','#977126','#985946','#738445'][tone] || '#bd7137');
+    const key = slot + '|' + emoji;
+    const style = gear[key] || ({ bg:'march', body:'linen' })[slot];
+    const tile = ({ 'hat|🕊️':6, 'body|🫀':3, 'body|🗒️':2 })[key] ??
+      ({ plum:0, pine:1, scroll:2, linen:4, lamp:5, straw:7, turban:8 })[style];
+    const icon = part('', 'span');
+    icon.textContent = emoji;
+    ring.append(icon);
+    if (style && slot !== 'title') {
+      const id = tile != null ? 'tile-' + tile : slot === 'body' ? 'stand1' : style;
+      const pic = part(tile != null ? 'jh-tile' : 'jh-' + slot + ' ' + style, 'img');
+      pic.alt = '';
+      pic.loading = 'lazy';
+      pic.onload = () => { icon.hidden = true; };
+      pic.onerror = () => { pic.hidden = true; icon.hidden = false; };
+      const svg = /^(mirror|crown|sunflower|balance|staff|sword|tablets)$/.test(id);
+      pic.src = 'img/home/leaf/' + (id === 'tree' ? 'olive-tree' : id) + (svg ? '.svg' : '.webp');
+      ring.append(pic);
+    }
+    return ring;
+  }
+
+  function portrait({ gender, journey = [], days }, outfit) {
+    const look = (slot, fallback) => {
+      const item = outfit[slot];
+      return item && item.status !== 'empty' && (gear[slot + '|' + item.value] || fallback);
+    };
+    const bg = look('bg','march') || 'march';
+    const box = part('jh-paint jh-portrait'), layer = part('artLayer');
+    const place = part('placeFigure ' + poses[bg][5]);
+    const id = gender === 'm' ? 'stand1' : 'stand0', cloth = look('body','linen') || 'plain';
+    const actor = part('actor ' + id + ' ' + cloth);
+    actor.append(part('floorShadow'), image(id,'figure'));
+    if (cloth !== 'linen') actor.append(image(id,'garment'));
+    for (const [slot, cls] of [['hat','ornament'],['hand','prop']]) {
+      const style = look(slot,'token');
+      if (style === 'token') {
+        const token = part(cls + ' tokenGear');
+        token.textContent = outfit[slot].value;
+        actor.append(token);
+      } else if (style) actor.append(image(style, cls + ' ' + style));
+    }
+    if (journey.length) {
+      const pack = part('packTrail'), last = journey.length - 1;
+      for (const [n,cls] of [[30,'cord'],[100,'patch'],[300,'tassel']]) if (days >= n) pack.append(part(cls,'i'));
+      if (days >= 7) pack.append(image(badge(journey[0],0),'firstPin'));
+      pack.append(image(badge(journey[last],last),'lastPin'));
+      actor.append(pack);
+    }
+    place.append(actor);
+    const scene = image(bg,'panorama');
+    scene.onerror = () => { box.hidden = true; };
+    layer.append(scene, place);
+    box.append(layer);
+    return box;
+  }
+  window.JourneyArt = Object.freeze({ version: '1', forChapter, paint, portrait, jewel, stamp });
 })();
