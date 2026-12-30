@@ -7,15 +7,20 @@ set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEV="${2:-$HOME/bible-work/Bible-game}"; OUT="$HOME/bible-work/.iso-build/next"
 git fetch -q origin
+# 根目錄那份會連正式資料庫，一定要是最新、乾淨的 dev；沒追蹤的檔案也不能混進公開資料夾
+check_dev() {
+  [ "$(git -C "$DEV" rev-parse HEAD)" = "$(git rev-parse origin/dev)" ] || { echo "✖ $DEV 不是最新的 origin/dev"; exit 1; }
+  git -C "$DEV" diff --quiet HEAD || { echo "✖ $DEV 有沒提交的修改"; exit 1; }
+  [ -z "$(git -C "$DEV" status --porcelain -- public img art/hub)" ] || { echo "✖ $DEV 的 public/、img/、art/hub/ 有沒追蹤的檔案"; exit 1; }
+}
 case "${1:-}" in
   build|deploy)
-    [ "$(git -C "$DEV" rev-parse HEAD)" = "$(git rev-parse origin/dev)" ] || { echo "✖ $DEV 不是最新的 origin/dev"; exit 1; }
-    git -C "$DEV" diff --quiet HEAD || { echo "✖ $DEV 有沒提交的修改"; exit 1; }
+    check_dev
     [ -z "$(git status --porcelain)" ] || [ "$1" = build ] || { echo "✖ 這個工作樹有沒提交的修改"; exit 1; }
     node scripts/preview-next.js "$DEV" "$OUT"
     git rev-parse HEAD > "$OUT/public/next/version.txt"
     [ "$1" = deploy ] || exit 0
     cd "$OUT" && firebase hosting:channel:deploy dev --only main --expires 30d --project bible-game-bcb84 ;;
-  off) cd "$DEV" && bash deploy.sh channel dev ;;
+  off) check_dev; cd "$DEV" && bash deploy.sh channel dev ;;
   *) echo "用法：bash scripts/preview-next.sh <build|deploy|off> [dev 工作樹]"; exit 1 ;;
 esac
