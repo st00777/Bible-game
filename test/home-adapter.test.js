@@ -84,7 +84,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     _openSeq: 0, _focusEnterAt: null, chapterNotice() {}, _currentPage: 'devotion', track: (name, data) => calls.push([name, data.page, data.from]),
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     _rewardView: false, _rewardPresenter: null, setRewardPresenter(fn) { w._rewardPresenter = fn; }, _dropCeremony() {}, cancelCompanion() {}, achievementQueue: [], showingAchievement: false,
-    askCompanion() {}, completeChapter() {}, confirmChoice() {}, setReflDraft() {}, replayReward() {}, copyText() {}, pickCommit() {}, interactPick() {}, interactUnpick() {}, interactMatchTap() {}, interactHint() {}, interactDone() {}, interactSkip() {},
+    _saveLate() {}, askCompanion() {}, completeChapter() {}, confirmChoice() {}, setReflDraft() {}, replayReward() {}, copyText() {}, pickCommit() {}, interactPick() {}, interactUnpick() {}, interactMatchTap() {}, interactHint() {}, interactDone() {}, interactSkip() {},
     addEventListener() {}, removeEventListener() {}, calShowChapter() {}, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout(fn, ms) { timers.set(++timer, { fn, ms }); return timer; }, clearTimeout(id) { timers.delete(id); },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },

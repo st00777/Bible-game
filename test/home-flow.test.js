@@ -124,7 +124,9 @@ test('複製：成功與失敗分得出來，share 事件都送一次；舊畫�
 });
 test('別處先完成：字和完成鈕留著；按了完成才存最後一版、變成已完成', async () => {
   const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('最後一版'); x.w.done.add('NUM9'); let v = x.run('flowView()'); assert.equal(v.done, false); assert.equal(v.claimable, false); assert.equal(v.session.draft, '最後一版'); assert.equal(v.wrote, true);
-  assert.equal((await x.run('completeChapter()')).reason, 'done'); await tick(); assert.ok(x.calls.some(c => c[0] === 'save' && c[1] === '最後一版')); assert.equal(x.run('flowView()').done, true);
+  assert.equal((await x.run('completeChapter()')).reason, 'done'); await tick(); assert.ok(x.calls.some(c => c[0] === 'save' && c[1] === '最後一版')); v = x.run('flowView()'); assert.equal(v.done, true); assert.deepEqual(plain(v.late), { text: '最後一版', bad: false });
+  const y = data('NUM9'); y.run("confirmChoice('A')"); y.type('最後一版'); y.w.done.add('NUM9'); y.net.save = false; await y.run('completeChapter()'); await tick(); assert.deepEqual(plain(y.run('flowView()').late), { text: '最後一版', bad: true });
+  y.net.save = 'cloud'; y.run('_saveLate()'); await tick(); assert.equal(y.run('flowView()').late.bad, false);
 });
 test('默想沒存成、AI 被取消：等待狀態都會收掉，可以再按', async () => {
   const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('甲'); x.net.save = false; assert.equal((await x.run('askCompanion()')).status, 'save-failed'); assert.equal(x.run('sessionView()').companion.waiting, false);
@@ -146,7 +148,7 @@ async function open(opts = {}) {
       if (f.endsWith('wear.js')) w.JourneyWear = { version: '1', mount() {} };
       if (f.endsWith('flow.js')) w.JourneyFlow = { version: '1', mount(box, actions) {
         if (opts.badFlow) throw Error('x');
-        x.box = box; x.act = actions; log.push('mount'); return { show: () => log.push('show'), update: () => log.push('update'), reward: v => { log.push(['reward', v]); if (opts.badReward) throw Error('x'); return 7; }, unmount: () => log.push('unmount') };
+        x.box = box; x.act = actions; log.push('mount'); return { show: () => log.push('show'), update: () => log.push('update'), reward: v => { log.push(['reward', v]); if (opts.badReward) throw Error('x'); }, unmount: () => log.push('unmount') };
       } };
       el.onload();
     });
@@ -154,7 +156,7 @@ async function open(opts = {}) {
   Object.assign(w, { setRewardPresenter(f) { w._rewardPresenter = f; if (!f) { log.push('gone'); w._rewardView = false; } }, _finalizing: null, _chapterSession: 1, pendingProfileNudge: false, _saveWatch: null, openFontSizePicker() {}, _dropCeremony: () => log.push('drop'), cancelCompanion: () => log.push('cancel'), leaveReward: () => { log.push('leave'); w._rewardView = false; }, launchConfetti: () => log.push('confetti') });
   x.run('rewardView = v => v'); x.show = () => { w._rewardView = true; w._rewardPresenter({ n: 1 }); };
   opts.before?.(w);
-  await x.start(); x.click('直接閱讀'); await tick(); x.click('往下'); await tick(); await tick();
+  await x.start(); x.click('直接閱讀'); await tick(); if (opts.result === 'opened') x.frame.proceed(); else x.click('往下'); await tick(); await tick();
   return x;
 }
 test('往下：載入後蓋在閱讀上面，閱讀只藏起來；回看再回來是同一份，不重掛', async () => {
@@ -177,8 +179,18 @@ test('完成中：返回、Esc、回看都不離開，通知也不重畫；結�
   x.w._finalizing = null; x.notify('save'); assert.ok(x.log.length > n); x.emit('keydown', { key: 'Escape' }); x.accessible(); x.w.homeUnmount();
 });
 test('領獎畫不出來、或畫面正在回看：丟回正式領獎視窗，不放彩紙', async () => {
-  let x = await open(); assert.equal(x.w._rewardPresenter({}), 7); x.w.homeUnmount(); x = await open({ badReward: true }); assert.throws(() => x.w._rewardPresenter({})); assert.ok(!x.log.includes('confetti')); x.w.homeUnmount();
+  let x = await open({ badReward: true }); assert.throws(() => x.w._rewardPresenter({})); assert.ok(!x.log.includes('confetti')); await tick(); assert.equal(x.has('home-reading'), false); assert.ok(x.log.includes('unmount')); x.w.homeUnmount();
   x = await open(); x.act.back(); assert.throws(() => x.w._rewardPresenter({})); x.w.homeUnmount();
+});
+test('圖文閱讀在後面被收掉：這幾頁不跟著收；換人時不放行上一個人的成就；回看時改回封面', async () => {
+  let x = await open({ result: 'opened' }); x.show(); x.w.readerUnmount(); assert.ok(!x.log.includes('leave') && !x.log.includes('unmount')); x.w.homeUnmount('owner'); assert.ok(x.log.includes('drop') && !x.log.includes('leave') && !x.log.includes('gone'));
+  x = await open({ result: 'opened' }); x.w.readerUnmount(); assert.equal(x.box.hidden, false); x.act.back(); x.accessible(); assert.ok(!x.has('focus-mode')); x.w.homeUnmount();
+});
+test('寫到一半從求助去登入：先問；選先不登入就留著', async () => {
+  for (const stay of [true, false]) {
+    const x = data('NUM9', { uid: null }), { w } = x; let went = 0, asked = 0; Object.assign(w, { _homeRun: { page: { flow: {} } }, handleLineLoginClick: () => went++, showConfirm: async () => { asked++; return stay; } }); x.run('async ' + fn('goToLoginFromFeedback'));
+    x.type('甲'); await x.run('goToLoginFromFeedback()'); assert.deepEqual([asked, went], [1, stay ? 0 : 1]); w._homeRun = null; await x.run('goToLoginFromFeedback()'); assert.equal(asked, 1);
+  }
 });
 test('領獎中換人：獎勵與成就整個收掉，不放行給下一個人；畫面被收掉（同一人）則放行', async () => {
   let x = await open(); x.show(); x.w.homeUnmount('owner'); assert.ok(x.log.includes('drop') && !x.log.includes('gone') && !x.log.includes('leave'));
@@ -188,11 +200,12 @@ test('同日另一章：成就還在播就等，播完才開；中途收掉就�
   const x = await open(); x.show(); x.w.pendingProfileNudge = true; x.w._saveWatch = { checking: 1 }; x.act.finish('NUM30'); const not = async () => { await tick(); x.advance(300); await tick(); assert.ok(!x.calls.includes('openNUM30')); };
   assert.equal(x.w.pendingProfileNudge, false); await not(); x.w._saveWatch.checking = 0; x.w.achievementQueue = [1]; await not(); x.w.achievementQueue = []; x.w.showingAchievement = true; await not(); x.w.showingAchievement = false; x.host.inert = true; await not(); x.host.inert = false;
   x.advance(300); await tick(); assert.ok(x.calls.includes('openNUM30')); x.w.homeUnmount();
+  const z = await open(); z.show(); z.w.showingAchievement = true; z.act.finish('NUM30'); await tick(); z.w._openSeq = 99; z.w.showingAchievement = false; z.advance(300); await tick(); assert.ok(!z.calls.includes('openNUM30'), '自己開過別章就作廢'); z.w.homeUnmount();
   const y = await open(); y.show(); y.w.showingAchievement = true; y.act.finish('NUM30'); await tick(); y.w.homeUnmount(); y.w.showingAchievement = false; y.advance(300); await tick(); assert.ok(!y.calls.includes('openNUM30'));
 });
 test('畫面收掉、換人、有視窗蓋著之後，留在手上的舊動作都不生效', async () => {
-  let n = 0; const x = await open({ before: w => { for (const f of ['confirmChoice', 'setReflDraft', 'askCompanion', 'completeChapter', 'copyText', 'pickCommit', 'replayReward', 'cancelCompanion', 'interactPick', 'interactUnpick', 'interactMatchTap', 'interactHint', 'interactClear', 'interactDone', 'interactSkip', 'wearItem', 'openFontSizePicker', 'openFeedback', '_flowFinish']) w[f] = () => { n++; }; w.interactView = () => ({ ready: true }); } });
-  x.host.inert = true; const all = Object.keys(x.act).filter(k => !['view', 'commitView', 'closet', 'worn'].includes(k)), look = all.filter(k => !['stopAsk', 'back'].includes(k)); look.forEach(k => x.act[k]('B')); assert.equal(n, 0); x.host.inert = false; look.forEach(k => x.act[k]('B')); assert.equal(n, look.length, '還在時每個都要通'); x.w.interactView = () => ({ ready: false }); x.act.interactDone(); assert.equal(n, look.length, '沒排滿不能送出'); x.act.back(); assert.equal(x.box.hidden, true); x.w.homeUnmount(); n = 0; all.forEach(k => x.act[k]('B')); assert.equal(n, 0); for (const k of ['view', 'commitView', 'closet', 'worn']) assert.equal(x.act[k](), null);
+  let n = 0; const x = await open({ before: w => { for (const f of ['confirmChoice', 'setReflDraft', 'askCompanion', 'completeChapter', 'copyText', 'pickCommit', 'replayReward', 'cancelCompanion', 'interactPick', 'interactUnpick', 'interactMatchTap', 'interactHint', 'interactClear', 'interactDone', 'interactSkip', 'wearItem', 'openFontSizePicker', 'openFeedback', '_flowFinish', '_saveLate']) w[f] = () => { n++; }; w.interactView = () => ({ ready: true }); } });
+  x.host.inert = true; const all = Object.keys(x.act).filter(k => !['view', 'commitView', 'closet', 'worn'].includes(k)), look = all.filter(k => !['stopAsk', 'back'].includes(k)); look.forEach(k => x.act[k]('B')); assert.equal(n, 0); x.host.inert = false; look.forEach(k => x.act[k]('B')); assert.equal(n, look.length, '還在時每個都要通'); x.w.interactView = () => ({ ready: false }); x.act.interactDone(); assert.equal(n, look.length, '沒排滿不能送出'); x.act.back(); assert.equal(x.box.hidden, true); n = 0; look.forEach(k => x.act[k]('B')); assert.equal(n, 0, '回看閱讀時不收'); x.w._ownerDrifted = () => true; assert.equal(x.act.worn(), null); x.w._ownerDrifted = () => false; x.w.homeUnmount(); n = 0; all.forEach(k => x.act[k]('B')); assert.equal(n, 0); for (const k of ['view', 'commitView', 'closet', 'worn']) assert.equal(x.act[k](), null);
 });
 test('這一段只叫正式動作：沒有自己存檔、加分、發裝備、寫雲端', () => {
   assert.ok(Buffer.byteLength(flowSrc) <= 14336); assert.doesNotMatch(flowSrc, /saveState\(|db\.|fetch\(|state\.(?:xp|items|completed|level|streak|rewardClaimed)\s*(?:=[^=]|\.push|\[[^\]]*\]\s*=[^=])|computeCompletion|applyXp|innerHTML/);

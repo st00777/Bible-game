@@ -476,12 +476,13 @@ function sessionView() {
 function flowView() {
   const data = getChapter(selectedChapter);
   if (!data || _notMine()) return null;
-  const session = sessionView(), type = chapterType(data), s = saveStateNow();
+  const session = sessionView(), type = chapterType(data), s = saveStateNow(), late = _reflLate.get(chapterKey(selectedChapter));
   return _rdZ({
     key: chapterKey(selectedChapter), label: chapterFull(selectedChapter), type, done: _flowDone(), isGuest: !currentUser, isNight: new Date().getHours() > 21 || new Date().getHours() < 5, calm: _rdCalm(), wrote: _reflWrote || reflSubmitted,
     scene: data.scene, verse: data.verse, verseRef: data.verseRef, question: data.q || '', choices: (data.choices || []).map(c => ({ k: c.k, text: c.text, emoji: choiceEmoji(c) })),
     reply: session.choice ? data.responses[session.choice] : '', review: type === 'review' ? reviewChapters(data, state.completed).map(({ label, done }) => ({ label, done })) : [],
     interact: interactView(), reflectionTitle: data.reflectionTitle, reflection: data.reflection, session,
+    late: _flowDone() && late && !late.hide ? { text: late.raw, bad: !!currentUser && late.bad } : null,   // 別處先完成時，最後寫的這一版
     claimable: _flowDone() && !(state.rewardClaimed && state.rewardClaimed[chapterKey(selectedChapter)]), save: { state: s, text: saveTextNow(s) },
   });
 }
@@ -528,14 +529,14 @@ function wearItem(slot, id) {
 // 給畫面的動作。live＝人沒換、沒有視窗蓋住；mine＝還是這一次打開的畫面。不成立時什麼都不做、回 undefined
 const _finishing = () => _finalizing != null && _finalizing === _chapterSession;   // 按了完成、還在等存檔
 function _flowActions(r, p, live) {
-  const mine = () => r === _homeRun && r.page === p && r.seq === _authSeq;
-  const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => mine() && live() ? fn(...a) : undefined;
+  const mine = () => r === _homeRun && r.page === p && r.seq === _authSeq && !_ownerDrifted(), front = () => mine() && live() && p.flow?.on;   // 回看閱讀時這幾頁藏著，也不收動作
+  const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => front() ? fn(...a) : undefined;
   return Object.freeze({
     view: see(flowView), commitView: see(commitView), closet: see(closetView), worn: see(() => r.view),   // worn：首頁那一份（性別、outfit、背包、旅程）
     confirm: on(k => { const ok = confirmChoice(k); if (ok) _paintChoice(getChapter(selectedChapter), k); return ok; }),   // 舊畫面同步畫好，中途退回去才接得上
     pick: on(interactPick), unpick: on(interactUnpick), match: on(interactMatchTap), hint: on(interactHint), clear: on(interactClear),
     interactDone: on(() => { if (interactView()?.ready) interactDone(); }), interactSkip: on(interactSkip),
-    draft: on(setReflDraft), ask: on(() => askCompanion()), stopAsk: see(cancelCompanion), complete: on(completeChapter), replay: on(replayReward), copy: on(copyText), commit: on(pickCommit), wear: on(wearItem),
+    draft: on(setReflDraft), ask: on(() => askCompanion()), stopAsk: see(cancelCompanion), complete: on(completeChapter), replay: on(replayReward), retryLate: on(_saveLate), copy: on(copyText), commit: on(pickCommit), wear: on(wearItem),
     openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()),
     back: on(() => _flowShow(p, false)), finish: on(key => _flowFinish(r, key)),
   });
@@ -568,7 +569,11 @@ function _flowOpen(r, live) {
     r.host.append(box);
     ui = window.JourneyFlow.mount(box, _flowActions(r, p, live));
     Object.assign(f, { box, read: p.box, y: 0 });
-    setRewardPresenter(x => { if (r.page !== p || box.hidden) throw Error('gone'); const out = ui.reward(rewardView(x)); if (!_rdCalm()) launchConfetti(); return out; });
+    setRewardPresenter(x => { if (r.page !== p || box.hidden) throw Error('gone'); 
+      try { ui.reward(rewardView(x)); }
+      catch (e) { Promise.resolve().then(() => { if (r.page === p) _close(r); }); throw e; }   // 改走正式領獎視窗：後面不能留著壞掉的這一頁
+      if (!_rdCalm()) launchConfetti();
+    });
     f.ui = ui;
     _flowShow(p, true);
   }).catch(() => { if (r.page === p) _close(r, 'next'); }).finally(() => clearTimeout(slow));
@@ -576,6 +581,7 @@ function _flowOpen(r, live) {
 function _flowShow(p, on) {
   const f = p.flow;
   if (!f || !f.box || _rewardView || _finishing() || f.on === on) return;
+  if (!on && f.dead) return _close(_homeRun, 'back');
   const { y, from } = f;
   f.y = window.scrollY; f.from = document.activeElement; f.on = on;
   f.box.hidden = !on; f.read.hidden = on;
@@ -592,8 +598,8 @@ function _flowFinish(r, key) {
   if (key) pendingProfileNudge = false;
   _close(r, 'back');
   leaveReward();
-  const next = () => {
-    if (r !== _homeRun || r.page) return;
+  const seq = _openSeq, next = () => {
+    if (r !== _homeRun || r.page || seq !== _openSeq) return;   // 等的時候自己開了別章：這個就作廢
     if (_saveWatch?.checking || showingAchievement || achievementQueue.length || r.host.inert) return setTimeout(next, 300);
     r.actions.startChapter(key);
   };
@@ -601,7 +607,10 @@ function _flowFinish(r, key) {
 }
 // 返回與 Esc：完成中先不離開（存檔有時限，最多等幾秒），否則領獎會跳在封面上
 function _flowLeave(r, why) {
-  if (r.page?.flow && _finishing()) return;
+  const f = r.page?.flow;
+  // 圖文閱讀被正式流程收掉（重選同一章、換人）：它藏在後面，這幾頁不跟著收；該收的由 homeReadingCheck 判斷
+  if (why === 'external' && f?.on) { f.dead = true; return homeReadingCheck(); }
+  if (f && _finishing()) return;
   return r.page && _rewardView ? _flowFinish(r) : _close(r, why);
 }
 // ==== HOME FLOW END ====
@@ -3516,6 +3525,7 @@ function renderInteract(data, done) {
       }
     }, () => { clearTimeout(timer); fallback(); })
       // 只有「讀取失敗」才退回可操作；顯示過程自己出錯要留在 console 看得到（第 7 項：以前被同一個 catch 吞掉）
+      .then(() => { if (typeof _homeRun === 'object' && _homeRun?.page) _tellHome('save'); })   // 新首頁也要換成剛讀到的
       .catch(e => console.error('[interact] 重看顯示失敗', e));
     return;
   }
@@ -3819,12 +3829,13 @@ function _saveLate() {
   if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
   late.bad = false;
   saveReflVersion(late.raw.trim()).then(ok => {
-    if (ok) return;
+    if (ok) return _tellHome('save');
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
     if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
+    _tellHome('save');
   });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。回傳有沒有換成；登入還沒確認完就先不換（false），呼叫的人要讓按鈕還能再按
@@ -4956,7 +4967,10 @@ function showFeedbackThanks() {
     `<div>${v.t}</div><div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:6px;text-align:right;font-family:'Noto Sans TC',sans-serif;">${v.r}</div>`;
 }
 
-function goToLoginFromFeedback() {
+// 新首頁寫到一半去登入：先說一聲（訪客的草稿不會帶過去）
+async function goToLoginFromFeedback() {
+  if (_homeRun?.page?.flow && !_flowDone() && document.getElementById('refl-text').value.trim() &&
+    await showConfirm('📝', '還沒完成的默想不會帶過去', '登入後要重新寫。可以先完成這一章，再去登入。', '先不登入', '現在登入')) return;
   closeOverlay('feedback-login-prompt');
   closeOverlay('feedback-overlay');
   handleLineLoginClick();
