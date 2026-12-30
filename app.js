@@ -4706,6 +4706,7 @@ function unlockAllItems() {
 function canResetProgress() {
   return !currentUser && ['guest', 'legacy'].includes(getStateOwner());
 }
+let _resetting = false;   // 正在等存檔，再按不重複
 async function doReset(type) {
   closeOverlay('reset-overlay');
   if (type === 'progress' && !canResetProgress()) {
@@ -4714,10 +4715,14 @@ async function doReset(type) {
     return;
   }
   if (type==='all') {
-    const who = _whoNow(), late = () => currentUser && _lastSynced !== _syncShot();   // 主進度還沒確認上雲端
-    if (late()) { showToast('☁️ 先把進度存好…'); await resendNow(); if (_whoNow() !== who) return; }   // 等的時候換了人：不清別人的
+    if (_resetting) return;
+    const who = _whoNow(), seq = _authSeq, same = () => _whoNow() === who && _authSeq === seq && !_ownerDrifted();   // 等的時候換了人（含別的分頁）：不清別人的
+    const late = () => currentUser && _lastSynced !== _syncShot();   // 主進度還沒確認上雲端
+    if (!same()) return;
+    if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { await resendNow(); } finally { _resetting = false; } if (!same()) return; }
     _memToPhone();
     if ((late() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
+    if (!same()) return;
     // issue #75 A4：全清 app 擁有的 key（單一登錄表 LS_KEYS，D17）
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();   // 待送的默想與章紀錄本來就保留，只在記憶體的也一樣

@@ -62,10 +62,31 @@ test('同一個人照常：清單、對話、紅點都畫；連開兩串只畫�
 });
 
 // ── 重置 ──
+const resetBox = (o = {}) => {
+  const keys = app.match(/const LS_KEYS = \[[\s\S]*?\];/)[0], store = new Map([['jr1:home', '1'], ['jr1:guide:a', '1'], ['jr1:guide:b', '1'], ['bible_state', '{}'], ['sheepfold', 'x']]), sess = new Map([['jr1:resume', '{}']]);
+  const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null });
+  const w = vm.createContext({ localStorage: box(store), sessionStorage: box(sess), _resumeKey: 'jr1:resume', _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => w.reload++ }, reload: 0, moved: 0, asked: 0, sent: 0, yes: false, drift: false,
+    currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
+    _chMem: {}, _reflMem: {}, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
+  vm.runInContext(keys + '\nlet _resetting = false;\n' + fn('doReset'), w);
+  return { w, store, sess, go: () => vm.runInContext("doReset('all')", w), kept: () => [w.reload, store.size] };
+};
 test('全部清掉：連新首頁的選擇、自己的帶路記號、讀到哪裡都清；別人的帶路記號與其他鍵留著', async () => {
-  const keys = app.match(/const LS_KEYS = \[[\s\S]*?\];/)[0], store = new Map([['jr1:home', '1'], ['jr1:guide:a', '1'], ['jr1:guide:b', '1'], ['bible_state', '{}'], ['sheepfold', 'x']]), sess = new Map([['jr1:resume', '{}']]); let reload = 0;
-  const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null }), w = vm.createContext({ localStorage: box(store), sessionStorage: box(sess), _resumeKey: 'jr1:resume', _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, currentUser: { uid: 'a' }, _lastSynced: '', _syncShot: () => 'x', showToast() {}, swap: null, resendNow: async () => { if (w.swap) w._whoNow = () => w.swap; w._lastSynced = w.asked ? 'x' : ''; w.sent = (w.sent || 0) + 1; },  location: { reload: () => reload++ }, moved: 0, _chMem: {}, _reflMem: { a: [{}] }, asked: 0, confirm: () => w.asked++ > 0, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; } });
-  vm.runInContext(keys + '\n' + fn('doReset'), w); w.swap = 'b'; await vm.runInContext("doReset('all')", w); assert.deepEqual([w.asked, reload, store.size], [0, 0, 5], '等的時候換了人：什麼都不清'); w.swap = null; w._whoNow = () => 'a'; w.sent = 0; await vm.runInContext("doReset('all')", w); assert.deepEqual([w.asked, reload, store.size], [1, 0, 5], '默想還沒存好：先問，不要就什麼都不動'); await vm.runInContext("doReset('all')", w); assert.deepEqual([...store.keys()], ['jr1:guide:b', 'sheepfold']); assert.equal(sess.size, 0); assert.equal(reload, 1); assert.equal(w.sent, 2, '主進度沒上雲端：先再存一次'); assert.equal(w.moved, 1, '清完才把只在記憶體的待送搬進手機');
+  const x = resetBox({ _reflMem: { a: [{}] } }); await x.go(); assert.deepEqual([x.w.asked, ...x.kept()], [1, 0, 5], '默想還沒存好：先問，不要就什麼都不動');
+  x.w.yes = true; await x.go(); assert.deepEqual([...x.store.keys()], ['jr1:guide:b', 'sheepfold']); assert.equal(x.sess.size, 0); assert.equal(x.w.reload, 1); assert.equal(x.w.moved, 1, '清完才把只在記憶體的待送搬進手機');
+});
+test('全部重置與主進度：都存好就不多問；沒上雲端先再存一次，還是不行才問；訪客不補送（2026-12-31）', async () => {
+  let x = resetBox(); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, x.w.reload], [0, 0, 1]);
+  x = resetBox({ _lastSynced: '' }); x.w.during = () => { x.w._lastSynced = 'x'; }; await x.go(); assert.deepEqual([x.w.sent, x.w.asked, x.w.reload], [1, 0, 1], '補上了就不必嚇人');
+  x = resetBox({ _lastSynced: '' }); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, ...x.kept()], [1, 1, 0, 5], '只有主進度沒送到，也要問');
+  x = resetBox({ _lastSynced: '', currentUser: null }); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, x.w.reload], [0, 0, 1]);
+});
+test('全部重置等待時：連按只跑一次；換人、別的分頁換了帳號，一個字都不清（2026-12-31）', async () => {
+  let x = resetBox({ _lastSynced: '' }); await Promise.all([x.go(), x.go()]); assert.deepEqual([x.w.sent, x.w.asked], [1, 1]); await x.go(); assert.equal(x.w.sent, 2, '等完可以再按');
+  for (const change of [w => { w._whoNow = () => 'b'; }, w => { w._authSeq++; }, w => { w.drift = true; }]) {
+    x = resetBox({ _lastSynced: '', yes: true }); x.w.during = () => change(x.w); await x.go(); assert.deepEqual([x.w.asked, ...x.kept()], [0, 0, 5]);
+    x = resetBox({ _lastSynced: '', yes: true }); x.w.asking = () => change(x.w); await x.go(); assert.deepEqual([x.w.asked, ...x.kept()], [1, 0, 5], '問的時候才換人也不清');
+  }
 });
 
 // ── 設定頁的資料與動作 ──

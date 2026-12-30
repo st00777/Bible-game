@@ -27,9 +27,9 @@ const _pageTrail = r => r.view.journey;
 const _pageGear = i => { const g = gearView(i), own = i.chapter != null && i.chapter !== '' && !['starter', 'title'].includes(i.chapter) && i.slot !== 'title', c = g.key || own ? _pageChapter(g.key || i.chapter) : null; return { ...g, key: c ? c.key : null, full: c ? c.full : '', ready: !!c && c.ready }; };
 function memoryView(r, id) {
   const c = _pageChapter(id), m = window.JourneyHomeModel.chapterMemory(state, c.key, null), trail = _pageTrail(r), at = trail.findIndex(k => window.JourneyHomeModel.keyOf(k) === c.key), near = k => k ? _rdJ(_pageChapter(k)) : null;
-  const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key);
-  return _rdZ({ ...c, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(_pageGear), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
-    diary: !!currentUser && c.done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
+  const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key), done = c.done || at >= 0;   // 旅程列了（含舊的數字鍵），點進來就是讀過
+  return _rdZ({ ...c, done, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(_pageGear), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
+    diary: !!currentUser && done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
 }
 function travelerView(r) {
   const v = r.view, trail = _pageTrail(r), last = trail[trail.length - 1];
