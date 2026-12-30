@@ -120,3 +120,6 @@
   .jh-root .jh-flow .jh-tabs small { font-size:min(max(.875em,14px),32cqi); }
   .jh-root .jh-flow { padding-inline:.7em; }
 }
+.jh-root .jh-flow .jh-choice[hidden] { display:none; }
+.jh-root .jh-award strong > div,
+.jh-root .jh-new button { text-wrap:balance; }
