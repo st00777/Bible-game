@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
-<link rel="preload" as="script" href="app.js?v=6302bced9b">
+<link rel="preload" as="script" href="app.js?v=2cbd02a042">
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
@@ -411,6 +411,9 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .refl-input{width:100%;background:var(--sky);border:2px solid var(--sky-deep);border-radius:11px;padding:12px;font-family:'Noto Sans TC',sans-serif;font-size:max(16px,var(--fs-body));color:var(--text);resize:none;min-height:80px;transition:border-color .2s;line-height:1.7;}
 .refl-input:focus{outline:none;border-color:var(--purple);}
 .refl-input::placeholder{color:rgba(122,96,80,.4);}
+.refl-locked .bonus-badge,.refl-empty .refl-input{display:none;}
+.refl-locked .refl-input{border-style:dashed;}
+.refl-locked-note{margin:8px 0 0;font-size:calc(13px * var(--fs-k));color:var(--text-soft);line-height:1.6;}
 .ai-resp{margin-top:11px;background:linear-gradient(135deg,#F3E8FF,#EDE0FF);border-radius:11px;padding:13px;font-size:var(--fs-body);line-height:1.8;border-left:3px solid var(--purple);display:none;}
 .ai-resp.show{display:block;animation:popIn .4s var(--ease-out);}
 .ai-lbl{font-size:calc(10px * var(--fs-k));font-weight:700;color:var(--purple-ink);margin-bottom:5px;letter-spacing:.1em;}
@@ -1298,13 +1301,14 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 
     <!-- Reflection -->
     <div class="sec-lbl">💭 默想（選做）</div>
-    <div class="refl-card">
+    <div class="refl-card" id="refl-card">
       <div class="refl-header">
         <div class="refl-title" id="refl-title">今日默想</div>
         <div class="bonus-badge">⭐ 默想裝備</div>
       </div>
       <div class="refl-q" id="refl-q"></div>
-      <textarea class="refl-input" id="refl-text" placeholder="想到什麼就寫什麼，幾句話就好…"></textarea>
+      <textarea class="refl-input" id="refl-text" placeholder="想到什麼就寫什麼，幾句話就好…" aria-describedby="refl-locked-note"></textarea>
+      <p class="refl-locked-note" id="refl-locked-note" hidden></p>
       <div class="ai-resp" id="ai-resp">
         <div class="ai-lbl">✨ 靈修回應</div>
         <span id="ai-resp-text"></span>
@@ -1331,6 +1335,13 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div style="margin-bottom:20px;">
       <div class="sheet-title" style="text-align:left;margin-bottom:4px;">📢 更新公告</div>
       <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);">靈修冒險的最新版本與功能更新</div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.30 · 默想輸入欄修正</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>章節完成後，默想不能再補寫。以前完成後輸入欄還能打字，但那些字不會存下來，所以現在改成不能打了</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>寫到一半時，別支手機完成了同一章，正在寫的字會留著，也會存下來</span></div>
     </div>
 
     <div class="log-entry">
@@ -1766,7 +1777,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <button class="sky-btn" onclick="switchPage('changelog');closeVersionNotice()">查看完整更新公告</button>
   </div>
 </div>
-<script src="app.js?v=6302bced9b" defer></script>
+<script src="app.js?v=2cbd02a042" defer></script>
 
 <!-- ══ E1: Profile / 個人資料 sheet ══ -->
 <div class="overlay" id="profile-overlay" role="dialog" aria-modal="true" aria-label="個人資料" tabindex="-1">
