@@ -44,6 +44,14 @@ test('兩邊都失敗：回 false、不留在待送；恢復後同樣的字只�
   assert.equal(x.run("_readReflPending('u1')").length, 0); x.net.fail = false;
   assert.equal(await x.run("saveReflVersion('甲')"), 'cloud'); assert.deepEqual(x.texts('NUM4'), ['甲']);
 });
+test('兩邊都失敗的默想留在這一頁、照帳號分開：算「只在記憶體」；手機有空間就搬進手機、雲端收到就放掉（2026-12-31）', async () => {
+  const x = world(), mem = u => x.run(`(_reflMem['${u}'] || []).map(p => p.text).join()`); x.net.full = x.net.fail = true;
+  assert.equal(x.run('_onlyInMemory()'), false); await x.run("saveReflVersion('甲')"); await x.run("saveReflVersion('甲')");
+  assert.equal(mem('u1'), '甲', '同一版不重複'); assert.equal(x.run('_onlyInMemory()'), true); assert.equal(x.run('_needResend()'), true);
+  x.w.currentUser = { uid: 'u2' }; assert.deepEqual([x.run("_allReflPending('u2').length"), x.run('_needResend()'), x.run('_onlyInMemory()')], [0, false, true], '換了人：不算乙的，但還不能放掉');
+  x.net.full = false; x.run('reloadForOwner()'); assert.equal(x.calls.at(-1), 'reload'); assert.equal(mem('u1'), ''); assert.deepEqual(x.run("_readReflPending('u1').map(p => p.text).join()"), '甲'); assert.equal(x.run("_readReflPending('u2').length"), 0);
+  const y = world(); y.net.full = y.net.fail = true; await y.run("saveReflVersion('乙')"); y.net.fail = false; assert.equal(await y.run("saveReflVersion('乙')"), 'cloud'); assert.equal(y.run('_onlyInMemory()'), false); assert.deepEqual(y.texts('NUM4'), ['乙']);
+});
 test('雲端失敗、手機正常：留在待送；默想滿 50 篇時不丟舊的，改說存不進', async () => {
   const x = world(); x.net.fail = true; assert.equal(await x.run("saveReflVersion('甲')"), 'phone'); assert.equal(x.run("_readReflPending('u1')").length, 1);
   x.run("_writeReflPending('u1', Array.from({ length: 50 }, (_, i) => ({ key: 'GEN1', id: 'q' + i, text: 't', ts: 1 })))");
@@ -124,4 +132,35 @@ test('領取上鎖：同一次開章連點只跑一次；跑完或取消都解�
 test('頁面：領獎畫面與頁面底部都有讀屏聽得到的狀態列', () => {
   for (const id of ['save-state', 'save-bar']) assert.match(html, new RegExp(`<div class="${id}" id="${id}" role="status" aria-live="polite" hidden></div>`));
   assert.ok(html.indexOf('id="save-bar"') > html.indexOf('id="reward-overlay"'));
+});
+
+// 補送用真正的 flushReflPending（world 其他測試把它換成空的）
+const FLUSH = between('let _reflFlushing = null;', "window.addEventListener('online', flushReflPending);");
+function flushWorld() {
+  const x = world(); x.toasts = []; x.w.showToast = t => x.toasts.push(t); x.w._refusedOne = () => false; x.w._tellHome = () => {}; x.timers = 0; x.w.setTimeout = () => ++x.timers;
+  x.w._reflLate = x.run('typeof _reflLate === "undefined" ? new Map() : _reflLate'); x.w._reflDraftOwner = 'u1'; vm.runInContext(FLUSH, x.w); x.as = u => { x.w.currentUser = u && { uid: u }; };
+  x.sent = []; const real = x.w._writeReflDoc; x.w._writeReflDoc = async (u, p) => { x.sent.push([u, p.id]); return real(u, p); };
+  return x;
+}
+test('默想兩邊都失敗後自動補送：會排重送、只送給本人、同一個識別碼、送完清乾淨；晚存那一版改成已存好', async () => {
+  const x = flushWorld(); x.net.full = x.net.fail = true; x.w._reflLate.set('NUM4', { raw: '甲', bad: true });
+  await x.run("saveReflVersion('甲')"); const id = x.w.lastReflId; assert.ok(x.timers > 0, '失敗就排重送'); assert.equal(x.run('saveStateNow()'), 'unsaved');
+  x.as('u2'); x.net.fail = false; x.sent.length = 0; await x.run('flushReflPending()'); assert.deepEqual(x.sent, [], '乙登入時不送甲的'); assert.equal(x.run('_onlyInMemory()'), true);
+  x.as('u1'); await x.run('flushReflPending()'); assert.deepEqual(x.sent, [['u1', id]]); assert.deepEqual(x.texts('NUM4'), ['甲']); assert.equal(x.run('_onlyInMemory() || _needResend()'), false); assert.equal(x.w._reflLate.get('NUM4').bad, false); assert.equal(x.toasts.length, 1);
+  assert.equal(await x.run("saveReflVersion('甲')"), 'cloud'); assert.deepEqual(x.texts('NUM4'), ['甲'], '同樣的字再送不多一篇');
+});
+test('補送到一半換人就停，剩下的留著；換了人手機才有空間，也搬進本人的待送；重寫同一段字沿用識別碼', async () => {
+  const x = flushWorld(); x.net.full = x.net.fail = true; await x.run("saveReflVersion('甲一')"); await x.run("saveReflVersion('甲二')"); const id2 = x.w.lastReflId;
+  x.net.fail = false; x.sent.length = 0; const p = x.run('flushReflPending()'); x.as('u2'); await p; assert.equal(x.sent.length, 1); assert.deepEqual(x.run("_allReflPending('u1').map(q => q.text).join()"), '甲二');
+  x.net.full = false; await x.run('flushReflPending()'); assert.equal(x.run('_onlyInMemory()'), false); assert.equal(x.run("_readReflPending('u1').map(q => q.text).join()"), '甲二'); assert.equal(x.run("_readReflPending('u2').length"), 0); assert.equal(x.sent.length, 1);
+  x.as('u1'); x.run('_reflVersions.clear()'); await x.run("saveReflVersion('甲二')"); assert.equal(x.w.lastReflId, id2); assert.deepEqual(x.texts('NUM4'), ['甲一', '甲二']);
+});
+test('提示照實：別章的默想只在記憶體→未存；搬進手機→在手機，不說已存好；送上雲端才解除；手機滿但雲端成功不留警告', async () => {
+  const x = flushWorld(), S = () => x.run('saveStateNow()'), bar = () => x.w.document.getElementById('save-bar');
+  x.net.full = x.net.fail = true; await x.run("saveReflVersion('乙')"); assert.equal(S(), 'unsaved');
+  x.net.full = false; x.run('_memToPhone()'); assert.equal(S(), 'phone'); assert.equal(bar().dataset.s, 'phone');
+  x.net.fail = false; await x.run('flushReflPending()'); assert.equal(S(), null);
+  const z = flushWorld(), seen = []; z.net.full = z.net.fail = true; await z.run("saveReflVersion('丁')"); z.w._spy = s => seen.push(s); z.run('{ const f = renderSaveState; renderSaveState = () => { f(); _spy(saveStateNow()); }; }'); await z.run("saveReflVersion('丁')"); assert.ok(seen.every(s => s === 'unsaved'), '重送等待中不能閃出已存好：' + seen); assert.equal(z.run("_reflMem.u1.length"), 1);
+  z.net.full = z.net.fail = false; await z.run("saveReflVersion('丁')"); assert.equal(seen.at(-1), null, '成功後最後一次畫的是沒有警告');
+  const y = flushWorld(); y.net.full = true; const real = y.w._writeReflDoc; y.w._writeReflDoc = async (...a) => { await real(...a); y.run('renderSaveState()'); }; await y.run("saveReflVersion('丙')"); assert.equal(y.run('saveStateNow()'), null); assert.equal(y.w.document.getElementById('save-bar').hidden, true);
 });
