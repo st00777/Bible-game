@@ -130,7 +130,7 @@ function _pageActions(r, p, live) {
       return entryView(p, key);
     }),
     closeDiary: () => { p.ask = p.diary = null; },
-    read: on(id => { const k = _pageChapter(id); if (!k.ready) return; if (r.page) _close(r, 'back'); p.y = window.scrollY; return r.actions.startChapter(k.key); }),
+    read: on(id => { const k = _pageChapter(id); if (!k.ready) return; const y = window.scrollY; if (r.page) { _close(r, 'back'); window.scrollTo(0, y); } p.y = y; return r.actions.startChapter(k.key); }),
     cancelRead: on(cancel),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
     wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),
   });
