@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // B-CC 真瀏覽器驗收（2026-12-28）：新舊兩版各走一次，玩家資料與事件要相同；再驗逾時、LINE 慢圖、成就彩帶、切章放回。
 // 用法：node tools/phase8/check-session-split.js <舊版資料夾> <新版資料夾> [截圖資料夾]
+//   舊版要用拆開之前的 e468793（2026-12-28 的對照底）；拿之後的正式版當舊版，「舊版會被拖住」那兩條本來就不成立
 //   兩個資料夾都由 tools/reliability/build.sh 產生（假 Firebase、假 AI；不連正式站、不碰真實玩家資料）。
 const { serve, launch, sleep } = require('../phase7/lab-browser.js');
 const [OLD, NEW, SHOTS] = process.argv.slice(2);
@@ -74,7 +75,10 @@ async function record(b, base, user, flow) {
   // 等 AI 時又改了字、這一章在別處完成了：最新版要存好、字要還在（叩叩 12/28 覆核第 1 條）
   { const p = await start(b, sn.base, 'test-B'); await p.r("window.fetch=()=>new Promise(r=>{window.__late=r})"); await open(p, 'NUM5'); await answer(p); await type(p, '甲'); await p.r("document.getElementById('complete-btn').click()"); await p.until(() => p.r('!!window.__late')); await type(p, '乙，改過'); await p.r("state.completed.NUM5='2026-12-28';__late(new Response(JSON.stringify({aiResponse:'晚'})))"); await sleep(1500);
     const c = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), t = Object.entries(c).filter(([k]) => /test-B\/chapters\/NUM5\/reflections\//.test(k)).map(([, v]) => v.reflectionText).sort();
-    ck('等 AI 時改字、別處先完成：兩版都存好，字還在，顯示已完成', t.join('|') === '乙，改過|甲' && await p.r("document.getElementById('refl-text').value==='乙，改過'&&document.getElementById('done-banner').classList.contains('show')"), t.join('｜')); await p.close(); }
+    const V = "JSON.stringify([document.getElementById('refl-text').value,document.getElementById('done-banner').classList.contains('show'),document.getElementById('complete-btn').disabled])", mid = await p.r(V);
+    ck('等 AI 時改字、別處先完成：兩版都存好，字還在，不打斷、可以再按（2026.12.30 起）', t.join('|') === '乙，改過|甲' && mid === '["乙，改過",false,false]', t.join('｜') + ' ' + mid);
+    await type(p, '乙，改過，寫完'); await p.r("document.getElementById('complete-btn').click()"); await sleep(1500); const end = await p.r(V), d = JSON.parse(await p.r("__fake.realLS.getItem('__fakedb')")), u = Object.entries(d).filter(([k]) => /test-B\/chapters\/NUM5\/reflections\//.test(k)).map(([, v]) => v.reflectionText).sort();
+    ck('……寫好再按一次：最後一版也存好，字還在，顯示已完成', u.join('|') === '乙，改過|乙，改過，寫完|甲' && end === '["乙，改過，寫完",true,true]', u.join('｜') + ' ' + end); await p.close(); }
 
   // 最長的提示在小手機上也要整句看得到
   { const p = await start(b, sn.base, null); const r = await p.r("(()=>{showToast('⚠️ 帖撒羅尼迦前書 第5章先前寫的默想沒存成功，請重新打開那一章');const t=document.body.lastElementChild,q=t.getBoundingClientRect();t.getAnimations().forEach(a=>{a.pause();a.currentTime=150});const m=t.getBoundingClientRect();t.getAnimations().forEach(a=>a.finish());const e=t.getBoundingClientRect();return JSON.stringify([Math.min(m.left,e.left),Math.max(m.right,e.right),innerWidth,t.scrollWidth,t.clientWidth])})()"), v = JSON.parse(r); ck('長提示不超出畫面（進場動畫中、動畫後）', v[0] >= 0 && v[1] <= v[2] && v[3] <= v[4], r); await p.close(); }

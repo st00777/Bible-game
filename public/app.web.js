@@ -573,6 +573,8 @@ function _tutAfterBreak(n = 0) {
 const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-overlay')?.classList.contains('show');
 
 
+const _resumeCh = () => (choiceConfirmed || sessionInteract) && !isChapterDone(selectedChapter) && _reflDraftOwner === _draftOwnerNow() ? chapterKey(selectedChapter) : null;
+
 const HOME_STAGE = 'off';
 let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
 
@@ -855,7 +857,7 @@ function _homeDraw(r, reason) {
   try {
     const view = r.view = Object.freeze({ ...window.JourneyHomeModel.buildHomeView(state, {
       today: todayStr(), isGuest: !currentUser, achievements: ACHIEVEMENTS, unlockedAt: unlockedAchievements,
-    }), unread: _unread, group: groupName() });
+    }), unread: _unread, group: groupName(), resume: _resumeCh() });
     if (r.module) {
       if (r.page) {
         if (!r.page.ui) return;

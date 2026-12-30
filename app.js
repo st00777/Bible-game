@@ -572,6 +572,8 @@ function _tutAfterBreak(n = 0) {
 }
 const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-overlay')?.classList.contains('show');   // 正在看舊說明：不在底下換成新首頁
 
+// 做到一半的那一章（已回答、還沒完成）：首頁主鈕寫「繼續靈修」，按了直接回到剛才那一步。只在這一次開著時有
+const _resumeCh = () => (choiceConfirmed || sessionInteract) && !isChapterDone(selectedChapter) && _reflDraftOwner === _draftOwnerNow() ? chapterKey(selectedChapter) : null;
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
 let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
@@ -855,7 +857,7 @@ function _homeDraw(r, reason) {
   try {
     const view = r.view = Object.freeze({ ...window.JourneyHomeModel.buildHomeView(state, {
       today: todayStr(), isGuest: !currentUser, achievements: ACHIEVEMENTS, unlockedAt: unlockedAchievements,
-    }), unread: _unread, group: groupName() });
+    }), unread: _unread, group: groupName(), resume: _resumeCh() });
     if (r.module) {
       if (r.page) {
         if (!r.page.ui) return;
