@@ -34,7 +34,7 @@ function world() {
     state: { ...empty, name: '甲', items: [], completed: {}, xp: 10, level: 1 },
     console: { error: () => log.push('error') }, document: { getElementById: get, createElement: element },
     _ownerDrifted: () => w.drift, saveState: () => log.push('save'), devotionDays: () => 0,
-    calSelectedDate: '2026-12-29', renderCalendar: () => log.push('calendar'),
+    calSelectedDate: '2026-12-29', _syncRefl() {}, renderCalendar: () => log.push('calendar'),
     updateDayInfoBar: (ds, d) => log.push([ds, d]), renderCalEntry: () => log.push('entry'),
     renderAttendance: () => log.push('attendance'), track: (n, data) => log.push([n, data.hand]),
     closeOverlay() {}, showToast() {}, readerRefresh: () => { w.readerTold = (w.readerTold || 0) + 1; }, readerUnmount() {},
