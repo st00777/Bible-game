@@ -140,7 +140,7 @@ test('開章再返回：整頁藏著、捲動位置還在；領完獎或收掉�
 test('章載好了、閱讀模組還在下載：取消、Esc、載不到都留在原頁，不丟位置', async () => {
   for (const how of ['cancel', 'esc', 'fail']) {
     const x = await open({ delay: 'ui/home/leaves.js', ...(how === 'fail' ? { fail: 'ui/home/leaves.js' } : {}) }); x.w.scrollY = 321; x.act.read('NUM9'); await tick(8); assert.ok(x.run('_homeRun.page') && !x.run('_homeRun.page.ui'), how);
-    if (how === 'cancel') x.act.cancelRead(); if (how === 'esc') x.emit('keydown', { key: 'Escape', preventDefault() {} }); x.finishLate?.(); await tick(8);
+    if (how === 'cancel') { x.act.read('NUM30'); assert.ok(x.run('_homeRun.pages') && !x.log.includes('unmount'), '連按兩章不拆掉原頁'); x.w.scrollY = 321; await tick(8); x.run('_homeRun.pages.y = 321'); x.act.cancelRead(); } if (how === 'esc') x.emit('keydown', { key: 'Escape', preventDefault() {} }); x.finishLate?.(); await tick(8);
     assert.equal(x.run('_homeRun.page'), null, how); assert.equal(x.box.hidden, false); assert.equal(x.w.scrollY, 321, how); assert.ok(!x.has('home-reading') && !x.has('focus-mode') && !x.log.includes('unmount'), how); assert.equal(x.calls.includes('這章還沒載入，請再試一次'), how === 'fail'); x.w.homeUnmount();
   }
 });
