@@ -52,7 +52,7 @@ async function one(seed) {
     claim() { const b = x.el('ai-resp').children.at(-1); if (b && b.onclick && x.el('ai-resp').classList.contains('show')) b.onclick(); },
     ask() { x.run('askCompanion()'); }, saveR() { x.run('saveReflection()'); },
     comp() { const s = sess(), p = person; x.run('completeChapter()').then(r => { if (r.reason === 'done' && s === sess() && p === opener) told = true; }); },
-    sw() { open(cur() === 'NUM4' ? 'NUM5' : 'NUM4'); }, re() { open(cur()); }, elsewhere() { w.done.add(pick(CH)); }, rel, hold() { x.net.hold = !x.net.hold; }, net() { x.net.save = pick(['cloud', 'phone', false]); },
+    sw() { open(cur() === 'NUM4' ? 'NUM5' : 'NUM4'); }, re() { open(cur()); }, elsewhere() { w.done.add(pick(CH)); if (R() < .7) x.run("homeChanged('sync')"); }, away() { w.document.hidden = true; w.events[pick(['pagehide', 'visibilitychange'])].forEach(f => f()); w.document.hidden = false; }, rel, hold() { x.net.hold = !x.net.hold; }, net() { x.net.save = pick(['cloud', 'phone', false]); },
     late() { const who = pick(person === 'guest' ? [null] : [null, person, person === 'u1' ? 'u2' : 'u1']); w.currentUser = who && { uid: who }; w._authSeq++; },   // 雲端登入還沒到、到了、或是另一個人
     tab() { w.owner = pick(['u1', 'u2']); },   // 別的分頁換了人，這一頁還沒跟上
     swap() {   // 換帳號、登出成訪客、再換回來；有時還沒重新開章就又做別的

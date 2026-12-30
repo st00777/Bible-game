@@ -60,6 +60,7 @@
       const messages = row(paper,'我的留言',s.unread ? '有新回覆' : '看團隊的回覆','openMessages',null,'eye');
       if (s.unread) messages.className += ' jh-reply';
     }
+    row(paper,'遊戲說明','怎麼玩、東西在哪裡','openGuide');
     row(paper,'更新公告',version,'changelog');
 
     put(paper,'h2','明天約定','','ask');

@@ -453,8 +453,9 @@ async function loadFromFirestore(uid, opts) {
 const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
 function _pagesOpen(r, page, live) {
   if (r.pages || r.page) return r.pages?.wait;
-  const p = r.pages = { page, on: false, y: 0, from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
-  return p.wait = Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
+  _tourClose(r, true);
+  const p = r.pages = { page, on: false, y: 0, opened: Date.now(), from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
+  return p.wait = Promise.all([...Object.keys(_pageFiles), ...(page === 'welcome' ? ['guide.js'] : [])].map(_homeFile)).then(() => {
     if (r.pages !== p) return;
     if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return _pagesClose(r);
     p.box = document.createElement('div');
@@ -463,7 +464,7 @@ function _pagesOpen(r, page, live) {
     p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && !r.page && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
     document.addEventListener('keydown', p.key, true);   // 先聽：讀經時這裡藏著、不理；不然同一次 Esc 收完閱讀又會把這頁也收掉
     _pagesShow(r, true);
-  }).catch(() => { if (r.pages !== p) return; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
+  }).catch(() => { if (r.pages !== p) return; p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
 }
 // 讀某一章時整頁藏著、不拆掉：返回時還在同一天、同一個捲動位置（按下去時就記，開章會先捲到頂）
 function _pagesShow(r, on) {
@@ -485,12 +486,13 @@ function _pagesClose(r, home) {   // home＝回封面，焦點還給原來那個
   try { p.ui?.unmount(); } catch (e) {}
   p.box?.remove();
   if (!home || r !== _homeRun) return;
+  if (p.page === 'welcome' && p.on && !p.quiet) _guideDone(r, p.opened);   // 自己離開改版卡（略過、返回、Esc）＝看過了
   ++_openSeq; chapterNotice();   // 按了開章、還在下載就回封面：那一次作廢
   r.module.cover(false);
   window.scrollTo({ top: p.from });
-  (r.host.querySelector(`[data-act="${p.page}"]`) || r.host.querySelector('[data-act="settings"]'))?.focus({ preventScroll: true });   // 公告從版本彈窗直接開：封面沒有它的鈕，焦點給設定
+  (r.host.querySelector(`[data-act="${p.page === 'welcome' ? 'start' : p.page}"]`) || r.host.querySelector('[data-act="settings"]'))?.focus({ preventScroll: true });   // 公告從版本彈窗直接開：封面沒有它的鈕，焦點給設定
 }
-function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
+function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
 // 開著跨過午夜：到點、或回到前景時日期變了，整頁重畫一次
 function _pagesClock(r) {
   const now = new Date(), check = () => { if (r === _homeRun && r.view && r.view.today !== todayStr()) _homeDraw(r, 'day'); };
@@ -500,6 +502,61 @@ function _pagesClock(r) {
   return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
 }
 // ==== HOME PAGES END ====
+
+// ==== HOME GUIDE START ====
+// 改版教學：什麼時候出現、看過沒有、帶路的開關（CC，2026-12-30；介面卡 C4 第 4 節）。畫面在 ui/home/guide.js。只讀進度，一個字都不寫。
+// 看過了只記在這支手機、每個人各一筆（jr1:guide:{帳號}，訪客 guest），值只有教學版本。不確定是誰就不讀不寫；手機存不進去就只記這次。
+const GUIDE_VERSION = '1', _guideFile = { 'guide.js': ['Guide', 'tour'] };   // 分開載：教學壞了，月曆、旅人、設定照樣打得開
+const _guideMem = new Set();
+let _bootPrompts = false;   // 開機那幾個彈窗（儀式、公告）還沒輪完
+function guideSeen() {
+  if (!_homeReady() || _guideMem.has(_whoNow())) return true;
+  try { return localStorage.getItem('jr1:guide:' + _whoNow()) === GUIDE_VERSION; } catch (e) { return false; }
+}
+function _guideDone(r, opened) {   // 自己看完或略過才算；被收掉（換人、擋板）不記、不送事件
+  if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return;
+  const first = !guideSeen();
+  _guideMem.add(_whoNow());
+  try { localStorage.setItem('jr1:guide:' + _whoNow(), GUIDE_VERSION); } catch (e) {}
+  if (!first) return;
+  const source = Object.keys(state.completed || {}).length ? 'upgrade' : 'first';
+  track('tutorial_open', { source });
+  track('tutorial_close', { source, noRepeat: true, dwellSec: Math.round((Date.now() - opened) / 1000) });
+}
+// 第一次用新首頁時問一次。排在公告後面；已經開始讀經、開了別頁，這次就不問。先在背後載好，載入中按什麼都不會被擋
+function _guideOffer() {
+  const r = _homeRun, idle = () => r === _homeRun && r.seq === _authSeq && !r.offered && !!r.module && !r.tour && !_bootPrompts && !guideSeen();
+  if (!r || !idle() || r.host.inert) return;
+  const busy = () => r.started || r.page || r.pages || _hBody.contains('focus-mode');
+  if (busy()) { r.offered = true; return; }
+  Promise.all([...Object.keys(_pageFiles), 'guide.js'].map(_homeFile)).then(() => {
+    if (!idle() || r.host.inert) return;   // 被視窗蓋住：關掉後會再叫一次
+    r.offered = true;
+    if (!busy()) r.actions.openPage('welcome');
+  }).catch(() => {});
+}
+// 帶路：先回封面，再一處一處指。auto＝從改版卡進來的，走完、略過、或自己去開別的地方都算看過
+function _tourOpen(r, p) {
+  const auto = p.page === 'welcome', opened = p.opened;
+  p.quiet = true;
+  _pagesClose(r, true);
+  if (r !== _homeRun || r.tour) return;
+  window.scrollTo({ top: 0 });
+  const t = r.tour = { auto, opened };
+  const leave = seen => () => { if (r.tour !== t) return; r.tour = null; if (seen && auto) _guideDone(r, opened); r.host.querySelector('[data-act="start"]')?.focus({ preventScroll: true }); };
+  try { t.ui = window.JourneyGuide.tour(r.host, Object.freeze({ isGuest: !currentUser, look: () => ({ night: _isNight(), calm: _rdCalm() }), end: leave(true), cancel: leave(false) })); }
+  catch (e) { if (r.tour === t) r.tour = null; }
+}
+// own＝玩家自己去開別的地方或開始讀；其餘（換人、擋板、出錯）不算看過
+function _tourClose(r, own) {
+  const t = r.tour;
+  if (!t) return;
+  r.tour = null;
+  try { t.ui?.close(); } catch (e) {}
+  if (own && t.auto) _guideDone(r, t.opened);
+}
+function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r.module?.cover(false); } }   // 不是玩家自己關的：不記
+// ==== HOME GUIDE END ====
 
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
@@ -548,7 +605,7 @@ function _homeFile(file) {
       reject(new Error(file));
     }
     el.onerror = ()=>finish(false);
-    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file];
+    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file]||_guideFile[file];
     const timer = api&&setTimeout(el.onerror,10000);
     el.onload = ()=>{
       const [name,method] = api||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
@@ -617,6 +674,7 @@ function _close(r,how) {
 }
 function homeReadingCheck() {
   const r = _homeRun, p = r?.page || r?.old;
+  if (r && (!_homeReady() || r.seq !== _authSeq)) { _tourClose(r); _welcomeClose(r); }
   if (!p || p.key === chapterKey(selectedChapter) && _homeReady() && r.seq === _authSeq) return;
   if (r.page) return _close(r);
   p.cancel?.();
@@ -664,6 +722,7 @@ function homeUnmount(why) {
   r.detach?.();
   r.old?.cancel?.();
   if (r.old) _forget(r);
+  _tourClose(r);
   _close(r);
   _pagesClose(r);
   r.clock?.();
@@ -711,6 +770,8 @@ function _homeActions(r) {
       const key = getChapterInfo(id)?.chapter;
       if (key == null) return;
       r.started = true;
+      _tourClose(r, !a);
+      _welcomeClose(r);
       _close(r);
       r.old?.cancel?.();
       r.old = null;
@@ -792,7 +853,9 @@ function _homeDraw(r, reason) {
         r.old = null;
         _forget(r);
       }
-      r.module.update(view, r.pages ? 'pages' : reason);
+      if (r.pages||r.tour) reason = 'pages';   // 不搶焦點、不捲回頂
+      r.module.update(view, reason);
+      try { r.tour?.ui?.update(); } catch { _tourClose(r); }
       if (r.pages) return _pagesUpdate(r);
       if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
       return;
@@ -807,6 +870,8 @@ function _homeDraw(r, reason) {
       host.inert = legacy.inert;
       if (was&&!host.inert&&(r.page||!_hBody.contains('focus-mode')) &&
           !document.getElementById('login-busy')) r.from?.focus({ preventScroll: true });
+      if (was!==host.inert) try { r.tour?.ui?.pause(host.inert); } catch { _tourClose(r); }
+      if (was&&!host.inert) _guideOffer();
     };
     r.remember = e=>{ r.from = e.target.closest('button'); };
     host.addEventListener('focusin', r.remember);
@@ -818,6 +883,7 @@ function _homeDraw(r, reason) {
     _events(r);
     r.clock = _pagesClock(r);
     r.off = onHomeChanged(reason=>_homeDraw(r, reason));
+    _guideOffer();
   } catch { _homeFail(r); }
 }
 window.homeSync = function homeSync() {
@@ -2408,7 +2474,7 @@ function finishSetup() {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();
-  if (!localStorage.getItem('tut_done')) openTutorial('setup');
+  if (!localStorage.getItem('tut_done') && !_homeEnabled()) openTutorial('setup');   // 新首頁有自己的教學；舊說明寫的是舊位置
 }
 
 // ── Screen routing ────────────────────────────────────────
@@ -2608,6 +2674,7 @@ function homeChanged(reason) {
     if (_drawingHome) { _nextHomeReason = reason; return; }
     _drawingHome = true;
     try {
+      if (reason !== 'reset') _syncRefl();   // 這一頁自己重置的，doReset 會另外打開第一章
       renderAvatar();
       renderCalendar();
       if (reason === 'refresh') {
@@ -2687,8 +2754,6 @@ function renderAvatar() {
   if (unlocked) { hint.classList.add('hidden'); }
   else {
     hint.classList.remove('hidden');
-    const rem = 3 - days;
-    document.getElementById('unlock-sub').innerHTML = `再完成 <strong>${rem} 天</strong>靈修解鎖衣櫃 👗`;
     const dots = document.getElementById('unlock-dots');
     dots.innerHTML = '';
     for (let i=0;i<3;i++) {
@@ -3224,6 +3289,29 @@ function restoreReflDraft() {
   if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
     _openUndone = true; _saveLate(); _openUndone = false;
   }
+  _lockRefl();
+}
+// 已完成的章沒有地方存新寫的默想：輸入欄改成唯讀（空的就收起來）並說明，不讓人寫了又不見（2026-12-30）。
+// 寫到一半才知道別處完成了（_openUndone）：不鎖，還能接著寫，按完成、換章或離開這一頁時會存。只有還沒動筆的空欄才跟著鎖。
+function _lockRefl() {
+  const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
+  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta && !document.body.classList.contains('home-new');   // 新首頁看不到這裡的說明，也不知道那邊點進去了沒：不鎖，寫了照樣存
+  const on = isChapterDone(selectedChapter) && (!_openUndone || idle);
+  ta.readOnly = on;
+  if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
+  card.classList.toggle('refl-locked', on);
+  card.classList.toggle('refl-empty', on && !has);
+  note.hidden = !on;
+  note.textContent = !on ? '' : !has ? '這章已完成，默想不能再補寫。'
+    : '這章已完成，這裡的字不能再改。' + (currentUser ? '' : '訪客寫的默想不會保存，想留著請在離開這頁前複製。');
+}
+// 進度變了（雲端同步、別的分頁）：重新判斷要不要鎖。別的分頁重置進度、這章變回沒完成 → 重新打開才寫得了、按得了完成；重置前的字不留
+function _syncRefl() {
+  if (selectedChapter == null || _finalizing != null || _reflDraftOwner === null || _reflDraftOwner !== _draftOwnerNow()) return;
+  if (isChapterDone(selectedChapter) || !document.getElementById('refl-text').readOnly) return _lockRefl();
+  _reflDraftOwner = null;
+  selectChapter(selectedChapter);
+  if (_homeRun?.page) _homeRun.actions.leaveReading('back');   // 新首頁停在這章的完成頁：答案已清掉，回到來的那一頁（封面或月曆等）重新開始
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -3735,7 +3823,8 @@ async function _flushReflOnce() {
   if (sent) showToast('☁️ 之前沒送出的默想已補存');
 }
 window.addEventListener('online', flushReflPending);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });   // 別處已完成、這裡還有沒存的字：切走、關掉、重新整理前先存
+window.addEventListener('pagehide', () => _saveLate());
 
 // ── 寫默想、問 AI、完成，三件事分開（B-CC，2026-12-28）──────────────
 // 正本仍是舊畫面的 #refl-text 與這一組 session 變數；新畫面只呼叫下面四支，不另存一份。舊畫面也走同一套。
@@ -3768,7 +3857,7 @@ function _saveLate() {
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
-    if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
+    if (chapterKey(selectedChapter) === key && !ta.value.trim()) { ta.value = late.raw; _lockRefl(); }   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
     _tellHome('save');
   });
@@ -3778,9 +3867,10 @@ function _showDoneElsewhere() { if (_notMine()) return false; selectChapter(sele
 
 function setReflDraft(text) {
   const ta = document.getElementById('refl-text');
-  if (ta.readOnly) return;   // 正在完成：存的、給裝備的、章紀錄寫的要是同一版
+  if (_finalizing === _chapterSession || (isChapterDone(selectedChapter) && !_openUndone)) return;   // 正在完成（存的、給裝備的、章紀錄寫的要是同一版）、或已完成沒地方存
   ta.value = text == null ? '' : String(text);
   if (ta.value.trim()) _reflWrote = true;
+  if (ta.readOnly) _lockRefl();   // 空欄跟著同步鎖上之後，才在新畫面動筆：解開，照樣存得到
   if (_reflEditStart == null) _reflEditStart = Date.now();
   renderEditNote();
 }
@@ -3869,7 +3959,7 @@ async function askCompanion(onSaved) {
 // busy（正在完成）｜cancelled（玩家說要回去寫）｜save-failed（默想兩邊都沒存成）｜moved（途中換章換人）
 async function completeChapter() {
   if (_notMine()) return { ok: false, reason: 'moved' };   // 要最先看：換人途中，別人完成了沒不能算到打開這一章的人頭上
-  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
+  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; _lockRefl(); return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
   cancelCompanion();
@@ -3940,7 +4030,7 @@ async function completeDevotional() {
   if (_doneHere()) { if (_openUndone && !_showDoneElsewhere()) _ownerToast(); return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
-  const reflText = document.getElementById('refl-text').value.trim();
+  const rawText = document.getElementById('refl-text').value, reflText = rawText.trim();
 
   if (!reflText && !_reflWrote) {   // 寫過又清空的，由 finalizeCompletion 問「默想已經清空」，不重複問
     const goBack = await showConfirm('⭐','要先填寫默想嗎？','填寫默想可以獲得默想裝備 ⭐\n要回去填，還是直接完成？','回去填默想','直接完成');
@@ -3954,7 +4044,13 @@ async function completeDevotional() {
   if (reflText && !_reflShown) {
     const ok = await submitReflection();
     if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
-    if (_doneHere() && _showDoneElsewhere()) return;   // 等 AI 時別的分頁或別支手機已經完成這一章
+    if (_doneHere()) {   // 等 AI 時別的分頁或別支手機已經完成這一章
+      if (document.getElementById('refl-text').value !== rawText) {   // 等的時候還在改字（只按了換行也算）：先存這一版，不打斷，寫好再按一次
+        _saveLate(); btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！';
+        showToast('這章剛在別處完成了。你可以接著寫，寫好再按一次完成'); return;
+      }
+      if (_showDoneElsewhere()) return;
+    }
     if (ok === false) {
       // 存檔失敗 → 不進入可完成路徑（不生綠鈕），讓玩家重送
       btn.disabled = false;
@@ -4023,7 +4119,7 @@ async function _tryFinalize() {
   const sess = _finalizing = _chapterSession, ta = document.getElementById('refl-text');
   ta.readOnly = true;   // 等待期間不能再改字，存的、給裝備的、章紀錄寫的才會是同一版
   try { return await _finalizeOnce(ta.value.trim()); }
-  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) ta.readOnly = false; }
+  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) _lockRefl(); }
 }
 async function _finalizeOnce(reflText) {
   const sess = _chapterSession, moved = _movedSince(), gone = () => { if (sess === _chapterSession) _ownerToast(); return 'moved'; };
@@ -5596,9 +5692,10 @@ document.addEventListener('DOMContentLoaded', () => {
         show: () => maybeShowNtFinale(), delay: 0 },   // 期間／預覽／已看過／等其他 overlay 的判定都在 maybeShowNtFinale 內
       { id: 'version', when: () => shouldShowVersionNotice(localStorage.getItem('last_seen_version'), GAME_VERSION, _suppress),
         show: () => { _versionNoticeShown = true; showVersionNotice(); }, delay: 600 },
-      { id: 'tutorial', when: () => !localStorage.getItem('tut_done'),
-        show: () => openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
+      { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_homeEnabled(),
+        show: () => _homeEnabled() ? startupPromptNext() : openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },   // 等的時候換成新首頁：讓給新教學
     ];
+    _bootPrompts = true;
     startupPromptNext();
   } else if (localStorage.getItem('login_choice_made') === '1' || new URLSearchParams(location.search).get('code')) {
     // Returning from LINE redirect OR previously chose login/guest — show setup
@@ -5676,7 +5773,7 @@ let _activeStartupPrompt = null;   // 目前由隊列開出、顯示中的 promp
 function startupPromptNext(delayMs) {
   _activeStartupPrompt = null;
   const p = _startupQueue.shift();
-  if (!p) return;
+  if (!p) { _bootPrompts = false; _guideOffer(); return; }
   if (p.when()) {
     setTimeout(() => { _activeStartupPrompt = p.id; p.show(); }, delayMs != null ? delayMs : p.delay);
   } else {

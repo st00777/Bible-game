@@ -20,8 +20,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 // 載得到的情形在 test/home-reading.test.js。
 // C2b 的四個檔也一樣：載不到＝往下落到舊畫面的情境題，和 C2a 相同；載得到的情形在 test/home-flow.test.js。
 const flow = read('ui/home/flow-data.js');
-const pagesSrc = app.match(/\/\/ ==== HOME PAGES START ====[\s\S]*?\/\/ ==== HOME PAGES END ====/)[0];   // C2c：月曆等頁的開關
-const READING = ['flow-data.js', 'settings.js', 'pages-data.js', 'calendar.js', 'pages.js', 'pages.css', 'gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
+const pagesSrc = app.match(/\/\/ ==== HOME PAGES START ====[\s\S]*?\/\/ ==== HOME GUIDE END ====/)[0];   // C2c：月曆等頁的開關
+const READING = ['flow-data.js', 'settings.js', 'guide.js', 'pages-data.js', 'calendar.js', 'pages.js', 'pages.css', 'gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
 function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const late = [];
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
@@ -111,7 +111,8 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   if (initial.choice) store.set('jr1:home', '1');
   run(app.match(/^var _show = .*\nconst _nightHour = .*\nconst _sysCalm = .*\nfunction _showReset.*$/m)[0]);
   run(flow);
-  run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {};');   // 午夜計時另外測（home-pages.test.js）
+  run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {}; _bootPrompts = true;');   // 改版教學另外測（home-guide-data.test.js）
+    // 午夜計時另外測（home-pages.test.js）
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));
   for (const name of ['_homeBack', '_ownerDrifted', '_endLineLogin', '_checkDrift', 'switchPage']) run(routine(name));
   run('function storage(e) {' + storage + '}');

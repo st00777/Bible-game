@@ -20,7 +20,7 @@ function world({ uid = 'u1' } = {}) {
   const w = {
     ...core, console: { warn() {} }, setTimeout: () => 1, clearTimeout() {}, Promise, JSON, Object, Map, Set, Math, Date, String,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { if (net.full) throw new Error('quota'); store.set(k, String(v)); }, removeItem: k => store.delete(k) },
-    document: { getElementById: el }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
+    document: { getElementById: el, body: { classList: { contains: () => false } } }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
     currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _memOwner: uid || 'guest', _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
     unlockedAchievements: {}, stateBelongsToCurrentUser: () => true, lastReflId: null, lastReflKey: null, _retryDelay: () => 1, SYNC_RETRY_MS: 1, _withTimeout: p => p, isChapterDone: () => false,
     flushReflPending: async () => {}, flushChapterPending: async () => {}, db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async d => { if (net.fail) throw new Error('denied'); net.ach = d; } }) }) }) }) },
@@ -119,7 +119,7 @@ test('別的分頁換了帳號：這一頁有只在記憶體裡的東西就先�
   x.net.full = false; x.run('reloadForOwner()'); assert.equal(x.calls.at(-1), 'reload', '有空間了：先寫回手機再重新整理'); assert.equal(x.run("_phoneChapters('u1').length"), 1);
 });
 test('領取上鎖：同一次開章連點只跑一次；跑完或取消都解鎖，等待中不能改字', async () => {
-  const x = world(); let go, n = 0; x.w._finalizeOnce = () => { n++; return new Promise(r => { go = r; }); };
+  const x = world(); let go, n = 0; x.w.selectedChapter = 'NUM4'; x.w.isChapterDone = () => false; x.w._openUndone = true; x.w._reflWrote = x.w.reflSubmitted = false; x.w._reflEditStart = null; x.w.document.getElementById = id => (/^refl-(card|locked-note)$/.test(id) ? null : (x.els[id] ||= { value: '' })); x.run(app.slice(app.indexOf('function _lockRefl() {'), app.indexOf('let _chapterSession = 0;'))); x.w._finalizeOnce = () => { n++; return new Promise(r => { go = r; }); };
   const p = x.run('finalizeCompletion()'); assert.equal(await x.run('finalizeCompletion()'), false); assert.equal(n, 1); assert.equal(x.els['refl-text'].readOnly, true);
   go(false); assert.equal(await p, false); assert.equal(x.els['refl-text'].readOnly, false); x.run('finalizeCompletion()'); assert.equal(n, 2);
 });

@@ -323,7 +323,7 @@ test('invalid views stop quietly and gzip stays below the page budget',() => {
   assert.equal(x.all('h1').length,0);
   assert.equal(x.ui.back(),false); x.ui.unmount(); x.ui.update();
   const files = ['settings.js','pages.js','calendar.js','pages.css','pages-data.js'];
-  assert.ok(files.reduce((sum,f) => sum + gzipSync(source(f)).length,0) <= 24000);
+  assert.ok(files.reduce((sum,f) => sum + gzipSync(source(f)).length,0) <= 25800);   // C4 各檔增量上限加總
 });
 test('volume keeps the chapter button when an unread chapter becomes a memory',async () => {
   const x = setup('history');
