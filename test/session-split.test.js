@@ -21,7 +21,7 @@ const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 function world({ uid = 'u1' } = {}) {
   const els = {}, calls = [], net = { save: 'cloud' }, timers = [], clock = { t: 0 };
   const mkEl = id => { const cls = new Set(); return { id, value: '', innerHTML: '', textContent: '', style: {}, disabled: false, readOnly: false, hidden: false, children: [], cls,
-    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, appendChild(c) { this.children.push(c); }, remove() {}, querySelector: () => ({}), scrollIntoView() { calls.push('scroll'); } }; };
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, on) => { on ? cls.add(c) : cls.delete(c); } }, appendChild(c) { this.children.push(c); }, remove() {}, querySelector: () => ({}), scrollIntoView() { calls.push('scroll'); } }; };
   const el = id => (els[id] ||= mkEl(id));
   const observers = [];
   const w = {
@@ -453,4 +453,36 @@ test('B1 接線 complete：完成一章只發一次完成通知', async () => {
   x.run("confirmChoice('B')");
   assert.equal((await x.run('completeChapter()')).ok, true);
   assert.equal(x.calls.filter(([name, reason]) => name === 'home' && reason === 'complete').length, 1);
+});
+
+// ── 已完成的章不能再寫默想（2026-12-30）：以前還能打字，但沒有地方存，換章就不見 ──
+const lock = x => ({ ro: x.el('refl-text').readOnly, locked: x.el('refl-card').cls.has('refl-locked'), empty: x.el('refl-card').cls.has('refl-empty'), note: x.el('refl-locked-note').hidden ? null : x.el('refl-locked-note').textContent });
+const OPEN = { ro: false, locked: false, empty: false, note: null };
+test('在這一頁完成：輸入欄馬上唯讀並說明；重新打開是空的就收起來；換到沒完成的章恢復可寫', async () => {
+  for (const uid of ['u1', null]) {
+    const x = world({ uid }); assert.deepEqual(lock(x), OPEN); await full(x, '甲'); assert.equal((await x.run('completeChapter()')).ok, true);
+    assert.deepEqual(lock(x), { ro: true, locked: true, empty: false, note: '這章已完成，這裡的字不能再改。' + (uid ? '' : '訪客寫的默想不會保存，想留著請先複製。') });
+    x.type('完成後才想到的'); assert.equal(x.el('refl-text').value, '甲');
+    x.open('NUM5'); assert.deepEqual(lock(x), OPEN); x.open('NUM4');
+    assert.deepEqual(lock(x), { ro: true, locked: true, empty: true, note: '這章已完成，默想不能再補寫。' }); assert.equal(x.el('refl-text').value, '');
+  }
+});
+test('寫到一半同步進來才知道別處完成了：不鎖、不清、還能接著寫；按完成後最後一版存進默想歷史，才變唯讀', async () => {
+  const x = world(); await full(x, '甲'); x.w.done.add('NUM4'); x.run("homeChanged('cloud')");
+  assert.deepEqual(lock(x), OPEN); x.type('甲，接著寫'); assert.equal(x.el('refl-text').value, '甲，接著寫');
+  await x.run('completeDevotional()'); await tick(); assert.deepEqual(saves(x).map(v => v[0]), ['甲，接著寫']); assert.equal(x.n('finish'), 0);
+  assert.equal(x.el('refl-text').value, '甲，接著寫'); assert.deepEqual(lock(x), { ro: true, locked: true, empty: false, note: '這章已完成，這裡的字不能再改。' });
+});
+test('正在完成、存檔還沒回來時同步進來：存好的是按下去那一版，結束後唯讀', async () => {
+  const x = world(); await full(x, '甲'); const [p, go] = hold(); x.net.saveHold = p; const c = x.run('completeChapter()'); await tick();
+  assert.equal(x.el('refl-text').readOnly, true); x.w.done.add('NUM4'); go(); await c; await tick();
+  assert.deepEqual(saves(x).map(v => v[0]), ['甲']); assert.equal(x.el('refl-text').value, '甲'); assert.equal(lock(x).locked, true);
+});
+test('沒存成、或取消完成：輸入欄恢復可寫，不說已完成', async () => {
+  const x = world(); await full(x, '甲'); x.net.save = false; assert.equal((await x.run('completeChapter()')).reason, 'save-failed'); assert.deepEqual(lock(x), OPEN);
+  x.type('乙'); x.type(''); x.w.goBack = true; assert.equal((await x.run('completeChapter()')).reason, 'cancelled'); assert.deepEqual(lock(x), OPEN);
+});
+test('舊頁面配新程式（沒有說明那一行）：照樣唯讀、不出錯', async () => {
+  const x = world(), get = x.w.document.getElementById; x.w.document.getElementById = id => (/^refl-(card|locked-note)$/.test(id) ? null : get(id));
+  await full(x, '甲'); assert.equal((await x.run('completeChapter()')).ok, true); assert.equal(x.el('refl-text').readOnly, true);
 });

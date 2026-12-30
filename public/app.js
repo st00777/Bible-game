@@ -2597,6 +2597,20 @@ function restoreReflDraft() {
   if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
     _openUndone = true; _saveLate(); _openUndone = false;
   }
+  _lockRefl();
+}
+// 已完成的章沒有地方存新寫的默想：輸入欄改成唯讀（空的就收起來）並說明，不讓人寫了又不見（2026-12-30）。
+// 只在打開這一章、或在這一頁完成時判斷，不跟著同步走：寫到一半才知道別處完成了（_openUndone），字還能寫，按完成或離開時會存。
+function _lockRefl() {
+  const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
+  const on = isChapterDone(selectedChapter) && !_openUndone, has = !!ta.value.trim();
+  ta.readOnly = on;
+  if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
+  card.classList.toggle('refl-locked', on);
+  card.classList.toggle('refl-empty', on && !has);
+  note.hidden = !on;
+  note.textContent = !on ? '' : !has ? '這章已完成，默想不能再補寫。'
+    : '這章已完成，這裡的字不能再改。' + (currentUser ? '' : '訪客寫的默想不會保存，想留著請先複製。');
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -3135,7 +3149,7 @@ function _saveLate() {
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
-    if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
+    if (chapterKey(selectedChapter) === key && !ta.value.trim()) { ta.value = late.raw; _lockRefl(); }   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
   });
 }
@@ -3234,7 +3248,7 @@ async function askCompanion(onSaved) {
 // busy（正在完成）｜cancelled（玩家說要回去寫）｜save-failed（默想兩邊都沒存成）｜moved（途中換章換人）
 async function completeChapter() {
   if (_notMine()) return { ok: false, reason: 'moved' };   // 要最先看：換人途中，別人完成了沒不能算到打開這一章的人頭上
-  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
+  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; _lockRefl(); return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
   cancelCompanion();
@@ -3388,7 +3402,7 @@ async function _tryFinalize() {
   const sess = _finalizing = _chapterSession, ta = document.getElementById('refl-text');
   ta.readOnly = true;   // 等待期間不能再改字，存的、給裝備的、章紀錄寫的才會是同一版
   try { return await _finalizeOnce(ta.value.trim()); }
-  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) ta.readOnly = false; }
+  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) _lockRefl(); }
 }
 async function _finalizeOnce(reflText) {
   const sess = _chapterSession, moved = _movedSince(), gone = () => { if (sess === _chapterSession) _ownerToast(); return 'moved'; };
