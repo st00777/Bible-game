@@ -126,7 +126,7 @@ test('別處先完成：字和完成鈕留著；按了完成才存最後一版�
   const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('最後一版'); x.w.done.add('NUM9'); let v = x.run('flowView()'); assert.equal(v.done, false); assert.equal(v.claimable, false); assert.equal(v.session.draft, '最後一版'); assert.equal(v.wrote, true);
   assert.equal((await x.run('completeChapter()')).reason, 'done'); await tick(); assert.ok(x.calls.some(c => c[0] === 'save' && c[1] === '最後一版')); v = x.run('flowView()'); assert.equal(v.done, true); assert.deepEqual(plain(v.late), { text: '最後一版', bad: false });
   const y = data('NUM9'); y.run("confirmChoice('A')"); y.type('最後一版'); y.w.done.add('NUM9'); y.net.save = false; await y.run('completeChapter()'); await tick(); assert.deepEqual(plain(y.run('flowView()').late), { text: '最後一版', bad: true });
-  y.net.save = 'cloud'; y.run('_saveLate()'); await tick(); assert.equal(y.run('flowView()').late.bad, false);
+  y.net.save = 'cloud'; const told = []; y.w.told = told; y.run('_tellHome = r => told.push([r, flowView().late.bad])'); y.run('_saveLate()'); await tick(); assert.equal(y.run('flowView()').late.bad, false); assert.deepEqual(plain(told.at(-1)), ['save', false], '存好了要通知畫面');
 });
 test('默想沒存成、AI 被取消：等待狀態都會收掉，可以再按', async () => {
   const x = data('NUM9'); x.run("confirmChoice('A')"); x.type('甲'); x.net.save = false; assert.equal((await x.run('askCompanion()')).status, 'save-failed'); assert.equal(x.run('sessionView()').companion.waiting, false);
