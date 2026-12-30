@@ -20,7 +20,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 // 載得到的情形在 test/home-reading.test.js。
 // C2b 的四個檔也一樣：載不到＝往下落到舊畫面的情境題，和 C2a 相同；載得到的情形在 test/home-flow.test.js。
 const flow = app.match(/\/\/ ==== HOME FLOW START ====[\s\S]*?\/\/ ==== HOME FLOW END ====/)[0];
-const READING = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
+const pagesSrc = app.match(/\/\/ ==== HOME PAGES START ====[\s\S]*?\/\/ ==== HOME PAGES END ====/)[0];   // C2c：月曆等頁的開關
+const READING = ['pages-data.js', 'calendar.js', 'pages.js', 'pages.css', 'gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
 function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const late = [];
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
@@ -108,6 +109,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   run(read('core.js'));
   if (initial.choice) store.set('jr1:home', '1');
   run(flow);
+  run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {};');   // 午夜計時另外測（home-pages.test.js）
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));
   for (const name of ['_homeBack', '_ownerDrifted', '_endLineLogin', '_checkDrift', 'switchPage']) run(routine(name));
   run('function storage(e) {' + storage + '}');
@@ -369,8 +371,11 @@ test('圖全缺仍有字標、章名、開始和三入口，圖晚到不重建�
   assert.deepEqual(x.calls, ['openNUM9', 'enterNUM9']);
   x.run('_homeActions(_homeRun).leaveChapter()');
   assert.deepEqual(x.calls.slice(-2), ['leavetrue', 'scroll0']);
-  for (const act of ['calendar', 'history', 'traveler']) btn(act).fire('click');
-  assert.deepEqual(x.calls.slice(-3), Array(3).fill('這一頁還在製作中'));
+  for (const act of ['calendar', 'history', 'traveler']) {   // C2c：檔案載不到，封面照常、說一聲、可以再按
+    btn(act).fire('click'); await tick(); await tick();
+    assert.deepEqual(x.calls.splice(-2), ['這一頁暫時打不開，請再試一次', 'scroll0'].sort((a, b) => a === 'scroll0' ? -1 : 1));
+    assert.equal(x.run('_homeRun.pages'), null);
+  }
   assert.equal(host.querySelector('nav').children.length, 3);
   for (const act of ['book', 'help', 'size']) btn(act).fire('click');
   assert.deepEqual(x.calls.slice(-3), ['bookNUM', 'help', 'font']);

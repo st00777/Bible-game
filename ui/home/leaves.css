@@ -236,7 +236,10 @@
 .jh-root .jh-paint .placeFigure .ledge {clip-path:polygon(0 var(--jh-y),calc(var(--jh-x) - 9%) calc(var(--jh-y) - 1%),var(--jh-x) calc(var(--jh-y) - .7%),calc(var(--jh-x) + 10%) calc(var(--jh-y) - 2%),100% var(--jh-y),100% 100%,0 100%)}
 .jh-root .jh-paint[data-scene=rock] .occlusion {clip-path:polygon(0 82%,9% 82.6%,13% 82%,19% 83.4%,23% 83%,27% 82%,31% 82.5%,38% 86%,40% 100%,0 100%)}
 .jh-root .jh-paint[data-scene=field] .occlusion {clip-path:polygon(0 84%,4% 80%,3% 89%,6% 88%,8% 84%,7% 89%,10% 91%,14% 94.5%,18% 96%,22% 95%,28% 96%,34% 100%,0 100%)}
-.jh-root .jh-paint .surround {position:absolute;right:3%;bottom:5%;display:block;width:13%;aspect-ratio:1;border:1.5px solid #f5cd87;border-radius:50%;box-shadow:0 0 0 2px #593217,0 2px 6px #221516ba;overflow:hidden;background:var(--jh-night)}
+.jh-root .jh-paint .surround {position:absolute;z-index:4;right:3%;bottom:5%;display:block;width:13%;aspect-ratio:1;border:1.5px solid #f5cd87;border-radius:50%;box-shadow:0 0 0 2px #593217,0 2px 6px #221516ba;overflow:hidden;background:var(--jh-night)}
+.jh-root .jh-paint .surround.left {right:auto;left:3%}
+.jh-root .jh-sheet:not(.jh-spread) .surround {width:11%;right:calc((100% - var(--jh-pos)) * .333 + 3%)}
+.jh-root .jh-sheet:not(.jh-spread) .surround.left {right:auto;left:calc(var(--jh-pos) * .333 + 3%)}
 .jh-root .jh-paint .surround img {inset:0;width:100%;height:100%;object-fit:cover}
 .jh-root .jh-paint .surround i {position:absolute;inset:4%;border:1px dotted #ffe2a3;border-radius:50%}
 .jh-root .jh-paint .surround:has([hidden]) {display:none}
