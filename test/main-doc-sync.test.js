@@ -27,7 +27,7 @@ const SRC = [
   'function onStorageFromOtherTab() {' + between('    const mine = state;', "    if (typeof renderAvatar === 'function' && document.getElementById('main-app')") + '}',
   // 登入／登出處理：和 onAuthStateChanged 裡的順序相同（只取和進度有關的部分）
   `async function authChange(user) {
-    currentUser = user; if (user) _lineLoginPending = false;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
+    const prevUser = currentUser; currentUser = user; if (user) _lineLoginPending = false;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
     await _runSettle(user, seq);
   }`,
 ].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;').replace(/const AI_TIMEOUT_MS = \d+;/, 'const AI_TIMEOUT_MS = 150;');
@@ -101,7 +101,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
-  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', '_dropDiary', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
+  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', '_dropDiary', '_dropMessages', '_showReset', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
   w.calls = calls;
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);

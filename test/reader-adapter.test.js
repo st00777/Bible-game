@@ -118,6 +118,7 @@ function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   `, ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'ui/reader/scenes.js'), 'utf8'), ctx);
   vm.runInContext(require('./helpers-reader-verses').versesSource(), ctx);
+  vm.runInContext(app.match(/^var _show = .*\nconst _nightHour = .*\nconst _sysCalm = .*\nfunction _showReset.*$/m)[0], ctx);   // 閱讀顯示的開關，緊鄰在轉接器前面
   vm.runInContext(m[1], ctx);
   ctx.READER_CHAPTERS = list;
   return ctx;

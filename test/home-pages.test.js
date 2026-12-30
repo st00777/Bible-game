@@ -23,6 +23,7 @@ async function open(opts = {}) {
     if (!/\/(?:pages|calendar|wear|flow|gear-refs)[.-]/.test(f)) return append(el);
     queueMicrotask(() => {
       if (opts.failPage === f) return el.onerror();
+      if (f.endsWith('flow-data.js')) w.JourneyFlowData = { version: '1', loaded: () => true };
       if (f.endsWith('gear-refs.js')) w.JourneyGearRefs = { version: '1', refs: {} };
       if (f.endsWith('wear.js')) w.JourneyWear = { version: '1', mount() {} };
       if (f.endsWith('calendar.js')) w.JourneyCalendar = { version: '1', mount() {} };
@@ -38,7 +39,8 @@ async function open(opts = {}) {
     doc: key => ({ collection: () => ({ get: async () => { x.reads.push('notes ' + key); if (x.hold) await x.hold; return snap(x.notes[key]); } }) }),
   }) }) }) };
   Object.assign(w, { stateBelongsToCurrentUser: () => w.currentUser?.uid === w.owner, _otherOwner: () => false, MAIN_DOC_TIMEOUT_MS: 1e4, _withTimeout: p => p, pending: [], chPending: [], _readReflPending: () => w.pending, _readChapterPending: () => w.chPending, _reflLate: new Map(),
-    ContentStore: { extraReady: () => !!x.extra, load: async () => ({ ok: true }), loadExtra: async () => { x.extra = true; return { ok: true }; } }, CHARACTERS: opts.people || {}, bookOfChapter: k => w.BOOKS.find(b => String(k).startsWith(b.key)), getChapter: k => w.CHAPTER_INDEX.find(c => c.chapter === k) || null, interactSummary: () => null, unlockedAchievements: {}, reviewAchievement: k => log.push('review ' + k), wearItem: (...a) => log.push('wear ' + a), openFontSizePicker: () => log.push('font'), closetView: () => ({}), console: { warn() {} } });
+    ContentStore: { extraReady: () => !!x.extra, load: async () => ({ ok: true }), loadExtra: async () => { x.extra = true; return { ok: true }; } }, CHARACTERS: opts.people || {}, bookOfChapter: k => w.BOOKS.find(b => String(k).startsWith(b.key)), getChapter: k => w.CHAPTER_INDEX.find(c => c.chapter === k) || null, interactSummary: () => null, unlockedAchievements: {}, reviewAchievement: k => log.push('review ' + k), wearItem: (...a) => log.push('wear ' + a), openFontSizePicker: () => log.push('font'), openProfileSheet: () => log.push('profile'), openMyMessages: () => log.push('messages'), openOverlay: id => log.push('overlay ' + id), setFontSize: k => log.push('font ' + k), commitAskEnabled: () => x.commit !== false, toggleCommitAsk: () => { x.commit = x.commit === false; log.push('commit'); },
+    _draftAtRisk: () => !!x.draft, _keepWriting: async login => { log.push('ask ' + login); return !!x.stay; }, handleLineLoginClick: () => log.push('line'), handleAuthClick: () => log.push('auth'), closetView: () => ({}), console: { warn() {} } });
   x.run('var _rdJ = o => JSON.parse(JSON.stringify(o)), _track = track; track = (n, d) => _track(n, d || {}); function getBookProgress(b) { return bookProgress(b, state.completed); } ' + fn('booksCompleted'));
   x.run('async ' + fn('readDiary')); x.run('if (typeof gearView === "undefined") gearView = i => i');
   x.emit = (type, extra, el = x.d) => { for (const e of [...x.events].sort((a, b) => !!b.capture - !!a.capture)) if (e.el === el && e.type === type) e.fn({ type, ...extra }); };   // 先聽的先跑，和瀏覽器一樣
@@ -121,7 +123,7 @@ test('舊日記視窗：換人就清空收掉；晚到的舊結果不畫；讀�
   run('_dropDiary()'); assert.deepEqual([el('diary-list').innerHTML, el('diary-detail-content').innerHTML, el('diary-overlay').show, el('diary-detail-overlay').show, run('diaryData.length')], ['', '', false, false, 0]);
   p = run('openDiary()'); const first = go; w._authSeq = 2; w.currentUser = { uid: 'b' }; run('_dropDiary()'); const q = run('openDiary()'); first.ok(snap('NUM1')); await p; assert.match(el('diary-list').innerHTML, /載入中/); assert.deepEqual(drawn, ['NUM9']); go.no(Error()); await q; assert.match(el('diary-list').innerHTML, /載入失敗/);
   const z = run('readDiary()'); w._authSeq = 3; go.ok(snap('NUM1')); assert.deepEqual(plain(await z), { status: 'stale', entries: [] });
-  assert.match(app, /  _dropDiary\(\);\n  if \(document\.getElementById\('profile-overlay'\)/);
+  assert.match(app, /  _dropDiary\(\); _dropMessages\(prevUser\);\n  if \(document\.getElementById\('profile-overlay'\)/);
 });
 test('旅人、成就、書卷、人物：照正式規則；金級沒得到是問號；人物只給遇見的', async () => {
   const people = { p: { name: '摩西', periods: { a: { title: '甲', unlock: 'NUM9' }, b: { title: '乙', unlock: 'NUM30' }, c: { title: '', unlock: 'NUM9' } } } };

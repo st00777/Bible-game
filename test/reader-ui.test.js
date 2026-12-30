@@ -153,7 +153,7 @@ test('C2a 舊畫面三鈕各一、預設下一步，沒有心情動作就不建�
 for (const [key, route] of [['NUM9', 'link'], ['NUM20', 'already'], ['NUM26', 'initial']]) {
   test('C2a ' + key + ' 頁首、標題、已讀與重點外連 ' + route, () => {
     const { page, root, find, calls, flush, ctx } = openReader(key, {
-      readDone: route === 'initial', isNight: key === 'NUM20', bibleLink: 'about:blank#chapter',
+      readDone: route === 'initial', isNight: true, late: key === 'NUM20', bibleLink: 'about:blank#chapter',
     });
     flush();
     const header = find('header'), link = find('link');
@@ -176,7 +176,7 @@ for (const [key, route] of [['NUM9', 'link'], ['NUM20', 'already'], ['NUM26', 'i
       assert.equal(find('verse').focused, 1);
     }
     if (route !== 'initial') {
-      assert.equal(find('encourage')?.textContent, ctx.isNight ? undefined : '建議先讀整章，再往下走。');
+      assert.equal(find('encourage')?.textContent, ctx.late ? undefined : '建議先讀整章，再往下走。');
       assert.equal(find('already').textContent, '我已經讀過整章');
       const hint = find('hint');
       assert.equal(hint.textContent, '點連結或按「我已經讀過整章」，會記為已讀，加 15 XP。');
