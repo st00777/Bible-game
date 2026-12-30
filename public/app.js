@@ -533,7 +533,7 @@ function _guideOffer() {
   Promise.all([...Object.keys(_pageFiles), 'guide.js'].map(_homeFile)).then(() => {
     if (!idle() || r.host.inert) return;   // 被視窗蓋住：關掉後會再叫一次
     r.offered = true;
-    if (!busy()) r.actions.openPage('welcome');
+    if (!busy()) { _guideShown = true; r.actions.openPage('welcome'); }
   }).catch(() => {});
 }
 // 帶路：先回封面，再一處一處指。auto＝從改版卡進來的，走完、略過、或自己去開別的地方都算看過
@@ -560,12 +560,12 @@ function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r
 // ==== HOME GUIDE END ====
 
 // 新首頁開不成、退回舊首頁時的舊說明（2026-12-31）
-let _homeBroke = false, _tutShown = false;   // 新首頁沒開成；這次開啟已經看過舊說明
+let _homeBroke = false, _tutShown = false, _guideShown = false;   // 新首頁沒開成；這次開啟已經看過舊說明／新教學
 const _tutByHome = () => _homeEnabled() && (!_homeBroke || !!_homeRun);   // 教學由新首頁負責；它開不成就還給舊說明，新玩家不能兩套都看不到（2026-12-31）
 function _homeBroken(on) { _homeBroke = on; if (on) setTimeout(_tutAfterBreak, 500); }   // 新首頁開成了沒：由 HOME ADAPTER 回報
 // 開機那一輪或建角色時，舊說明已經讓給新首頁：現在補開一次。等畫面上沒有別的視窗、也不在靈修中
 function _tutAfterBreak(n = 0) {
-  if (!_homeBroke || _tutShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
+  if (!_homeBroke || _tutShown || _guideShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
   const reading = _hBody.contains('focus-mode');
   if (_homeRun || reading || document.querySelector('.overlay.show, .month-picker-overlay.show, #login-busy')) { if (n < 240) setTimeout(_tutAfterBreak, 500, reading ? n : n + 1); return; }   // 正在重試新首頁、讀經中、有視窗：先等
   openTutorial('first');
@@ -1721,9 +1721,11 @@ function watchChapterSave(key, reflId) {
 function _markSaved(uid, key, op) { if (_saveWatch && _saveWatch.who === uid) (op === 'noop-notext' ? _saveWatch.noText : _saveWatch.saved).add(key); }
 const _reflCloud = new Set();   // 這一頁確認過已在雲端的默想：'帳號|章|識別碼'
 const _reflOnCloud = (key, id) => _reflCloud.has(`${_whoNow()}|${key}|${id}`);
+const _reflMemState = uid => (_reflMem[uid] || []).length ? 'unsaved' : _reflWas.size && _readReflPending(uid).some(p => _reflWas.has(p.id)) ? 'phone' : null;
 function saveStateNow() {
   const w = _saveWatch;
-  if (!w || w.who !== _whoNow()) return (_reflMem[_whoNow()] || []).length ? 'unsaved' : null;   // 還沒完成任何章，但送出的默想兩邊都沒存成
+  const mem = _reflMemState(_whoNow());   // 送出過、曾經兩邊都沒存成的默想，不管哪一章
+  if (!w || w.who !== _whoNow()) return mem;
   const phone = _localKept && !_ownerVolatile;   // 進度寫進了、但「是誰的」沒寫進去，不算存在手機
   if (!currentUser) return phone ? 'guest' : 'unsaved';
   const uid = w.who, got = new Set(), chQ = _readChapterPending(uid), rQ = _readReflPending(uid);
@@ -1734,7 +1736,7 @@ function saveStateNow() {
     got.add(chQ.some(p => p.key === key) ? (_chapterInPhone(uid, key) ? 'phone' : 'unsaved') : w.saved.has(key) ? 'saved' : w.noText.has(key) ? 'partial' : 'checking');
     if (id) got.add(rQ.some(p => p.key === key && p.id === id) ? 'phone' : _reflOnCloud(key, id) ? 'saved' : 'checking');
   }
-  if ((_reflMem[uid] || []).length) got.add('unsaved');   // 別章的默想還只在這一頁
+  if (mem) got.add(mem);
   if (Object.keys(_achPending[uid] || {}).length) got.add(_achKept ? 'phone' : 'unsaved');
   if (w.checking) got.add('checking');   // 這次有沒有新成就還沒判定完，不能先說存好了
   return ['unsaved', 'phone', 'checking', 'partial', 'saved'].find(s => got.has(s)) || null;
@@ -3828,8 +3830,8 @@ function _writeReflDoc(uid, p) {
 // 補送：登入完成、網路恢復、回到前景時各試一次；一筆失敗就停，等下次機會。
 let _reflFlushing = null;
 function flushReflPending() {
-  if (_reflFlushing) return _reflFlushing;
   Object.keys(_reflMem).forEach(_reflMemToPhone);   // 每個帳號各搬進自己的待送；送出仍只送目前這個人的
+  if (_reflFlushing) return _reflFlushing;
   if (!currentUser) return Promise.resolve();
   if (!_allReflPending(currentUser.uid).length) return Promise.resolve();
   _reflFlushing = _flushReflOnce().finally(() => { _reflFlushing = null; scheduleResend(); });
@@ -3842,10 +3844,10 @@ async function _flushReflOnce() {
     if (currentUser?.uid !== user.uid) break;   // 中途換帳號就停，不送錯人
     try { await _writeReflDoc(user.uid, p); }
     catch(e) { console.warn('Reflection resend error:', e); if (_refusedOne(e) && ++refused < 3) continue; break; }
-    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id)); _forgetReflMem(user.uid, p);
+    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id)); _reflWas.delete(p.id); _forgetReflMem(user.uid, p);
     _reflStored(user.uid, p); refused = 0; sent++;
   }
-  if (sent) showToast('☁️ 之前沒送出的默想已補存');
+  if (sent) { renderSaveState(); showToast('☁️ 之前沒送出的默想已補存'); }
 }
 window.addEventListener('online', flushReflPending);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });   // 別處已完成、這裡還有沒存的字：切走、關掉、重新整理前先存
@@ -4027,7 +4029,11 @@ function _newReflId() { _lastReflMs = Math.max(Date.now(), _lastReflMs + 1); ret
 // 手機、雲端都沒存成的那幾版：放這一頁的記憶體、依帳號分開（和 _chMem 同一個道理），換人不會送錯，也不會被清掉（2026-12-31）。
 // 手機一有空間就搬進手機，或雲端一通就直接送；同一篇沿用同一個識別碼，不會多一份。
 const _reflMem = {};
-const _forgetReflMem = (uid, p) => { _reflMem[uid] = (_reflMem[uid] || []).filter(q => !(q.key === p.key && q.id === p.id)); };
+const _reflWas = new Set();   // 這次開啟曾經只在記憶體的：之後就算搬進手機，也要照實說「在手機」，不能說都存好了
+function _forgetReflMem(uid, p) {
+  const old = _reflMem[uid] || [], now = _reflMem[uid] = old.filter(q => !(q.key === p.key && q.id === p.id));
+  if (now.length !== old.length) renderSaveState();
+}
 function _reflMemToPhone(uid) { (_reflMem[uid] || []).forEach(p => { if (_writeReflPending(uid, addReflPending(_readReflPending(uid), p))) _forgetReflMem(uid, p); }); }
 const _allReflPending = uid => _readReflPending(uid).concat(_reflMem[uid] || []);
 // 補送成功：同樣的字不必再存；畫面上「上次沒存成」的那一版也算存好了
@@ -4048,14 +4054,14 @@ async function saveReflVersion(text) {
   const item = { key, id: v.id, text, ts: Date.now() };
   const kept = _writeReflPending(uid, addReflPending(_readReflPending(uid), item));
   _forgetReflMem(uid, item);
-  if (!kept) _reflMem[uid].push(item);   // 手機存不進：雲端確認收到之前，這一頁不能放掉它
+  if (!kept) { _reflMem[uid].push(item); _reflWas.add(v.id); }   // 手機存不進：雲端確認收到之前，這一頁不能放掉它
   try {
     await _writeReflDoc(uid, item);
     v.ok = 'cloud';
-    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _forgetReflMem(uid, item);
+    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _reflWas.delete(v.id); _forgetReflMem(uid, item);
   } catch(e) {
     console.warn('Reflection save error:', e);
-    if (!kept) { scheduleResend(); return false; }
+    if (!kept) { scheduleResend(); renderSaveState(); return false; }
     v.ok = 'phone'; scheduleResend();
   }
   return v.ok;
@@ -4708,6 +4714,8 @@ async function doReset(type) {
     return;
   }
   if (type==='all') {
+    _memToPhone();
+    if (Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length) && !confirm('剛寫的默想或完成紀錄還沒存好，現在重置會不見。\n建議先連上網，等它存好再重置。\n還是要重置嗎？')) return;
     // issue #75 A4：全清 app 擁有的 key（單一登錄表 LS_KEYS，D17）
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();   // 待送的默想與章紀錄本來就保留，只在記憶體的也一樣

@@ -157,3 +157,10 @@ test('補送到一半換人就停，剩下的留著；換了人手機才有空�
   x.net.full = false; await x.run('flushReflPending()'); assert.equal(x.run('_onlyInMemory()'), false); assert.equal(x.run("_readReflPending('u1').map(q => q.text).join()"), '甲二'); assert.equal(x.run("_readReflPending('u2').length"), 0); assert.equal(x.sent.length, 1);
   x.as('u1'); x.run('_reflVersions.clear()'); await x.run("saveReflVersion('甲二')"); assert.equal(x.w.lastReflId, id2); assert.deepEqual(x.texts('NUM4'), ['甲一', '甲二']);
 });
+test('提示照實：別章的默想只在記憶體→未存；搬進手機→在手機，不說已存好；送上雲端才解除；手機滿但雲端成功不留警告', async () => {
+  const x = flushWorld(), S = () => x.run('saveStateNow()'), bar = () => x.w.document.getElementById('save-bar');
+  x.net.full = x.net.fail = true; await x.run("saveReflVersion('乙')"); assert.equal(S(), 'unsaved');
+  x.net.full = false; x.run('_memToPhone()'); assert.equal(S(), 'phone'); assert.equal(bar().dataset.s, 'phone');
+  x.net.fail = false; await x.run('flushReflPending()'); assert.equal(S(), null);
+  const y = flushWorld(); y.net.full = true; const real = y.w._writeReflDoc; y.w._writeReflDoc = async (...a) => { await real(...a); y.run('renderSaveState()'); }; await y.run("saveReflVersion('丙')"); assert.equal(y.run('saveStateNow()'), null); assert.equal(y.w.document.getElementById('save-bar').hidden, true);
+});

@@ -533,7 +533,7 @@ function _guideOffer() {
   Promise.all([...Object.keys(_pageFiles), 'guide.js'].map(_homeFile)).then(() => {
     if (!idle() || r.host.inert) return;
     r.offered = true;
-    if (!busy()) r.actions.openPage('welcome');
+    if (!busy()) { _guideShown = true; r.actions.openPage('welcome'); }
   }).catch(() => {});
 }
 
@@ -560,12 +560,12 @@ function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r
 
 
 
-let _homeBroke = false, _tutShown = false;
+let _homeBroke = false, _tutShown = false, _guideShown = false;
 const _tutByHome = () => _homeEnabled() && (!_homeBroke || !!_homeRun);
 function _homeBroken(on) { _homeBroke = on; if (on) setTimeout(_tutAfterBreak, 500); }
 
 function _tutAfterBreak(n = 0) {
-  if (!_homeBroke || _tutShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
+  if (!_homeBroke || _tutShown || _guideShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
   const reading = _hBody.contains('focus-mode');
   if (_homeRun || reading || document.querySelector('.overlay.show, .month-picker-overlay.show, #login-busy')) { if (n < 240) setTimeout(_tutAfterBreak, 500, reading ? n : n + 1); return; }
   openTutorial('first');
@@ -1721,9 +1721,11 @@ function watchChapterSave(key, reflId) {
 function _markSaved(uid, key, op) { if (_saveWatch && _saveWatch.who === uid) (op === 'noop-notext' ? _saveWatch.noText : _saveWatch.saved).add(key); }
 const _reflCloud = new Set();
 const _reflOnCloud = (key, id) => _reflCloud.has(`${_whoNow()}|${key}|${id}`);
+const _reflMemState = uid => (_reflMem[uid] || []).length ? 'unsaved' : _reflWas.size && _readReflPending(uid).some(p => _reflWas.has(p.id)) ? 'phone' : null;
 function saveStateNow() {
   const w = _saveWatch;
-  if (!w || w.who !== _whoNow()) return (_reflMem[_whoNow()] || []).length ? 'unsaved' : null;
+  const mem = _reflMemState(_whoNow());
+  if (!w || w.who !== _whoNow()) return mem;
   const phone = _localKept && !_ownerVolatile;
   if (!currentUser) return phone ? 'guest' : 'unsaved';
   const uid = w.who, got = new Set(), chQ = _readChapterPending(uid), rQ = _readReflPending(uid);
@@ -1734,7 +1736,7 @@ function saveStateNow() {
     got.add(chQ.some(p => p.key === key) ? (_chapterInPhone(uid, key) ? 'phone' : 'unsaved') : w.saved.has(key) ? 'saved' : w.noText.has(key) ? 'partial' : 'checking');
     if (id) got.add(rQ.some(p => p.key === key && p.id === id) ? 'phone' : _reflOnCloud(key, id) ? 'saved' : 'checking');
   }
-  if ((_reflMem[uid] || []).length) got.add('unsaved');
+  if (mem) got.add(mem);
   if (Object.keys(_achPending[uid] || {}).length) got.add(_achKept ? 'phone' : 'unsaved');
   if (w.checking) got.add('checking');
   return ['unsaved', 'phone', 'checking', 'partial', 'saved'].find(s => got.has(s)) || null;
@@ -3828,8 +3830,8 @@ function _writeReflDoc(uid, p) {
 
 let _reflFlushing = null;
 function flushReflPending() {
-  if (_reflFlushing) return _reflFlushing;
   Object.keys(_reflMem).forEach(_reflMemToPhone);
+  if (_reflFlushing) return _reflFlushing;
   if (!currentUser) return Promise.resolve();
   if (!_allReflPending(currentUser.uid).length) return Promise.resolve();
   _reflFlushing = _flushReflOnce().finally(() => { _reflFlushing = null; scheduleResend(); });
@@ -3842,10 +3844,10 @@ async function _flushReflOnce() {
     if (currentUser?.uid !== user.uid) break;
     try { await _writeReflDoc(user.uid, p); }
     catch(e) { console.warn('Reflection resend error:', e); if (_refusedOne(e) && ++refused < 3) continue; break; }
-    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id)); _forgetReflMem(user.uid, p);
+    _writeReflPending(user.uid, removeReflPending(_readReflPending(user.uid), p.key, p.id)); _reflWas.delete(p.id); _forgetReflMem(user.uid, p);
     _reflStored(user.uid, p); refused = 0; sent++;
   }
-  if (sent) showToast('☁️ 之前沒送出的默想已補存');
+  if (sent) { renderSaveState(); showToast('☁️ 之前沒送出的默想已補存'); }
 }
 window.addEventListener('online', flushReflPending);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });
@@ -4027,7 +4029,11 @@ function _newReflId() { _lastReflMs = Math.max(Date.now(), _lastReflMs + 1); ret
 
 
 const _reflMem = {};
-const _forgetReflMem = (uid, p) => { _reflMem[uid] = (_reflMem[uid] || []).filter(q => !(q.key === p.key && q.id === p.id)); };
+const _reflWas = new Set();
+function _forgetReflMem(uid, p) {
+  const old = _reflMem[uid] || [], now = _reflMem[uid] = old.filter(q => !(q.key === p.key && q.id === p.id));
+  if (now.length !== old.length) renderSaveState();
+}
 function _reflMemToPhone(uid) { (_reflMem[uid] || []).forEach(p => { if (_writeReflPending(uid, addReflPending(_readReflPending(uid), p))) _forgetReflMem(uid, p); }); }
 const _allReflPending = uid => _readReflPending(uid).concat(_reflMem[uid] || []);
 
@@ -4048,14 +4054,14 @@ async function saveReflVersion(text) {
   const item = { key, id: v.id, text, ts: Date.now() };
   const kept = _writeReflPending(uid, addReflPending(_readReflPending(uid), item));
   _forgetReflMem(uid, item);
-  if (!kept) _reflMem[uid].push(item);
+  if (!kept) { _reflMem[uid].push(item); _reflWas.add(v.id); }
   try {
     await _writeReflDoc(uid, item);
     v.ok = 'cloud';
-    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _forgetReflMem(uid, item);
+    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _reflWas.delete(v.id); _forgetReflMem(uid, item);
   } catch(e) {
     console.warn('Reflection save error:', e);
-    if (!kept) { scheduleResend(); return false; }
+    if (!kept) { scheduleResend(); renderSaveState(); return false; }
     v.ok = 'phone'; scheduleResend();
   }
   return v.ok;
@@ -4708,6 +4714,8 @@ async function doReset(type) {
     return;
   }
   if (type==='all') {
+    _memToPhone();
+    if (Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length) && !confirm('剛寫的默想或完成紀錄還沒存好，現在重置會不見。\n建議先連上網，等它存好再重置。\n還是要重置嗎？')) return;
 
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();
