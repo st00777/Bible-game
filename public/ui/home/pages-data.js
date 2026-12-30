@@ -9,9 +9,10 @@ function _pageChapter(ch) {   // 目錄裡沒有的舊章也給得出名字
   const info = getChapterInfo(ch), key = window.JourneyHomeModel.keyOf(ch), act = !info && /^ACT(\d+)$/.exec(key), id = info ? info.chapter : act ? +act[1] : ch;
   return { key, label: chapterLabel(id), full: chapterFull(id), ready: !!info, done: !!(state.completed || {})[key], date: _pageDay(key) };
 }
-// 一個月。沒給月份＝今天那個月；今天不在排程裡就給最近的一個月。「今天」每次重算，開著跨過午夜也會變
+// 一個月。沒給月份＝今天那個月。月份從排程第一個月連到最後一個月，今天在外面就一起包進來，所以今天一定選得到。「今天」每次重算，開著跨過午夜也會變
 function calendarView(month) {
-  const today = todayStr(), months = [...new Set(Object.keys(SCHEDULE).map(d => d.slice(0, 7)))].sort(), want = month || today.slice(0, 7);
+  const today = todayStr(), known = [...Object.keys(SCHEDULE), today].map(d => d.slice(0, 7)).sort(), end = known[known.length - 1], months = [known[0]], want = month || today.slice(0, 7);
+  for (let c; (c = months[months.length - 1]) < end;) months.push(calDateStr(+c.slice(0, 4) + (c.slice(5) === '12' ? 1 : 0), +c.slice(5) % 12, 1).slice(0, 7));
   const m = months.includes(want) ? want : want < months[0] ? months[0] : months[months.length - 1], y = +m.slice(0, 4), n = +m.slice(5) - 1;
   const days = Array.from({ length: new Date(y, n + 1, 0).getDate() }, (_, i) => {
     const date = calDateStr(y, n, i + 1), chapters = getScheduleChapters(date).map(_pageChapter), open = chapters.filter(c => c.ready), done = open.filter(c => c.done).length;
@@ -21,10 +22,12 @@ function calendarView(month) {
   return _rdZ({ months, month: m, year: y, monthNumber: n + 1, offset: new Date(y, n, 1).getDay(), today, days });
 }
 const _pageTrail = r => r.view.journey;
+// 裝備：目錄裡已經沒有的舊章也給章鍵和章名，才回得去那一章（ready:false）
+const _pageGear = i => { const g = gearView(i), own = i.chapter != null && i.chapter !== '' && !['starter', 'title'].includes(i.chapter) && i.slot !== 'title', c = g.key || own ? _pageChapter(g.key || i.chapter) : null; return { ...g, key: c ? c.key : null, full: c ? c.full : '', ready: !!c && c.ready }; };
 function memoryView(r, id) {
   const c = _pageChapter(id), m = window.JourneyHomeModel.chapterMemory(state, c.key, null), trail = _pageTrail(r), at = trail.indexOf(c.key), near = k => k ? _rdJ(_pageChapter(k)) : null;
   const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key);
-  return _rdZ({ ...c, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(gearView), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
+  return _rdZ({ ...c, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(_pageGear), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
     diary: !!currentUser && c.done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
 }
 function travelerView(r) {
@@ -65,11 +68,16 @@ async function readLaterNote(uid, key, text, at) {
   try { (await _withTimeout(db.collection('users').doc(uid).collection('chapters').doc(key).collection('reflections').get(), MAIN_DOC_TIMEOUT_MS)).forEach(d => all.push([Number(d.id) || 0, d.data().reflectionText || ''])); } catch (e) { return null; }
   if (currentUser?.uid !== uid || seq !== _authSeq || _ownerDrifted()) return '';
   const last = all.sort((a, b) => a[0] - b[0]).pop();
+  if (!text) return last ? last[1] : '';   // 章紀錄當時沒留下文字：默想歷史裡有就用最後那篇
   return last && last[0] > done && last[1] !== text ? last[1] : '';
 }
 const _diaryName = e => { const i = getChapterInfo(e.key); return { full: _pageChapter(e.key).full, title: i?.reflectionTitle || '', book: bookOfChapter(e.key)?.name || '其他' }; };
 // 還沒存上雲端的默想（手機待送、或這一頁沒存成的）
-const _diaryPending = e => _readReflPending(currentUser.uid).some(p => p.key === e.key && p.text !== e.reflectionText) || !!_reflLate.get(e.key)?.bad;
+const _diaryPending = e => !_otherOwner() && (_readReflPending(currentUser.uid).some(p => p.key === e.key && p.text !== e.reflectionText) || !!_reflLate.get(e.key)?.bad);
+function _diaryAgain(p) {
+  const d = p.diary, ask = p.ask;
+  readDiary().then(x => { if (p.diary !== d || p.ask !== ask || x.status !== 'ok') return; d.entries = x.entries; if (p.on) p.ui?.update(); });
+}
 function diaryView(p, q) {   // 列表不給默想內容；搜尋在這裡做，規則和舊日記相同
   if (!p.diary) return null;
   const word = String(q || '').trim().toLowerCase(), groups = new Map();
@@ -81,16 +89,18 @@ function diaryView(p, q) {   // 列表不給默想內容；搜尋在這裡做，
     groups.get(book).push({ key: e.key, full, title, date: e.date || '', kept: !!e.reflectionText });
     n++;
   }
-  const have = new Set(p.diary.entries.map(e => e.key));
-  return _rdZ({ count: n, total: p.diary.entries.length, waiting: _readChapterPending(currentUser.uid).filter(c => c.hasReflection && !have.has(c.key)).length, groups: [...groups].map(([book, items]) => ({ book, items })) });
+  const have = new Set(p.diary.entries.map(e => e.key)), waiting = _readChapterPending(currentUser.uid).filter(c => c.hasReflection && !have.has(c.key)).length, was = p.diary.waiting;
+  p.diary.waiting = waiting;
+  if (was > waiting) _diaryAgain(p);   // 補送完了：安靜地重讀一次
+  return _rdZ({ count: n, total: p.diary.entries.length, waiting, groups: [...groups].map(([book, items]) => ({ book, items })) });
 }
 function entryView(p, key) {
   const e = p.diary?.entries.find(x => x.key === key);
   if (!e) return null;
-  const ch = getChapter(key), sum = ch && e.interact ? interactSummary(ch) : null, pick = ch && e.choiceSelected ? (ch.choices || []).find(c => c.k === e.choiceSelected) : null;
+  const later = p.diary.later[key] || '', ch = getChapter(key), sum = ch && e.interact ? interactSummary(ch) : null, pick = ch && e.choiceSelected ? (ch.choices || []).find(c => c.k === e.choiceSelected) : null;
   return _rdZ({ key, ..._diaryName(e), chapter: _pageChapter(key), date: e.date || '', time: { morning: '清晨', afternoon: '下午', evening: '傍晚', night: '深夜' }[e.timeOfDay] || '', loaded: !!ch, ready: !!getChapterInfo(key),
     choice: pick ? { k: pick.k, text: pick.text } : null, reply: pick ? ch.responses?.[pick.k] || '' : '', lines: sum ? _rdJ(sum.lines) : [], prompt: ch?.reflection || '',
-    text: e.reflectionText || '', kept: !!e.reflectionText, later: p.diary.later[key] || '', ai: e.aiResponse || e.aiResponseGemma || e.aiResponseGemini || '', aiFallback: e.aiIsFallback === true, pending: _diaryPending(e) });
+    text: e.reflectionText || later, kept: !!(e.reflectionText || later), later: e.reflectionText ? later : '', ai: e.aiResponse || e.aiResponseGemma || e.aiResponseGemini || '', aiFallback: e.aiIsFallback === true, pending: _diaryPending(e) });
 }
 // 給畫面的動作。看的：不是這個人、畫面收掉了＝null。做的：視窗蓋著、正在讀某一章時不動、回 undefined
 function _pageActions(r, p, live) {
@@ -98,7 +108,8 @@ function _pageActions(r, p, live) {
   const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => front() ? fn(...a) : undefined;
   const late = async work => { const ok = await work; return !mine() ? 'stale' : ok ? 'ok' : 'failed'; };
   return Object.freeze({
-    calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), closet: see(closetView),
+    calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), view: see(() => _rdZ({ isNight: travelerView(r).isNight })),   // view 給衣櫃（wear.js）用
+    closet: see(() => _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(_pageGear))),
     books: see(booksView), volume: see(volumeView), people: see(peopleView), awards: see(awardsView),
     loadChapter: see(id => late(getChapter(id) ? true : ContentStore.load(id).then(x => x.ok && !!getChapter(id)))), loadPeople: see(() => late(ContentStore.loadExtra().then(x => x.ok || ContentStore.extraReady()))),
     openDiary: on(async () => {
@@ -114,11 +125,12 @@ function _pageActions(r, p, live) {
       const d = p.diary, e = d?.entries.find(x => x.key === key);
       if (!e) return null;
       track('diary_detail', { chapter: key });
-      if (e.reflectionText && !(key in d.later)) readLaterNote(currentUser.uid, key, e.reflectionText, e.completedAt).then(t => { if (!mine() || p.diary !== d || t === null) return; d.later[key] = t; if (t) p.ui?.update(); });
+      readLaterNote(currentUser.uid, key, e.reflectionText || '', e.completedAt).then(t => { if (!mine() || p.diary !== d || t === null) return; const old = d.later[key] || ''; d.later[key] = t; if (t !== old && p.on) p.ui?.update(); });
       return entryView(p, key);
     }),
     closeDiary: () => { p.ask = p.diary = null; },
     read: on(id => { const k = _pageChapter(id); if (!k.ready) return; p.y = window.scrollY; return r.actions.startChapter(k.key); }),
+    cancelRead: on(() => { ++_openSeq; chapterNotice(); }),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
     wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => _pagesClose(r, true)),
   });
 }
