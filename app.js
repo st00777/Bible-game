@@ -442,6 +442,180 @@ async function loadFromFirestore(uid, opts) {
   return 'loaded';
 }
 
+// ==== HOME FLOW START ====
+// 新首頁的回應、默想、領獎、衣櫃用的正式入口（CC，2026-12-30；介面卡 C2b 第 4 節）。
+// 畫面只拿這裡給的凍結副本、只叫這裡的動作；計分、存檔、AI、發獎都在原來的函式，舊畫面照舊。
+function interactView() {
+  const st = interactState, data = getChapter(selectedChapter);
+  if (!st || !data) return null;
+  const { kind, layout } = st, order = kind === 'order', bare = list => list.map(({ id, text }) => ({ id, text })), result = sessionInteract && sessionInteract.result;
+  return _rdZ(_rdJ({
+    kind, prompt: data.interact.prompt, locked: st.locked, result,
+    ...(order ? { items: bare(layout.items), picked: st.picked } : { left: bare(layout.left), right: bare(layout.right), pairs: st.pairs, pendingLeft: st.pendingLeft }),
+    ready: order ? st.picked.length === layout.items.length : st.pairs.length === layout.pairs.length,
+    hasHint: !!interactHintText(), hint: st.hintUsed ? interactHintText() : '',
+    lines: st.locked || _flowDone() ? interactSummary(data).lines : [], feedback: result ? data.interact[result === 'skip' ? 'skipText' : 'doneText'] : '',   // 經文順序按下之後才給
+  }));
+}
+// 真的收尾了才算完成：寫到一半、這章在別處完成的，字和完成鈕要留著，按下完成才會把最後一版存好
+function _flowDone() { return isChapterDone(selectedChapter) && !_openUndone; }
+function interactClear() {
+  if (!interactState || interactState.locked) return;
+  Object.assign(interactState, { picked: [], pairs: [], pendingLeft: null });
+  renderInteractUI();
+}
+function sessionView() {
+  const ta = document.getElementById('refl-text');
+  return _rdZ({
+    choice: sessionChoice, confirmed: choiceConfirmed, interactResult: sessionInteract && { ...sessionInteract }, mood: sessionMood, hasRead: sessionHasRead,
+    draft: ta.value, locked: ta.readOnly,
+    companion: { waiting: !!_aiRun, text: lastAiResponse, fallback: lastAiIsFallback, edited: !!lastAiResponse && _reflSentText !== ta.value.trim() },
+  });
+}
+// 這一章從情境題到默想要畫的東西。不是這個人打開的、沒有內容：null，畫面要收掉
+function flowView() {
+  const data = getChapter(selectedChapter);
+  if (!data || _notMine()) return null;
+  const session = sessionView(), type = chapterType(data), s = saveStateNow(), late = _reflLate.get(chapterKey(selectedChapter));
+  return _rdZ({
+    key: chapterKey(selectedChapter), label: chapterFull(selectedChapter), type, done: _flowDone(), isGuest: !currentUser, isNight: new Date().getHours() > 21 || new Date().getHours() < 5, calm: _rdCalm(), wrote: _reflWrote || reflSubmitted,
+    scene: data.scene, verse: data.verse, verseRef: data.verseRef, question: data.q || '', choices: (data.choices || []).map(c => ({ k: c.k, text: c.text, emoji: choiceEmoji(c) })),
+    reply: session.choice ? data.responses[session.choice] : '', review: type === 'review' ? reviewChapters(data, state.completed).map(({ label, done }) => ({ label, done })) : [],
+    interact: interactView(), reflectionTitle: data.reflectionTitle, reflection: data.reflection, session,
+    late: _flowDone() && late && !late.hide ? { text: late.raw, bad: !!currentUser && late.bad } : null,   // 別處先完成時，最後寫的這一版
+    claimable: _flowDone() && !(state.rewardClaimed && state.rewardClaimed[chapterKey(selectedChapter)]), save: { state: s, text: saveTextNow(s) },
+  });
+}
+// 裝備經文的出處：{ ref, excerpt 只引了那節的一部分 }；查不到就 null，不猜。對照表 ui/home/gear-refs.js 隨新畫面載入
+function itemSource(item) {
+  const [ch, part] = currentItemId(item).split('|'), at = part && window.JourneyGearRefs?.refs[chapterKey(getChapterInfo(ch).chapter)]?.split(',')[part === 'base' ? 0 : 1];
+  if (at) return { ref: `${chapterFull(getChapterInfo(ch).chapter).replace(/\s*第\s*(\d+)\s*[章篇]$/, ' $1')}:${at.replace('*', '')}`, excerpt: at.endsWith('*') };
+  const fixed = item && (item.slot === 'title' ? TITLE_LADDER : item.chapter === 'starter' ? Object.values(STARTER_ITEMS).flat() : []).find(x => x.name === item.name);
+  return fixed && currentItemVerse(item) ? { ref: fixed.ref, excerpt: !WHOLE_REFS.includes(fixed.ref) } : null;
+}
+const WHOLE_REFS = ['王下 2:13', '箴 31:10', '路 15:8'];   // 稱號與初始裝備裡引了整節的，其餘都是節錄
+// 一件裝備要畫的：經文、出處、書卷色（0–6，沒有是 -1）、來源的短章名
+function gearView(i) {
+  const ch = currentItemId(i).split('|')[0] || (i.slot === 'title' || i.chapter === 'starter' ? '' : i.chapter), info = ch !== '' && ch != null && getChapterInfo(ch), book = info && bookOfChapter(info.chapter);
+  return { id: itemIdentity(i), slot: i.slot, emoji: i.emoji, name: i.name, verse: currentItemVerse(i), source: itemSource(i),
+    tone: book ? BOOKS.findIndex(b => b.key === book.key) % 7 : -1, from: i.slot === 'title' ? '稱號' : i.chapter === 'starter' ? '初始裝備' : info ? chapterLabel(info.chapter) : '舊收藏', key: info ? chapterKey(info.chapter) : null };
+}
+function closetView() { return _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(gearView)); }
+function rewardView({ item, bonus, newTitles, chapter, shareText, replay }) {   // replay＝補看：不再加，畫面不能寫 +XP
+  const data = getChapter(chapter), book = bookOfChapter(chapter), day = findScheduleDate(chapter);
+  const other = (day ? getScheduleChapters(day) : []).find(c => c !== chapter && getChapterInfo(c) && !isChapterDone(c));
+  const own = new Set((state.items || []).map(i => i && itemIdentity(i))), gear = i => ({ ...gearView(i), owned: own.has(itemIdentity(i)) });
+  return _rdZ({
+    key: chapterKey(chapter), label: chapterFull(chapter), items: [item, bonus].filter(Boolean).map(gear), titles: newTitles.map(gear),
+    xp: replay ? 0 : completionXp(!!bonus), days: devotionDays(), level: state.level, book: book ? { name: book.name, ...getBookProgress(book) } : null,
+    node: chapterType(data) === 'node' && data.node ? { title: data.node.title || '走到這裡了', text: data.node.text || '' } : null,
+    other: other == null ? null : { key: chapterKey(other), label: chapterFull(other) }, shareText,
+  });
+}
+function commitView() {
+  let slot = '';
+  try { slot = localStorage.getItem(COMMIT_LS_SLOT) || ''; } catch (e) {}
+  return _rdZ({ on: commitAskEnabled(), slot, slots: COMMIT_SLOTS.map(s => ({ k: s.k, label: commitSlotLabel(s.k) })) });
+}
+// 穿一件（id＝itemIdentity）或卸下（null）：只送這一個部位。回有沒有真的換
+function wearItem(slot, id) {
+  if (_ownerDrifted()) return false;
+  let w;
+  try { w = window.JourneyHomeModel.wearIntent(state, slot, id); } catch (e) { return false; }
+  if (!w || !applyWear({ [w.field]: w.value }).changed.length) return false;
+  track('equipment_change', { hat: state.hat || '', body: state.body || '', hand: state.item || '', bg: state.bg || '', title: state.title || '' });
+  return true;
+}
+// 給畫面的動作。live＝人沒換、沒有視窗蓋住；mine＝還是這一次打開的畫面。不成立時什麼都不做、回 undefined
+const _finishing = () => _finalizing != null && _finalizing === _chapterSession;   // 按了完成、還在等存檔
+function _flowActions(r, p, live) {
+  const mine = () => r === _homeRun && r.page === p && r.seq === _authSeq && !_ownerDrifted(), front = () => mine() && live() && p.flow?.on;   // 回看閱讀時這幾頁藏著，也不收動作
+  const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => front() ? fn(...a) : undefined;
+  return Object.freeze({
+    view: see(flowView), commitView: see(commitView), closet: see(closetView), worn: see(() => r.view),   // worn：首頁那一份（性別、outfit、背包、旅程）
+    confirm: on(k => { const ok = confirmChoice(k); if (ok) _paintChoice(getChapter(selectedChapter), k); return ok; }),   // 舊畫面同步畫好，中途退回去才接得上
+    pick: on(interactPick), unpick: on(interactUnpick), match: on(interactMatchTap), hint: on(interactHint), clear: on(interactClear),
+    interactDone: on(() => { if (interactView()?.ready) interactDone(); }), interactSkip: on(interactSkip),
+    draft: on(setReflDraft), ask: on(() => askCompanion()), stopAsk: on(cancelCompanion), complete: on(completeChapter), replay: on(replayReward), retryLate: on(_saveLate), copy: on(copyText), commit: on(pickCommit), wear: on(wearItem),
+    openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()),
+    back: on(() => _flowShow(p, false)), finish: on(key => _flowFinish(r, key)),
+  });
+}
+// 讀完往下：載入這一段的檔，接在閱讀畫面後面。閱讀畫面留著、只藏起來，回頭看金句時原樣還在。
+// 載不到或畫不出來：照 C2a 的老路，露出舊畫面同一章的情境題
+const _flowFiles = { 'gear-refs.js': ['GearRefs', 'refs'], 'wear.js': ['Wear', 'mount'], 'flow.js': ['Flow', 'mount'], 'flow.css': [] };
+function _flowOpen(r, live) {
+  const p = r.page;
+  if (!p || !p.ui) return;
+  _forget(r);   // 外連回來要捲回的位置只給閱讀畫面用
+  if (p.flow) return p.flow.box ? _flowShow(p, true) : undefined;
+  const f = p.flow = {}, slow = setTimeout(() => { if (r.page === p) showToast('正在翻開…'); }, 400);
+  return Promise.all(Object.keys(_flowFiles).map(_homeFile)).then(() => {
+    if (r.page !== p) return;
+    homeReadingCheck();
+    if (r.page !== p) return;
+    const read = p.ui, box = document.createElement('div');
+    let ui;
+    p.ui = {
+      update(v) { read.update(v); if (!_finishing()) ui?.update(); },   // 完成中的通知比領獎早到，先不重畫
+      unmount() {
+        cancelCompanion();
+        if (_ownerDrifted()) { _rewardPresenter = null; _dropCeremony(); }   // 別的分頁換了人：上一個人的成就不放給下一個人看
+        else if (_rewardPresenter) setRewardPresenter(null);   // 領獎開著時被收掉：成就要放行
+        try { ui?.unmount(); } catch (e) {}
+        box.remove();
+        read.unmount();
+      },
+    };
+    r.host.append(box);
+    ui = window.JourneyFlow.mount(box, _flowActions(r, p, live));
+    Object.assign(f, { box, read: p.box, y: 0 });
+    setRewardPresenter(x => { if (r.page !== p || box.hidden) throw Error('gone'); 
+      try { ui.reward(rewardView(x)); }
+      catch (e) { Promise.resolve().then(() => { if (r.page === p) _close(r); }); throw e; }   // 改走正式領獎視窗：後面不能留著壞掉的這一頁
+      if (!_rdCalm()) launchConfetti();
+    });
+    f.ui = ui;
+    _flowShow(p, true);
+  }).catch(() => { if (r.page === p) _close(r, 'next'); }).finally(() => clearTimeout(slow));
+}
+function _flowShow(p, on) {
+  const f = p.flow;
+  if (!f || !f.box || _rewardView || _finishing() || f.on === on) return;
+  if (!on && f.dead) return _close(_homeRun, 'back');
+  const { y, from } = f;
+  f.y = window.scrollY; f.from = document.activeElement; f.on = on;
+  f.box.hidden = !on; f.read.hidden = on;
+  window.scrollTo({ top: y });
+  if (on) f.ui.show();   // 第一次把標題當焦點；回來時模組不動焦點
+  if (from) from.focus({ preventScroll: true });
+}
+// 離開領獎：先收畫面回封面，再放行成就（成就卡才不會被搶走焦點）。
+// key＝同日另一章：成就都判定完、播完再開；個人資料的提問留到下一次領獎，不蓋在剛打開的章上
+function _flowFinish(r, key) {
+  if (_finishing()) return;
+  if (!_rewardView || _ownerDrifted()) return _close(r, 'back');
+  _rewardPresenter = null;
+  if (key) pendingProfileNudge = false;
+  _close(r, 'back');
+  leaveReward();
+  const seq = _openSeq, next = () => {
+    if (r !== _homeRun || r.page || seq !== _openSeq) return;   // 等的時候自己開了別章：這個就作廢
+    if (_saveWatch?.checking || showingAchievement || achievementQueue.length || r.host.inert) return setTimeout(next, 300);
+    r.actions.startChapter(key);
+  };
+  if (key) Promise.resolve().then(next);
+}
+// 返回與 Esc：完成中先不離開（存檔有時限，最多等幾秒），否則領獎會跳在封面上
+function _flowLeave(r, why) {
+  const f = r.page?.flow;
+  // 圖文閱讀被正式流程收掉（重選同一章、換人）：它藏在後面，這幾頁不跟著收；該收的由 homeReadingCheck 判斷
+  if (why === 'external' && f?.on) { f.dead = true; return homeReadingCheck(); }
+  if (f && _finishing()) return;
+  return r.page && _rewardView ? _flowFinish(r) : _close(r, why);
+}
+// ==== HOME FLOW END ====
+
 // ==== HOME ADAPTER START ====
 const HOME_STAGE = 'off';
 let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
@@ -488,11 +662,12 @@ function _homeFile(file) {
       reject(new Error(file));
     }
     el.onerror = ()=>finish(false);
-    const timer = _homeExtra[file]&&setTimeout(el.onerror,10000);
+    const api = _homeExtra[file]||_flowFiles[file];
+    const timer = api&&setTimeout(el.onerror,10000);
     el.onload = ()=>{
-      const [name,method] = _homeExtra[file]||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
-      const api = window['Journey'+name];
-      finish(css||api?.[method]&&(name==='HomeModel'||api.version==='1'));
+      const [name,method] = api||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
+      const m = window['Journey'+name];
+      finish(css||m?.[method]&&(name==='HomeModel'||m.version==='1'));
     };
     el[css ? 'href' : 'src'] = 'ui/home/' + file;
     document.head.append(el);
@@ -546,7 +721,7 @@ function _close(r,how) {
   }
   if (how === 'back') {
     exitFocusMode({noScroll:true});
-    r.module?.cover(false,p.key);
+    r===_homeRun&&r.module?.cover(false,p.key);
   } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
 }
 function homeReadingCheck() {
@@ -588,6 +763,7 @@ function homeUnmount(why) {
   const r = _homeRun;
   if (why==='owner'&&(r||_homeEntered)) {
     _homeEntered = false;
+    _rewardPresenter = null; _dropCeremony();   // 上一個人的領獎與成就
     _hBody.remove('focus-mode');
     _focusEnterAt = null;
   }
@@ -633,8 +809,8 @@ function _homeActions(r) {
       markAsRead(source);
     },
     setMood:v => live() && r.page && setSessionMood(v),
-    nextStep:() => live() && _close(r,'next'),
-    leaveReading:why => r === _homeRun && _close(r,why || 'back'),
+    nextStep:() => live() && _flowOpen(r,live),
+    leaveReading:why => r === _homeRun && _flowLeave(r,why || 'back'),
     startChapter(id,a) {
       if (!live()) return;
       if (r.page?.key === id) return r.page.opening;
@@ -1558,10 +1734,11 @@ const SAVE_TEXT = {
   guest: '📱 靈修進度已存在這支手機。',
 };
 let _barWasOn = false, _barTimer = null, _saveTold = null;
+function saveTextNow(s = saveStateNow()) {   // 新舊領獎畫面同一句
+  return (s ? SAVE_TEXT[s] : '') + (s === 'guest' && Object.values(_saveWatch.chapters).some(Boolean) ? '訪客寫的默想不會保存。' : '');
+}
 function renderSaveState() {
-  const s = saveStateNow(), line = document.getElementById('save-state'), bar = document.getElementById('save-bar');
-  let text = s ? SAVE_TEXT[s] : '';
-  if (s === 'guest' && Object.values(_saveWatch.chapters).some(Boolean)) text += '訪客寫的默想不會保存。';
+  const s = saveStateNow(), line = document.getElementById('save-state'), bar = document.getElementById('save-bar'), text = saveTextNow(s);
   if (line && (line.textContent !== text || line.dataset.s !== (s || ''))) { line.textContent = text; line.dataset.s = s || ''; line.hidden = !s; }
   if (s !== _saveTold) { _saveTold = s; if (typeof _tellHome === 'function') _tellHome('save'); }
   if (!bar) return;
@@ -3319,16 +3496,17 @@ function renderInteract(data, done) {
     // 已完成章重看：有 interact 紀錄 → 直接顯示經文對照＋當時的回饋；
     // 舊紀錄沒 interact 欄位（改章前完成的人）→ 照舊顯示四格，絕不猜成「先跳過」；完全沒紀錄 → 當未操作呈現。
     ia.innerHTML = '<div class="ia-sub">載入中…</div>';
-    const myCh = selectedChapter;
+    const myCh = selectedChapter, st = interactState, uid = currentUser.uid;
+    const same = () => selectedChapter === myCh && interactState === st && currentUser?.uid === uid && !_ownerDrifted();   // 同一個人、同一次開章才算數
     // 讀取逾時（2026-10-21 code review 第 4 項）：網路卡住時 8 秒後當未操作呈現，不讓畫面停在「載入中…」；
     // 之後資料才回來就不理它（settled），免得畫面中途換掉。
     let settled = false;
-    const fallback = () => { if (settled) return; settled = true; if (selectedChapter === myCh && interactState) renderInteractUI(); };
+    const fallback = () => { if (settled) return; settled = true; if (same()) renderInteractUI(); };
     const timer = setTimeout(fallback, 8000);
     db.collection('users').doc(currentUser.uid).collection('chapters').doc(chapterKey(myCh)).get().then(doc => {
       if (settled) return;
       settled = true; clearTimeout(timer);
-      if (selectedChapter !== myCh || !interactState) return;   // 玩家已換章
+      if (!same()) return;   // 玩家已換章、重開，或換了人
       const rec = doc.exists ? doc.data() : null;
       if (rec && rec.interact && rec.interact.result) {
         interactState.locked = true;
@@ -3349,6 +3527,7 @@ function renderInteract(data, done) {
       }
     }, () => { clearTimeout(timer); fallback(); })
       // 只有「讀取失敗」才退回可操作；顯示過程自己出錯要留在 console 看得到（第 7 項：以前被同一個 catch 吞掉）
+      .then(() => { if (typeof _homeRun === 'object' && _homeRun?.page) _tellHome('save'); })   // 新首頁也要換成剛讀到的
       .catch(e => console.error('[interact] 重看顯示失敗', e));
     return;
   }
@@ -3652,12 +3831,13 @@ function _saveLate() {
   if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
   late.bad = false;
   saveReflVersion(late.raw.trim()).then(ok => {
-    if (ok) return;
+    if (ok) return _tellHome('save');
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
     if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
+    _tellHome('save');
   });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。回傳有沒有換成；登入還沒確認完就先不換（false），呼叫的人要讓按鈕還能再按
@@ -3704,12 +3884,13 @@ async function askCompanion(onSaved) {
   cancelCompanion();
   const moved = _movedSince(), run = _aiRun = { off: false, stop() {} };
   const stale = () => run.off || moved() || isChapterDone(selectedChapter);
-  const quit = () => { _saveLate(); return { status: 'stale', text: '' }; };
+  const over = () => { if (_aiRun === run) _aiRun = null; };   // 只收自己這一次
+  const quit = () => { over(); _saveLate(); return { status: 'stale', text: '' }; };
   const text = document.getElementById('refl-text').value.trim();
   if (stale() || _finalizing === _chapterSession) return quit();
   const saved = await saveReflection();
   if (stale()) return quit();   // 默想已存好；AI 回應與後續完成都不能再用到新的那一章／那個帳號
-  if (!saved.ok) return { status: 'save-failed', text: '' };
+  if (!saved.ok) { over(); return { status: 'save-failed', text: '' }; }
   if (onSaved) onSaved(saved.where);
   if (stale()) return quit();   // onSaved 裡就選了完成或離開：不必再送出
 
@@ -4040,7 +4221,8 @@ function replayReward() {
   const hasBonus = ownedForCh >= 2;
   const baseI = {...resolveItem(data.baseItem, gender), chapter: ch};
   const bonusI = hasBonus ? {...resolveItem(data.bonusItem, gender), chapter: ch} : null;
-  showReward(baseI, bonusI, hasBonus);                             // 純展示動畫
+  _rewardReplay = true;
+  try { showReward(baseI, bonusI, hasBonus); } finally { _rewardReplay = false; }   // 純展示動畫
   if (!state.rewardClaimed) state.rewardClaimed = {};
   state.rewardClaimed[key] = true;
   saveState();
@@ -4050,13 +4232,13 @@ function replayReward() {
 let lastRewardItems = [];   // 領獎畫面「試穿」用：本次新入袋的裝備
 let _rewardOpenAt = null;
 // 領獎交接（B-CC）：新首頁登記自己的領獎畫面；沒登記、或它出錯，就走下面原本的領獎視窗
-let _rewardPresenter = null, _rewardN = 0, _rewardView = false;   // _rewardView＝新的領獎畫面正開著
+let _rewardPresenter = null, _rewardN = 0, _rewardReplay = false, _rewardView = false;   // _rewardView＝新的領獎畫面正開著
 function setRewardPresenter(fn) { _rewardPresenter = typeof fn === 'function' ? fn : null; if (!_rewardPresenter) _rewardGone(); }   // 畫面拆掉時若還開著，成就要放行
 function _presentReward(item, bonus, newTitles, shareText) {
   if (!_rewardPresenter) return false;
   const n = ++_rewardN; _rewardView = true; holdAchievements();   // 先擋住再交出去：畫面一出來，成就就不能插隊
   try {
-    const r = _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText });
+    const r = _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText, replay: _rewardReplay });
     if (r && typeof r.catch === 'function') r.catch(e => { console.error('[reward] 新領獎畫面出錯', e); if (n === _rewardN) _rewardGone(); });   // 約定是同步畫好；誤寫成非同步又出錯，至少成就不會卡住
     return true;
   } catch (e) { console.error('[reward] 新領獎畫面出錯，改用原本的', e); _rewardView = false; releaseAchievements(); return false; }
@@ -4232,25 +4414,26 @@ function pickCommit(k, mode) {
 // ══ COPY SHARE ══════════════════════════════════════════
 
 function copyShare() {
-  track('share', { chapter: selectedChapter });
-  const text = document.getElementById('share-text').innerText;
   const btn = document.querySelector('#reward-overlay .green-btn');
-  const ok = () => { btn.textContent='✅ 已複製！貼到Line群組吧'; setTimeout(()=>btn.textContent='📋 複製分享給小組',2500); };
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).then(ok).catch(()=>fallbackCopy(text,btn));
-  } else { fallbackCopy(text,btn); }
+  copyText(document.getElementById('share-text').innerText).then(ok => {
+    btn.textContent = ok ? '✅ 已複製！貼到Line群組吧' : '⚠️ 請長按文字手動複製';
+    setTimeout(() => btn.textContent = '📋 複製分享給小組', 2500);
+  });
 }
-
-function fallbackCopy(text, btn) {
-  const ta = document.createElement('textarea');
+// 複製分享文字（新舊畫面共用）：送 share 事件，回有沒有複製成功；失敗由畫面請玩家長按
+async function copyText(text) {
+  track('share', { chapter: selectedChapter });
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 改用下面的舊方法 */ }
+  }
+  const ta = document.createElement('textarea'), back = document.activeElement;
   ta.value = text;
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px;';
   document.body.appendChild(ta);
   ta.focus(); ta.select();
-  try { const ok = document.execCommand('copy'); btn.textContent = ok?'✅ 已複製！貼到Line群組吧':'⚠️ 請長按文字手動複製'; }
-  catch(e) { btn.textContent='⚠️ 請長按文字手動複製'; }
-  document.body.removeChild(ta);
-  setTimeout(()=>btn.textContent='📋 複製分享給小組',2500);
+  try { return document.execCommand('copy'); }
+  catch (e) { return false; }
+  finally { document.body.removeChild(ta); back?.focus?.({ preventScroll: true }); }
 }
 
 // ══ WARDROBE ══════════════════════════════════════════
@@ -4786,7 +4969,10 @@ function showFeedbackThanks() {
     `<div>${v.t}</div><div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:6px;text-align:right;font-family:'Noto Sans TC',sans-serif;">${v.r}</div>`;
 }
 
-function goToLoginFromFeedback() {
+// 新首頁寫到一半去登入：先說一聲（訪客的草稿不會帶過去）
+async function goToLoginFromFeedback() {
+  if (_homeRun?.page?.flow && !_flowDone() && document.getElementById('refl-text').value.trim() &&
+    await showConfirm('📝', '還沒完成的默想不會帶過去', '登入後要重新寫。可以先完成這一章，再去登入。', '先不登入', '現在登入')) return;
   closeOverlay('feedback-login-prompt');
   closeOverlay('feedback-overlay');
   handleLineLoginClick();

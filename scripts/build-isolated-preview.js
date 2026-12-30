@@ -48,7 +48,7 @@ const AI_NOTE = '（預覽版：默想不會送出，這是固定範例回覆）
 // 各模組要帶進產物的檔案（與 deploy.sh 的公開清單一致；ui/reader/dev/ 永不進產物）
 const MODULES = {
   reader: ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js'],   // 經文小檔另外處理，見下
-  home: ['ui/home/home.js', 'ui/home/home.css', 'ui/home/view-model.js', 'ui/home/leaves.js', 'ui/home/leaves.css', 'ui/home/art.js', 'ui/home/read-text.js', 'ui/home/resume.js'],
+  home: ['ui/home/home.js', 'ui/home/home.css', 'ui/home/view-model.js', 'ui/home/leaves.js', 'ui/home/leaves.css', 'ui/home/art.js', 'ui/home/read-text.js', 'ui/home/resume.js', 'ui/home/gear-refs.js'],
 };
 const { addArtToggle, hasArtFirst } = require('./iso-art-toggle.js');
 

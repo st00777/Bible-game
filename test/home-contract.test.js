@@ -61,6 +61,7 @@ test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經�
 });
 
 // C2a-2 的五個檔：和上面同樣嚴。中文一律要在卡片第 5.5 節或章畫文字表裡找得到（EXTRA 是逐句核准的例外）
+const FLOW = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css'];   // C2b：回應、默想、領獎、衣櫃
 const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js'];
 const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧'];
 test('閱讀用的模組：不接網路、儲存、登入、存檔，不拼 HTML，不夾帶經文與未定稿的字', () => {
@@ -120,7 +121,9 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
   assert.ok(Buffer.byteLength(adapter) <= 12288);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).filter(f => !FLOW.includes(f)).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
+  const flow = app.match(/const _flowFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);
+  assert.deepEqual(flow.sort(), [...FLOW].sort());   // C2b：讀完往下才載，另外算
   assert.ok(gzipSync(js).length + gzipSync(css).length + ['leaves.css', 'view-model.js', ...NEW].reduce((n, f) => n + gzipSync(read('ui/home/' + f)).length, 0) <= 40000);
   const files = ['avatar', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
   const dir = path.join(__dirname, '../img/home');

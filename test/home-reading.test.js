@@ -56,11 +56,12 @@ async function setup(opts = {}) {
     const file = el.url || el.href;
     files.push(file);
     const finish = () => {
-      if (opts.fail === file) return el.onerror?.();
+      if (opts.fail === file || (!opts.flow && /\/(?:gear-refs|flow|wear)\./.test(file))) return el.onerror?.();   // C2b 的檔：見 home-flow.test.js
       if (el.url) run(read(file));
       if (opts.badReading && file.endsWith('/leaves.js')) w.JourneyReading = {version:'1',mount(){throw Error()}};
       el.onload?.();
     };
+    if (/\/(?:gear-refs|flow|wear)\./.test(file)) files.pop();
     if (opts.delay === file) x.finishLate = finish;
     else queueMicrotask(finish);
   };
@@ -247,6 +248,7 @@ test('心情選填、改選、取消、先不說、訪客、完成章與圖文�
     x.frame.leave();
     assert.equal(JSON.parse(x.store.get(name)).readerOpen,true);
     x.frame.proceed();
+  await tick();
     assert.equal(x.calls.at(-1),'scenario-lbl');
     x.accessible();
   }
@@ -298,7 +300,7 @@ for (const reason of ['往下','返回','Esc','換人','登出','跨頁換人','
     await x.start();
     if (reason !== '載章失敗') assert.ok(x.has('home-reading'));
     switch(reason) {
-      case '往下': x.click('往下'); assert.equal(w.sessionMood,null); assert.equal(x.calls.at(-1),'scenario-lbl'); break;
+      case '往下': x.click('往下'); await tick(); assert.equal(w.sessionMood,null); assert.equal(x.calls.at(-1),'scenario-lbl'); break;
       case '返回': x.click('返回'); break;
       case 'Esc': x.emit('keydown',{key:'Escape'}); break;
       case '換人': case '登出': case '跨頁換人':
@@ -394,7 +396,7 @@ test('外連取消保留，真的離開後只捲一次，往下清除，舊畫�
   assert.ok(!x.store.has(name));
   assert.equal(x.calls.filter(c=>c==='scroll123').length,1);
   x.host.querySelector('a').fire('click');
-  x.click('往下');
+  x.click('往下'); await tick();
   assert.ok(!x.store.has(name));
   const old = () => x.emit('click',{target:{closest:s=>s==='#bible-link'}});
   old();
@@ -441,7 +443,7 @@ test('舊畫面返回後不再記位置，儲存失敗仍可外連與往下',asy
   x.w.sessionStorage = {setItem(){throw Error()},removeItem(){throw Error()}};
   x.host.querySelector('a').fire('click');
   assert.ok(x.find('已讀 🏅'));
-  x.click('往下');
+  x.click('往下'); await tick();
   x.w.sessionStorage = x.w.localStorage;
   const old = () => x.emit('click',{target:{closest:()=>true}});
   old();
@@ -509,7 +511,7 @@ test('同章三連點只進焦點一次、保留等待提示、只掛一次',asy
   assert.equal(x.host.querySelectorAll('canvas').length,1);
   x.click('直接閱讀');
   await tick();
-  x.click('往下');
+  x.click('往下'); await tick();
   assert.equal(x.d.activeElement,x.d.querySelector('#focus-bar button'));
   x.w.homeUnmount();
   assert.equal(x.events.size,0);
