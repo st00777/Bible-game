@@ -1995,6 +1995,7 @@ function homeChanged(reason) {
     if (_drawingHome) { _nextHomeReason = reason; return; }
     _drawingHome = true;
     try {
+      if (reason !== 'reset') _syncRefl();   // 這一頁自己重置的，doReset 會另外打開第一章
       renderAvatar();
       renderCalendar();
       if (reason === 'refresh') {
@@ -2597,6 +2598,28 @@ function restoreReflDraft() {
   if (done && (draft || (late && late.bad)) && typeof _saveLate === 'function') {
     _openUndone = true; _saveLate(); _openUndone = false;
   }
+  _lockRefl();
+}
+// 已完成的章沒有地方存新寫的默想：輸入欄改成唯讀（空的就收起來）並說明，不讓人寫了又不見（2026-12-30）。
+// 寫到一半才知道別處完成了（_openUndone）：不鎖，還能接著寫，按完成、換章或離開這一頁時會存。只有還沒動筆的空欄才跟著鎖。
+function _lockRefl() {
+  const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
+  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta;
+  const on = isChapterDone(selectedChapter) && (!_openUndone || idle);
+  ta.readOnly = on;
+  if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
+  card.classList.toggle('refl-locked', on);
+  card.classList.toggle('refl-empty', on && !has);
+  note.hidden = !on;
+  note.textContent = !on ? '' : !has ? '這章已完成，默想不能再補寫。'
+    : '這章已完成，這裡的字不能再改。' + (currentUser ? '' : '訪客寫的默想不會保存，想留著請在離開這頁前複製。');
+}
+// 進度變了（雲端同步、別的分頁）：重新判斷要不要鎖。別的分頁重置進度、這章變回沒完成 → 重新打開才寫得了、按得了完成；重置前的字不留
+function _syncRefl() {
+  if (selectedChapter == null || _finalizing != null || _reflDraftOwner === null || _reflDraftOwner !== _draftOwnerNow()) return;
+  if (isChapterDone(selectedChapter) || !document.getElementById('refl-text').readOnly) return _lockRefl();
+  _reflDraftOwner = null;
+  selectChapter(selectedChapter);
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -3102,7 +3125,8 @@ async function _flushReflOnce() {
   if (sent) showToast('☁️ 之前沒送出的默想已補存');
 }
 window.addEventListener('online', flushReflPending);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });   // 別處已完成、這裡還有沒存的字：切走、關掉、重新整理前先存
+window.addEventListener('pagehide', () => _saveLate());
 
 // ── 寫默想、問 AI、完成，三件事分開（B-CC，2026-12-28）──────────────
 // 正本仍是舊畫面的 #refl-text 與這一組 session 變數；新畫面只呼叫下面四支，不另存一份。舊畫面也走同一套。
@@ -3135,7 +3159,7 @@ function _saveLate() {
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
-    if (chapterKey(selectedChapter) === key && !ta.value.trim()) ta.value = late.raw;   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
+    if (chapterKey(selectedChapter) === key && !ta.value.trim()) { ta.value = late.raw; _lockRefl(); }   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
   });
 }
@@ -3144,9 +3168,10 @@ function _showDoneElsewhere() { if (_notMine()) return false; selectChapter(sele
 
 function setReflDraft(text) {
   const ta = document.getElementById('refl-text');
-  if (ta.readOnly) return;   // 正在完成：存的、給裝備的、章紀錄寫的要是同一版
+  if (_finalizing === _chapterSession || (isChapterDone(selectedChapter) && !_openUndone)) return;   // 正在完成（存的、給裝備的、章紀錄寫的要是同一版）、或已完成沒地方存
   ta.value = text == null ? '' : String(text);
   if (ta.value.trim()) _reflWrote = true;
+  if (ta.readOnly) _lockRefl();   // 空欄跟著同步鎖上之後，才在新畫面動筆：解開，照樣存得到
   if (_reflEditStart == null) _reflEditStart = Date.now();
   renderEditNote();
 }
@@ -3234,7 +3259,7 @@ async function askCompanion(onSaved) {
 // busy（正在完成）｜cancelled（玩家說要回去寫）｜save-failed（默想兩邊都沒存成）｜moved（途中換章換人）
 async function completeChapter() {
   if (_notMine()) return { ok: false, reason: 'moved' };   // 要最先看：換人途中，別人完成了沒不能算到打開這一章的人頭上
-  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
+  if (isChapterDone(selectedChapter)) { cancelCompanion(); _saveLate(); _openUndone = false; _lockRefl(); return { ok: false, reason: 'done' }; }   // 結果已定：不再等 AI，之後改的字也不再多存一篇
   if (!choiceConfirmed) return { ok: false, reason: 'choice' };
   if (_finalizing === _chapterSession) return { ok: false, reason: 'busy' };
   cancelCompanion();
@@ -3305,7 +3330,7 @@ async function completeDevotional() {
   if (_doneHere()) { if (_openUndone && !_showDoneElsewhere()) _ownerToast(); return; }   // 按之前就在別處完成了
 
   const sess = _chapterSession;
-  const reflText = document.getElementById('refl-text').value.trim();
+  const rawText = document.getElementById('refl-text').value, reflText = rawText.trim();
 
   if (!reflText && !_reflWrote) {   // 寫過又清空的，由 finalizeCompletion 問「默想已經清空」，不重複問
     const goBack = await showConfirm('⭐','要先填寫默想嗎？','填寫默想可以獲得默想裝備 ⭐\n要回去填，還是直接完成？','回去填默想','直接完成');
@@ -3319,7 +3344,13 @@ async function completeDevotional() {
   if (reflText && !_reflShown) {
     const ok = await submitReflection();
     if (sess !== _chapterSession) return;   // 等 AI 時換到別章：不能把新的那章當成已完成
-    if (_doneHere() && _showDoneElsewhere()) return;   // 等 AI 時別的分頁或別支手機已經完成這一章
+    if (_doneHere()) {   // 等 AI 時別的分頁或別支手機已經完成這一章
+      if (document.getElementById('refl-text').value !== rawText) {   // 等的時候還在改字（只按了換行也算）：先存這一版，不打斷，寫好再按一次
+        _saveLate(); btn.disabled = false; btn.textContent = '✨ 完成今日靈修，領取裝備！';
+        showToast('這章剛在別處完成了。你可以接著寫，寫好再按一次完成'); return;
+      }
+      if (_showDoneElsewhere()) return;
+    }
     if (ok === false) {
       // 存檔失敗 → 不進入可完成路徑（不生綠鈕），讓玩家重送
       btn.disabled = false;
@@ -3388,7 +3419,7 @@ async function _tryFinalize() {
   const sess = _finalizing = _chapterSession, ta = document.getElementById('refl-text');
   ta.readOnly = true;   // 等待期間不能再改字，存的、給裝備的、章紀錄寫的才會是同一版
   try { return await _finalizeOnce(ta.value.trim()); }
-  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) ta.readOnly = false; }
+  finally { if (_finalizing === sess) _finalizing = null; if (sess === _chapterSession) _lockRefl(); }
 }
 async function _finalizeOnce(reflText) {
   const sess = _chapterSession, moved = _movedSince(), gone = () => { if (sess === _chapterSession) _ownerToast(); return 'moved'; };
