@@ -10,7 +10,7 @@ const core = require('../core.js');
 const gear = require('../scripts/build-gear-refs.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const app = read('app.js');
-const flowSrc = app.match(/\/\/ ==== HOME FLOW START ====[\s\S]*?\/\/ ==== HOME FLOW END ====/)[0];
+const flowSrc = read('ui/home/flow-data.js');
 const fn = n => { const i = app.indexOf('function ' + n + '('); assert.ok(i > 0, n); return app.slice(i, app.indexOf('\n}', i) + 2); };
 const tick = () => new Promise(r => setImmediate(r));
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -27,7 +27,7 @@ function data(ch, opts = {}) {
     getChapter: k => byKey.get(core.chapterKey(k)) || null, getChapterInfo: core.getChapterInfo,
     window: w, choiceEmoji: core.choiceEmoji, saveStateNow: () => 'saved', saveTextNow: () => '已存好', chapterFull: k => '民數記 第' + String(k).replace(/\D/g, '') + '章',
     bookOfChapter: core.bookOfChapter, getBookProgress: () => ({ done: 3, total: 36 }), devotionDays: () => 7, interactState: null, launchConfetti() {}, renderInteractUI() {},
-    commitAskEnabled: () => true, COMMIT_SLOTS: [{ k: 'bed', label: '🌙 睡前' }], commitSlotLabel: () => '睡前', COMMIT_LS_SLOT: 'c', localStorage: { getItem: () => 'bed' }, _homeFile() {}, _rdCalm: () => true, BOOKS: globalThis.BOOKS, chapterLabel: core.chapterLabel, renderRewardRecovery() {}, saveTextNow: () => '已存好',
+    commitAskEnabled: () => true, COMMIT_SLOTS: [{ k: 'bed', label: '🌙 睡前' }], commitSlotLabel: () => '睡前', COMMIT_LS_SLOT: 'c', localStorage: { getItem: () => 'bed' }, _homeFile() {}, _isNight: () => false, _show: {}, _rdCalm: () => true, BOOKS: globalThis.BOOKS, chapterLabel: core.chapterLabel, renderRewardRecovery() {}, saveTextNow: () => '已存好',
   });
   x.run(app.match(/function _rdZ[^\n]+/)[0] + '\nvar _rdJ = o => JSON.parse(JSON.stringify(o));\n' + app.match(/function interactHintText\(\)[\s\S]*?\n\}/)[0]);
   x.run(['replayReward', 'applyWear'].map(fn).join('\n')); x.run('async ' + fn('copyText')); x.run(flowSrc);
@@ -154,9 +154,9 @@ async function open(opts = {}) {
     });
   };
   Object.assign(w, { setRewardPresenter(f) { w._rewardPresenter = f; if (!f) { log.push('gone'); w._rewardView = false; } }, _finalizing: null, _chapterSession: 1, pendingProfileNudge: false, _saveWatch: null, openFontSizePicker() {}, _dropCeremony: () => log.push('drop'), cancelCompanion: () => log.push('cancel'), leaveReward: () => { log.push('leave'); w._rewardView = false; }, launchConfetti: () => log.push('confetti') });
-  x.run('rewardView = v => v'); x.show = () => { w._rewardView = true; w._rewardPresenter({ n: 1 }); };
+  x.show = () => { w._rewardView = true; w._rewardPresenter({ n: 1 }); };
   opts.before?.(w);
-  await x.start(); x.click('直接閱讀'); await tick(); if (opts.result === 'opened') x.frame.proceed(); else x.click('往下'); await tick(); await tick();
+  await x.start(); x.run('rewardView = v => v'); opts.before?.(w); x.click('直接閱讀'); await tick(); if (opts.result === 'opened') x.frame.proceed(); else x.click('往下'); await tick(); await tick();
   return x;
 }
 test('往下：載入後蓋在閱讀上面，閱讀只藏起來；回看再回來是同一份，不重掛', async () => {
@@ -188,7 +188,7 @@ test('圖文閱讀在後面被收掉：這幾頁不跟著收；換人時不放�
 });
 test('寫到一半從求助去登入：先問；選先不登入就留著', async () => {
   for (const stay of [true, false]) {
-    const x = data('NUM9', { uid: null }), { w } = x; let went = 0, asked = 0; Object.assign(w, { _homeRun: { page: { flow: {} } }, handleLineLoginClick: () => went++, showConfirm: async () => { asked++; return stay; } }); x.run('async ' + fn('goToLoginFromFeedback'));
+    const x = data('NUM9', { uid: null }), { w } = x; let went = 0, asked = 0; Object.assign(w, { _homeRun: { page: { flow: {} } }, handleLineLoginClick: () => went++, showConfirm: async () => { asked++; return stay; } }); x.run(app.match(/^function _draftAtRisk[\s\S]*?'現在登出'\);/m)[0]); x.run('async ' + fn('goToLoginFromFeedback'));
     x.type('甲'); await x.run('goToLoginFromFeedback()'); assert.deepEqual([asked, went], [1, stay ? 0 : 1]); w._homeRun = null; await x.run('goToLoginFromFeedback()'); assert.equal(asked, 1);
   }
 });

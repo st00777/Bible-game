@@ -127,11 +127,11 @@ async function setup(opts = {}) {
   return Object.assign(x,{files,emit,click,find:btn,has,start,accessible,d,events});
 }
 
-test('按開始才載五檔，模組凍結，重載不換物件，首張可拖停、回翻和停留',async()=>{
+test('按開始才載六檔，模組凍結，重載不換物件，首張可拖停、回翻和停留',async()=>{
   const x = await setup();
   assert.equal(x.files.length,0);
   await x.start();
-  assert.equal(new Set(x.files).size,5);
+  assert.equal(new Set(x.files).size,6);
   for (const [file,key] of Object.entries({'leaves':'Reading','read-text':'ReadText',art:'Art',resume:'Resume'})) {
     const api = x.w['Journey'+key];
     assert.ok(Object.isFrozen(api));
@@ -170,7 +170,7 @@ test('快速翻頁、直接閱讀只在本次沿用，減少動態直接閱讀',
     x.click('返回');
     await x.start();
     assert.equal(x.host.querySelector('select').selectedIndex,mode);
-    assert.equal(x.files.length,5);
+    assert.equal(x.files.length,6);
   }
   const x = await setup({reduced:true});
   await x.start();
@@ -341,7 +341,7 @@ test('閱讀檔逾時露出原章，晚到失效，重試只補失敗的檔案',
   x.w.exitFocusMode({noScroll:true});
   await x.start();
   assert.ok(x.find('直接閱讀'));
-  assert.equal(x.files.length,6);
+  assert.equal(x.files.length,7);
 });
 test('接續純判斷拒絕壞資料、過期、換人、已完成與缺章',async()=>{
   const x = await setup();
@@ -420,7 +420,7 @@ test('閱讀掛載失敗或下載失敗都留在原章，下載失敗可重試',
       x.w.exitFocusMode({noScroll:true});
       await x.start();
       assert.ok(x.find('翻頁看畫'));
-      assert.equal(x.files.length,6);
+      assert.equal(x.files.length,7);
     }
   }
 });

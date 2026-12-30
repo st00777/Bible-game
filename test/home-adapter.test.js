@@ -19,9 +19,9 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 // 閱讀用的五個檔：按了開始（或有接續紀錄）才載。這支測試一律讓它們載不到，驗的是「退回舊畫面，和 C1 完全一樣」；
 // 載得到的情形在 test/home-reading.test.js。
 // C2b 的四個檔也一樣：載不到＝往下落到舊畫面的情境題，和 C2a 相同；載得到的情形在 test/home-flow.test.js。
-const flow = app.match(/\/\/ ==== HOME FLOW START ====[\s\S]*?\/\/ ==== HOME FLOW END ====/)[0];
+const flow = read('ui/home/flow-data.js');
 const pagesSrc = app.match(/\/\/ ==== HOME PAGES START ====[\s\S]*?\/\/ ==== HOME PAGES END ====/)[0];   // C2c：月曆等頁的開關
-const READING = ['pages-data.js', 'calendar.js', 'pages.js', 'pages.css', 'gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
+const READING = ['flow-data.js', 'settings.js', 'pages-data.js', 'calendar.js', 'pages.js', 'pages.css', 'gear-refs.js', 'wear.js', 'flow.js', 'flow.css', 'leaves.css', 'leaves.js', 'art.js', 'read-text.js', 'resume.js'].map(f => 'ui/home/' + f);
 function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const late = [];
   const requests = [], timers = new Map(), observers = new Set(), listeners = new Set(), calls = [], images = [];
@@ -94,6 +94,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     })), CHAPTER_INDEX: chapters.map(chapter => ({ chapter })),
     todayStr: () => today, currentUser: { uid: 'a' }, owner: 'a', _memOwner: 'a', getStateOwner: () => w.owner, _whoNow: () => w.currentUser?.uid || 'guest',
     state: { setup: true, name: '甲', completed: {}, items: [] }, _authSeq: initial.seq ?? 1, _driftHeld: false,
+    _unread: false, groupName: () => '', _draftAtRisk: () => false, GAME_VERSION: 'x',
     ACHIEVEMENTS: [], unlockedAchievements: {}, selectedChapter: null, _draftOwnerNow: () => w.owner, _reflDraftOwner: 'a',
     isChapterDone: key => !!w.state.completed[w.chapterKey(key)],
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -108,6 +109,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const run = s => vm.runInContext(s, w);
   run(read('core.js'));
   if (initial.choice) store.set('jr1:home', '1');
+  run(app.match(/^var _show = .*\nconst _nightHour = .*$/m)[0]);
   run(flow);
   run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {};');   // 午夜計時另外測（home-pages.test.js）
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));

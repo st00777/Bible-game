@@ -62,7 +62,7 @@ test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經�
 
 // C2a-2 的五個檔：和上面同樣嚴。中文一律要在卡片第 5.5 節或章畫文字表裡找得到（EXTRA 是逐句核准的例外）
 const FLOW = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css'];   // C2b：回應、默想、領獎、衣櫃
-const PAGES = ['pages-data.js', 'pages.js', 'calendar.js', 'pages.css'];   // C2c：月曆、回顧、旅人、日記
+const PAGES = ['flow-data.js', 'settings.js', 'pages-data.js', 'pages.js', 'calendar.js', 'pages.css'];   // C2c：月曆、回顧、旅人、日記
 const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js'];
 const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧'];
 test('閱讀用的模組：不接網路、儲存、登入、存檔，不拼 HTML，不夾帶經文與未定稿的字', () => {
@@ -122,7 +122,7 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准六張', () => {
   assert.ok(Buffer.byteLength(adapter) <= 13100);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關
-  assert.ok(gzipSync(read('ui/home/pages-data.js')).length <= 6000);
+  assert.ok(gzipSync(read('ui/home/pages-data.js')).length <= 7000);   // C3 多接設定與更新公告
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).filter(f => !FLOW.includes(f) && !PAGES.includes(f)).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
   const flow = app.match(/const _flowFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);
   assert.deepEqual(flow.sort(), [...FLOW].sort());   // C2b：讀完往下才載，另外算

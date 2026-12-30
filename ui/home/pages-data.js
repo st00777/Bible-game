@@ -31,11 +31,11 @@ function memoryView(r, id) {
     diary: !!currentUser && c.done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
 }
 function travelerView(r) {
-  const v = r.view, h = new Date().getHours(), trail = _pageTrail(r), last = trail[trail.length - 1];
+  const v = r.view, trail = _pageTrail(r), last = trail[trail.length - 1];
   let worn = null;   // 「帶著這一頁」：身上第一個穿著的部位剛好只對到一件、那一章也完成了，才認得出是哪一章
   for (const slot of ['bg', 'hand', 'body', 'hat']) { const o = v.outfit[slot]; if (o.status === 'empty' || o.maybeFace) continue; const k = o.status === 'one' && o.sources[0].chapter; if (k && state.completed[k] && getChapterInfo(k)) worn = k; break; }
   const t = nextTitle(booksCompleted());
-  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: h > 21 || h < 5, calm: _rdCalm(), days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.length,
+  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.length,
     awards: ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length, wardrobe: v.wardrobe.homeEntry, nextTitle: t ? { name: t.name, books: t.books - booksCompleted() } : null,
     page: worn || last ? { ..._pageChapter(worn || last), worn: !!worn } : null });
 }
@@ -102,20 +102,40 @@ function entryView(p, key) {
     choice: pick ? { k: pick.k, text: pick.text } : null, reply: pick ? ch.responses?.[pick.k] || '' : '', lines: sum ? _rdJ(sum.lines) : [], prompt: ch?.reflection || '',
     text: e.reflectionText || later, kept: !!(e.reflectionText || later), later: e.reflectionText ? later : '', ai: e.aiResponse || e.aiResponseGemma || e.aiResponseGemini || '', aiFallback: e.aiIsFallback === true, pending: _diaryPending(e) });
 }
+// 設定頁。帳號只說種類，不給帳號代碼、信箱；字和規則都是正式版那一份
+function settingsView(r) {
+  const v = r.view, font = ['sm', 'md', 'lg'].find(k => document.documentElement.classList.contains('fs-' + k)) || 'md';
+  return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
+    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: !_show.calm && _rdCalm() }, homeSwitch: HOME_STAGE === 'choice' });
+}
+// 更新公告：文字只有舊畫面那一份，這裡照抄成資料
+let _news;
+const changelogView = () => _news ||= _rdZ([...document.querySelectorAll('#page-changelog .log-entry')].map(e => ({
+  title: e.querySelector('.log-ver')?.textContent.trim() || '', date: e.querySelector('.log-date')?.textContent.trim() || '',
+  items: [...e.querySelectorAll('.log-item')].map(i => { const tag = i.querySelector('.log-tag')?.textContent.trim() || ''; return { tag, text: (i.lastElementChild && !i.lastElementChild.classList.contains('log-tag') ? i.lastElementChild : i).textContent.trim() }; }),
+})));
 // 給畫面的動作。看的：不是這個人、畫面收掉了＝null。做的：視窗蓋著、正在讀某一章時不動、回 undefined
 function _pageActions(r, p, live) {
   const mine = () => r === _homeRun && r.pages === p && r.seq === _authSeq && !_ownerDrifted(), front = () => mine() && live() && p.on;
   const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => front() ? fn(...a) : undefined;
   const cancel = () => { ++_openSeq; chapterNotice(); if (r.page) _close(r, 'back'); };
   const late = async work => { const ok = await work; return !mine() ? 'stale' : ok ? 'ok' : 'failed'; };
+  const sign = login => async kind => {   // 只叫正式的登入登出；寫到一半先問，取消就留在原處
+    if (!!currentUser === login || (_draftAtRisk() && await _keepWriting(login)) || !mine() || !!currentUser === login) return;
+    return (login ? kind : currentUser.uid.startsWith('line:') ? 'line' : 'google') === 'line' ? handleLineLoginClick() : handleAuthClick();
+  };
   return Object.freeze({
+    settings: see(() => settingsView(r)), changelog: see(changelogView),
+    login: on(sign(true)), logout: on(sign(false)), openProfile: on(openProfileSheet), openMessages: on(openMyMessages), openReset: on(() => openOverlay('reset-overlay')),
+    setFont: on(k => { if (['sm', 'md', 'lg'].includes(k)) setFontSize(k); }), setCommit: on(v => { if (!!v !== commitAskEnabled()) toggleCommitAsk(); }),
+    setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (HOME_STAGE === 'choice') setHomeChoice(false); }),
     calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), view: see(() => _rdZ({ isNight: travelerView(r).isNight })),   // view 給衣櫃（wear.js）用
     closet: see(() => _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(_pageGear))),
     books: see(booksView), volume: see(volumeView), people: see(peopleView), awards: see(awardsView),
     loadChapter: see(id => late(getChapter(id) ? true : ContentStore.load(id).then(x => x.ok && !!getChapter(id)))), loadPeople: see(() => late(ContentStore.loadExtra().then(x => x.ok || ContentStore.extraReady()))),
     openDiary: on(async () => {
       if (!currentUser) return 'guest';
-      track('diary_open');
+      if (!p.opened) { p.opened = true; track('diary_open'); }   // 讀不到再按「再試一次」不重複記
       const ask = p.ask = {}, d = await readDiary();
       if (!mine() || p.ask !== ask) return 'stale';
       if (d.status === 'ok') p.diary = { entries: d.entries, later: {} };
@@ -129,7 +149,7 @@ function _pageActions(r, p, live) {
       readLaterNote(currentUser.uid, key, e.reflectionText || '', e.completedAt).then(t => { if (!mine() || p.diary !== d || t === null) return; const old = d.later[key] || ''; d.later[key] = t; if (t !== old && p.on) p.ui?.update(); });
       return entryView(p, key);
     }),
-    closeDiary: () => { p.ask = p.diary = null; },
+    closeDiary: () => { p.ask = p.diary = null; p.opened = false; },
     read: on(id => { const k = _pageChapter(id); if (!k.ready) return; const y = window.scrollY; if (r.page) { _close(r, 'back'); window.scrollTo(0, y); } p.y = y; return r.actions.startChapter(k.key); }),
     cancelRead: on(cancel),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
     wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),

@@ -15,7 +15,7 @@ PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'h
 // 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開轉接器會載入的五個檔（第二輪加 cloud.css）；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/
 PUBLIC_ALLOW.push('ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js');
 // 新首頁模組（C1、C2a）：只公開轉接器會載入的八個檔
-PUBLIC_ALLOW.push('ui/home/home.js', 'ui/home/home.css', 'ui/home/view-model.js', 'ui/home/leaves.js', 'ui/home/leaves.css', 'ui/home/art.js', 'ui/home/read-text.js', 'ui/home/resume.js', 'ui/home/gear-refs.js', 'ui/home/flow.js', 'ui/home/wear.js', 'ui/home/flow.css', 'ui/home/pages-data.js', 'ui/home/calendar.js', 'ui/home/pages.js', 'ui/home/pages.css');
+PUBLIC_ALLOW.push('ui/home/home.js', 'ui/home/home.css', 'ui/home/view-model.js', 'ui/home/leaves.js', 'ui/home/leaves.css', 'ui/home/art.js', 'ui/home/read-text.js', 'ui/home/resume.js', 'ui/home/gear-refs.js', 'ui/home/flow.js', 'ui/home/wear.js', 'ui/home/flow.css', 'ui/home/pages-data.js', 'ui/home/calendar.js', 'ui/home/pages.js', 'ui/home/pages.css', 'ui/home/settings.js', 'ui/home/flow-data.js');
 // A1 圖片目錄：public/img/ 只允許圖片檔（封面／人物立繪），由 deploy.sh 從根目錄 img/ 同步
 const PUBLIC_IMG_DIR = 'img/';
 const IMG_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
@@ -52,7 +52,7 @@ test('deploy.sh 只同步新閱讀頁五個檔，不同步 ui/reader/dev/', () =
   const fn = sh.slice(sh.indexOf('sync_public() {'), sh.indexOf('\n}\n', sh.indexOf('sync_public() {')));
   assert.match(fn, /cp -f ui\/reader\/reader\.js ui\/reader\/reader\.css ui\/reader\/cloud\.css ui\/reader\/scenes\.js ui\/reader\/verses\.js public\/ui\/reader\//);
   assert.doesNotMatch(fn.replace(/^\s*#.*$/gm, ''), /ui\/reader\/dev|(^|\s)ui\/reader\/?(\*|\s|$)|rsync[^\n]*ui\//m);
-  assert.match(fn, /cp -f ui\/home\/home\.js ui\/home\/home\.css ui\/home\/view-model\.js ui\/home\/leaves\.js ui\/home\/leaves\.css ui\/home\/art\.js ui\/home\/read-text\.js ui\/home\/resume\.js ui\/home\/gear-refs\.js ui\/home\/flow\.js ui\/home\/wear\.js ui\/home\/flow\.css ui\/home\/pages-data\.js ui\/home\/calendar\.js ui\/home\/pages\.js ui\/home\/pages\.css public\/ui\/home\//);
+  assert.match(fn, /cp -f ui\/home\/home\.js ui\/home\/home\.css ui\/home\/view-model\.js ui\/home\/leaves\.js ui\/home\/leaves\.css ui\/home\/art\.js ui\/home\/read-text\.js ui\/home\/resume\.js ui\/home\/gear-refs\.js ui\/home\/flow\.js ui\/home\/wear\.js ui\/home\/flow\.css ui\/home\/pages-data\.js ui\/home\/calendar\.js ui\/home\/pages\.js ui\/home\/pages\.css ui\/home\/settings\.js ui\/home\/flow-data\.js public\/ui\/home\//);
   // 圖檔 img/reader/*.webp、img/home/*.webp 由既有 img/ rsync 涵蓋
   assert.match(fn, /rsync -a --delete --exclude art img\/ public\/img\//);
 });

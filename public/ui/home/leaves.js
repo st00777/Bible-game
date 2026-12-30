@@ -396,7 +396,7 @@
       if (!alive) return;
       try {
         if (result !== 'opened') {
-          if (['NUM9','NUM20','NUM26'].includes(book.key)) warning.textContent = '圖文版暫時打不開，先用文字讀。';
+          if (!book.plain && ['NUM9','NUM20','NUM26'].includes(book.key)) warning.textContent = '圖文版暫時打不開，先用文字讀。';
           else warning.remove();
           text = window.JourneyReadText.mount(target,book,actions);
         }
@@ -404,7 +404,7 @@
       } catch { actions.leaveReading('external'); }
     }
     function open() {
-      if (book.reducedMotion || mode === 2) return read();
+      if (book.reducedMotion || book.plain || mode === 2) return read();
       page?.stop();
       root.classList.add('jh-opening');
       stage.replaceChildren();
