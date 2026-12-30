@@ -4053,12 +4053,12 @@ async function saveReflVersion(text) {
   if (v.ok) return v.ok;
   const item = { key, id: v.id, text, ts: Date.now() };
   const kept = _writeReflPending(uid, addReflPending(_readReflPending(uid), item));
-  _forgetReflMem(uid, item);
-  if (!kept) { _reflMem[uid].push(item); _reflWas.add(v.id); }
+  if (kept) _forgetReflMem(uid, item);
+  else if (!(_reflMem[uid] ||= []).some(q => q.key === key && q.id === v.id)) { _reflMem[uid].push(item); _reflWas.add(v.id); }
   try {
     await _writeReflDoc(uid, item);
     v.ok = 'cloud';
-    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _reflWas.delete(v.id); _forgetReflMem(uid, item);
+    _writeReflPending(uid, removeReflPending(_readReflPending(uid), key, v.id)); _reflWas.delete(v.id); _forgetReflMem(uid, item); renderSaveState();
   } catch(e) {
     console.warn('Reflection save error:', e);
     if (!kept) { scheduleResend(); renderSaveState(); return false; }

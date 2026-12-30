@@ -162,5 +162,7 @@ test('提示照實：別章的默想只在記憶體→未存；搬進手機→�
   x.net.full = x.net.fail = true; await x.run("saveReflVersion('乙')"); assert.equal(S(), 'unsaved');
   x.net.full = false; x.run('_memToPhone()'); assert.equal(S(), 'phone'); assert.equal(bar().dataset.s, 'phone');
   x.net.fail = false; await x.run('flushReflPending()'); assert.equal(S(), null);
+  const z = flushWorld(), seen = []; z.net.full = z.net.fail = true; await z.run("saveReflVersion('丁')"); z.w._spy = s => seen.push(s); z.run('{ const f = renderSaveState; renderSaveState = () => { f(); _spy(saveStateNow()); }; }'); await z.run("saveReflVersion('丁')"); assert.ok(seen.every(s => s === 'unsaved'), '重送等待中不能閃出已存好：' + seen); assert.equal(z.run("_reflMem.u1.length"), 1);
+  z.net.full = z.net.fail = false; await z.run("saveReflVersion('丁')"); assert.equal(seen.at(-1), null, '成功後最後一次畫的是沒有警告');
   const y = flushWorld(); y.net.full = true; const real = y.w._writeReflDoc; y.w._writeReflDoc = async (...a) => { await real(...a); y.run('renderSaveState()'); }; await y.run("saveReflVersion('丙')"); assert.equal(y.run('saveStateNow()'), null); assert.equal(y.w.document.getElementById('save-bar').hidden, true);
 });
