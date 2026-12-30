@@ -3310,7 +3310,7 @@ function _syncRefl() {
   if (isChapterDone(selectedChapter) || !document.getElementById('refl-text').readOnly) return _lockRefl();
   _reflDraftOwner = null;
   selectChapter(selectedChapter);
-  if (_homeRun?.page) _homeRun.actions.leaveReading('back');   // 新首頁停在這章的完成頁：答案已清掉，回封面重新開始
+  if (_homeRun?.page) _homeRun.actions.leaveReading('back');   // 新首頁停在這章的完成頁：答案已清掉，回到來的那一頁（封面或月曆等）重新開始
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
