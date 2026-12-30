@@ -4,11 +4,11 @@
 (() => {
 'use strict';
 if (window.JourneyPagesData) return;
-const _pageDone = k => { const c = state.completed || {}; return c[k] || (/^ACT\d+$/.test(k) ? c[k.slice(3)] : undefined); };   // 徒的舊鍵可能只有數字；只讀，不改寫
-const _pageDay = k => { const d = _pageDone(k); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
+const _pageDay = k => { const c = state.completed || {}, d = c[k] || (/^ACT\d+$/.test(k) ? c[k.slice(3)] : undefined);   // 徒的舊鍵可能只有數字：日期讀得到，算不算完成仍照正式規則
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
 function _pageChapter(ch) {   // 目錄裡沒有的舊章也給得出名字
   const info = getChapterInfo(ch), key = window.JourneyHomeModel.keyOf(ch), act = !info && /^ACT(\d+)$/.exec(key), id = info ? info.chapter : act ? +act[1] : ch;
-  return { key, label: chapterLabel(id), full: chapterFull(id), ready: !!info, done: !!_pageDone(key), date: _pageDay(key) };
+  return { key, label: chapterLabel(id), full: chapterFull(id), ready: !!info, done: !!(state.completed || {})[key], date: _pageDay(key) };
 }
 // 一個月。沒給月份＝今天那個月。月份從排程第一個月連到最後一個月，今天在外面就一起包進來，所以今天一定選得到。「今天」每次重算，開著跨過午夜也會變
 function calendarView(month) {
@@ -23,8 +23,8 @@ function calendarView(month) {
   return _rdZ({ months, month: m, year: y, monthNumber: n + 1, offset: new Date(y, n, 1).getDay(), today, days });
 }
 const _pageTrail = r => r.view.journey;
-// 最早的手持寫成 slot:'item'，收藏要放進「手持」才找得到。裝備：目錄裡已經沒有的舊章也給章鍵和章名，才回得去那一章（ready:false）
-const _pageGear = i => { const g = gearView(i), own = i.chapter != null && i.chapter !== '' && !['starter', 'title'].includes(i.chapter) && i.slot !== 'title', c = g.key || own ? _pageChapter(g.key || i.chapter) : null; return { ...g, slot: g.slot === 'item' ? 'hand' : g.slot, key: c ? c.key : null, full: c ? c.full : '', ready: !!c && c.ready }; };
+// 裝備：目錄裡已經沒有的舊章也給章鍵和章名，才回得去那一章（ready:false）
+const _pageGear = i => { const g = gearView(i), own = i.chapter != null && i.chapter !== '' && !['starter', 'title'].includes(i.chapter) && i.slot !== 'title', c = g.key || own ? _pageChapter(g.key || i.chapter) : null; return { ...g, key: c ? c.key : null, full: c ? c.full : '', ready: !!c && c.ready }; };
 function memoryView(r, id) {
   const c = _pageChapter(id), m = window.JourneyHomeModel.chapterMemory(state, c.key, null), trail = _pageTrail(r), at = trail.findIndex(k => window.JourneyHomeModel.keyOf(k) === c.key), near = k => k ? _rdJ(_pageChapter(k)) : null;
   const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key);
@@ -36,7 +36,7 @@ function travelerView(r) {
   let worn = null;   // 「帶著這一頁」：身上第一個穿著的部位剛好只對到一件、那一章也完成了，才認得出是哪一章
   for (const slot of ['bg', 'hand', 'body', 'hat']) { const o = v.outfit[slot]; if (o.status === 'empty' || o.maybeFace) continue; const k = o.status === 'one' && o.sources[0].chapter; if (k && state.completed[k] && getChapterInfo(k)) worn = k; break; }
   const t = nextTitle(booksCompleted());
-  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.filter(i => i.slot === 'item' || window.JourneyHomeModel.SLOTS[i.slot]).length,
+  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.filter(i => window.JourneyHomeModel.SLOTS[i.slot]).length,
     awards: ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length, wardrobe: v.wardrobe.homeEntry, nextTitle: t ? { name: t.name, books: t.books - booksCompleted() } : null,
     page: worn || last ? { ..._pageChapter(worn || last), worn: !!worn } : null });
 }

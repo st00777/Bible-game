@@ -159,7 +159,9 @@ test('這兩段只叫正式動作：不存檔、不加分、不發裝備、不�
 test('最早期的存檔：搬移標記不算一章；徒的數字鍵讀得到日期；slot:item 的手持收在「手持」；存檔一個字不動（2026-12-31）', async () => {
   const x = await open({ page: 'history', before: w => { Object.assign(w.state.completed, { migrated: '2026-03-31', 14: '2026-03-14' }); w.state.items.push({ slot: 'item', emoji: '🪵', name: '早期手持', chapter: 'ACT14' }, { emoji: '🧵', name: '沒有部位' }); } }), before = x.run('JSON.stringify(state)');
   await tick(); const t = plain(x.act.trail()), tr = plain(x.act.traveler()); assert.ok(!t.some(c => /migrated/i.test(c.key + c.full))); assert.equal(tr.chapters, t.length);
-  assert.deepEqual(t.filter(c => c.key === 'ACT14').map(c => [c.done, c.date]), [[true, '2026-03-14']]); assert.ok(plain(x.act.memory('ACT14')).index >= 0);
+  assert.deepEqual(t.filter(c => c.key === 'ACT14').map(c => c.date), ['2026-03-14']); assert.ok(plain(x.act.memory('ACT14')).index >= 0);
+  x.w.state.completed.ACT14 = '2026-03-14'; assert.equal(x.run('JourneyHomeModel.journey(state.completed)').filter(k => /14$/.test(k)).length, 1, '兩種鍵並存只算一章'); delete x.w.state.completed.ACT14;
+  const w = x.run("JourneyHomeModel.wearIntent(state, 'hand', itemIdentity(state.items.find(i => i.slot === 'item')))"); assert.deepEqual(plain(w), { field: 'item', value: '🪵' }, '舊手持穿得上');
   const g = plain(x.act.closet()); assert.equal(g.find(i => i.name === '早期手持').slot, 'hand'); assert.equal(tr.itemCount, g.filter(i => ['hat', 'body', 'hand', 'bg', 'title'].includes(i.slot)).length, '總數＝五個分頁加起來');
   assert.equal(x.run('JSON.stringify(state)'), before);
 });

@@ -1745,7 +1745,7 @@ const SAVE_TEXT = {
   unsaved: '⚠️ 還沒存好，先別關掉這一頁；現在關掉可能會不見。',
   phone: '📱 已存在這支手機，連上網會自動補上。',
   checking: '☁️ 正在存…',
-  partial: '☁️ 進度和默想都存好了。這一章以前有一筆沒留下文字的紀錄，日記列表會先顯示那一筆。',
+  partial: '☁️ 進度和默想都存好了。有一章以前留下一筆沒有文字的紀錄，日記列表會先顯示那一筆。',
   saved: '☁️ 已存好',
   guest: '📱 靈修進度已存在這支手機。',
 };
@@ -4714,8 +4714,10 @@ async function doReset(type) {
     return;
   }
   if (type==='all') {
+    const who = _whoNow(), late = () => currentUser && _lastSynced !== _syncShot();
+    if (late()) { showToast('☁️ 先把進度存好…'); await resendNow(); if (_whoNow() !== who) return; }
     _memToPhone();
-    if ((currentUser && _mainDirty || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
+    if ((late() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
 
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();
