@@ -64,8 +64,8 @@ test('同一個人照常：清單、對話、紅點都畫；連開兩串只畫�
 // ── 重置 ──
 test('全部清掉：連新首頁的選擇、自己的帶路記號、讀到哪裡都清；別人的帶路記號與其他鍵留著', async () => {
   const keys = app.match(/const LS_KEYS = \[[\s\S]*?\];/)[0], store = new Map([['jr1:home', '1'], ['jr1:guide:a', '1'], ['jr1:guide:b', '1'], ['bible_state', '{}'], ['sheepfold', 'x']]), sess = new Map([['jr1:resume', '{}']]); let reload = 0;
-  const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null }), w = vm.createContext({ localStorage: box(store), sessionStorage: box(sess), _resumeKey: 'jr1:resume', _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => reload++ } });
-  vm.runInContext(keys + '\n' + fn('doReset'), w); await vm.runInContext("doReset('all')", w); assert.deepEqual([...store.keys()], ['jr1:guide:b', 'sheepfold']); assert.equal(sess.size, 0); assert.equal(reload, 1);
+  const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null }), w = vm.createContext({ localStorage: box(store), sessionStorage: box(sess), _resumeKey: 'jr1:resume', _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => reload++ }, moved: 0, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; } });
+  vm.runInContext(keys + '\n' + fn('doReset'), w); await vm.runInContext("doReset('all')", w); assert.deepEqual([...store.keys()], ['jr1:guide:b', 'sheepfold']); assert.equal(sess.size, 0); assert.equal(reload, 1); assert.equal(w.moved, 1, '清完才把只在記憶體的待送搬進手機');
 });
 
 // ── 設定頁的資料與動作 ──

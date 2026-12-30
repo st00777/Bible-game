@@ -135,3 +135,25 @@ test('頁面：領獎畫面與頁面底部都有讀屏聽得到的狀態列', ()
   for (const id of ['save-state', 'save-bar']) assert.match(html, new RegExp(`<div class="${id}" id="${id}" role="status" aria-live="polite" hidden></div>`));
   assert.ok(html.indexOf('id="save-bar"') > html.indexOf('id="reward-overlay"'));
 });
+
+// 補送用真正的 flushReflPending（world 其他測試把它換成空的）
+const FLUSH = between('let _reflFlushing = null;', "window.addEventListener('online', flushReflPending);");
+function flushWorld() {
+  const x = world(); x.toasts = []; x.w.showToast = t => x.toasts.push(t); x.w._refusedOne = () => false; x.w._tellHome = () => {}; x.timers = 0; x.w.setTimeout = () => ++x.timers;
+  x.w._reflLate = x.run('typeof _reflLate === "undefined" ? new Map() : _reflLate'); x.w._reflDraftOwner = 'u1'; vm.runInContext(FLUSH, x.w); x.as = u => { x.w.currentUser = u && { uid: u }; };
+  x.sent = []; const real = x.w._writeReflDoc; x.w._writeReflDoc = async (u, p) => { x.sent.push([u, p.id]); return real(u, p); };
+  return x;
+}
+test('默想兩邊都失敗後自動補送：會排重送、只送給本人、同一個識別碼、送完清乾淨；晚存那一版改成已存好', async () => {
+  const x = flushWorld(); x.net.full = x.net.fail = true; x.w._reflLate.set('NUM4', { raw: '甲', bad: true });
+  await x.run("saveReflVersion('甲')"); const id = x.w.lastReflId; assert.ok(x.timers > 0, '失敗就排重送'); assert.equal(x.run('saveStateNow()'), 'unsaved');
+  x.as('u2'); x.net.fail = false; x.sent.length = 0; await x.run('flushReflPending()'); assert.deepEqual(x.sent, [], '乙登入時不送甲的'); assert.equal(x.run('_onlyInMemory()'), true);
+  x.as('u1'); await x.run('flushReflPending()'); assert.deepEqual(x.sent, [['u1', id]]); assert.deepEqual(x.texts('NUM4'), ['甲']); assert.equal(x.run('_onlyInMemory() || _needResend()'), false); assert.equal(x.w._reflLate.get('NUM4').bad, false); assert.equal(x.toasts.length, 1);
+  assert.equal(await x.run("saveReflVersion('甲')"), 'cloud'); assert.deepEqual(x.texts('NUM4'), ['甲'], '同樣的字再送不多一篇');
+});
+test('補送到一半換人就停，剩下的留著；換了人手機才有空間，也搬進本人的待送；重寫同一段字沿用識別碼', async () => {
+  const x = flushWorld(); x.net.full = x.net.fail = true; await x.run("saveReflVersion('甲一')"); await x.run("saveReflVersion('甲二')"); const id2 = x.w.lastReflId;
+  x.net.fail = false; x.sent.length = 0; const p = x.run('flushReflPending()'); x.as('u2'); await p; assert.equal(x.sent.length, 1); assert.deepEqual(x.run("_allReflPending('u1').map(q => q.text).join()"), '甲二');
+  x.net.full = false; await x.run('flushReflPending()'); assert.equal(x.run('_onlyInMemory()'), false); assert.equal(x.run("_readReflPending('u1').map(q => q.text).join()"), '甲二'); assert.equal(x.run("_readReflPending('u2').length"), 0); assert.equal(x.sent.length, 1);
+  x.as('u1'); x.run('_reflVersions.clear()'); await x.run("saveReflVersion('甲二')"); assert.equal(x.w.lastReflId, id2); assert.deepEqual(x.texts('NUM4'), ['甲一', '甲二']);
+});

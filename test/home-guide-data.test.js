@@ -14,7 +14,7 @@ const { open } = vm.runInNewContext(`(() => {${read('test/home-pages.test.js').s
 
 const start = async (o = {}) => {
   const x = await open({ page: null, ...o });
-  x.sent = []; x.w.__send = (n, d) => { if (/^tutorial/.test(n)) x.sent.push([n, plain(d || {})]); }; x.run('track = (n, d) => __send(n, d)');
+  x.sent = []; x.w.__send = (n, d) => { if (/^tutorial/.test(n)) x.sent.push([n, plain(d || {})]); }; x.run('var _tutShown = false; track = (n, d) => __send(n, d)');
   x.offer = async () => { x.run('_bootPrompts = false; _guideOffer()'); await tick(); };
   x.mounts = () => x.log.filter(l => l.startsWith('mount')).join();
   x.marks = () => [...x.store].filter(([k]) => k.startsWith('jr1:guide:'));
@@ -76,7 +76,8 @@ test('教學檔載不到：月曆照開；從設定打開說明會提示、不�
 });
 test('舊說明讓路：開機隊列與建完角色兩處，新首頁開著都不跳；隊列跑完才輪到教學', () => {
   assert.match(app, /when: \(\) => !localStorage\.getItem\('tut_done'\) && !_tutByHome\(\)/); assert.match(app, /if \(!localStorage\.getItem\('tut_done'\) && !_tutByHome\(\)\) openTutorial\('setup'\)/);
-  assert.match(app, /show: \(\) => _tutByHome\(\) \? startupPromptNext\(\) : openTutorial\(/); assert.equal(app.match(/(?<!function )openTutorial\((?!source)/g).length, 3);   // 第三處＝新首頁開不成時補開 assert.match(app, /if \(!p\) \{ _bootPrompts = false; _guideOffer\(\); return; \}/); assert.match(app, /_bootPrompts = true;\n    startupPromptNext\(\);/);
+  assert.match(app, /show: \(\) => _tutByHome\(\) \? startupPromptNext\(\) : openTutorial\(/); assert.equal(app.match(/(?<!function )openTutorial\((?!source)/g).length, 3);   // 第三處＝新首頁開不成時補開
+  assert.match(app, /if \(!p\) \{ _bootPrompts = false; _guideOffer\(\); return; \}/); assert.match(app, /_bootPrompts = true;\n    startupPromptNext\(\);/);
   const g = app.match(/HOME GUIDE START ====[\s\S]*?HOME GUIDE END/)[0]; assert.doesNotMatch(g, /saveState\(|\.set\(|fetch\(|innerHTML|state\.\w+\s*=[^=]|state\s*=[^=]/); assert.equal(g.match(/localStorage\.\w+\([^)]*/g).length, 2);
 });
 // 新首頁開不成 → 退回舊首頁：舊說明補開一次；兩套教學不能都沒有，也不能重複（2026-12-31，D 階段）
@@ -94,6 +95,9 @@ test('新首頁開不成：還沒看過說明的人補看舊說明一次；看�
   let x = go(); x.step(); assert.deepEqual([...x.w.opened], ['first']); x.w._homeRun = 'r2'; x.run("_homeFail('r2')"); x.step(); assert.equal(x.w.opened.length, 1, '再壞一次不重複');
   for (const o of [{ done: 1 }, { boot: 1 }, { setup: false }]) { x = go(o); x.step(5); assert.equal(x.w.opened.length, 0, JSON.stringify(o)); }
   for (const k of ['overlay', 'focus']) { const o = { [k]: 1 }; x = go(o); x.step(5); assert.equal(x.w.opened.length, 0, k); o[k] = 0; x.step(); assert.deepEqual([...x.w.opened], ['first'], k + ' 結束後補開'); }
+  x = go(); x.w._homeRun = 'r2'; assert.equal(x.run('_tutByHome()'), true, '正在重試：先當作新首頁負責'); x.step(3); assert.equal(x.w.opened.length, 0, '重試中不開，免得蓋在新首頁上'); x.run('_homeBroken(false)'); x.step(3); assert.deepEqual([x.w.opened.length, x.timers.length], [0, 0], '後來開成了就不開舊說明');
+  x = go({ focus: 1 }); x.step(1000); assert.equal(x.timers.length, 1, '讀經再久也等得到');
+  assert.match(app, /const busy = \(\) => _tutShown \|\|/);   // 同一次開啟不連教兩套
   x = go({ overlay: 1 }); x.step(1000); assert.equal(x.timers.length, 0, '不會無限等下去');
   assert.match(app, /_tutHold\(\)\) return;\n  try \{ if \(typeof homeSync/);
   assert.match(app, /host\.hidden = false;\n    _homeBroken\(false\);/);
