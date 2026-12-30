@@ -648,7 +648,7 @@ Object.assign(SCN, {
     E(a, `selectChapter('NUM5'); sessionChoice='A'; choiceConfirmed=true; document.getElementById('refl-text').value='第 51 篇'`); await E(a, 'completeDevotional()'); await sleep(300); s = S(a, 'test-A');
     record(n, '默想 50 篇滿載、雲端又不行：請玩家再按，舊的一篇不少，字還在', s.pendingReflections === 50 && !claimBtn(a) && D(a, 'refl-text').value === '第 51 篇', brief(s));
     W(a).__fake.failPath = null; await waitFor(() => S(a, 'test-A').pendingChapters === 0 && S(a, 'test-A').pendingReflections === 0, 90000, 500); s = S(a, 'test-A');
-    record(n, '恢復後全部送達', s.chapterDocs === 201 && s.statsTotalDays === 201 && s.reflectionDocs === 50 && line(a) === 'saved', brief(s) + ' ' + line(a));
+    record(n, '恢復後全部送達，第 51 篇也沒有掉（2026-12-31 起留在這一頁自動補送）', s.chapterDocs === 201 && s.statsTotalDays === 201 && s.reflectionDocs === 51 && refls('test-A', 'NUM5').join() === '第 51 篇' && line(a) === 'saved', brief(s) + ' ' + line(a));
   },
   async S32_guest() {
     const n = 'S32 訪客';
