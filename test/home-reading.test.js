@@ -198,6 +198,8 @@ test('圖慢、圖壞仍進閱讀，通用章與雲柱、三格和行囊的替�
     art.querySelector('.column').onerror();
     assert.equal(art.querySelector('.panorama').alt,'曠野中的營地，中間是帳幕');
     assert.ok(!paint('NUM24').querySelector('.column'));
+    const worn = (status,...names)=>!!api.portrait({},{bg:{value:'🌫️',status,sources:names.map(name=>({name}))}}).querySelector('.column');
+    assert.deepEqual([worn('one','雲彩停住的地方'),worn('one','雲霧的謙卑'),worn('many','雲彩停住的地方','雲霧的謙卑'),worn('unknown')],[true,false,false,false],'只有認得出是民 9 那一件才有雲柱');
     assert.equal(new Set(paint('COL3').querySelectorAll('img').map(i=>i.alt)).size,3);
   }
 });

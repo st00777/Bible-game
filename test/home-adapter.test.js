@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const app = read('app.js');
-const adapter = app.match(/\/\/ ==== HOME ADAPTER START ====[\s\S]*?\/\/ ==== HOME ADAPTER END ====/)[0];
+const adapter = app.match(/const _resumeCh = [^\n]+/)[0] + '\n' + app.match(/\/\/ ==== HOME ADAPTER START ====[\s\S]*?\/\/ ==== HOME ADAPTER END ====/)[0];
 const routine = name => {
   const i = app.indexOf('function ' + name + '(');
   assert.notEqual(i, -1);
@@ -95,7 +95,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     todayStr: () => today, currentUser: { uid: 'a' }, owner: 'a', _memOwner: 'a', getStateOwner: () => w.owner, _whoNow: () => w.currentUser?.uid || 'guest',
     state: { setup: true, name: '甲', completed: {}, items: [] }, _authSeq: initial.seq ?? 1, _driftHeld: false,
     _unread: false, groupName: () => '', _draftAtRisk: () => false, GAME_VERSION: 'x',
-    ACHIEVEMENTS: [], unlockedAchievements: {}, selectedChapter: null, _draftOwnerNow: () => w.owner, _reflDraftOwner: 'a',
+    ACHIEVEMENTS: [], unlockedAchievements: {}, selectedChapter: null, choiceConfirmed: false, sessionInteract: null, _draftOwnerNow: () => w.owner, _reflDraftOwner: 'a',
     isChapterDone: key => !!w.state.completed[w.chapterKey(key)],
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     readerUnmount() {}, reloadForOwner() { calls.push('reload'); }, _loginBusy(v) { w.busy = v; },
@@ -434,6 +434,14 @@ test('合併日兩章都能按，優先未完成，完成日去重，兩章都�
   assert.ok(x.btn('days').children[1].children[1].classList.contains('jh-lit'));
 });
 
+test('做到一半：主鈕寫「繼續靈修」，按了接著回到剛才那一步；別人的、沒回答的、完成的都不算（2026-12-31）', async () => {
+  for (const [set, want] of [[w => { w.choiceConfirmed = true; }, '繼續靈修'], [w => { w.sessionInteract = { result: 'done' }; }, '繼續靈修'], [w => {}, '開始今日靈修'],
+    [w => { w.choiceConfirmed = true; w._reflDraftOwner = 'b'; }, '開始今日靈修'], [w => { w.choiceConfirmed = true; w.selectedChapter = 'NUM20'; }, '開始今日靈修'], [w => { w.choiceConfirmed = true; w.state.completed.NUM26 = today; }, '重新閱讀']]) {
+    const x = world('param', ['NUM26']); x.w.selectedChapter = 'NUM26'; await x.mount(); set(x.w); x.notify('refresh');
+    assert.equal(x.btn('start').textContent, want);
+  }
+  const src = read('ui/home/home.js'); assert.match(src, /await opening;\s+if \(resume && this\.pending === request\) await this\.actions\.nextStep\(\);/);
+});
 test('凍結的動作只轉呼叫正式入口，同章且未完且同人才能保留選項，數字章不改型', async () => {
   const x = world('param', [10, 'NUM26']), { w } = x;
   await x.mount();
