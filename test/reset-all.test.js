@@ -11,7 +11,7 @@ const resetBox = (o = {}) => {
   const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null });
   const w = vm.createContext({ localStorage: box(store), _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => w.reload++ }, reload: 0, moved: 0, asked: 0, sent: 0, yes: false, drift: false,
     currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
-    _chMem: {}, _reflMem: {}, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
+    _chMem: {}, _reflMem: {}, _achPending: {}, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
   vm.runInContext(keys + '\nlet _resetting = false;\n' + fn('doReset'), w);
   return { w, store, go: () => vm.runInContext("doReset('all')", w), kept: () => [w.reload, store.size] };
 };
@@ -31,4 +31,8 @@ test('全部重置等待時：連按只跑一次；換人、別的分頁換了�
     x = resetBox({ _lastSynced: '', yes: true }); x.w.during = () => change(x.w); await x.go(); assert.deepEqual([x.w.asked, ...x.kept()], [0, 0, 3]);
     x = resetBox({ _lastSynced: '', yes: true }); x.w.asking = () => change(x.w); await x.go(); assert.deepEqual([x.w.asked, ...x.kept()], [1, 0, 3], '問的時候才換人也不清');
   }
+});
+test('全部重置：還沒上雲端的成就會一起被清掉，所以先補存、不行就問', async () => {
+  let x = resetBox({ _achPending: { a: { first: 1 } } }); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, ...x.kept()], [1, 1, 0, 3]);
+  x = resetBox({ _achPending: { a: { first: 1 } } }); x.w.during = () => { x.w._achPending = { a: {} }; }; await x.go(); assert.deepEqual([x.w.sent, x.w.asked, x.w.reload], [1, 0, 1]);
 });

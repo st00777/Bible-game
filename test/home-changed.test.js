@@ -174,6 +174,7 @@ test('B1 接線 tab：另一分頁更新後才通知並重畫', () => {
   let receive;
   w.currentUser = null;
   w.window = { addEventListener(type, fn) { if (type === 'storage') receive = fn; } };
+  w._driftHeld = false; w._ownerDrifted = () => false;
   w.loadState = () => ({ ...w.state, name: '乙' });
   vm.runInContext(section("window.addEventListener('storage', e => {", '// ══ UTILS'), w);
   const seen = [];

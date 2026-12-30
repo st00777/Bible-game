@@ -344,7 +344,7 @@ function updateAuthUI() {
 async function _askLogout(normal) {
   if (_onlyInMemory()) { showToast('☁️ 還有進度沒存好，先再存一次…'); await resendNow(); }
   if (!currentUser) return;
-  if (confirm(_onlyInMemory() ? '你剛完成的進度或默想還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
+  if (confirm(_onlyInMemory() ? '剛完成的進度或默想還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
 }
 function handleAuthClick() {
   if (currentUser) {
@@ -367,7 +367,7 @@ const AI_FUNCTION_URL = 'https://aireflection-kvjdptgk7q-uc.a.run.app';
 
 function handleLineLoginClick() {
   if (currentUser && currentUser.uid.startsWith('line:')) {
-    _askLogout(`登出 ${currentUser.displayName || 'LINE 使用者'}？\n（進度已同步，登出後將使用本機資料）`);
+    _askLogout(`登出 ${currentUser.displayName || 'LINE 使用者'}？\n（你的進度會留在這個帳號，下次登入就回來）`);
     return;
   }
   // LINE 登入會離開這一頁：上一個帳號若還有只在記憶體裡的進度，先講清楚
@@ -1484,6 +1484,7 @@ auth.onAuthStateChanged(async user => {
   if (_ownerDrifted()) { reloadForOwner(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
   _dropCeremony();
+  _dropDiary();
   profileCache = null; renderGroupChip(); renderSaveState();   // 「存好了沒」的提示跟著帳號走：換人就看不到上一個人的
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
@@ -1744,13 +1745,14 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
   if (e.key === 'bible_state_owner') { if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
-  if (e.key !== 'bible_state' || !e.newValue) return;
+  if (e.key !== 'bible_state' || !e.newValue || _ownerDrifted()) return;   // 手機上已經是別人的進度：不能拿來換掉這一頁還沒存好的
   try {
     const mine = state;
     state = loadState();
     if (!state.rewardClaimed) state.rewardClaimed = {};
     // 登入的帳號：這個分頁有、那個分頁沒有的進度要留著（例如剛被拒絕寫入的那章）。訪客照那個分頁的（可能是重置）
-    if (currentUser && stateBelongsToCurrentUser()) _growWith(mine);
+    // 擋著等登入回來時也一樣：登入通知可能還沒到，但手機上記的已經是同一個人
+    if (_driftHeld || currentUser && stateBelongsToCurrentUser()) _growWith(mine);
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
       homeChanged('tab');
     }
@@ -3136,8 +3138,9 @@ async function _flushReflOnce() {
   if (sent) { renderSaveState(); showToast('☁️ 之前沒送出的默想已補存'); }
 }
 window.addEventListener('online', flushReflPending);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });   // 別處已完成、這裡還有沒存的字：切走、關掉、重新整理前先存
-window.addEventListener('pagehide', () => _saveLate());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _leaving(); });   // 別處已完成、這裡還有沒存的字：切走、關掉、重新整理前先存
+window.addEventListener('pagehide', () => _leaving());
+function _leaving() { _saveLate(); _memToPhone(); }   // 只在記憶體的，離開前再試一次搬進手機（說不定已經有空間）
 
 // ── 寫默想、問 AI、完成，三件事分開（B-CC，2026-12-28）──────────────
 // 正本仍是舊畫面的 #refl-text 與這一組 session 變數；新畫面只呼叫下面四支，不另存一份。舊畫面也走同一套。
@@ -3999,11 +4002,12 @@ async function doReset(type) {
   if (type==='all') {
     if (_resetting) return;
     const who = _whoNow(), seq = _authSeq, same = () => _whoNow() === who && _authSeq === seq && !_ownerDrifted();   // 等的時候換了人（含別的分頁）：不清別人的
-    const late = () => currentUser && _lastSynced !== _syncShot();   // 主進度還沒確認上雲端
+    const ach = () => Object.values(_achPending).some(b => Object.keys(b).length);   // 還沒上雲端的成就：重置會一起清掉
+    const late = () => currentUser && (_lastSynced !== _syncShot() || ach());   // 主進度或成就還沒確認上雲端
     if (!same()) return;
     if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { await resendNow(); } finally { _resetting = false; } if (!same()) return; }
     _memToPhone();
-    if ((late() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
+    if ((late() || ach() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
     if (!same()) return;
     // issue #75 A4：全清 app 擁有的 key（單一登錄表 LS_KEYS，D17）
     LS_KEYS.forEach(k => localStorage.removeItem(k));
@@ -4353,7 +4357,16 @@ function switchToAnonFeedback() {
 
 // ── Diary (靈修日記) ──────────────────────────────────────
 
-let diaryData = [];
+let diaryData = [], _diaryAsk = null;   // _diaryAsk：最近一次打開；換人或重開後，晚到的舊結果不畫
+// 換人：上一個人的日記清掉、收起來，不能留給下一個人看
+function _dropDiary() {
+  diaryData = []; _diaryAsk = null;
+  for (const id of ['diary-detail', 'diary']) {
+    const box = document.getElementById(id + (id === 'diary' ? '-list' : '-content'));
+    if (box) box.innerHTML = '';
+    if (document.getElementById(id + '-overlay')?.classList.contains('show')) closeOverlay(id + '-overlay');
+  }
+}
 
 async function openDiary() {
   if (!currentUser) {
@@ -4365,11 +4378,13 @@ async function openDiary() {
   document.getElementById('diary-search').value = '';
   document.getElementById('diary-list').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
   openOverlay('diary-overlay');
+  const ask = _diaryAsk = {};
+  diaryData = [];
 
   try {
     const snapshot = await db.collection('users').doc(currentUser.uid)
       .collection('chapters').orderBy('completedAt', 'desc').get();
-    diaryData = [];
+    if (ask !== _diaryAsk) return;
     snapshot.forEach(doc => {
       const d = doc.data();
       if (d.reflectionText || d.hasReflection) {
@@ -4379,6 +4394,7 @@ async function openDiary() {
     renderDiaryList(diaryData);
   } catch(e) {
     console.warn('Diary load error:', e);
+    if (ask !== _diaryAsk) return;
     document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>';
   }
 }
