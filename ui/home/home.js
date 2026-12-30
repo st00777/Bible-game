@@ -102,7 +102,8 @@
       this.count.hidden = true;
       this.count.setAttribute('role', 'status');
       this.book = button('book', '書卷介紹', 'book');
-      bar.append(this.brand, this.count, this.book, button('help', '求助'), button('size', '字級'));
+      this.settings = button('settings', '設定');
+      bar.append(this.brand, this.count, this.book, button('help', '求助'), this.settings);
 
       const center = node('div', 'center');
       const title = node('h1', 'title');
@@ -137,6 +138,8 @@
       if (!this.root) return;
       const { days, lit, chaptersDone, isToday } = view;
       const name = view.isGuest ? '訪客' : view.name;
+      this.settings.classList.toggle('jh-unread', !!view.unread);
+      this.settings.setAttribute('aria-label', view.unread ? '設定，有新回覆' : '設定');
       this.person.textContent = name;
       this.total.textContent = '累積 ' + days + ' 天';
       this.days.classList.toggle('jh-lit', lit);
@@ -236,8 +239,7 @@
       if (act === 'start') this.start(btn, key);
       else if (act === 'book') this.actions.openBookIntro(key);
       else if (act === 'help') this.actions.openFeedback();
-      else if (act === 'size') this.actions.openFontSize();
-      else if (stations.some(([name]) => name === act)) this.actions.openPage(act);
+      else if (act === 'settings' || stations.some(([name]) => name === act)) this.actions.openPage(act);
     }
 
     back() {

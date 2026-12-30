@@ -87,7 +87,7 @@
       50% 47%, 39% 64%, 27% 55%, 8% 81%, 50% 93%, 92% 81%, 81% 66%, 74% 73%, 50% 47%);
   }
 }
-.jh-root .jh-brand strong { display: block; font: 700 1.2em/1.35 var(--jh-serif); letter-spacing: .12em; }
+.jh-root .jh-brand strong { display: block; white-space: nowrap; font: 700 1.2em/1.35 var(--jh-serif); letter-spacing: .12em; }
 .jh-root .jh-summary { display: flex; align-items: center; gap: 6px; font-size: max(14px, .88em); }
 .jh-root .jh-person { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 5em; }
 .jh-root .jh-days { display: inline-flex; flex: none; align-items: center; gap: 5px; white-space: nowrap; }
@@ -326,4 +326,8 @@
   .jh-root .jh-title { width: 152px; }
   .jh-root .jh-subtitle { display: none; }
   .jh-root .jh-trail { --jh-seal: 31px; }
+}
+.jh-root .jh-unread { position:relative }
+.jh-root .jh-unread::after {
+  content:""; position:absolute; bottom:calc(50% + .5em + 2px); left:calc(50% + 1em + 3px); width:8px; height:8px; background:var(--jh-gold); border-radius:50%;
 }

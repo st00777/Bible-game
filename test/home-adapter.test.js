@@ -373,14 +373,14 @@ test('圖全缺仍有字標、章名、開始和三入口，圖晚到不重建�
   assert.deepEqual(x.calls, ['openNUM9', 'enterNUM9']);
   x.run('_homeActions(_homeRun).leaveChapter()');
   assert.deepEqual(x.calls.slice(-2), ['leavetrue', 'scroll0']);
-  for (const act of ['calendar', 'history', 'traveler']) {   // C2c：檔案載不到，封面照常、說一聲、可以再按
+  for (const act of ['calendar', 'history', 'traveler', 'settings']) {   // C2c：檔案載不到，封面照常、說一聲、可以再按
     btn(act).fire('click'); await tick(); await tick();
     assert.deepEqual(x.calls.splice(-2), ['這一頁暫時打不開，請再試一次', 'scroll0'].sort((a, b) => a === 'scroll0' ? -1 : 1));
     assert.equal(x.run('_homeRun.pages'), null);
   }
   assert.equal(host.querySelector('nav').children.length, 3);
-  for (const act of ['book', 'help', 'size']) btn(act).fire('click');
-  assert.deepEqual(x.calls.slice(-3), ['bookNUM', 'help', 'font']);
+  for (const act of ['book', 'help']) btn(act).fire('click');
+  assert.deepEqual(x.calls.slice(-2), ['bookNUM', 'help']);
   const mod = x.run('_homeRun.module');
   assert.equal(mod.back(), false);
   btn('days').fire('click');

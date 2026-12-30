@@ -4913,7 +4913,7 @@ function showFeedbackThanks() {
 function _draftAtRisk() {
   if (_otherOwner()) return false;
   const key = chapterKey(selectedChapter), here = !!document.getElementById('refl-text').value.trim() && (!_doneHere() || _openUndone);   // 途中在別處完成的，字還沒存，也算
-  return here || [..._reflDrafts.keys()].some(k => k !== key && !(state.completed || {})[k]);
+  return here || [..._reflDrafts.keys()].some(k => k !== key) || [..._reflLate.values()].some(l => l.bad);   // 別章的暫留都還沒存（在這一頁完成的，離開時已刪掉）；上次沒存成的也算
 }
 const _keepWriting = login => login ? showConfirm('📝', '還沒完成的默想不會帶過去', '登入後要重新寫。可以先完成這一章，再去登入。', '先不登入', '現在登入')
   : showConfirm('📝', '還沒完成的默想會清掉', '登出後要重新寫。可以先完成這一章，再登出。', '先不登出', '現在登出');

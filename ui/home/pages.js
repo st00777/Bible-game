@@ -169,6 +169,22 @@
     // Only primitive keys cross the event boundary. The view is read again on each draw.
     function command(cmd,key) {
       switch (cmd) {
+        case 'login': return a.login(key);
+        case 'logout': case 'openProfile': case 'openMessages': case 'openReset': case 'oldHome':
+          return a[cmd]();
+        case 'setFont': case 'setCommit':
+          a[cmd](key);
+          return update();
+        case 'setShow': {
+          const s = a.settings();
+          if (!s || s.fixed[key]) return;
+          a.setShow(key,!s.show[key]);
+          return update();
+        }
+        case 'retryNews':
+          update();
+          if (!find(paper,trigger)) focus(title());
+          return;
         case 'home': return home();
         case 'back': return back();
         case 'return': return returnTo(key);
@@ -214,7 +230,7 @@
       return b;
     }
     const block = (p,cls,id) => put(p,'div',null,cls,id);
-    const fine = (p,text) => put(p,'p',text,'jh-fine');
+    const fine = (p,text,id) => put(p,'p',text,'jh-fine',id);
     const kicker = (p,text) => put(p,'div',text,'jh-kicker');
     const review = (p,key,id) => button(p,'回顧這一章','memory',key,'',id);
     function heading(p,name,sub) {
@@ -251,6 +267,7 @@
       row(p,'我的成就',t.awards + ' 項','awards',null,'star');
       row(p,'人物冊','按相遇的章節翻閱','people',null,'eye');
       diaryLink(p,t);
+      row(p,'設定','字體、帳號、公告','settings',null,'map');
       button(p,'回首頁','home');
     }
     function jewel(p,item) {
@@ -541,11 +558,19 @@
         update();
       });
     }
+    function login(p) {
+      const pair = block(p,'jh-login','login');
+      button(pair,'用 LINE 登入','login','line');
+      button(pair,'用 Google 登入','login','google');
+      fine(p,'LINE 和 Google 是兩份不同的進度，請固定用同一種。','providers');
+    }
     function diary() {
       heading(paper,'我的日記');
       const status = current.status;
-      if (status === 'guest') fine(paper,'登入後才有日記，訪客寫的默想不會保存。');
-      else if (status === 'failed') {
+      if (status === 'guest') {
+        fine(paper,'登入後才有日記，訪客寫的默想不會保存。');
+        login(paper);
+      } else if (status === 'failed') {
         fine(paper,'日記暫時讀不到，請再試一次。');
         button(paper,'再試一次','retryDiary');
       } else {
@@ -612,6 +637,7 @@
       if (!t) return;
       if (wear) return wear.update();
       const { page,key } = current;
+      bar.children[1].hidden = page === 'settings';
       pages.className = 'jh-pages' + (page === 'calendar' ? ' jh-almanac' : '');
       paper.className = 'jh-paper jh-flow' + (t.isNight ? ' jh-night' : '');
       if (page === 'calendar') {
@@ -625,6 +651,10 @@
       jobs = queue;
       put = draw.put;
       switch (page) {
+        case 'settings': case 'changelog':
+          window.JourneySettings.draw(page,{ put,button,row,block,fine,kicker,heading,paper,actions:a,login,
+            from:stack[stack.length - 1]?.page });
+          break;
         case 'traveler': traveler(t); break;
         case 'history': history(t); break;
         case 'memory': memory(t,key); break;

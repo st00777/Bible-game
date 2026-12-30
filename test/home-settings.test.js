@@ -104,9 +104,9 @@ test('版本彈窗「查看完整更新公告」：新首頁沒開照舊；開�
   assert.match(html, /onclick="openFullChangelog\(\)"/);
 });
 test('登入登出前要不要問：真的草稿表。寫到一半、別處完成但字沒存，都要問；存好了、清空了、上一個人的不問', () => {
-  const box = { value: '' }, w = vm.createContext({ document: { getElementById: () => box }, selectedChapter: 'NUM9', chapterKey: k => k, state: { completed: {} }, _otherOwner: () => !!w.other, _doneHere: () => !!w.state.completed.NUM9, _openUndone: true, _reflDrafts: new Map() }); vm.runInContext(fn('_draftAtRisk'), w); const ask = () => vm.runInContext('_draftAtRisk()', w);
+  const box = { value: '' }, w = vm.createContext({ document: { getElementById: () => box }, selectedChapter: 'NUM9', chapterKey: k => k, state: { completed: {} }, _otherOwner: () => !!w.other, _doneHere: () => !!w.state.completed.NUM9, _openUndone: true, _reflDrafts: new Map(), _reflLate: new Map() }); vm.runInContext(fn('_draftAtRisk'), w); const ask = () => vm.runInContext('_draftAtRisk()', w);
   assert.equal(ask(), false); box.value = '字'; assert.equal(ask(), true); w.state.completed.NUM9 = 'x'; assert.equal(ask(), true, '途中在別處完成'); w._openUndone = false; assert.equal(ask(), false, '在這裡完成、存好了');
-  w._reflDrafts.set('NUM9', '舊的一半'); assert.equal(ask(), false, '目前這章以輸入欄為準'); w._reflDrafts.set('NUM8', '另一章一半'); assert.equal(ask(), true); w.state.completed.NUM8 = 'x'; assert.equal(ask(), false); delete w.state.completed.NUM8; w.other = true; assert.equal(ask(), false);
+  w._reflDrafts.set('NUM9', '舊的一半'); assert.equal(ask(), false, '目前這章以輸入欄為準'); w._reflDrafts.set('NUM8', '另一章一半'); assert.equal(ask(), true); w.state.completed.NUM8 = 'x'; assert.equal(ask(), true, '別章在別處完成，字還沒存'); w._reflDrafts.clear(); assert.equal(ask(), false); w._reflLate.set('NUM7', { bad: false }); assert.equal(ask(), false); w._reflLate.set('NUM7', { bad: true }); assert.equal(ask(), true, '上次沒存成'); w.other = true; assert.equal(ask(), false);
 });
 test('求助送出途中換了人、或重開了表單：晚到的結果不動現在這份；同一份才顯示感謝', async () => {
   for (const how of ['same', 'user', 'reopen']) for (const bad of [false, true]) {

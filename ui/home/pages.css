@@ -122,3 +122,31 @@
 @media (prefers-reduced-motion:reduce) {
   .jh-root.jh-index * { animation:none; transition:none; scroll-behavior:auto }
 }
+
+.jh-root .jh-fonts, .jh-root .jh-user { display:flex; align-items:center; gap:1em }
+.jh-root .jh-fonts h2 { margin:0; flex:none }
+.jh-root .jh-sizes { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:.375em }
+.jh-root .jh-login { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr)); gap:.5em }
+.jh-root .jh-switches { display:flex; flex-wrap:wrap; gap:.5em }
+.jh-root .jh-flow :is(.jh-sizes,.jh-ask,.jh-switches,.jh-login,.jh-user) button {
+  width:auto; margin:0; min-height:max(44px,3.25em); padding-inline:.35em;
+}
+.jh-root .jh-switches button { flex:1 1 auto }
+.jh-root .jh-account { background:var(--jh-wash); border-block:1px solid var(--jh-divider); padding:.75em .875em; margin-top:1em }
+.jh-root .jh-user { gap:.7em }
+.jh-root .jh-user img { flex:none; width:2.75em; height:2.75em; border-radius:50%; object-fit:cover }
+.jh-root .jh-user div { flex:1 }
+.jh-root .jh-user strong, .jh-root .jh-release strong { font-family:var(--jh-serif) }
+.jh-root .jh-user small, .jh-root .jh-release small { display:block }
+.jh-root .jh-flow .jh-user button { flex:none; min-height:44px; font-size:max(14px,.875em) }
+.jh-root .jh-reply small::before {
+  content:""; display:inline-block; width:.55em; height:.55em; border-radius:50%; margin-right:.4em; background:var(--jh-source);
+}
+.jh-root .jh-reset { margin-top:2.25em; padding-top:1.25em; border-top:2px solid var(--jh-line) }
+.jh-root .jh-flow .jh-reset .jh-route { color:var(--jh-source) }
+.jh-root .jh-flow .jh-footer { margin-top:1.5em }
+.jh-root .jh-release h2 { margin-bottom:0 }
+.jh-root section.jh-release + details.jh-release { margin-top:1.5em; border-top:1px solid var(--jh-divider) }
+.jh-root .jh-release summary { list-style-position:outside; margin-inline-start:1.3em }
+.jh-root .jh-change { display:grid; grid-template-columns:fit-content(35%) 1fr; gap:.6em; align-items:baseline; margin-top:.8em }
+.jh-root .jh-change span:first-child { border:1px solid var(--jh-border); border-radius:.4em; padding:0 .35em; font-size:max(14px,.875em) }
