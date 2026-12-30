@@ -22,6 +22,7 @@ const SLOTS = {
 const FACE = { m: '🧔', f: '👩', n: '🧑' };   // 衣服欄位也可能存臉孔（建角色時依性別寫入），不是裝備
 const list = v => (Array.isArray(v) ? v.filter(i => i && typeof i === 'object') : []);
 const isDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const slotOf = i => (i.slot === 'item' ? 'hand' : text(i.slot));   // 最早的手持寫成 slot:'item'；只在畫面上歸類，存檔不改
 const wornKey = i => (i.slot === 'title' ? i.name : i.emoji);
 // 章號統一成存檔鍵：26／'26'／'ACT26' → 'ACT26'。內容檔沒有的章照原樣留著，不能因為查不到就當成不存在
 function keyOf(ch) {
@@ -33,9 +34,9 @@ function keyOf(ch) {
 // 一件裝備：經文只給現行內容查得到的，查不到回空字串，由畫面改放「回到這一章」
 function itemView(i) {
   const title = i.slot === 'title', t = title && core.TITLE_LADDER.find(x => x.name === i.name);
-  return { id: core.itemIdentity(i), slot: text(i.slot), emoji: text(i.emoji), name: text(i.name), art: wornKey(i) ? `${i.slot}|${wornKey(i)}` : null,
+  return { id: core.itemIdentity(i), slot: slotOf(i), emoji: text(i.emoji), name: text(i.name), art: wornKey(i) ? `${slotOf(i)}|${wornKey(i)}` : null,
     chapter: title ? null : keyOf(i.chapter), origin: i.chapter === 'starter' ? 'starter' : title ? 'title' : 'chapter',
-    verse: core.currentItemVerse(i), verseRef: t ? t.ref : '', wearable: !!wornKey(i) && !!SLOTS[i.slot] };
+    verse: core.currentItemVerse(i), verseRef: t ? t.ref : '', wearable: !!wornKey(i) && !!SLOTS[slotOf(i)] };
 }
 // 身上穿的：正式版只存圖示，同圖可能對到好幾件 → 全部列出（James 2026-12-22 做法乙），不猜是哪一件。
 // 臉孔和裝備也可能同圖（民 34「一個首領」就是 🧔）：先查背包；圖示又剛好是這個性別的臉孔時，標 maybeFace
@@ -44,7 +45,7 @@ function outfit(state) {
   for (const [slot, { field, empty }] of Object.entries(SLOTS)) {
     const value = typeof state[field] === 'string' ? state[field] : empty;
     if (value === empty) { out[slot] = { status: 'empty', value, sources: [] }; continue; }
-    const sources = items.filter(i => i.slot === slot && wornKey(i) === value).map(itemView);
+    const sources = items.filter(i => slotOf(i) === slot && wornKey(i) === value).map(itemView);
     const isFace = slot === 'body' && Object.values(FACE).includes(value);
     if (!sources.length && isFace) { out[slot] = { status: 'empty', value, sources }; continue; }
     out[slot] = { status: sources.length === 1 ? 'one' : sources.length ? 'many' : 'unknown', value, art: `${slot}|${value}`, sources };
@@ -54,7 +55,8 @@ function outfit(state) {
 }
 // 旅程順序：完成日 → 同一天照排程。不能靠物件的鍵順序（跨裝置合併後會亂）。日期壞掉的排最前面，不丟掉
 function journey(completed) {
-  const c = completed || {}, keys = Object.keys(c).filter(k => c[k]);
+  // 'migrated' 是 2026-04 搬移舊進度時留下的日期標記，不是章（存檔照留，只是不當成一章）
+  const c = completed || {}, keys = Object.keys(c).filter(k => c[k] && k !== 'migrated' && !(/^\d+$/.test(k) && c[`ACT${k}`]));   // 徒的數字舊鍵和正式鍵並存時只算一章
   if (keys.length < 2) return keys;
   const order = new Map();
   let n = 0;
@@ -105,11 +107,11 @@ function wearIntent(state, slot, id) {
   if (!s) throw new Error('沒有這個部位：' + slot);
   let value = s.empty;
   if (id !== null) {
-    const i = list(state.items).find(x => x.slot === slot && core.itemIdentity(x) === id);
+    const i = list(state.items).find(x => slotOf(x) === slot && core.itemIdentity(x) === id);
     if (!i || !wornKey(i)) throw new Error('背包裡沒有這一件，或這件資料不完整：' + id);
     value = wornKey(i);
   }
   return (state[s.field] == null ? s.empty : state[s.field]) === value ? null : { field: s.field, value };
 }
-return freeze({ SLOTS, FACE, keyOf, itemView, outfit, journey, achievements, buildHomeView, chapterMemory, wearIntent });
+return freeze({ SLOTS, FACE, keyOf, slotOf, itemView, outfit, journey, achievements, buildHomeView, chapterMemory, wearIntent });
 });

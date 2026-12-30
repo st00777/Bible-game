@@ -25,7 +25,7 @@ function data(ch, opts = {}) {
   const x = world(opts), { w } = x;
   Object.assign(w, {
     getChapter: k => byKey.get(core.chapterKey(k)) || null, getChapterInfo: core.getChapterInfo,
-    window: w, choiceEmoji: core.choiceEmoji, saveStateNow: () => 'saved', saveTextNow: () => '已存好', chapterFull: k => '民數記 第' + String(k).replace(/\D/g, '') + '章',
+    window: w, JourneyHomeModel: require('../ui/home/view-model.js'), choiceEmoji: core.choiceEmoji, saveStateNow: () => 'saved', saveTextNow: () => '已存好', chapterFull: k => '民數記 第' + String(k).replace(/\D/g, '') + '章',
     bookOfChapter: core.bookOfChapter, getBookProgress: () => ({ done: 3, total: 36 }), devotionDays: () => 7, interactState: null, launchConfetti() {}, renderInteractUI() {},
     commitAskEnabled: () => true, COMMIT_SLOTS: [{ k: 'bed', label: '🌙 睡前' }], commitSlotLabel: () => '睡前', COMMIT_LS_SLOT: 'c', localStorage: { getItem: () => 'bed' }, _homeFile() {}, _isNight: () => false, _show: {}, _rdCalm: () => true, BOOKS: globalThis.BOOKS, chapterLabel: core.chapterLabel, renderRewardRecovery() {}, saveTextNow: () => '已存好',
   });

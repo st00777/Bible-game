@@ -61,7 +61,7 @@ test('V2、V3 千分位與正式經文卡字型，不呼叫本機數字格式化
 
 test('V4 先套用百分比再換算裁切位置，U3 使用主編定稿', () => {
   assert.match(reader, /marker\.style\.left = x \+ '%';[^\n]*\n\s+if \(!diagram\) marker\.style\.left = `calc/);
-  assert.match(reader, /swap\.textContent = still \? '一次看一張' : '三張圖一起看'/);
+  assert.match(reader, /swap\.textContent = still \? '一次看一張' : '三張圖都展開'/);
 });
 
 const vm = require('node:vm');
