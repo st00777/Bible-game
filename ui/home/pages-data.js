@@ -106,6 +106,7 @@ function entryView(p, key) {
 function _pageActions(r, p, live) {
   const mine = () => r === _homeRun && r.pages === p && r.seq === _authSeq && !_ownerDrifted(), front = () => mine() && live() && p.on;
   const see = fn => (...a) => mine() ? fn(...a) : null, on = fn => (...a) => front() ? fn(...a) : undefined;
+  const cancel = () => { ++_openSeq; chapterNotice(); if (r.page) _close(r, 'back'); };
   const late = async work => { const ok = await work; return !mine() ? 'stale' : ok ? 'ok' : 'failed'; };
   return Object.freeze({
     calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), view: see(() => _rdZ({ isNight: travelerView(r).isNight })),   // view 給衣櫃（wear.js）用
@@ -130,8 +131,8 @@ function _pageActions(r, p, live) {
     }),
     closeDiary: () => { p.ask = p.diary = null; },
     read: on(id => { const k = _pageChapter(id); if (!k.ready) return; p.y = window.scrollY; return r.actions.startChapter(k.key); }),
-    cancelRead: on(() => { ++_openSeq; chapterNotice(); }),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
-    wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => _pagesClose(r, true)),
+    cancelRead: on(cancel),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
+    wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),
   });
 }
 window.JourneyPagesData = Object.freeze({ version: '1', actions: _pageActions });

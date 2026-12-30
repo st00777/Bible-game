@@ -630,7 +630,7 @@ function _pagesOpen(r, page, live) {
     p.box = document.createElement('div');
     r.host.append(p.box);
     p.ui = window.JourneyPages.mount(p.box, window.JourneyPagesData.actions(r, p, live), page);
-    p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
+    p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && !r.page && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
     document.addEventListener('keydown', p.key, true);   // 先聽：讀經時這裡藏著、不理；不然同一次 Esc 收完閱讀又會把這頁也收掉
     _pagesShow(r, true);
   }).catch(() => { if (r.pages !== p) return; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
@@ -778,7 +778,9 @@ function _close(r,how) {
   if (how === 'back') {
     exitFocusMode({noScroll:true});
     if (r!==_homeRun) return;
-    pages ? _pagesShow(r,true) : r.module?.cover(false,p.key);
+    if (!pages) r.module?.cover(false,p.key);
+    else if (pages.on) { r.module.cover(true); window.scrollTo({top:pages.y}); }   // 閱讀還沒載好就取消或失敗
+    else _pagesShow(r,true);
   } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
 }
 function homeReadingCheck() {
@@ -909,7 +911,11 @@ function _homeActions(r) {
             p.ui.restore();
             _restore(r,p,a.scrollY);
           }
-        }).catch(()=>{ if (r.page===p) _close(r); });
+        }).catch(()=>{
+          if (r.page!==p) return;
+          if (!r.pages) return _close(r);
+          _close(r,'back'); showToast('這章還沒載入，請再試一次');
+        });
       };
       if ((!_hBody.contains('focus-mode')||getChapter(key))&&chapterKey(selectedChapter)===chapterKey(key)&&!isChapterDone(key) &&
           _reflDraftOwner===_draftOwnerNow()) {
