@@ -169,6 +169,12 @@
     // Only primitive keys cross the event boundary. The view is read again on each draw.
     function command(cmd,key) {
       switch (cmd) {
+        case 'tour': return a.tour();
+        case 'openGuide': return a.openGuide(() => {
+          if (current.page !== 'settings' || !active()) return false;
+          go('guide');
+          return true;
+        });
         case 'login': return a.login(key);
         case 'logout': case 'openProfile': case 'openMessages': case 'openReset': case 'oldHome':
           return a[cmd]();
@@ -637,7 +643,7 @@
       if (!t) return;
       if (wear) return wear.update();
       const { page,key } = current;
-      bar.children[1].hidden = page === 'settings';
+      bar.children[1].hidden = page === 'settings' || page === 'welcome';
       pages.className = 'jh-pages' + (page === 'calendar' ? ' jh-almanac' : '');
       paper.className = 'jh-paper jh-flow' + (t.isNight ? ' jh-night' : '');
       if (page === 'calendar') {
@@ -652,7 +658,8 @@
       put = draw.put;
       switch (page) {
         case 'settings': case 'changelog':
-          window.JourneySettings.draw(page,{ put,button,row,block,fine,kicker,heading,paper,actions:a,login,
+        case 'welcome': case 'guide':
+          (page === 'welcome' || page === 'guide' ? window.JourneyGuide : window.JourneySettings).draw(page,{ put,button,row,block,fine,kicker,heading,paper,actions:a,login,
             from:stack[stack.length - 1]?.page });
           break;
         case 'traveler': traveler(t); break;

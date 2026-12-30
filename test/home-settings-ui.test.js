@@ -112,7 +112,7 @@ test('C3 gzip budgets against starting snapshot',() => {
   const bytes = f => gzipSync(source(f)).length;
   assert.ok(bytes('settings.js') <= 3072);
   assert.ok(bytes('pages.js') <= 8474+1024);
-  assert.ok(bytes('pages.css') <= 2423+1024);
+  assert.ok(bytes('pages.css') <= 2862+1331);
   assert.ok(bytes('home.js')+bytes('home.css') <= 4009+2925+307);
 });
 

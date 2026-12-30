@@ -853,7 +853,8 @@ function _homeDraw(r, reason) {
         r.old = null;
         _forget(r);
       }
-      r.module.update(view, r.pages ? 'pages' : reason);
+      if (r.pages||r.tour) reason = 'pages';   // 不搶焦點、不捲回頂
+      r.module.update(view, reason);
       try { r.tour?.ui?.update(); } catch { _tourClose(r); }
       if (r.pages) return _pagesUpdate(r);
       if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
