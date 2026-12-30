@@ -66,7 +66,7 @@
   }
 
   function chapterButton(ch, primary, today, merged) {
-    const verb = ch.done ? '回顧這一章' : today ? '開始今日靈修' : '開始靈修';
+    const verb = ch.done ? '重新閱讀' : today ? '開始今日靈修' : '開始靈修';
     const el = button('start', '', primary ? 'start' : 'other');
     if (primary && merged) {
       const copy = node('span', 'chapter-action');

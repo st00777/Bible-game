@@ -134,7 +134,7 @@ module.exports=async function staging(page,check){
     const p=await page(9,[w,w===320?568:740],'lg');
     await p.open();
     const btn=p.locator('.jr-swap');
-    for(const [mode,label] of [['single','三張圖一起看'],['all','一次看一張']]){
+    for(const [mode,label] of [['single','三張圖都展開'],['all','一次看一張']]){
       await btn.evaluate(el=>el.closest('.jr-question').scrollIntoView({behavior:'instant',block:'center'}));
       const box=await btn.evaluate(el=>{
         const r=el.getBoundingClientRect(),range=document.createRange();

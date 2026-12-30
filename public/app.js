@@ -1046,7 +1046,7 @@ const AI_FUNCTION_URL = 'https://aireflection-kvjdptgk7q-uc.a.run.app';
 
 function handleLineLoginClick() {
   if (currentUser && currentUser.uid.startsWith('line:')) {
-    _askLogout(`登出 ${currentUser.displayName || 'LINE 使用者'}？\n（進度已同步，登出後將使用本機資料）`);
+    _askLogout(`登出 ${currentUser.displayName || 'LINE 使用者'}？\n（你的進度會留在這個帳號，下次登入就回來）`);
     return;
   }
   // LINE 登入會離開這一頁：上一個帳號若還有只在記憶體裡的進度，先講清楚
@@ -1745,7 +1745,7 @@ const SAVE_TEXT = {
   unsaved: '⚠️ 還沒存好，先別關掉這一頁；現在關掉可能會不見。',
   phone: '📱 已存在這支手機，連上網會自動補上。',
   checking: '☁️ 正在存…',
-  partial: '☁️ 進度和默想都存好了。但這一章雲端早有一筆沒留下文字的紀錄，日記裡看不到這次寫的字。',
+  partial: '☁️ 進度和默想都存好了。這一章以前有一筆沒留下文字的紀錄，日記列表會先顯示那一筆。',
   saved: '☁️ 已存好',
   guest: '📱 靈修進度已存在這支手機。',
 };
@@ -4715,7 +4715,7 @@ async function doReset(type) {
   }
   if (type==='all') {
     _memToPhone();
-    if (Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length) && !confirm('剛寫的默想或完成紀錄還沒存好，現在重置會不見。\n建議先連上網，等它存好再重置。\n還是要重置嗎？')) return;
+    if ((currentUser && _mainDirty || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
     // issue #75 A4：全清 app 擁有的 key（單一登錄表 LS_KEYS，D17）
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();   // 待送的默想與章紀錄本來就保留，只在記憶體的也一樣

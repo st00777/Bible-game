@@ -406,7 +406,7 @@ test('無專屬章畫不帶副題或引言，回落章不稱今日，已完成�
     assert.equal(x.btn('start').textContent, '開始靈修');
     x.w.state.completed[id] = today;
     x.notify('sync');
-    assert.equal(x.btn('start').textContent, '回顧這一章');
+    assert.equal(x.btn('start').textContent, '重新閱讀');
     assert.doesNotMatch(x.btn('days')['aria-label'], /今天完成/);
   }
 });
@@ -425,11 +425,11 @@ test('合併日兩章都能按，優先未完成，完成日去重，兩章都�
   x.w.state.completed.NUM20 = today;
   x.notify('complete');
   assert.deepEqual(start().map(b => b.dataset.key), ['NUM21', 'NUM20']);
-  assert.match(start()[1].textContent, /民數記 第20章 · 回顧這一章/);
+  assert.match(start()[1].textContent, /民數記 第20章 · 重新閱讀/);
   assert.doesNotMatch(x.host.textContent, /水與曠野/);
   x.w.state.completed.NUM21 = today;
   x.notify('cloud');
-  assert.ok(start().every(b => b.textContent.includes('回顧這一章')));
+  assert.ok(start().every(b => b.textContent.includes('重新閱讀')));
   assert.match(x.host.textContent, /累積靈修 1 天 · 完成 2 章/);
   assert.ok(x.btn('days').children[1].children[1].classList.contains('jh-lit'));
 });
@@ -618,7 +618,7 @@ test('等待開章時同步重排合併日，翻開提示移到同一章的新�
   assert.equal(other.getAttribute('aria-busy'), 'true');
   wait.resolve('stale');
   await tick();
-  assert.match(other.textContent, /回顧這一章/);
+  assert.match(other.textContent, /重新閱讀/);
   assert.equal(other.getAttribute('aria-busy'), null);
 });
 
@@ -709,13 +709,13 @@ test('合併日主次鈕都明示章名，專屬題名、通用章、回顧、�
   check('民數記 第20章 · 開始今日靈修', '民數記 第21章 · 開始今日靈修');
   x.w.state.completed.NUM20 = today;
   x.notify('complete');
-  check('民數記 第21章 · 開始今日靈修', '民數記 第20章 · 回顧這一章');
+  check('民數記 第21章 · 開始今日靈修', '民數記 第20章 · 重新閱讀');
   x.w.state.completed.NUM21 = today;
   x.notify('complete');
   x.w.failChapter = true;
   buttons()[0].fire('click');
   await tick();
-  check('民數記 第20章 · 回顧這一章', '民數記 第21章 · 回顧這一章');
+  check('民數記 第20章 · 重新閱讀', '民數記 第21章 · 重新閱讀');
   const single = world();
   await single.mount();
   assert.equal(single.btn('start').textContent, '開始今日靈修');
@@ -741,6 +741,6 @@ test('合併日主鈕的章名、分隔點、動作分開排，讀屏及載入�
   assert.equal(btn.getAttribute('aria-label'), '開始今日靈修，民數記 第21章');
   x.w.state.completed.NUM21 = today;
   x.notify('complete');
-  assert.equal(x.btn('start').children[0].children[2].textContent, '回顧這一章');
-  assert.equal(x.btn('start').getAttribute('aria-label'), '回顧這一章，民數記 第20章');
+  assert.equal(x.btn('start').children[0].children[2].textContent, '重新閱讀');
+  assert.equal(x.btn('start').getAttribute('aria-label'), '重新閱讀，民數記 第20章');
 });

@@ -209,7 +209,7 @@ test('calm first focus and all four accessible steps, previous and finish',() =>
   assert.equal(x.skip.textContent,'略過');
   assert.equal(x.prev.textContent,'上一處');
   const steps = [
-    '開始靈修 每天的經文從這裡翻開。讀過的章，也從這裡回顧。',
+    '開始靈修 每天的經文從這裡翻開。讀過的章，也從這裡重讀。',
     '月曆補讀 想補讀，或看其他日期，從這裡選。',
     '旅程回顧 讀過的章、日記和書卷進度都在這裡。',
     '我的旅人 看穿搭和收藏，成就、人物冊也在這裡。'

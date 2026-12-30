@@ -83,7 +83,7 @@ test('舊的那次送達、補了默想的新版還在待送：不說已存好�
   const x = world(), s = () => x.run('saveStateNow()'); x.w._mainSaved = { uid: 'u1', keys: new Set(['NUM4']) };
   x.run(`watchChapterSave('NUM4', 'r1'); _reflCloud.add('u1|NUM4|r1'); _markSaved('u1', 'NUM4', 'create'); _writeChapterPending('u1', [${JSON.stringify(entry('NUM4', { hasReflection: true, reflId: 'r1' }))}])`);
   assert.equal(s(), 'phone'); x.run("_writeChapterPending('u1', [])"); assert.equal(s(), 'saved');
-  x.run("_saveWatch.saved.clear(); _markSaved('u1', 'NUM4', 'noop-notext')"); assert.equal(s(), 'partial'); assert.match(x.run('SAVE_TEXT.partial'), /日記裡看不到/);
+  x.run("_saveWatch.saved.clear(); _markSaved('u1', 'NUM4', 'noop-notext')"); assert.equal(s(), 'partial'); assert.match(x.run('SAVE_TEXT.partial'), /日記列表會先顯示那一筆/);
 });
 test('斷網時同一筆不重複排隊；默想超過上限時，減少仍寫得進去', async () => {
   const x = world(); let n = 0, go; const send = () => { n++; return new Promise(r => { go = r; }); }; x.w.send = send;
