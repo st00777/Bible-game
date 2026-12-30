@@ -536,7 +536,7 @@ function _flowActions(r, p, live) {
     confirm: on(k => { const ok = confirmChoice(k); if (ok) _paintChoice(getChapter(selectedChapter), k); return ok; }),   // 舊畫面同步畫好，中途退回去才接得上
     pick: on(interactPick), unpick: on(interactUnpick), match: on(interactMatchTap), hint: on(interactHint), clear: on(interactClear),
     interactDone: on(() => { if (interactView()?.ready) interactDone(); }), interactSkip: on(interactSkip),
-    draft: on(setReflDraft), ask: on(() => askCompanion()), stopAsk: see(cancelCompanion), complete: on(completeChapter), replay: on(replayReward), retryLate: on(_saveLate), copy: on(copyText), commit: on(pickCommit), wear: on(wearItem),
+    draft: on(setReflDraft), ask: on(() => askCompanion()), stopAsk: on(cancelCompanion), complete: on(completeChapter), replay: on(replayReward), retryLate: on(_saveLate), copy: on(copyText), commit: on(pickCommit), wear: on(wearItem),
     openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()),
     back: on(() => _flowShow(p, false)), finish: on(key => _flowFinish(r, key)),
   });
@@ -560,7 +560,8 @@ function _flowOpen(r, live) {
       update(v) { read.update(v); if (!_finishing()) ui?.update(); },   // 完成中的通知比領獎早到，先不重畫
       unmount() {
         cancelCompanion();
-        if (_rewardPresenter) setRewardPresenter(null);   // 領獎開著時被收掉：成就要放行
+        if (_ownerDrifted()) { _rewardPresenter = null; _dropCeremony(); }   // 別的分頁換了人：上一個人的成就不放給下一個人看
+        else if (_rewardPresenter) setRewardPresenter(null);   // 領獎開著時被收掉：成就要放行
         try { ui?.unmount(); } catch (e) {}
         box.remove();
         read.unmount();
@@ -593,7 +594,7 @@ function _flowShow(p, on) {
 // key＝同日另一章：成就都判定完、播完再開；個人資料的提問留到下一次領獎，不蓋在剛打開的章上
 function _flowFinish(r, key) {
   if (_finishing()) return;
-  if (!_rewardView) return _close(r, 'back');
+  if (!_rewardView || _ownerDrifted()) return _close(r, 'back');
   _rewardPresenter = null;
   if (key) pendingProfileNudge = false;
   _close(r, 'back');
@@ -720,7 +721,7 @@ function _close(r,how) {
   }
   if (how === 'back') {
     exitFocusMode({noScroll:true});
-    r.module?.cover(false,p.key);
+    r===_homeRun&&r.module?.cover(false,p.key);
   } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
 }
 function homeReadingCheck() {
@@ -3495,16 +3496,17 @@ function renderInteract(data, done) {
     // 已完成章重看：有 interact 紀錄 → 直接顯示經文對照＋當時的回饋；
     // 舊紀錄沒 interact 欄位（改章前完成的人）→ 照舊顯示四格，絕不猜成「先跳過」；完全沒紀錄 → 當未操作呈現。
     ia.innerHTML = '<div class="ia-sub">載入中…</div>';
-    const myCh = selectedChapter;
+    const myCh = selectedChapter, st = interactState, uid = currentUser.uid;
+    const same = () => selectedChapter === myCh && interactState === st && currentUser?.uid === uid && !_ownerDrifted();   // 同一個人、同一次開章才算數
     // 讀取逾時（2026-10-21 code review 第 4 項）：網路卡住時 8 秒後當未操作呈現，不讓畫面停在「載入中…」；
     // 之後資料才回來就不理它（settled），免得畫面中途換掉。
     let settled = false;
-    const fallback = () => { if (settled) return; settled = true; if (selectedChapter === myCh && interactState) renderInteractUI(); };
+    const fallback = () => { if (settled) return; settled = true; if (same()) renderInteractUI(); };
     const timer = setTimeout(fallback, 8000);
     db.collection('users').doc(currentUser.uid).collection('chapters').doc(chapterKey(myCh)).get().then(doc => {
       if (settled) return;
       settled = true; clearTimeout(timer);
-      if (selectedChapter !== myCh || !interactState) return;   // 玩家已換章
+      if (!same()) return;   // 玩家已換章、重開，或換了人
       const rec = doc.exists ? doc.data() : null;
       if (rec && rec.interact && rec.interact.result) {
         interactState.locked = true;
