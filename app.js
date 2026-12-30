@@ -450,11 +450,12 @@ async function loadFromFirestore(uid, opts) {
 // ==== HOME PAGES START ====
 // 新首頁的月曆、旅程回顧、我的旅人、日記：開關、藏起來、收掉（CC，2026-12-30；介面卡 C2c 第 4 節）。
 // 資料出口與動作在 ui/home/pages-data.js，按了入口才載，首頁不變重。這裡不寫任何進度。
-const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'guide.js': ['Guide', 'tour'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
+const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
 function _pagesOpen(r, page, live) {
   if (r.pages || r.page) return r.pages?.wait;
+  _tourClose(r, true);
   const p = r.pages = { page, on: false, y: 0, opened: Date.now(), from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
-  return p.wait = Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
+  return p.wait = Promise.all([...Object.keys(_pageFiles), ...(page === 'welcome' ? ['guide.js'] : [])].map(_homeFile)).then(() => {
     if (r.pages !== p) return;
     if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return _pagesClose(r);
     p.box = document.createElement('div');
@@ -463,7 +464,7 @@ function _pagesOpen(r, page, live) {
     p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && !r.page && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
     document.addEventListener('keydown', p.key, true);   // 先聽：讀經時這裡藏著、不理；不然同一次 Esc 收完閱讀又會把這頁也收掉
     _pagesShow(r, true);
-  }).catch(() => { if (r.pages !== p) return; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
+  }).catch(() => { if (r.pages !== p) return; p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
 }
 // 讀某一章時整頁藏著、不拆掉：返回時還在同一天、同一個捲動位置（按下去時就記，開章會先捲到頂）
 function _pagesShow(r, on) {
@@ -505,7 +506,7 @@ function _pagesClock(r) {
 // ==== HOME GUIDE START ====
 // 改版教學：什麼時候出現、看過沒有、帶路的開關（CC，2026-12-30；介面卡 C4 第 4 節）。畫面在 ui/home/guide.js。只讀進度，一個字都不寫。
 // 看過了只記在這支手機、每個人各一筆（jr1:guide:{帳號}，訪客 guest），值只有教學版本。不確定是誰就不讀不寫；手機存不進去就只記這次。
-const GUIDE_VERSION = '1';
+const GUIDE_VERSION = '1', _guideFile = { 'guide.js': ['Guide', 'tour'] };   // 分開載：教學壞了，月曆、旅人、設定照樣打得開
 const _guideMem = new Set();
 let _bootPrompts = false;   // 開機那幾個彈窗（儀式、公告）還沒輪完
 function guideSeen() {
@@ -528,25 +529,33 @@ function _guideOffer() {
   if (!r || !idle() || r.host.inert) return;
   const busy = () => r.started || r.page || r.pages || _hBody.contains('focus-mode');
   if (busy()) { r.offered = true; return; }
-  Promise.all(Object.keys(_pageFiles).map(_homeFile)).then(() => {
+  Promise.all([...Object.keys(_pageFiles), 'guide.js'].map(_homeFile)).then(() => {
     if (!idle() || r.host.inert) return;   // 被視窗蓋住：關掉後會再叫一次
     r.offered = true;
     if (!busy()) r.actions.openPage('welcome');
   }).catch(() => {});
 }
-// 帶路：先回封面，再一處一處指。voluntary＝從改版卡進來的，走完或略過才算看過
+// 帶路：先回封面，再一處一處指。auto＝從改版卡進來的，走完、略過、或自己去開別的地方都算看過
 function _tourOpen(r, p) {
   const auto = p.page === 'welcome', opened = p.opened;
   p.quiet = true;
   _pagesClose(r, true);
   if (r !== _homeRun || r.tour) return;
   window.scrollTo({ top: 0 });
-  const t = r.tour = {};
-  const end = () => { if (r.tour !== t) return; r.tour = null; if (auto) _guideDone(r, opened); };
-  try { t.ui = window.JourneyGuide.tour(r.host, Object.freeze({ isGuest: !currentUser, end })); }
+  const t = r.tour = { auto, opened };
+  const leave = seen => () => { if (r.tour !== t) return; r.tour = null; if (seen && auto) _guideDone(r, opened); r.host.querySelector('[data-act="start"]')?.focus({ preventScroll: true }); };
+  try { t.ui = window.JourneyGuide.tour(r.host, Object.freeze({ isGuest: !currentUser, look: () => ({ night: _isNight(), calm: _rdCalm() }), end: leave(true), cancel: leave(false) })); }
   catch (e) { if (r.tour === t) r.tour = null; }
 }
-function _tourClose(r) { const t = r.tour; r.tour = null; try { t?.ui?.close(); } catch (e) {} }
+// own＝玩家自己去開別的地方或開始讀；其餘（換人、擋板、出錯）不算看過
+function _tourClose(r, own) {
+  const t = r.tour;
+  if (!t) return;
+  r.tour = null;
+  try { t.ui?.close(); } catch (e) {}
+  if (own && t.auto) _guideDone(r, t.opened);
+}
+function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r.module?.cover(false); } }   // 不是玩家自己關的：不記
 // ==== HOME GUIDE END ====
 
 // ==== HOME ADAPTER START ====
@@ -596,7 +605,7 @@ function _homeFile(file) {
       reject(new Error(file));
     }
     el.onerror = ()=>finish(false);
-    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file];
+    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file]||_guideFile[file];
     const timer = api&&setTimeout(el.onerror,10000);
     el.onload = ()=>{
       const [name,method] = api||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
@@ -665,6 +674,7 @@ function _close(r,how) {
 }
 function homeReadingCheck() {
   const r = _homeRun, p = r?.page || r?.old;
+  if (r && (!_homeReady() || r.seq !== _authSeq)) { _tourClose(r); _welcomeClose(r); }
   if (!p || p.key === chapterKey(selectedChapter) && _homeReady() && r.seq === _authSeq) return;
   if (r.page) return _close(r);
   p.cancel?.();
@@ -760,7 +770,8 @@ function _homeActions(r) {
       const key = getChapterInfo(id)?.chapter;
       if (key == null) return;
       r.started = true;
-      _tourClose(r);
+      _tourClose(r, !a);
+      _welcomeClose(r);
       _close(r);
       r.old?.cancel?.();
       r.old = null;
@@ -2742,7 +2753,7 @@ function renderAvatar() {
   else {
     hint.classList.remove('hidden');
     const rem = 3 - days;
-    document.getElementById('unlock-sub').innerHTML = `再完成 <strong>${rem} 天</strong>靈修解鎖衣櫃 👗`;
+    
     const dots = document.getElementById('unlock-dots');
     dots.innerHTML = '';
     for (let i=0;i<3;i++) {
@@ -5651,7 +5662,7 @@ document.addEventListener('DOMContentLoaded', () => {
       { id: 'version', when: () => shouldShowVersionNotice(localStorage.getItem('last_seen_version'), GAME_VERSION, _suppress),
         show: () => { _versionNoticeShown = true; showVersionNotice(); }, delay: 600 },
       { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_homeEnabled(),
-        show: () => openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
+        show: () => _homeEnabled() ? startupPromptNext() : openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },   // 等的時候換成新首頁：讓給新教學
     ];
     _bootPrompts = true;
     startupPromptNext();

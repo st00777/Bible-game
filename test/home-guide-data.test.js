@@ -50,15 +50,27 @@ test('檔案載不到：不擋人、不提示、不記看過', async () => {
   const x = await start(); const f = x.run("_homeFile"); x.w._homeFile = n => n === 'guide.js' ? Promise.reject(Error('x')) : f(n); await x.offer(); assert.deepEqual(plain([x.mounts(), x.marks()]), ['', []]);
 });
 test('帶路：回封面再開；走完才算看過、只送一次；從說明頁來的不碰記號', async () => {
-  const x = await start(); await x.offer(); x.act.tour(); await tick(); assert.ok(x.log.includes('tour')); assert.ok(!x.run('_homeRun.pages')); assert.deepEqual(plain(Object.keys(x.tour)), ['isGuest', 'end']); assert.deepEqual(plain([x.marks(), x.sent]), [[], []]);
+  const x = await start(); await x.offer(); x.act.tour(); await tick(); assert.ok(x.log.includes('tour')); assert.ok(!x.run('_homeRun.pages')); assert.deepEqual(plain(Object.keys(x.tour)), ['isGuest', 'look', 'end', 'cancel']); assert.deepEqual(plain([x.marks(), x.sent]), [[], []]);
   x.run("_homeDraw(_homeRun, 'day')"); assert.ok(x.log.includes('tour update')); x.tour.end(); x.tour.end(); assert.equal(x.marks().length, 1); assert.equal(x.sent.length, 2);
-  const y = await start({ page: 'guide' }); assert.equal(y.act.guide().auto, false); y.act.openGuide(); assert.deepEqual(y.sent, [['tutorial_open', { source: 'menu' }]]); y.act.tour(); await tick(); y.tour.end(); assert.deepEqual(plain([y.marks(), y.sent.length]), [[], 1]);
+  const y = await start({ page: 'guide' }); assert.equal(y.act.guide().auto, false); assert.equal(await y.act.openGuide(), true); assert.deepEqual(y.sent, [['tutorial_open', { source: 'menu' }]]); y.act.tour(); await tick(); y.tour.end(); assert.deepEqual(plain([y.marks(), y.sent.length]), [[], 1]);
 });
-test('帶路中：開始讀、換人、收掉都立刻收；不記不送；晚到的結束無效', async () => {
-  for (const how of ['_tourClose(_homeRun)', 'homeUnmount()', "_homeRun.actions.startChapter(_homeRun.view.primaryKey || 'NUM9')"]) { const x = await start(); await x.offer(); x.act.tour(); await tick(); x.run(how); assert.ok(x.log.includes('tour close'), how); x.tour.end(); assert.deepEqual(plain([x.marks(), x.sent]), [[], []], how); }
+test('帶路中：換人、擋板、收掉、出錯都立刻收，不記不送；晚到的結束無效', async () => {
+  for (const how of ['_tourClose(_homeRun)', 'homeUnmount()', "document.getElementById('login-busy') || (_homeVisible = () => false); homeReadingCheck()"]) { const x = await start(); await x.offer(); x.act.tour(); await tick(); x.run(how); assert.ok(x.log.includes('tour close'), how); x.tour.end(); assert.deepEqual(plain([x.marks(), x.sent]), [[], []], how); }
+  const c = await start(); await c.offer(); c.act.tour(); await tick(); c.tour.cancel(); c.tour.end(); assert.deepEqual(plain([c.marks(), c.sent]), [[], []], '四處都找不到');
+});
+test('帶路中自己去開別頁或開始讀：收掉、算看過；之後還能再帶一次', async () => {
+  for (const how of ["_homeRun.actions.openPage('calendar')", "_homeRun.actions.startChapter(_homeRun.view.primaryKey || 'NUM9')"]) { const x = await start(); await x.offer(); x.act.tour(); await tick(); x.run(how); await tick(); assert.ok(x.log.includes('tour close'), how); assert.equal(x.marks().length, 1, how); assert.equal(x.sent.length, 2, how); assert.equal(x.run('_homeRun.tour'), null); }
+});
+test('改版卡畫不出來、擋板出現、接續讀經：收掉、不記；回封面不再冒出來', async () => {
+  const x = await start(); x.w.__boom = true; x.run('_pagesShow = () => { throw Error("x"); }'); await x.offer(); assert.deepEqual(plain([x.marks(), x.sent]), [[], []]); assert.ok(!x.run('_homeRun.pages'));
+  const y = await start(); await y.offer(); y.run('_homeVisible = () => false; homeReadingCheck()'); assert.ok(!y.run('_homeRun.pages')); assert.deepEqual(plain(y.marks()), []);
+  const z = await start(); await z.offer(); z.run("_homeRun.actions.startChapter('NUM9', { key: 'NUM9', readerOpen: true, scrollY: 0 })"); await tick(); assert.ok(!z.run('_homeRun.pages')); assert.deepEqual(plain(z.marks()), []);
+});
+test('教學檔載不到：月曆照開；從設定打開說明會提示、不記事件', async () => {
+  const x = await start(), f = x.run('_homeFile'); x.w._homeFile = n => n === 'guide.js' ? Promise.reject(Error('x')) : f(n); x.run("_homeRun.actions.openPage('calendar')"); await tick(); assert.equal(x.mounts(), 'mount calendar'); assert.equal(await x.act.openGuide(), false); assert.deepEqual(plain(x.sent), []);
 });
 test('舊說明讓路：開機隊列與建完角色兩處，新首頁開著都不跳；隊列跑完才輪到教學', () => {
   assert.match(app, /when: \(\) => !localStorage\.getItem\('tut_done'\) && !_homeEnabled\(\)/); assert.match(app, /if \(!localStorage\.getItem\('tut_done'\) && !_homeEnabled\(\)\) openTutorial\('setup'\)/);
-  assert.equal(app.match(/(?<!function )openTutorial\((?!source)/g).length, 2); assert.match(app, /if \(!p\) \{ _bootPrompts = false; _guideOffer\(\); return; \}/); assert.match(app, /_bootPrompts = true;\n    startupPromptNext\(\);/);
+  assert.match(app, /show: \(\) => _homeEnabled\(\) \? startupPromptNext\(\) : openTutorial\(/); assert.equal(app.match(/(?<!function )openTutorial\((?!source)/g).length, 2); assert.match(app, /if \(!p\) \{ _bootPrompts = false; _guideOffer\(\); return; \}/); assert.match(app, /_bootPrompts = true;\n    startupPromptNext\(\);/);
   const g = app.match(/HOME GUIDE START ====[\s\S]*?HOME GUIDE END/)[0]; assert.doesNotMatch(g, /saveState\(|\.set\(|fetch\(|innerHTML|state\.\w+\s*=[^=]|state\s*=[^=]/); assert.equal(g.match(/localStorage\.\w+\([^)]*/g).length, 2);
 });

@@ -121,13 +121,13 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
 });
 
 test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准七張', () => {
-  assert.ok(Buffer.byteLength(adapter) <= 13500);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關；C4 多接帶路的收掉與暫停
+  assert.ok(Buffer.byteLength(adapter) <= 13700);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關；C4 多接帶路的收掉與暫停
   assert.ok(gzipSync(read('ui/home/pages-data.js')).length <= 7200);   // C3 多接設定與更新公告；C4 多接教學
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).filter(f => !FLOW.includes(f) && !PAGES.includes(f)).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
   const flow = app.match(/const _flowFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);
   assert.deepEqual(flow.sort(), [...FLOW].sort());   // C2b：讀完往下才載，另外算
   const pages = app.match(/const _pageFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);
-  assert.deepEqual(pages.sort(), [...PAGES, 'gear-refs.js', 'wear.js', 'art.js', 'leaves.css', 'flow.css'].sort());   // C2c：按了入口才載
+  assert.deepEqual(pages.sort(), [...PAGES.filter(f => f !== 'guide.js'), 'gear-refs.js', 'wear.js', 'art.js', 'leaves.css', 'flow.css'].sort());   // C2c：按了入口才載
   assert.ok(gzipSync(js).length + gzipSync(css).length + ['leaves.css', 'view-model.js', ...NEW].reduce((n, f) => n + gzipSync(read('ui/home/' + f)).length, 0) <= 40000);
   const files = ['avatar', 'arrival', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
   const dir = path.join(__dirname, '../img/home');

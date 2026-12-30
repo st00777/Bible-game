@@ -128,7 +128,12 @@ function _pageActions(r, p, live) {
   };
   return Object.freeze({
     settings: see(() => settingsView(r)), changelog: see(changelogView), guide: see(() => guideView(r, p)),
-    openGuide: on(() => { track('tutorial_open', { source: 'menu' }); return true; }), tour: on(() => _tourOpen(r, p)),
+    openGuide: on(async () => {   // 檔案現載；true＝可以切過去
+      const ok = await _homeFile('guide.js').then(() => true, () => false);
+      if (!mine()) return false;
+      if (ok) track('tutorial_open', { source: 'menu' }); else showToast('這一頁暫時打不開，請再試一次');
+      return ok;
+    }), tour: on(() => _tourOpen(r, p)),
     login: on(sign(true)), logout: on(sign(false)), openProfile: on(openProfileSheet), openMessages: on(openMyMessages), openReset: on(() => openOverlay('reset-overlay')),
     setFont: on(k => { if (['sm', 'md', 'lg'].includes(k)) setFontSize(k); }), setCommit: on(v => { if (!!v !== commitAskEnabled()) toggleCommitAsk(); }),
     setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (HOME_STAGE === 'choice') setHomeChoice(false); }),
