@@ -31,7 +31,7 @@
       group.append(el('p', 'note', note));
       return group;
     }
-    const number = n => n.toLocaleString('en-US');
+    const number = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
     const max = Math.max(...roster.map(row => row[1]));
     const chart = el('ol', 'chart');
     chart.setAttribute('aria-label', '十二支派人數，按經文順序');
@@ -85,6 +85,8 @@
     let motions = [];
     const seen = new Set([0]);   // 預設景不算；玩家第一次切到某景才記 reader_spot（沿用第一輪「看了第幾個觀察點」口徑）
     const swap = button('still', 'swap');
+    // 按下的陰影照常顯示，放開時直接復原，避免共用的 .01ms 轉場殘留。
+    swap.style.transitionProperty = 'none';
     const intro = el('div', 'question',
       el('div', 'label', el('h3', 'ask', '什麼時候該出發？'), swap),
       el('p', 'key', '圖中有圍幕圍起來的那一座是帳幕，上方是遮蓋帳幕的雲彩，夜間形狀如火。百姓照耶和華的吩咐，看雲彩安營、起行。出埃及記稱它日間雲柱、夜間火柱。'));
@@ -120,6 +122,11 @@
     }
     const view = tableau();
     function paint(target, i) {
+      // 每次切景都先撤下舊標籤。即使連點，也從不可見重新等這一景過半。
+      if (target.frame.classList.contains('jr-moving')) {
+        target.name.textContent = '';
+        void target.name.offsetWidth; // 先套用 :empty，再讓同一影格的新文字淡入
+      }
       target.frame.dataset.view = i;
       target.frame.setAttribute('aria-label', alt + visual[i][2]);
       target.name.textContent = visual[i][0];
@@ -195,7 +202,7 @@
           }
         }
       }
-      swap.textContent = still ? '逐景切換' : '靜態並讀';
+      swap.textContent = still ? '一次看一張' : '三張圖一起看';
       select(current, false);
     }
     function reduceChanged() {
@@ -277,25 +284,35 @@
 
   function reading(ctx) {
     const box = el('section', 'reading');
-    if (ctx.readDone) {
-      box.append(status('已讀 🏅'));
-      return { box, gain() {} };
-    }
-    const link = el('a', 'link', '前往閱讀完整章節', el('span', 'duration', '約' + ctx.readTime + '分鐘 →'));
+    const link = el('a', 'link', '到 Bible.com 讀整章', el('span', 'duration', '（約 ' + ctx.readTime + ' 分鐘）'));
     link.href = ctx.bibleLink;
     link.target = '_blank';
     link.rel = 'noopener';
     link.dataset.act = 'bible_com';
-    if (!ctx.isNight) box.append(el('p', 'encourage', '📖 建議先讀完整章節再開始遊戲，能讓今日靈修更有深度。'));
-    const reward = el('strong', 'reward', '讀完回來可獲得閱讀勳章 +15 XP！'), hint = el('small', 'hint');
-    function gain(on) {   // 已完成或已領過：不再承諾 +15
-      reward.style.display = on ? '' : 'none';
-      hint.textContent = on ? '若已透過其他方式讀完這章，可點此領取獎勵（+15 XP）' : '若已透過其他方式讀完這章，可點此記下這次閱讀';
+    const already = button('already', 'already', '我已經讀過整章');
+    const row = el('div', 'read-actions', link, already);
+    const suggestion = el('p', 'encourage', '建議先讀整章，再往下走。');
+    const hint = el('small', 'hint');
+    let readDone = false;
+    function gain(on) {
+      if (readDone) return;
+      hint.textContent = '點連結或按「我已經讀過整章」，會記為已讀' + (on
+        ? '，加 15 XP。' : '；這章不再加 XP。');
     }
-    gain(ctx.xpReady !== false);
-    box.append(reward, el('p', 'optional', ctx.isNight ? '也可以直接繼續。' : '當然，你也可以直接繼續進行遊戲。'), link,
-      button('already', 'already', '✅ 我已經讀過這章了', hint));
-    return { box, gain };
+    function complete(focus) {
+      if (readDone) return;
+      readDone = true;
+      suggestion.remove();
+      hint.remove();
+      const message = status('已讀 🏅');
+      message.tabIndex = -1;
+      already.replaceWith(message);
+      if (focus) message.focus({ preventScroll: true });
+    }
+    if (!ctx.late) box.append(suggestion);
+    if (ctx.readDone) complete(false);
+    else gain(ctx.xpReady !== false);
+    return { box, row, gain, complete, showHint() { if (!readDone) box.append(hint); } };
   }
 
   function mount(host, ctx, actions) {
@@ -306,9 +323,11 @@
     const root = el('div', 'root');
     root.tabIndex = -1;
     if (ctx.isNight) root.classList.add('jr-night');
+    const shell = ctx.shell === true;
     const header = el('header', 'header',
-      el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')),
-      el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級')));
+      el('div', 'title', el('h2', 'chapter', ctx.full), el('span', 'time', '約 ' + ctx.readTime + ' 分鐘')));
+    const tools = shell ? null : el('div', 'tools', button('close', 'tool', '收起'), button('font', 'tool', 'Aa 字級'));
+    const read = reading(ctx);
     const body = el('div', 'body');
     const verse = el('blockquote', 'verse', el('p', 'quote', ctx.verse), el('cite', 'ref', ctx.verseRef));
     const figure = el('figure', 'figure');
@@ -322,22 +341,24 @@
     } else {
       body.append(verse);
     }
-    if (guide.intro) body.append(el('p', 'intro', guide.intro));
+    const verseHeading = el('h3', 'heading', '今日金句');
+    verse.before(verseHeading);
+    if (guide.intro) body.append(el('h3', 'heading', '導讀'), el('p', 'intro', guide.intro));
     if (diagram) body.append(diagram.rules, diagram.after);
     if (guide.focus) body.append(el('section', 'focus', el('h3', 'heading', '今天看這裡'), el('p', 'text', guide.focus)));
 
-    const list = el('section', 'spots', el('h3', 'heading', ctx.isNight ? '觀察點' : '畫裡的觀察點'),
+    const list = el('section', 'spots', el('h3', 'heading', ctx.late ? '觀察點' : '畫裡的觀察點'),
       el('span', 'optional', '可自由選讀'));
     const points = [];
     let timer, image, cloudCleanup;
     if (study) {
-      // 自由略過：頁首「直讀金句」跳過整個圖區
-      const direct = button('direct', 'direct', '直讀金句 ↓');
+      // 自由略過：頁首「看金句」跳過整個圖區
+      const direct = button('direct', 'direct', '看金句');
       header.querySelector('.jr-title').append(direct);
       verse.tabIndex = -1;
       direct.addEventListener('click', () => {
         verse.focus({ preventScroll: true });
-        verse.scrollIntoView({ block: 'start', behavior: 'instant' });
+        verseHeading.scrollIntoView({ block: 'start', behavior: 'instant' });
       }, options);
       cloudCleanup = mountCloud(figure, ctx, actions, events.signal);
     } else if (scene) {
@@ -349,13 +370,17 @@
       scene.spots.forEach(({ x, y, title, ref, text }, idx) => {
         const no = String(idx + 1);
         const marker = button('spot', 'marker', el('span', 'disc', no));
-        marker.style.left = x + '%';
+        // 民 20 使用 cover 置中裁切。以放大後的原圖寬度換算距離中心的偏移。
+        marker.style.left = x + '%'; // 舊 WebView 會忽略不認得的容器單位
+        if (!diagram) marker.style.left = `calc(50% + ${x - 50} * max(1cqw, 1280cqh / 854))`;
         marker.style.top = y + '%';
         marker.setAttribute('aria-label', no + ' ' + title);
         const seen = el('span', 'seen');
         const entry = button('spot', 'entry', el('span', 'disc', no), title, seen, el('span', 'ref', ref));
         const note = el('p', 'observation', text);
         note.id = 'jr-' + key + '-spot-' + no;
+        note.tabIndex = -1;
+        note.prepend(el('strong', 'heading', no + ' ' + title + '　'), el('span', 'ref', ref + '　'));
         note.hidden = true;
         for (const control of [marker, entry]) {
           control.dataset.idx = idx;
@@ -371,8 +396,6 @@
       body.append(list);
     }
     body.append(guidePanels(guide));
-    const { box: read, gain } = reading(ctx);
-    body.append(read);
     if (ctx.merged) {
       const siblings = ctx.merged.siblings.map(k => ctx.bookName + ' ' + k.slice(ctx.bookKey.length) + ' 章');
       body.append(el('p', 'notice', '今天另有' + siblings.join('、') + '，回到首頁就看得到。'));
@@ -385,13 +408,100 @@
     }
     finished(ctx);
     body.append(doneLine);
-    body.append(button('proceed', 'proceed', '往下：今日情境 ↓'));
+    const proceed = button('proceed', 'proceed', ctx.nextText ?? '往下：今日情境 ↓');
+    body.append(proceed);
+    if (actions.openNotes) body.append(button('notes', 'notes', '今天的心情（選填）'));
     if (ctx.bookIntro) body.append(button('book', 'book', '書卷介紹'));
+    // 先確定閱讀順序。保留原節點，讓 update 在排程途中也能改到即將顯示的兩行字。
     root.append(header);
     if (scene && !diagram) root.append(figure);
     root.append(body);
     // 求助：貼在畫面底部，讀到哪裡都看得到、點一下就開（契約 6.3、K26）
-    root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
+    const blocks = [...root.children];
+    root.replaceChildren();
+    if (!shell) root.append(el('div', 'help', button('feedback', 'ask-help', '求助')));
+    const help = root.lastElementChild;
+    const jobs = [];
+    let stage, artFailed = false;
+    const direct = header.querySelector('.jr-direct');
+    if (direct) direct.disabled = true;
+    // 分開第一次使用的字型與長段文字，保留子節點身分及原本順序。
+    function appendLater(parent, child) {
+      child.remove();
+      jobs.push(() => parent.append(child));
+    }
+    for (const block of blocks) {
+      jobs.push(() => {
+        if (block === figure && artFailed) return;
+        if (help) root.insertBefore(block, help);
+        else root.append(block);
+        if (block === header) void header.offsetHeight;
+      });
+      if (block === header) {
+        // 章名、時間與直讀鈕用的字型不同。先單獨排好章名，再掛其他控制項。
+        const title = header.querySelector('.jr-title');
+        appendLater(title, title.querySelector('.jr-time'));
+        if (direct) appendLater(title, direct);
+        if (tools) appendLater(header, tools);
+        appendLater(header, read.box);
+        appendLater(read.box, read.row);
+        jobs.push(read.showHint);
+      }
+      if (block === figure && study) {
+        // 首段只顯示問題。圖說、圖層、選景列、解說與並讀區各自讓出主執行緒。
+        const question = figure.querySelector('.jr-question');
+        const keyText = question.querySelector('.jr-key');
+        const panel = figure.querySelector('.jr-stage');
+        const plates = figure.querySelector('.jr-plates');
+        appendLater(question, keyText);
+        plates.remove();
+        for (const part of [...panel.children]) {
+          part.remove();
+          jobs.push(() => { if (panel.parentNode === figure) panel.append(part); });
+        }
+        // fallback 會把 panel 換成純文字，此後不能再把並讀圖掛回去。
+        jobs.push(() => { if (panel.parentNode === figure) figure.append(plates); });
+      }
+    }
+    for (const part of [...body.children]) {
+      jobs.push(() => {
+        if (artFailed && (part === figure || part === list)) return;
+        body.append(part);
+        // 先排好這一段，避免下一幀一次排版金句、導言及民 26 的多段引文。
+        if (part === verse || part === diagram?.purpose || part === diagram?.rules) void part.offsetHeight;
+        if (part === verse && direct) direct.disabled = false;
+      });
+      if (part === verse) appendLater(verse, verse.lastElementChild);
+      if (part === diagram?.roster) {
+        // 先顯示分地規則，再插入十二支派的數據列，最後才加總計。
+        const chart = part.querySelector('.jr-chart');
+        const rows = [...chart.children];
+        chart.replaceChildren();
+        for (let i = 0; i < rows.length; i += 4) {
+          jobs.push(() => chart.append(...rows.slice(i, i + 4)));
+        }
+        appendLater(part, part.querySelector('.jr-total'));
+      }
+      if (part === diagram?.rules) {
+        for (const citation of [...part.children].slice(1)) appendLater(part, citation);
+      }
+    }
+    body.replaceChildren();
+    jobs.push(() => {
+      // 入口已被轉接器收起。若玩家先用了其他控制項或開了求助，不移動焦點。
+      if (document.activeElement === document.body && !document.querySelector('.overlay.show')) {
+        root.focus({ preventScroll: true });
+      }
+    });
+    // 首段多留一個畫格，讓轉接器先收起入口、定位外框。後續仍一次掛一段。
+    function schedule(delay = 32) {
+      if (!jobs.length || events.signal.aborted) return;
+      stage = setTimeout(() => {
+        if (events.signal.aborted) return;
+        jobs.shift()();
+        schedule(8);
+      }, delay);
+    }
 
     function finish(next) {
       if (next) {
@@ -406,18 +516,38 @@
     function toggle(control) {
       const idx = Number(control.dataset.idx);
       const { marker, entry, seen, note } = points[idx];
-      const open = control === marker || note.hidden;
+      // 圖和清單共用一份說明及同一個 aria-controls 目標。
+      const fromImage = control === marker;
+      const open = fromImage || note.hidden || note.parentNode !== list;
+      const previousTop = entry.getBoundingClientRect().top;
+      if (fromImage) {
+        for (const other of points) {
+          if (other.note === note || other.note.parentNode === list) continue;
+          other.note.hidden = true;
+          other.entry.after(other.note);
+          other.marker.setAttribute('aria-expanded', 'false');
+          other.entry.setAttribute('aria-expanded', 'false');
+        }
+        figure.after(note);
+      } else if (note.parentNode !== list) {
+        entry.after(note);
+      }
       note.hidden = !open;
-      for (const item of [marker, entry]) item.setAttribute('aria-expanded', String(open));
+      control.setAttribute('aria-expanded', String(open));
+      (fromImage ? entry : marker).setAttribute('aria-expanded', 'false');
       if (!seen.textContent) {
         seen.textContent = '已看';
         marker.setAttribute('aria-label', marker.getAttribute('aria-label') + '，已看');
         marker.classList.add('jr-seen-marker');
         actions.track('reader_spot', { chapter: key, idx });
       }
-      if (control === marker) {
-        entry.focus({ preventScroll: true });
-        entry.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (fromImage) {
+        note.focus({ preventScroll: true });
+        figure.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else {
+        // 收起上方圖說也保留玩家剛點的列，含沒有 scroll anchoring 的瀏覽器。
+        const delta = entry.getBoundingClientRect().top - previousTop;
+        if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
       }
     }
 
@@ -431,15 +561,12 @@
         case 'feedback': return actions.openFeedback();
         case 'book': return actions.openBookIntro();
         case 'spot': return toggle(control);
+        case 'notes': return actions.openNotes();
         case 'already':
-        case 'bible_com': {
+        case 'bible_com':
+          read.complete(control.dataset.act === 'already');
           actions.markRead(control.dataset.act);
-          const message = status('已讀 🏅');
-          message.tabIndex = -1;
-          read.replaceChildren(message);
-          message.focus({ preventScroll: true });
           break;
-        }
       }
     }, options);
     root.addEventListener('keydown', event => {
@@ -451,15 +578,16 @@
     }, options);
 
     host.replaceChildren(root);
-    root.focus({ preventScroll: true });
+    schedule();
     if (image) {
-      const deadline = performance.now() + 4000;
+      const deadline = start + 4000;
       let settled = false;
       function settle(reason) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         if (reason) {
+          artFailed = true;
           image.removeAttribute('src');
           figure.remove();
           list.remove();
@@ -472,18 +600,20 @@
       }
       image.addEventListener('load', () => settle(performance.now() >= deadline ? 'timeout' : null), options);
       image.addEventListener('error', () => settle('load'), options);
-      timer = setTimeout(() => settle('timeout'), 4000);
+      timer = setTimeout(() => settle('timeout'), Math.max(0, deadline - performance.now()));
       image.src = 'img/reader/' + scene.art + '.webp';
     }
     return {
-      // 進度變了：只換獎勵與已完成兩行字，焦點、展開的說明、位置都不動
+      // 原地換字，保留焦點與展開的說明。
       update(next) {
-        gain(next.xpReady);
-        finished(next);
+        if (next.nextText !== undefined) proceed.textContent = next.nextText;
+        if (next.xpReady !== undefined) read.gain(next.xpReady);
+        if (next.done !== undefined) finished(next);
       },
       unmount() {
         if (events.signal.aborted) return;
         events.abort();
+        clearTimeout(stage);
         clearTimeout(timer);
         cloudCleanup?.();
         image?.removeAttribute('src');

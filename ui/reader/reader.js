@@ -309,7 +309,7 @@
       already.replaceWith(message);
       if (focus) message.focus({ preventScroll: true });
     }
-    if (!ctx.isNight) box.append(suggestion);
+    if (!ctx.late) box.append(suggestion);
     if (ctx.readDone) complete(false);
     else gain(ctx.xpReady !== false);
     return { box, row, gain, complete, showHint() { if (!readDone) box.append(hint); } };
@@ -347,7 +347,7 @@
     if (diagram) body.append(diagram.rules, diagram.after);
     if (guide.focus) body.append(el('section', 'focus', el('h3', 'heading', '今天看這裡'), el('p', 'text', guide.focus)));
 
-    const list = el('section', 'spots', el('h3', 'heading', ctx.isNight ? '觀察點' : '畫裡的觀察點'),
+    const list = el('section', 'spots', el('h3', 'heading', ctx.late ? '觀察點' : '畫裡的觀察點'),
       el('span', 'optional', '可自由選讀'));
     const points = [];
     let timer, image, cloudCleanup;

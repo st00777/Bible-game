@@ -217,3 +217,10 @@ test('B2 退路：開啟者停用或藏起來時退回主區；擋板在時不�
   x.events.keydown({ key: 'Tab', preventDefault() { stopped = true; } });
   assert.equal(stopped, false); assert.equal(x.active(), x.els['login-busy']);
 });
+
+test('還沒進主畫面：歡迎頁、建角色頁開求助，底下不可操作；關掉後焦點回求助鈕', () => {
+  for (const id of ['welcome-screen', 'setup-screen']) {
+    const x = world(), page = x.node(id), help = x.node('help', page); page.style.display = 'flex'; help.focus();
+    x.openOverlay('feedback-overlay'); assert.equal(page.inert, true); assert.equal(x.main.inert, true); x.closeOverlay('feedback-overlay'); assert.equal(page.inert, false); assert.equal(x.active(), help, id);
+  }
+});

@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const cut = name => app.match(new RegExp('// ==== ' + name + ' START ====\\n([\\s\\S]*?)// ==== ' + name + ' END ====\\n'));
 const adapter = cut('READER ADAPTER'), shell = cut('READER IN HOME');
-if (adapter) adapter[1] = app.match(/^var _show = .*\nconst _nightHour = .*$/m)[0] + '\n' + adapter[1];   // 閱讀顯示的開關，緊鄰在轉接器前面
+if (adapter) adapter[1] = app.match(/^var _show = .*\nconst _nightHour = .*\nconst _sysCalm = .*\nfunction _showReset.*$/m)[0] + '\n' + adapter[1];   // 閱讀顯示的開關，緊鄰在轉接器前面
 
 function sandbox(list = ['NUM9', 'NUM20', 'NUM26']) {
   const c = loadContent(path.join(root, 'content.js'));

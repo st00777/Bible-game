@@ -101,7 +101,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
-  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', '_dropDiary', '_dropMessages', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
+  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', '_dropDiary', '_dropMessages', '_showReset', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
   w.calls = calls;
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);

@@ -99,7 +99,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
     isChapterDone: key => !!w.state.completed[w.chapterKey(key)],
     onHomeChanged(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     readerUnmount() {}, reloadForOwner() { calls.push('reload'); }, _loginBusy(v) { w.busy = v; },
-    showToast: msg => calls.push(msg), scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
+    scrollY: 0, matchMedia: () => ({ matches: false }), showToast: msg => calls.push(msg), scrollTo: (opts, top) => calls.push('scroll' + (opts.top ?? top)),
     openChapter: async (key, after) => { calls.push('open' + key); if (w.failChapter) return 'failed'; w.selectedChapter = key; after(); return 'opened'; },
     enterFocusMode: key => { calls.push('enter' + key); document.body.classList.add('focus-mode'); },
     exitFocusMode: opts => { calls.push('leave' + opts.noScroll); document.body.classList.remove('focus-mode'); notify('refresh'); },
@@ -109,7 +109,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const run = s => vm.runInContext(s, w);
   run(read('core.js'));
   if (initial.choice) store.set('jr1:home', '1');
-  run(app.match(/^var _show = .*\nconst _nightHour = .*$/m)[0]);
+  run(app.match(/^var _show = .*\nconst _nightHour = .*\nconst _sysCalm = .*\nfunction _showReset.*$/m)[0]);
   run(flow);
   run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {};');   // 午夜計時另外測（home-pages.test.js）
   run(adapter.replace("HOME_STAGE = 'off'", "HOME_STAGE = '" + stage + "'"));

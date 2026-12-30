@@ -60,7 +60,7 @@
       if (!host) return;
       read.setAttribute('aria-disabled',String(!!b.readDone));
       read.textContent = b.readDone ? '已讀 🏅' : '我已經讀過整章';
-      advice.hidden = b.readDone || b.isNight;
+      advice.hidden = b.readDone || b.late;
       note.hidden = b.readDone;
       note.textContent = b.xpReady ? '點連結或按「我已經讀過整章」，會記為已讀，加 15 XP。' :
         '點連結或按「我已經讀過整章」，會記為已讀；這章不再加 XP。';

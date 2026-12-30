@@ -106,11 +106,11 @@ function entryView(p, key) {
 function settingsView(r) {
   const v = r.view, font = ['sm', 'md', 'lg'].find(k => document.documentElement.classList.contains('fs-' + k)) || 'md';
   return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
-    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: !_show.calm && _rdCalm() }, homeSwitch: HOME_STAGE === 'choice' });
+    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: HOME_STAGE === 'choice' });
 }
 // 更新公告：文字只有舊畫面那一份，這裡照抄成資料
 let _news;
-const changelogView = () => _news ||= _rdZ([...document.querySelectorAll('#page-changelog .log-entry')].map(e => ({
+const changelogView = () => _news?.length ? _news : _news = _rdZ([...document.querySelectorAll('#page-changelog .log-entry')].map(e => ({
   title: e.querySelector('.log-ver')?.textContent.trim() || '', date: e.querySelector('.log-date')?.textContent.trim() || '',
   items: [...e.querySelectorAll('.log-item')].map(i => { const tag = i.querySelector('.log-tag')?.textContent.trim() || ''; return { tag, text: (i.lastElementChild && !i.lastElementChild.classList.contains('log-tag') ? i.lastElementChild : i).textContent.trim() }; }),
 })));
