@@ -483,17 +483,17 @@ test('章畫定稿表所有章的檔名、標題、替代文字與提示一致',
   const x = await setup();
   x.run(read('ui/home/art.js'));
   const art = x.w.JourneyArt;
-  const rows = read('docs/integration/home-leaf-texts.md').split('\n').filter(l=>/^\| [A-Z]/.test(l));
+  const { active,chapters } = require('../tools/phase7/art-manifest');
+  const rows = Object.entries(chapters(active(require('../docs/integration/art-list-v9.json'))).scenes);
   assert.equal(rows.length,22);
-  for (const row of rows) {
-    const [key,plate,title,alt,look] = row.split('|').slice(1,-1).map(t=>t.trim());
+  for (const [key,[plate,title,alt,look]] of rows) {
     const scene = art.forChapter(key,{});
     assert.equal(scene.title,title);
     assert.equal(scene.look,look);
-    assert.equal(scene.plate,plate.slice(1,-1));
+    assert.equal(scene.plate,plate);
     const images = art.paint(scene,{}).querySelectorAll('img');
     const labels = images.map(i=>i.alt).filter(Boolean);
-    assert.deepEqual([...labels],key==='COL3' ? alt.split(/[①②③]/).slice(1).map(t=>t.trim()) : [alt]);
+    assert.deepEqual([...labels],key==='COL3' ? alt : [alt]);
     for (const img of images) {
       if (img.url === 'img/reader/num9-cloud-pillar.webp') assert.equal(key,'NUM9');
       else assert.ok(img.url.startsWith('img/home/leaf/') && fs.existsSync(__dirname+'/../'+img.url));

@@ -64,9 +64,16 @@ test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經�
 const FLOW = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css'];   // C2b：回應、默想、領獎、衣櫃
 const PAGES = ['flow-data.js', 'settings.js', 'guide.js', 'pages-data.js', 'pages.js', 'calendar.js', 'pages.css'];   // C2c：月曆、回顧、旅人、日記
 const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js'];
+const manifest = require('../docs/integration/art-list-v9.json');
+const artRows = require('../tools/phase7/art-manifest').active(manifest);
+const approved = artRows.filter(r => r.用途 === '章畫')
+  .flatMap(r => r.文字.flatMap(t => [t.標題,t.替代文字,t.看畫提示]));
+approved.push(manifest.通用圖.替代文字,
+  artRows.find(r => r.編號 === 'C3').備註.match(/畫面標「([^」]+)」/)[1],
+  artRows.find(r => r.檔名.endsWith('/num9-cloud-pillar.webp')).備註.match(/章畫替代文字改「([^」]+)」/)[1]);
 const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧'];
 test('閱讀用的模組：不接網路、儲存、登入、存檔，不拼 HTML，不夾帶經文與未定稿的字', () => {
-  const corpus = read('docs/integration/cards-v9/C2a.md') + read('docs/integration/home-leaf-texts.md') + EXTRA.join('\n');
+  const corpus = read('docs/integration/cards-v9/C2a.md') + approved.join('\n') + EXTRA.join('\n');
   for (const f of NEW) {
     const s = read('ui/home/' + f), code = s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '')
       .replaceAll('http://www.w3.org/2000/svg', '');
@@ -120,7 +127,7 @@ test('樣式、變數、動畫隔離，按鈕至少 44px、鍵盤焦點、大小
   assert.match(adapter, /setProperty\('--jh-size', 'var\(--fs-body\)'\)/);
 });
 
-test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只准七張', () => {
+test('下載預算按位元組計，兩個檔各自 gzip 後相加，封面只准五張，另有改版卡', () => {
   assert.ok(Buffer.byteLength(adapter) <= 13700);   // C2a-2 多接閱讀、心情、接續（卡片第 6 節）；C2c 多接月曆等三頁的開關；C4 多接帶路的收掉與暫停
   assert.ok(gzipSync(read('ui/home/pages-data.js')).length <= 7400);   // C3 多接設定與更新公告；C4 多接教學
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../ui/home')).filter(f => !FLOW.includes(f) && !PAGES.includes(f)).sort(), ['home.css', 'home.js', 'leaves.css', 'view-model.js', ...NEW].sort());
@@ -129,7 +136,7 @@ test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只�
   const pages = app.match(/const _pageFiles = \{([^}]*)\}/)[1].match(/[\w-]+\.(?:js|css)/g);
   assert.deepEqual(pages.sort(), [...PAGES.filter(f => f !== 'guide.js'), 'gear-refs.js', 'wear.js', 'art.js', 'leaves.css', 'flow.css'].sort());   // C2c：按了入口才載
   assert.ok(gzipSync(js).length + gzipSync(css).length + ['leaves.css', 'view-model.js', ...NEW].reduce((n, f) => n + gzipSync(read('ui/home/' + f)).length, 0) <= 40000);
-  const files = ['avatar', 'arrival', 'dawn', 'icon-census', 'icon-cloud', 'icon-rock', 'wordmark'].map(f => f + '.webp');
+  const files = ['avatar', 'arrival', 'dawn', 'icon-census', 'icon-cloud', 'wordmark'].map(f => f + '.webp');
   const dir = path.join(__dirname, '../img/home');
   assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), [...files, 'leaf'].sort());
   for (const f of files) {
@@ -140,7 +147,8 @@ test('下載預算按位元組計，兩個檔各自 gzip 後相加，圖片只�
 });
 
 test('章畫圖逐張對清單：檔名、大小、指紋都要和素材認定一致，不多不少', () => {
-  const list = JSON.parse(read('test/home-leaf-files.json')), dir = path.join(__dirname, '../img/home/leaf');
+  const list = Object.fromEntries(artRows.filter(r => r.檔名.startsWith('img/home/leaf/'))
+    .map(r => [path.basename(r.檔名), [r.大小,r.指紋]])), dir = path.join(__dirname, '../img/home/leaf');
   const clearance = read('docs/integration/art-clearance-2026-12-27.md');
   assert.deepEqual(fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort(), Object.keys(list).sort());
   for (const [f, [size, hash]] of Object.entries(list)) {
@@ -149,7 +157,8 @@ test('章畫圖逐張對清單：檔名、大小、指紋都要和素材認定�
     const pub = path.join(__dirname, '../public/img/home/leaf', f);
     if (fs.existsSync(path.join(__dirname, '../public'))) assert.ok(fs.readFileSync(pub).equals(bytes), 'public/ 的圖和正本不同：' + f);
     assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), hash, f);
-    assert.ok(size <= (/^(?:sit|stand)\d/.test(f) ? 45000 : 250000), f);
+    if (f === 'stand0.webp') assert.equal(size,43692);
+    else assert.ok(size <= (/^(?:sit|stand)\d/.test(f) ? 40960 : 250000), f);
     const row = clearance.split('\n').find(l => l.includes('/' + f + '`') && l.includes('`' + hash + '`'));
     assert.match(row || '', /\| 是 \|.*James 同意/, f + ' 沒有公開使用認定');
   }

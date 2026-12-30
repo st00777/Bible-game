@@ -273,7 +273,7 @@
       row(p,'我的成就',t.awards + ' 項','awards',null,'star');
       row(p,'人物冊','按相遇的章節翻閱','people',null,'eye');
       diaryLink(p,t);
-      row(p,'設定','字體、帳號、公告','settings',null,'map');
+      row(p,'設定','字體、帳號、公告','settings',null,'sliders');
       button(p,'回首頁','home');
     }
     function jewel(p,item) {

@@ -9,7 +9,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 // 允許公開的檔案（新增要公開的檔案＝在這裡加一行，審過才上）
-const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'schedule.js', 'content.js', 'content-loader.js', 'core.js', 'shared/feedback-schema.js'];
+const PUBLIC_ALLOW = ['index.html', 'bible-game-v2.html', 'app.js', 'app.web.js', 'schedule.js', 'content.js', 'content-loader.js', 'core.js', 'shared/feedback-schema.js'];
 // 書桌主畫面樣品（2026-12-11 James 同意上預覽站給目標朋友試走；靜態頁＋圖，不含金鑰、不連 Firebase）
 PUBLIC_ALLOW.push('hub/index.html', 'hub/desk-v2.webp', 'hub/num-cover.webp', 'hub/book-cover.webp', 'hub/book-page-r.webp', 'hub/book-page-l.webp');
 // 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只公開轉接器會載入的五個檔（第二輪加 cloud.css）；ui/reader/dev/ 測試頁與 fixture 不得出現在 public/

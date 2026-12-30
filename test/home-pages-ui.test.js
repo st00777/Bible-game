@@ -167,6 +167,8 @@ test('traveler, five slots, shared appearance, starter and legacy equipment',() 
   const x = setup('traveler',{ closet:() => [gear,{ ...gear,id:'2',name:'乙帽' },
     { ...gear,id:'3',slot:'body',name:'舊衣',key:'old',ready:false },
     { ...gear,id:'4',slot:'hand',key:null,full:'',from:'初始裝備',name:'杖' }] });
+  assert.match(x.cls('jh-sliders')[0].textContent,/^設定/);
+  assert.match(x.cls('jh-map')[0].textContent,/^旅程回顧/);
   x.t.isGuest = true; x.ui.update(); x.has('訪客'); x.has('累積靈修 3 天'); x.lacks('我的衣櫃');
   x.click('先看看收藏'); assert.equal(x.cls('jh-tabs')[0].children.length,5);
   assert.equal(x.cls('jh-grid')[0].children.length,1);

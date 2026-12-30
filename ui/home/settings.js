@@ -17,6 +17,7 @@
       settings(s,version,ui);
     }
     button(paper,from === 'settings' ? '回設定' : from ? '回到旅人' : '回首頁',from ? 'back' : 'home',null,'jh-footer');
+    if (page === 'settings') ui.fine(paper,'本遊戲美術採用 AI 生成及程式繪製，部分插畫為經文情境的視覺詮釋。歌羅西書第 3 章現代情境插畫中的遠景建築為台北 101。');
   }
 
   function settings(s,version,{ paper,put,block,button,row,fine,login }) {
