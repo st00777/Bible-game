@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const ROOT = path.resolve(__dirname, '..'), { patch, STORE } = require('../scripts/preview-next.js');
+const ROOT = path.resolve(__dirname, '..'), { patch, STORE, body } = require('../scripts/preview-next.js');
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-next-')), dir = path.join(base, 'public');
 test.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -37,4 +37,10 @@ test('前綴隔離：讀寫、列舉、清空都碰不到同網域的正式資�
   ls.setItem('bible_state', 'TEST'); assert.equal(ls.getItem('bible_state'), 'TEST'); assert.equal(ls.length, 1); assert.equal(ls.key(0), 'bible_state'); assert.equal(ls.key(1), null);
   ls.clear(); assert.deepEqual([...ls.m], [['bible_state', 'REAL']]);
   assert.equal(new StorageEvent('next:bible_state').key, 'bible_state'); assert.equal(new StorageEvent('bible_state').key, '(other)'); assert.equal(new StorageEvent(null).key, null);
+});
+test('和正式站比內容：版號與公告不同可以，章節內容差一個字就停', () => {
+  const s = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  const v = s.replace(/(GAME_VERSION = ')[\d.]+/, '$12030.01.01').replace(/(VERSION_NOTES = \[\n)/, "$1  '新公告',\n");
+  assert.notEqual(v, s); assert.equal(body(v), body(s));
+  const i = s.indexOf('verse:'); assert.ok(i > 0); assert.notEqual(body(s.slice(0, i + 10) + '改' + s.slice(i + 10)), body(s));
 });
