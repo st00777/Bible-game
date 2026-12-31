@@ -8,7 +8,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/shared"
 for f in app.js core.js content.js schedule.js shared/feedback-schema.js bible-game-v2.html; do cp "$S/$f" "$OUT/$f"; done
 if grep -q 'src="content/index.js' "$OUT/bible-game-v2.html"; then cp "$S/content-loader.js" "$OUT/"; node "$S/scripts/build-content.js" --out "$OUT/content"   # 分卷只在這個庫外資料夾產生
 elif grep -q 'src="content-loader.js' "$OUT/bible-game-v2.html"; then cp "$S/content-loader.js" "$OUT/"; fi   # 整包過渡版（A4）
-cp -R "$S/img" "$OUT/"; cp "$R/emu-helper.js" "$OUT/"
+cp -R "$S/img" "$OUT/"; cp -R "$S/ui" "$OUT/"; rm -rf "$OUT/ui/reader/dev"; cp "$R/emu-helper.js" "$OUT/"
 python3 - "$OUT" <<'PY'
 import sys,re
 out=sys.argv[1]
