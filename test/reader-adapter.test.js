@@ -326,6 +326,6 @@ test('求助（契約 6.3、K26）：閱讀頁只有一顆、寫「求助」、�
   assert.match(js, /root\.append\(el\('div', 'help', button\('feedback', 'ask-help', '求助'\)\)\);/);
   assert.match(css, /\.jr-root \.jr-figure \{[^}]*min-height: 249px; max-width: 100%;/, '圖框撐寬頁面時，360 寬手機的求助會被推出畫面');
   assert.match(css, /\.jr-root \.jr-help \{\n  position: sticky;\n  bottom: 12px;/);
-  assert.match(html, /<div class="sheet-title">🏜️ 曠野呼聲・求助與回饋<\/div>/);
+  assert.match(html, /<div class="sheet-title"><span class="en-e">🏜️ <\/span>曠野呼聲・求助與回饋<\/div>/);
   assert.match(html, /id="fb-care">急需有人陪，請直接聯絡牧者或小組長<\/p>\n\s*<p class="sheet-sub" id="fb-not-live">這裡不是即時服務<\/p>/);
 });

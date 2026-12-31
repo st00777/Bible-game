@@ -942,7 +942,13 @@ function _entryLook() {
   _entryHelp();
   if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
 }
+
+function _sheetLook() {
+  _hBody.toggle('sheet-night', _isNight());
+  if (!_homeEnabled()) _hBody.remove('sheet-new'); else _homeFile('sheets.css').then(() => _hBody.toggle('sheet-new', _homeEnabled())).catch(() => {});
+}
 function _entryHelp() {
+  _sheetLook();
   const on = _homePick || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
   document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
   if (menu) menu.hidden = !_homePick;
@@ -2017,7 +2023,7 @@ function renderLibraryPage() {
 
 
 function openBookDetail(bookKey) {
-  track('book_detail_open', { book: bookKey });
+  track('book_detail_open', { book: bookKey }); _sheetLook();
   renderBookDetail(bookKey);
   openOverlay('book-detail-overlay');
 }
@@ -2025,7 +2031,7 @@ function renderBookDetail(bookKey) {
   const book = BOOKS.find(b => b.key === bookKey);
   if (!book) return;
   const titleEl = document.getElementById('bd-title');
-  if (titleEl) titleEl.textContent = `${book.emoji} ${book.name}`;
+  if (titleEl) titleEl.innerHTML = `<span class="en-e">${escapeHtmlMyMsg(book.emoji)} </span>${escapeHtmlMyMsg(book.name)}`;
   const esc = escapeHtmlMyMsg;
   let html = '';
 
@@ -2053,7 +2059,7 @@ function renderBookDetail(bookKey) {
   const listRows = intro ? [['怎麼分段', fillArr(intro.structure)], ['讀的時候會卡的地方', fillArr(intro.tips)]].filter(([, a]) => a.length) : [];
   const metaRows = intro ? [['作者', intro.author], ['時間', intro.time], ['地點', intro.place], ['主題', intro.theme], ['給誰', intro.audience]].filter(([, v]) => fillStr(v)) : [];
   if (summary || listRows.length || metaRows.length) {
-    html += '<div class="bd-section"><div class="bd-section-title">📜 書卷導讀</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">📜 </span>書卷導讀</div>';
 
     if (summary) html += `<div class="bd-intro-summary">${esc(summary)}</div>`;
     for (const [label, arr] of listRows) {
@@ -2069,7 +2075,7 @@ function renderBookDetail(bookKey) {
 
 
   const prog = getBookProgress(book);
-  html += '<div class="bd-section"><div class="bd-section-title">📑 章節進度</div>';
+  html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">📑 </span>章節進度</div>';
   html += `<div class="bd-progress-text">已完成 ${prog.done} / ${prog.total} 章</div>`;
   html += '<div class="bd-chapter-grid">';
   book.entries.forEach((ch, i) => {
@@ -2096,7 +2102,7 @@ function renderBookDetail(bookKey) {
     });
     if (cells.length) {
       const got = cells.filter(c => c.includes('owned')).length;
-      html += `<div class="bd-section"><div class="bd-section-title">🎒 這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
+      html += `<div class="bd-section"><div class="bd-section-title"><span class="en-e">🎒 </span>這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
     }
   }
 
@@ -2119,7 +2125,7 @@ function renderBookDetail(bookKey) {
     if (ps.length) entries.push({ c, ps });
   }
   if (entries.length) {
-    html += '<div class="bd-section"><div class="bd-section-title">👥 人物冊</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">👥 </span>人物冊</div>';
     for (const { c, ps } of entries) {
       html += `<div class="bd-char"><div class="bd-char-name">${esc(c.name)}</div>`;
       for (const p of ps) {
