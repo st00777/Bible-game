@@ -937,6 +937,11 @@ window.homeSync = function homeSync() {
 
 function _homeNote() { const r = _homeRun; if (r?.module && !r.page) _homeDraw(r, 'note'); }
 
+
+function _entryLook() {
+  _entryHelp();
+  if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
+}
 function _entryHelp() {
   const on = HOME_STAGE === 'choice' || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
   document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
@@ -2506,14 +2511,14 @@ function finishSetup() {
 
 
 function showWelcomeScreen() {
-  _entryHelp();
+  _entryLook();
   document.getElementById('welcome-screen').style.display = 'flex';
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'none';
 }
 function showSetupScreen() {
   document.getElementById('welcome-screen').style.display = 'none';
-  _entryHelp();
+  _entryLook();
   document.getElementById('setup-screen').style.display = 'flex';
   document.getElementById('main-app').style.display = 'none';
   selectGender('n');

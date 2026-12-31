@@ -63,7 +63,7 @@ test('模組不接網路、儲存、登入、存檔或原生視窗，不寫經�
 // C2a-2 的五個檔：和上面同樣嚴。中文一律要在卡片第 5.5 節或章畫文字表裡找得到（EXTRA 是逐句核准的例外）
 const FLOW = ['gear-refs.js', 'wear.js', 'flow.js', 'flow.css'];   // C2b：回應、默想、領獎、衣櫃
 const PAGES = ['flow-data.js', 'settings.js', 'guide.js', 'pages-data.js', 'pages.js', 'calendar.js', 'pages.css'];   // C2c：月曆、回顧、旅人、日記
-const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js'];
+const NEW = ['leaves.js', 'art.js', 'read-text.js', 'resume.js', 'entry.css'];
 const manifest = require('../docs/integration/art-list-v9.json');
 const artRows = require('../tools/phase7/art-manifest').active(manifest);
 const approved = artRows.filter(r => r.用途 === '章畫')
