@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), vm = 
 const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app.js'), 'utf8');
 const cut = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return app.slice(i, j); };
 function tab() {
-  let on; const w = vm.createContext({ window: { addEventListener: (n, f) => { on = f; } }, localStorage: {}, state: { completed: { NUM4: 'x' } }, disk: { completed: { NUM5: 'y' } }, drifted: false, _driftHeld: false, _memOwner: 'a', unlockedAchievements: { x: 1 }, currentUser: { uid: 'a' }, mine: true, grew: 0, drew: 0,
+  let on; const w = vm.createContext({ window: { addEventListener: (n, f) => { on = f; } }, localStorage: {}, state: { completed: { NUM4: 'x' } }, disk: { completed: { NUM5: 'y' } }, drifted: false, _driftHeld: false, _memOwner: 'a', unlockedAchievements: { x: 1 }, _reflDrafts: new Map([['NUM4', '舊草稿']]), _reflDraftOwner: 'guest', _chapterSession: 1, _finalizing: {}, currentUser: { uid: 'a' }, mine: true, grew: 0, drew: 0,
     loadState: () => structuredClone(w.disk), _ownerDrifted: () => w.drifted, stateBelongsToCurrentUser: () => w.mine, _growWith: o => { w.grew++; Object.assign(w.state.completed, o.completed); }, homeChanged: () => { w.drew++; }, _checkDrift() {}, reloadForOwner() {}, console, structuredClone, document: { getElementById: () => ({ style: {} }) }, renderAvatar() {} });
   vm.runInContext(cut("window.addEventListener('storage'", '// ══ UTILS'), w); return { w, fire: (v = '1') => on({ key: 'bible_state', newValue: v }), keys: () => Object.keys(w.state.completed).sort().join() };
 }
@@ -27,6 +27,6 @@ test('離開頁面（切走、關掉、重新整理）前，只在記憶體的�
 });
 test('訪客在別的分頁重置：擋著的這一頁不把舊進度合併回去；全部重置連成就也收掉；登入者的不動', () => {
   let x = tab(); x.w._driftHeld = true; x.w._memOwner = 'guest'; x.fire(); assert.equal(x.keys(), 'NUM5');
-  x = tab(); x.w._memOwner = 'guest'; x.w.disk = { completed: {} }; x.fire(null); assert.deepEqual([x.keys(), Object.keys(x.w.unlockedAchievements).length], ['', 0]);
+  x = tab(); x.w._memOwner = 'guest'; x.w.disk = { completed: {} }; x.fire(null); assert.deepEqual([x.keys(), Object.keys(x.w.unlockedAchievements).length, x.w._reflDrafts.size, x.w._reflDraftOwner, x.w._chapterSession, x.w._finalizing], ['', 0, 0, null, 2, null]);
   x = tab(); x.fire(null); assert.equal(x.keys(), 'NUM4'); x = tab(); x.w._memOwner = 'guest'; x.w.drifted = true; x.fire(null); assert.equal(x.keys(), 'NUM4');
 });

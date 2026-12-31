@@ -1753,7 +1753,7 @@ window.addEventListener('storage', e => {
   if (e.key === 'bible_state_owner') { if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
   // 訪客的進度由另一個分頁說了算（可能剛重置）：不能把這一頁的舊進度合併回去
   const guest = ['guest', 'legacy'].includes(_memOwner);
-  if (e.key === 'bible_state' && !e.newValue && guest && !_ownerDrifted()) { state = loadState(); state.rewardClaimed = state.rewardClaimed || {}; unlockedAchievements = {}; return; }   // 全部重置：畫面由接著來的歸屬通知處理
+  if (e.key === 'bible_state' && !e.newValue && guest && !_ownerDrifted()) { state = loadState(); state.rewardClaimed = state.rewardClaimed || {}; unlockedAchievements = {}; _reflDrafts.clear(); _reflDraftOwner = null; _chapterSession++; _finalizing = null; return; }   // 全部重置（寫到一半的也不留）：畫面由接著來的歸屬通知處理
   if (e.key !== 'bible_state' || !e.newValue || _ownerDrifted()) return;   // 手機上已經是別人的進度：不能拿來換掉這一頁還沒存好的
   try {
     const mine = state;
@@ -4011,9 +4011,13 @@ async function doReset(type) {
   if (type==='all') {
     if (_resetting) return;
     const who = _whoNow(), seq = _authSeq, same = () => _whoNow() === who && _authSeq === seq && !_ownerDrifted();   // 等的時候換了人（含別的分頁）：不清別人的
+    if (!same()) return;
+    try {   // 別的分頁拿到、還沒上雲端的成就：先收進來，重新和雲端核對一次
+      const kept = JSON.parse(localStorage.getItem('ach_unlocked') || '{}'), more = Object.keys(kept).filter(k => kept[k] && !unlockedAchievements[k]);
+      if (currentUser && more.length) { more.forEach(k => { unlockedAchievements[k] = kept[k]; }); _achRead = null; }
+    } catch (e) {}
     const ach = () => currentUser && _achRead !== currentUser.uid || Object.values(_achPending).some(b => Object.keys(b).length);   // 還沒上雲端的成就：重置會一起清掉
     const late = () => currentUser && (_lastSynced !== _syncShot() || ach());   // 主進度或成就還沒確認上雲端
-    if (!same()) return;
     if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { if (currentUser && _achRead !== currentUser.uid) await _withTimeout(_readAch(), 8000).catch(() => {}); if (same()) await resendNow(); } finally { _resetting = false; } if (!same()) return; }
     _memToPhone();
     if ((late() || ach() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;

@@ -11,7 +11,7 @@ const resetBox = (o = {}) => {
   const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null });
   const w = vm.createContext({ localStorage: box(store), _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => w.reload++ }, reload: 0, moved: 0, asked: 0, sent: 0, yes: false, drift: false,
     currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
-    _chMem: {}, _reflMem: {}, _achPending: {}, _achRead: 'a', reads: 0, _readAch: async () => { w.reads++; w.onRead?.(); }, _withTimeout: p => p, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
+    _chMem: {}, _reflMem: {}, _achPending: {}, unlockedAchievements: {}, _achRead: 'a', reads: 0, _readAch: async () => { w.reads++; w.onRead?.(); }, _withTimeout: p => p, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
   vm.runInContext(keys + '\nlet _resetting = false;\n' + fn('doReset'), w);
   return { w, store, go: () => vm.runInContext("doReset('all')", w), kept: () => [w.reload, store.size] };
 };
@@ -47,4 +47,8 @@ test('讀成就：讀到、手機多的排進待送才算；失敗、離線快�
     const w = vm.createContext({ currentUser: { uid: 'a' }, _authSeq: 1, db: q, unlockedAchievements: { b: 2 }, _keepUnlocked() {}, saveUnlocked: k => got.push(...k), stateBelongsToCurrentUser: () => true, console: { warn() {} } });
     vm.runInContext('let _achRead = null;\n' + fn('_readAch'), w); await vm.runInContext('_readAch()', w); return [vm.runInContext('_achRead', w), got.join()]; };
   assert.deepEqual(await run(), ['a', 'b']); assert.equal((await run({ bad: 1 }))[0], null); assert.equal((await run({ cache: 1 }))[0], null); assert.equal((await run({ mid: w => { w._authSeq++; } }))[0], null);
+});
+test('全部重置：別的分頁拿到、還沒上雲端的成就，先收進來再核對', async () => {
+  const x = resetBox(); x.store.set('ach_unlocked', '{"first_feedback":1}'); await x.go(); assert.deepEqual([x.w.reads, x.w.asked, x.w.reload, x.w.unlockedAchievements.first_feedback], [1, 1, 0, 1]);
+  const y = resetBox({ unlockedAchievements: { first_feedback: 1 } }); y.store.set('ach_unlocked', '{"first_feedback":1}'); await y.go(); assert.deepEqual([y.w.reads, y.w.asked, y.w.reload], [0, 0, 1]);
 });
