@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 84">
+ <defs><linearGradient id="g" x2=".3" y2="1"><stop stop-color="#fff7cc"/><stop offset=".45" stop-color="#fac467"/><stop offset="1" stop-color="#914315"/></linearGradient><linearGradient id="b" x1="0" x2="1" y1="1" y2=".18"><stop stop-color="#235577"/><stop offset=".36" stop-color="#83c5da"/><stop offset=".4" stop-color="#fffaea"/><stop offset=".5" stop-color="#d6ffff"/><stop offset=".51" stop-color="#86cdef"/><stop offset=".7" stop-color="#346a99"/><stop offset=".75" stop-color="#fffffc"/><stop offset=".82" stop-color="#65a4c9"/></linearGradient></defs>
+ <g fill="url(#g)" stroke="#61301c" stroke-width="2">
+ <path d="M8 71Q55 83 102 71L105 60Q55 67 5 60Z"/>
+ <path d="M40 69Q9 63 5 17Q30 45 46 44L64 44Q85 45 105 17Q103 62 70 69ZM27 45Q21 25 25 13L51 47H63L85 13Q89 30 82 45"/>
+ <path d="M50 17 55 3 61 17Z"/><ellipse cx="55" cy="44" rx="26" ry="31"/><ellipse cx="55" cy="44" rx="22" ry="27" fill="#5f362c"/><ellipse cx="55" cy="44" rx="19" ry="24" fill="url(#b)"/>
+ </g><path d="M46 22 48 31 56 33 48 35 46 45 44 35 36 33 44 31Z" fill="#fff"/>
+</svg>

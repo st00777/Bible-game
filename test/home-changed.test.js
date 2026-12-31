@@ -37,7 +37,7 @@ function world() {
     calSelectedDate: '2026-12-29', _syncRefl() {}, renderCalendar: () => log.push('calendar'),
     updateDayInfoBar: (ds, d) => log.push([ds, d]), renderCalEntry: () => log.push('entry'),
     renderAttendance: () => log.push('attendance'), track: (n, data) => log.push([n, data.hand]),
-    closeOverlay() {}, showToast() {},
+    closeOverlay() {}, showToast() {}, readerRefresh: () => { w.readerTold = (w.readerTold || 0) + 1; }, readerUnmount() {},
   };
   src.runInNewContext(w);
   const avatar = w.renderAvatar;
@@ -181,4 +181,5 @@ test('B1 接線 tab：另一分頁更新後才通知並重畫', () => {
   w.onHomeChanged(reason => seen.push([reason, w.get('av-name').textContent]));
   receive({ key: 'bible_state', newValue: '{}' });
   assert.deepEqual(seen, [['tab', '乙']]);
+  assert.equal(w.readerTold, 1, '新閱讀頁也要收到');
 });

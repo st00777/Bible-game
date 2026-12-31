@@ -18,9 +18,9 @@ test('公開版本庫不可追蹤分卷產物，庫外分卷頁只引用目錄�
   assert.equal(execFileSync('git', ['ls-files', '--', 'content/'], { cwd: root, encoding: 'utf8' }), '');
   assert.match(read('.gitignore'), /^\/content\/$/m);
   const html = splitPage();
-  for (const file of ['app.js', 'core.js']) {
+  for (const file of ['app.web.js', 'core.js']) {
     const hash = createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
-    const tag = '<script src="' + file + '?v=' + hash + '"' + (file === 'app.js' ? ' defer' : '') + '></script>';
+    const tag = '<script src="' + file + '?v=' + hash + '"' + (file === 'app.web.js' ? ' defer' : '') + '></script>';
     assert.equal(html.split(tag).length, 2);
   }
   assert.ok(html.indexOf('src="core.js?') < html.indexOf('src="content/index.js?'));
@@ -261,7 +261,7 @@ for (const withIndex of [true, false]) {
       renderAvatar() { assert.fail('載入器未就緒，不得進入一般開章流程'); },
     });
     // 同步標籤先執行，之後依序模擬 defer 的目錄、載入器缺檔、app 啟動。
-    const tags = html.slice(html.indexOf('<script src="core.js?'), html.indexOf('<script src="app.js?'));
+    const tags = html.slice(html.indexOf('<script src="core.js?'), html.indexOf('<script src="app.web.js?'));
     for (const m of tags.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(m[1], ctx);
     if (withIndex) Object.assign(ctx, { GAME_VERSION: '1', CHAPTER_INDEX: [{ chapter: 7 }] });
     vm.runInContext(app.slice(app.indexOf('let _openSeq'), app.indexOf('function selectChapter(ch)')), ctx);
@@ -382,12 +382,12 @@ test('書卷慢載保留進度，切換書卷或關閉後舊請求不重畫，�
   vm.runInContext(app.slice(app.indexOf('function renderBookDetail('), app.indexOf('// ── 分享次數')), ctx);
   ctx.renderBookDetail('A');
   assert.match(body.html, /1 \/ 1/);
-  assert.equal(title.textContent, '+ A');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ A');
   const stale = finish;
   ctx.renderBookDetail('B');
   stale({ ok: false });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(title.textContent, '+ B');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ B');
   assert.equal(retry, undefined);
   visible = false;
   finish({ ok: false });

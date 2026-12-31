@@ -54,7 +54,8 @@ test('app.js 可編譯且 bible-game-v2.html 以 defer 載入', () => {
   const html = fs.readFileSync(path.join(ROOT, 'bible-game-v2.html'), 'utf8');
   const { siteFiles, source, generate } = require('../scripts/build-content.js');
   const built = siteFiles(generate(source())).get('bible-game-v2.html').toString();
-  const hash = require('node:crypto').createHash('sha256').update(code).digest('hex').slice(0, 10);
-  assert.deepEqual(built.match(/<script [^>]*src="app\.js[^"]*"[^>]*>/g), ['<script src="app.js?v=' + hash + '" defer>']);
-  assert.deepEqual(html.match(/<script [^>]*src="app\.js[^"]*"[^>]*>/g), ['<script src="app.js?v=' + hash + '" defer>']);
+  const web = fs.readFileSync(path.join(ROOT, 'app.web.js'));   // 頁面載的是去掉註解的這份，和 app.js 相同與否由 web-app.test.js 核對
+  const hash = require('node:crypto').createHash('sha256').update(web).digest('hex').slice(0, 10);
+  assert.deepEqual(built.match(/<script [^>]*src="app\.web\.js[^"]*"[^>]*>/g), ['<script src="app.web.js?v=' + hash + '" defer>']);
+  assert.deepEqual(html.match(/<script [^>]*src="app\.web\.js[^"]*"[^>]*>/g), ['<script src="app.web.js?v=' + hash + '" defer>']);
 });

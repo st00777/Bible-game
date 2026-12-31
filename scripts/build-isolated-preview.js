@@ -47,7 +47,8 @@ const AI_NOTE = '（預覽版：默想不會送出，這是固定範例回覆）
 
 // 各模組要帶進產物的檔案（與 deploy.sh 的公開清單一致；ui/reader/dev/ 永不進產物）
 const MODULES = {
-  reader: ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js', 'ui/reader/verses.js'],
+  reader: ['ui/reader/reader.js', 'ui/reader/reader.css', 'ui/reader/cloud.css', 'ui/reader/scenes.js'],   // 經文小檔另外處理，見下
+  home: ['ui/home/home.js', 'ui/home/home.css', 'ui/home/entry.css', 'ui/home/sheets.css', 'ui/home/view-model.js', 'ui/home/leaves.js', 'ui/home/leaves.css', 'ui/home/art.js', 'ui/home/read-text.js', 'ui/home/resume.js', 'ui/home/gear-refs.js', 'ui/home/flow.js', 'ui/home/wear.js', 'ui/home/flow.css', 'ui/home/pages-data.js', 'ui/home/calendar.js', 'ui/home/pages.js', 'ui/home/pages.css', 'ui/home/settings.js', 'ui/home/guide.js', 'ui/home/flow-data.js'],
 };
 const { addArtToggle, hasArtFirst } = require('./iso-art-toggle.js');
 
@@ -145,16 +146,21 @@ const copyFiles = [...(html.includes('src="content-loader.js') ? ['content-loade
   }
 })('img');
 for (const f of copyFiles) src(f);
+// 經文小檔不在版本庫裡（授權確認前）：用本機產生的，或由 READER_VERSES_FILE 指定（測試用佔位檔）
+const versesFile = moduleFiles.includes('ui/reader/reader.js') ? process.env.READER_VERSES_FILE || path.join(ROOT, 'ui/reader/verses.js') : null;
+if (versesFile && !fs.existsSync(versesFile)) refuse('缺 ui/reader/verses.js，請先跑 CUNP1_CACHE=~/bible-work/.cunp1-cache npm run build:reader-verses');
 
 // ── 寫出 ──
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, MARK), '隔離預覽產物：由 scripts/build-isolated-preview.js 產生，下次建置會整個清掉重建。\n');   // 點開頭的檔案不會被部署（firebase.iso.json 的 ignore）
 write('app.js', app);
+write('app.web.js', require('./web-app.js').webApp(app));   // 頁面載的是這一份
 write('bible-game-v2.html', html);
 write('index.html', index);
 write('isolated/firebase-shim.js', shim);
 for (const f of copyFiles) copy(f);
+if (versesFile) write('ui/reader/verses.js', fs.readFileSync(versesFile, 'utf8'));
 
 // Firebase Hosting 設定（只有 hosting、沒有 rewrites；同一條 CSP＋no-cache）。放在產物的上一層，public 指向 public 產物。
 // 只有建公開版時才寫：單建 test 不產生部署設定，免得設定檔指向一個不是這次建的 public

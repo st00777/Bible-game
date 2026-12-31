@@ -27,7 +27,7 @@ const SRC = [
   'function onStorageFromOtherTab() {' + between('    const mine = state;', "    if (typeof renderAvatar === 'function' && document.getElementById('main-app')") + '}',
   // 登入／登出處理：和 onAuthStateChanged 裡的順序相同（只取和進度有關的部分）
   `async function authChange(user) {
-    currentUser = user; if (user) _lineLoginPending = false;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
+    const prevUser = currentUser; currentUser = user; if (user) _lineLoginPending = false;` + between("  const seq = ++_authSeq;\n", "  if (!user) {") + between("  if (!user) {\n    // R3：登出", "  await _runSettle(user, seq);") + `
     await _runSettle(user, seq);
   }`,
 ].join('\n').replace(/const MAIN_DOC_TIMEOUT_MS = \d+;/, 'const MAIN_DOC_TIMEOUT_MS = 150;').replace(/const SYNC_RETRY_MS = \d+;/, 'const SYNC_RETRY_MS = 200;').replace(/const AI_TIMEOUT_MS = \d+;/, 'const AI_TIMEOUT_MS = 150;');
@@ -69,7 +69,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     LINE_FUNCTION_URL: 'line', LINE_REDIRECT_URI: 'r', AI_FUNCTION_URL: 'ai', AI_FALLBACK_TEXT: 'fallback', reflSubmitted: false, pendingChoice: null, choiceConfirmed: false, _reflEditStart: null, profileCache: null, renderGroupChip() {}, loadProfile: null, updateAuthUI() {},
     chapterFull: c => c, getChapter: () => ({}), aiEquipment: () => [], _elapsed: o => o, _readReflPending: () => [], _writeReflPending: () => true, _writeReflDoc: async () => { if (net.reflHold) await net.reflHold; },
     finalizeCompletion: async () => { calls.push(['finalize', w.selectedChapter]); },
-    fetch: async (u, o) => { const b = JSON.parse(o.body); calls.push(['fetch', u, b]); if (net.fetchHold) await net.fetchHold; return { ok: true, json: async () => u === 'line' ? { customToken: 'tok', displayName: '甲的LINE', pictureUrl: 'p' } : { aiResponse: 'reply-to:' + b.playerText } }; }, window: { addEventListener() {} },
+    fetch: async (u, o) => { const b = JSON.parse(o.body); calls.push(['fetch', u, b]); if (net.fetchHold) await net.fetchHold; return { ok: true, json: async () => u === 'line' ? { customToken: 'tok', displayName: '甲的LINE', pictureUrl: 'p' } : { aiResponse: 'reply-to:' + b.playerText } }; }, window: { addEventListener() {} }, readerUnmount() { calls.push(['readerUnmount']); }, readerRefresh() { calls.push(['readerRefresh']); if (net.refreshThrows) throw new Error('畫面壞掉'); },   // 新閱讀頁轉接器：換帳號時要先收掉
     firebase: { firestore: { FieldValue: { serverTimestamp: () => 'ts' } } },
     db: {
       collection: () => ({ doc: id => ({ id,
@@ -93,7 +93,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
       },
     },
     currentUser: null, unlockedAchievements: {}, firestoreSaveTimer: null, sessionHasRead: false, chapterReadDone: false, selectedChapter: 'NUM4', CHAPTERS: [{ chapter: 'GEN1' }],
-    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {}, _reflDraftOwner: null, _draftOwnerNow: () => null, _openUndone: true,   // B-CC（2026-12-28）
+    AbortController, _finalizing: null, _rewardGone() {}, _dropCeremony() {}, _tellHome() {}, homeSync() { calls.push(['back', w.currentUser && w.currentUser.uid, w.eval('getStateOwner()'), w.eval('state.name'), w.eval('_lineLoginPending')]); }, _reflDraftOwner: null, _draftOwnerNow: () => null, _openUndone: true,   // B-CC（2026-12-28）
     sessionMood: null, sessionInteract: null, lastAiResponse: '', lastAiIsFallback: false, lastReflId: null, lastReflKey: null,
     isChapterDone: ch => !!w.eval('state').completed[core.chapterKey(ch)], isMakeupChapter: () => false, todayStr: () => '2026-12-22', getTimeOfDay: () => 'morning',
     bumpLocalStats: f => Object.keys(f).forEach(k => { stats[k] = (stats[k] || 0) + f[k]; }),
@@ -101,7 +101,7 @@ function world({ local, owner, cloud = {}, flags = {}, shared, store: givenStore
     showConfirm: async (...a) => { calls.push(['confirm', a[1]]); return false; },
     auth: { currentUser: null, signOut: async () => { await w.authChange(null); }, signInWithCustomToken: async () => { const u = { uid: 'line:A', updateProfile: async () => { if (net.profileHold) await net.profileHold; } }; w.auth.currentUser = u; w._authDone = w.authChange(u); } }, location: { search: '', pathname: '/', reload() { calls.push(['reload']); } },
   };
-  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track', '_dropDiary'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
+  ['showMainAppScreen', 'showSetupScreen', 'showWelcomeScreen', 'showToast', 'homeChanged', 'onHomeChanged', '_dropDiary', '_dropMessages', '_showReset', 'renderAvatar', 'renderChapterGrid', 'renderCalendar', 'applyFontSize', 'closeOverlay', 'openFeedback', 'selectChapter', 'openChapter', 'track'].forEach(f => { w[f] = (...a) => { calls.push([f, ...a]); }; });
   w.calls = calls;
   vm.createContext(w);
   w.eval = src => vm.runInContext(src, w);
@@ -656,6 +656,18 @@ test('登入擋板在的時候，底下整頁不能操作（鍵盤、讀屏）�
   x.w.eval('_lineLoginPending = false; void _loginBusy(null)'); assert.equal(page.inert, false);
 });
 
+test('新閱讀頁的通知：雲端同步完才通知；就算畫面更新出錯，存檔照樣成功（2026-12-24）', async () => {
+  const x = world({ local: player(['GEN1']), owner: 'u1', cloud: { u1: player(['GEN1']) } });
+  await x.login('u1'); x.calls.length = 0;
+  assert.equal(await x.finish('NUM9'), true);
+  assert.ok(x.calls.some(c => c[0] === 'readerRefresh'), '同步後要通知');
+  x.net.refreshThrows = true;
+  assert.equal(await x.finish('NUM20'), true, '畫面出錯不影響存檔結果');
+  assert.deepEqual(x.keys('u1'), ['GEN1', 'NUM20', 'NUM9']);
+  x.net.refreshThrows = false; x.calls.length = 0;
+  assert.equal(await x.finish('NUM26'), true); assert.ok(x.calls.some(c => c[0] === 'readerRefresh'), '之後照常通知');
+});
+
 test('applyWear：兩支手機同時換不同部位，同步後兩邊都保留', async () => {
   const a = world({ cloud: { u1: player(['GEN1']) } });
   const b = world({ shared: a.C });
@@ -669,4 +681,34 @@ test('applyWear：兩支手機同時換不同部位，同步後兩邊都保留',
     assert.equal(s.hat, '👑');
     assert.equal(s.item, '📖');
   }
+});
+
+// ── 新首頁掛回來（C1 前置，2026-12-30）：每一條登入／未登入的路都要通知，而且通知時資料已經是現在這個人的 ──
+const backs = x => x.calls.filter(c => c[0] === 'back');
+test('同一個人回訪：不等雲端讀完就掛回來，讀完再通知一次', async () => {
+  const x = world({ local: player(['NUM4']), owner: 'u1', cloud: { u1: player(['NUM4']) } }); x.net.slow = 60;
+  const p = x.w.authChange({ uid: 'u1' }); await tick(5);
+  assert.deepEqual(backs(x), [['back', 'u1', 'u1', '甲', false]]); await p; assert.equal(backs(x).length, 2);
+});
+test('訪客開啟、登出換回訪客、換成別的帳號：最後都有掛回來，過程中不會拿上一個人的資料', async () => {
+  const x = world({ local: player(['NUM4'], { name: '訪客' }), owner: 'guest', cloud: { u1: player(['NUM5']), u2: player(['NUM6'], { name: '乙' }) } });
+  await x.logout(); assert.deepEqual(backs(x), [['back', null, 'guest', '訪客', false]]);
+  await x.login('u1'); assert.deepEqual(backs(x).at(-1), ['back', 'u1', 'u1', '甲', false]);
+  await x.login('u2'); assert.deepEqual(backs(x).at(-1), ['back', 'u2', 'u2', '乙', false]);
+  await x.logout(); assert.deepEqual(backs(x).at(-1), ['back', null, 'guest', '訪客', false]);
+  for (const [, uid, owner] of backs(x)) assert.equal(owner, uid || 'guest');
+  const last = x.calls.map(c => c[0]); assert.ok(last.lastIndexOf('back') > last.lastIndexOf('busy'), '擋板收掉之後才通知');
+});
+test('LINE 登入失敗：放開擋板後掛回來', async () => {
+  const x = world({ local: player(['NUM4'], { name: '訪客' }), owner: 'guest', flags: { line_state: 'x' } });
+  x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
+  assert.deepEqual(backs(x), [['back', null, 'guest', '訪客', false]]);
+});
+test('手上還是上一個人的進度時不掛回來：LINE 驗證失敗但登入通知還沒到、換人換到一半出錯', async () => {
+  const x = world({ local: player(['NUM4']), owner: 'u1' });
+  x.w.location.search = '?code=c&state=s'; x.w.eval('_lineLoginPending = true'); await x.w.eval('handleLineCallback()');
+  assert.equal(x.w.eval('_lineLoginPending'), false); assert.deepEqual(backs(x), []);
+  const y = world({ local: player(['NUM4']), owner: 'u1', cloud: { u2: player(['NUM6'], { name: '乙' }) } });
+  y.w.eval('switchToOwner = () => { throw new Error("空間不足"); }'); await y.login('u2');
+  assert.equal(y.state().name, '甲'); assert.deepEqual(backs(y), []);
 });

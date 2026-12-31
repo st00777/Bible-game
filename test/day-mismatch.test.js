@@ -42,6 +42,7 @@ function setup(loaded) {
     track: () => { calls.track++; },
     selectChapter: () => { calls.select++; },
     saveState: () => { calls.save++; },
+    readerDay() {},   // 新閱讀頁入口（另測）
   });
   vm.runInContext(src, ctx);
   const pick = ds => vm.runInContext(`updateDayInfoBar(${JSON.stringify(ds)}, ${parseInt(ds.split('-')[2], 10)})`, ctx);

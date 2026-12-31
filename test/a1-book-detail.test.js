@@ -33,6 +33,7 @@ function run({ BOOKS, BOOK_INTRO = {}, CHARACTERS = {}, BOOK_DETAIL_ENABLED, com
     state: { completed },
     chapterKey: x => String(x),
     getBookProgress: b => ({ done: b.entries.filter(e => completed[String(e)]).length, total: b.entries.length, complete: false }),
+    _sheetLook() {},
     escapeHtmlMyMsg: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     __opened: false,
   });

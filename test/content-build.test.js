@@ -292,7 +292,7 @@ test('gzip 恰好 100000 B 不切，100001 B 要切', () => {
     const mod = { exports: {} };
     const mock = id => id === 'node:zlib' ? {
       gzipSync: bytes => ({ length: JSON.parse(bytes).chapters.length > 1 ? size : 50000 }),
-    } : require(id);
+    } : require(id.startsWith('.') ? path.join(path.dirname(script), id) : id);
     vm.runInNewContext(src, { require: mock, module: mod, __dirname: path.dirname(script), Buffer });
     assert.equal(mod.exports.generate(fixture()).size, size === 100000 ? 3 : 4);
   }
@@ -304,7 +304,7 @@ test('A3 庫外頁面可重建，靜態標籤與動態備援只用本站相對�
   const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
   assert.doesNotMatch(html, /rel="preload" as="script"/);
   const tags = [...html.matchAll(/<script src="(?!https:)([^"]+)"([^>]*)>/g)];
-  const files = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
+  const files = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.web.js'];
   assert.deepEqual(tags.map(m => m[1].split('?')[0]), files);
   const bytes = file => fs.readFileSync(path.join(dir, file));
   const integrity = file => 'sha256-' + createHash('sha256').update(bytes(file)).digest('base64');
@@ -330,14 +330,14 @@ test('A3 庫外頁面可重建，靜態標籤與動態備援只用本站相對�
 test('首次下載按每檔 gzip 與最大卷計，300000 提醒、320000 擋下，排除延後載入與整包', t => {
   const { budget, siteFiles, source } = require('../scripts/build-content.js');
   const files = siteFiles(generate(source()));
-  const fixed = ['bible-game-v2.html', 'app.js', 'core.js', 'schedule.js', 'shared/feedback-schema.js', 'content-loader.js', 'content/index.js'];
+  const fixed = ['bible-game-v2.html', 'app.web.js', 'core.js', 'schedule.js', 'shared/feedback-schema.js', 'content-loader.js', 'content/index.js'];
   const total = fixed.reduce((n, f) => n + gzipSync(files.get(f)).length, 0)
     + Math.max(...[...files].filter(([f]) => f.startsWith('content/vol/')).map(([, b]) => gzipSync(b).length));
   assert.equal(budget(files).bytes, total);
   if (total >= 300000) t.diagnostic('首次下載提醒 ' + total + ' B');
   assert.ok(total < 320000);
   for (const [size, level] of [[299999, 'ok'], [300000, 'warn'], [319999, 'warn'], [320000, 'fail']]) {
-    assert.equal(budget(files, b => b === files.get('app.js') ? size : 0).level, level);
+    assert.equal(budget(files, b => b === files.get('app.web.js') ? size : 0).level, level);
   }
 });
 

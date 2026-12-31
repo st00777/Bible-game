@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { gzipSync } = require('node:zlib');
+const { webApp } = require('./web-app.js');
 const { createHash } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -172,7 +173,7 @@ function check(dir, files) {
 
 
 // 版本庫只寫 whole。split 沿用同一份頁面與插入位置，在庫外產生。
-const STATIC = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
+const STATIC = ['core.js', 'schedule.js', 'content/index.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.web.js'];   // app.web.js＝app.js 拿掉註解（web-app.js），頁面只載這一份
 const PAGE = 'bible-game-v2.html';
 
 function versionPage(html, files, mode) {
@@ -182,13 +183,13 @@ function versionPage(html, files, mode) {
     return { url: file + '?v=' + hash.toString('hex').slice(0, 10), integrity: 'sha256-' + hash.toString('base64') };
   }
   // 同步 core 會暫停頁面解析。整包版先下載 app，執行仍依原本的 defer 順序。
-  html = html.replace(/<link rel="preload" as="script" href="app\.js\?v=[0-9a-f]{10}">\n/g, '');
+  html = html.replace(/<link rel="preload" as="script" href="app(?:\.web)?\.js\?v=[0-9a-f]{10}">\n/g, '');
   if (whole) {
-    html = html.replace('</title>\n', '</title>\n<link rel="preload" as="script" href="' + asset('app.js').url + '">\n');
+    html = html.replace('</title>\n', '</title>\n<link rel="preload" as="script" href="' + asset('app.web.js').url + '">\n');
   }
   const seen = new Set();
   const result = html.replace(/<script src="([^"?]+)(?:\?[^"]*)?"[^>]*><\/script>/g, (tag, src) => {
-    const slot = src === 'content.js' ? 'content/index.js' : src;
+    const slot = src === 'content.js' ? 'content/index.js' : src === 'app.js' ? 'app.web.js' : src;
     if (!STATIC.includes(slot)) return tag;
     if (seen.has(slot)) throw Error('重複的頁面標籤 ' + slot);
     seen.add(slot);
@@ -215,7 +216,8 @@ function siteFiles(content, mode = 'split') {
     for (const [name, bytes] of content) files.set('content/' + name, bytes);
   }
   for (const name of [...STATIC, 'content.js']) {
-    if (name !== 'content/index.js') files.set(name, fs.readFileSync(path.join(ROOT, name)));
+    if (name === 'app.web.js') files.set(name, Buffer.from(webApp(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'))));   // 一律現做，不信任庫裡那份
+    else if (name !== 'content/index.js') files.set(name, fs.readFileSync(path.join(ROOT, name)));
   }
   const html = fs.readFileSync(path.join(ROOT, PAGE), 'utf8');
   files.set(PAGE, Buffer.from(versionPage(html, files, mode)));
@@ -233,7 +235,8 @@ function budget(files, size = b => gzipSync(b).length) {
 function main(args) {
   const [flag, raw, mode = 'split'] = args;
   if (args.length === 1 && flag === '--write-whole') {
-    fs.writeFileSync(path.join(ROOT, PAGE), siteFiles(undefined, 'whole').get(PAGE));
+    const files = siteFiles(undefined, 'whole');
+    for (const name of ['app.web.js', PAGE]) fs.writeFileSync(path.join(ROOT, name), files.get(name));
     return;
   }
   const valid = flag === '--site' ? args.length <= 3 && ['whole', 'split'].includes(mode)

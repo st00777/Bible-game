@@ -14,7 +14,7 @@ function setup(owner = 'guest') {
   const els = {};
   const el = id => (els[id] ||= { value: '', innerHTML: '', style: {}, hidden: false, classList: { remove() {}, add() {}, toggle() {} } });
   const ctx = vm.createContext({
-    document: { getElementById: el }, owner, done: new Set(), selectedChapter: null, currentUser: null,
+    document: { getElementById: el, body: { classList: { contains: () => false } } }, owner, done: new Set(), selectedChapter: null, currentUser: null,
     pendingChoice: null, choiceConfirmed: false, reflSubmitted: false, lastReflId: null, lastReflKey: null, lastAiResponse: '', lastAiIsFallback: false,
     sessionChoice: null, sessionHasRead: false, sessionMood: null, _reflEditStart: null, interactState: null, sessionInteract: null, _reflVersions: new Map(), _reflSentText: null, _claimEls: [],
     chapterKey: core.chapterKey, getChapter: c => (c === 'NOPE' ? null : { chapter: /^\d+$/.test(c) ? Number(c) : c }),
