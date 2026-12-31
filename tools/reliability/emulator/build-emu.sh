@@ -28,6 +28,8 @@ h=h.replace('<head>','<head>\n<!-- 模擬器測試副本：真 Firebase 套件�
 assert 'googletagmanager' not in h and 'bible-game-bcb84' not in h
 open(out+'/index.html','w',encoding='utf-8').write(h)
 PY
+# 頁面載去掉註解的 app.web.js 時：從這份副本的 app.js 現做（不可直接複製根目錄那份，那份連正式專案）
+if grep -q 'src="app.web.js' "$OUT/index.html"; then node -e "const f=require('fs'),d=process.argv[1];f.writeFileSync(d+'/app.web.js',require(process.argv[2]).webApp(f.readFileSync(d+'/app.js','utf8')))" "$(cd "$OUT" && pwd)" "$S/scripts/web-app.js"; fi
 rm "$OUT/bible-game-v2.html"
 grep -rl "bible-game-bcb84" "$OUT" --include=*.js --include=*.html && { echo "留有正式專案名，中止"; exit 1; }
 echo built "$OUT"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 用法：build.sh <輸出資料夾> <git 版本或 WORKTREE>
+# 用法：[HOME_ON=1] build.sh <輸出資料夾> <git 版本或 WORKTREE>
 set -e
 OUT=$1; REV=$2; R=$(cd "$(dirname "$0")" && pwd); S=$(cd "$R/../.." && pwd)   # 取腳本所在的這份 repo（worktree 裡跑就建 worktree）
 rm -rf "$OUT"; mkdir -p "$OUT/shared"
@@ -34,6 +34,13 @@ if tag and 'src="content-loader.js' in s:
     hook='''<script>(()=>{const f=Node.prototype.appendChild;Node.prototype.appendChild=function(n){if(n.tagName==='SCRIPT'&&n.getAttribute('src')==='content.js'){const w=localStorage.getItem('__whole');if(w==='fail')n.src='no-such-file.js';else if(+w){setTimeout(()=>f.call(this,n),+w);return n}}return f.call(this,n)}})()</script>'''
     open(sys.argv[2].replace('index.html','noindex.html'),'w',encoding='utf-8').write(s.replace(tag,'').replace('<head>','<head>'+hook,1))
 PY
+# 頁面載去掉註解的 app.web.js 時：從這份副本的 app.js 現做（不可直接複製根目錄那份，那份連正式專案）
+if grep -q 'src="app.web.js' "$OUT/index.html"; then node -e "const f=require('fs'),d=process.argv[1];f.writeFileSync(d+'/app.web.js',require(process.argv[2]).webApp(f.readFileSync(d+'/app.js','utf8')))" "$(cd "$OUT" && pwd)" "$S/scripts/web-app.js"; fi
+# HOME_ON=1：新首頁一律開著（只在這份副本；正本的開關不動），讓同一套情境也驗新首頁（2026-12-31）
+if [ "${HOME_ON:-}" = 1 ] && [ "$REV" = WORKTREE ]; then
+  cp -R "$S/ui" "$OUT/"; rm -rf "$OUT/ui/reader/dev"
+  for f in app.js app.web.js; do sed -i '' "s/const HOME_STAGE = 'off'/const HOME_STAGE = 'param'/;s/HOME_STAGE==='param'&&new URLSearchParams(location.search).get('home')==='new'/HOME_STAGE==='param'/" "$OUT/$f"; grep -q "HOME_STAGE==='param';" "$OUT/$f"; done
+fi
 rm "$OUT/bible-game-v2.html"
 if [ "$REV" = WORKTREE ]; then git -C "$S" rev-parse --short HEAD > "$OUT/SOURCE"; echo "+worktree" >> "$OUT/SOURCE"; else git -C "$S" rev-parse --short "$REV" > "$OUT/SOURCE"; fi
 echo built "$OUT"
