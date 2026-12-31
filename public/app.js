@@ -937,6 +937,11 @@ window.homeSync = function homeSync() {
 // 帳號的小事變了（新回覆、小組名）：只重畫首頁與設定，讀經中不動
 function _homeNote() { const r = _homeRun; if (r?.module && !r.page) _homeDraw(r, 'note'); }
 // 求助入口（歡迎頁、建角色頁、表單裡的我的留言）與「換成新首頁」：新首頁開放前都不出現，舊畫面不變
+// 登入頁、建角色頁跟著換新樣式（2026-12-31）：只換外觀；載不到就維持舊樣式，照樣能登入
+function _entryLook() {
+  _entryHelp();
+  if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
+}
 function _entryHelp() {
   const on = HOME_STAGE === 'choice' || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
   document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
@@ -2506,14 +2511,14 @@ function finishSetup() {
 
 // ── Screen routing ────────────────────────────────────────
 function showWelcomeScreen() {
-  _entryHelp();
+  _entryLook();
   document.getElementById('welcome-screen').style.display = 'flex';
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'none';
 }
 function showSetupScreen() {
   document.getElementById('welcome-screen').style.display = 'none';
-  _entryHelp();
+  _entryLook();
   document.getElementById('setup-screen').style.display = 'flex';
   document.getElementById('main-app').style.display = 'none';
   selectGender('n');

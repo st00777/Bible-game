@@ -1,0 +1,54 @@
+/* 登入頁與建角色頁：新首頁開著時換新樣式。只換外觀，結構與登入動作都是原本那一份（2026-12-31） */
+.entry-new .en-e, .entry-new .cloud { display: none; }
+.entry-new #welcome-screen, .entry-new #setup-screen {
+  position: relative;
+  z-index: 1;
+  background: #081725;
+  color: #fff4da;
+}
+.entry-new #welcome-screen {
+  align-items: flex-end !important;
+  background: linear-gradient(transparent 24svh, #081725b3 42svh, #081725 54svh), url(../../img/home/arrival.webp) 14% 0 / auto 56svh no-repeat #081725;
+}
+.entry-new .setup-wrap { width: 100%; text-wrap: balance; padding: 24px max(24px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.entry-new #welcome-screen .setup-wrap { padding-top: 40svh; margin-inline: auto; }
+.entry-new .en-logo {
+  position: absolute;
+  top: calc(52px + env(safe-area-inset-top));
+  left: 50%;
+  width: min(66vw, 30svh, 340px);
+  aspect-ratio: 3;
+  margin: 0 !important;
+  overflow: hidden;
+  text-indent: -99em;
+  transform: translateX(-50%);
+  background: url(../../img/home/wordmark.webp) center / contain no-repeat;
+  filter: drop-shadow(1px 2px 6px #1a0a02a0);
+}
+.entry-new .setup-title { font-family: 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; color: #ffdc94; letter-spacing: .08em; }
+.entry-new .setup-wrap .setup-sub, .entry-new #welcome-screen .setup-wrap > div:not(.setup-title) { color: #fff4da !important; }
+.entry-new #welcome-screen .setup-sub { margin-bottom: 20px; }
+.entry-new #welcome-screen .setup-wrap > div:last-child { background: none !important; border: 0 !important; padding: 0 !important; text-align: center !important; }
+.entry-new .setup-wrap .green-btn, .entry-new .setup-wrap .sky-btn { min-height: 48px; border-radius: 10px; }
+.entry-new #welcome-screen .sky-btn, .entry-new #setup-screen .entry-help { background: #081725cc; border: 1px solid #ffdc94; color: #fff4da; }
+.entry-new #setup-screen {
+  align-items: flex-start !important;
+  background: linear-gradient(transparent 14svh, #081725b3 32svh, #081725 46svh), url(../../img/home/arrival.webp) 14% 0 / auto 48svh no-repeat #081725;
+}
+.entry-new #setup-screen .setup-wrap { max-width: 420px; margin: max(76px, 22svh) 12px 24px; border-radius: 14px; background: #fff8e8; color: #2b2118; }
+.entry-new #setup-screen .setup-title { color: #6b3a1e; }
+.entry-new #setup-screen .setup-wrap > div, .entry-new #setup-screen .gender-lbl { color: #2b2118 !important; }
+.entry-new #setup-screen .setup-wrap .setup-title { color: #6b3a1e !important; }
+.entry-new .gender-row { gap: 10px; }
+.entry-new .gender-btn { min-height: 52px; padding: 12px 8px; border: 1px solid #8a5a3c; border-radius: 10px; background: #fffdf6; }
+.entry-new .gender-btn.sel { border: 2px solid #17454c; background: #e3efec; }
+.entry-new .gender-lbl { margin: 0; font-size: calc(15px * var(--fs-k)); }
+.entry-new .setup-input { border: 1px solid #8a5a3c; border-radius: 10px; background: #fffdf6; color: #2b2118; }
+.entry-new .setup-input:focus { border-color: #17454c; box-shadow: 0 0 0 2px #17454c; }
+.entry-new #setup-screen .green-btn { background: #17454c; box-shadow: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .entry-new #welcome-screen, .entry-new #setup-screen { background-size: auto, 100% auto; background-position: 0 0, 0 40%; }
+  .entry-new #welcome-screen .setup-wrap { padding-top: 160px; }
+  .entry-new .en-logo { width: 240px; }
+  .entry-new #setup-screen .setup-wrap { margin-top: 76px; }
+}
