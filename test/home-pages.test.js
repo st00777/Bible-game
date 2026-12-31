@@ -124,7 +124,7 @@ test('舊日記視窗：換人就清空收掉；晚到的舊結果不畫；讀�
   run('_dropDiary()'); assert.deepEqual([el('diary-list').innerHTML, el('diary-detail-content').innerHTML, el('diary-overlay').show, el('diary-detail-overlay').show, run('diaryData.length')], ['', '', false, false, 0]);
   p = run('openDiary()'); const first = go; w._authSeq = 2; w.currentUser = { uid: 'b' }; run('_dropDiary()'); const q = run('openDiary()'); first.ok(snap('NUM1')); await p; assert.match(el('diary-list').innerHTML, /載入中/); assert.deepEqual(drawn, ['NUM9']); go.no(Error()); await q; assert.match(el('diary-list').innerHTML, /載入失敗/);
   const z = run('readDiary()'); w._authSeq = 3; go.ok(snap('NUM1')); assert.deepEqual(plain(await z), { status: 'stale', entries: [] });
-  assert.match(app, /  _dropDiary\(\); _dropMessages\(prevUser\);\n  if \(document\.getElementById\('profile-overlay'\)/);
+  assert.match(app, /  _dropDiary\(\); _dropMessages\(prevUser\); _achRead = null;\n  if \(document\.getElementById\('profile-overlay'\)/);
 });
 test('旅人、成就、書卷、人物：照正式規則；金級沒得到是問號；人物只給遇見的', async () => {
   const people = { p: { name: '摩西', periods: { a: { title: '甲', unlock: 'NUM9' }, b: { title: '乙', unlock: 'NUM30' }, c: { title: '', unlock: 'NUM9' } } } };

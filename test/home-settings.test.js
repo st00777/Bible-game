@@ -66,7 +66,7 @@ const resetBox = (o = {}) => {
   const keys = app.match(/const LS_KEYS = \[[\s\S]*?\];/)[0], store = new Map([['jr1:home', '1'], ['jr1:guide:a', '1'], ['jr1:guide:b', '1'], ['bible_state', '{}'], ['sheepfold', 'x']]), sess = new Map([['jr1:resume', '{}']]);
   const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null });
   const w = vm.createContext({ localStorage: box(store), sessionStorage: box(sess), _resumeKey: 'jr1:resume', _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => w.reload++ }, reload: 0, moved: 0, asked: 0, sent: 0, yes: false, drift: false,
-    currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
+    currentUser: { uid: 'a' }, unlockedAchievements: {}, _achPending: {}, _achRead: 'a', _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
     _chMem: {}, _reflMem: {}, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
   vm.runInContext(keys + '\nlet _resetting = false;\n' + fn('doReset'), w);
   return { w, store, sess, go: () => vm.runInContext("doReset('all')", w), kept: () => [w.reload, store.size] };
