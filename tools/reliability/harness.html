@@ -858,6 +858,15 @@ Object.assign(SCN, {
     W(a).__old = true; W(a).location.reload(); await sleep(400); await ready(a); await login(a, 'A');
     record(n, '重新整理後自動補存，只有一篇，沒有因此算完成', await waitFor(() => eq(refls('test-A', 'NUM4'), ['重整前的那一版']), 45000, 300) && !L(a).completed.includes('NUM4'), JSON.stringify(refls('test-A', 'NUM4')));
   },
+  async S53_guestResetWhileHeld() {
+    const n = 'S53 甲有沒存成的默想、登出回訪客，另一個分頁全部重置';
+    const a = await lateUnsaved(n), keep = W(a).__fake.realLS; await logout(a); await sleep(500);
+    E(a, "state.setup=true; state.name='訪客舊的'; state.completed={ROM1:'2026-05-20'}; saveState();"); W(a).__fake.failPath = REFL; W(a).__fake.phoneFull = true;
+    ['bible_state', 'bible_state_owner'].forEach(k => { keep.removeItem('dev:A:' + k); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: '${k}', newValue: null }))`); }); await sleep(500);
+    record(n, '訪客的舊進度不留', !E(a, "state.completed.ROM1") && E(a, 'state.name') !== '訪客舊的', E(a, 'state.name'));
+    W(a).__fake.failPath = null; W(a).__fake.phoneFull = false; await sleep(9000); E(a, 'saveState()');
+    record(n, '擋板解除、再存檔也不會寫回去', !String(keep.getItem('dev:A:bible_state')).includes('ROM1') && !D(a, 'login-busy'), String(keep.getItem('dev:A:bible_state')).slice(0, 120));
+  },
 });
 async function runAll(names) {
   for (const k of names || Object.keys(SCN).filter(k => !skip.includes(k))) {

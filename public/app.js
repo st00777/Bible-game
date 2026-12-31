@@ -866,7 +866,13 @@ document.addEventListener('visibilitychange', () => {
 // ── 成就文件初始化（空結構，供日後使用）────────────────────────
 async function initAchievements() {
   if (!currentUser) return;
-  const uid = currentUser.uid;
+  await _readAch();
+  // Check for any newly achievable badges
+  checkAchievements();
+}
+let _achRead = null;   // 這次登入，雲端的成就已經讀到、手機多的也排進待送的帳號；還沒讀到就不知道有沒有漏送
+async function _readAch() {
+  const uid = currentUser.uid, seq = _authSeq;
   try {
     const ref = db.collection('users').doc(uid)
       .collection('achievements').doc('data');
@@ -883,9 +889,8 @@ async function initAchievements() {
     } else {
       if (stateBelongsToCurrentUser()) await ref.set({ unlockedAt: unlockedAchievements, progress: {} }, { merge: true });
     }
+    if (seq === _authSeq && stateBelongsToCurrentUser() && !doc.metadata?.fromCache) _achRead = uid;
   } catch(e) { console.warn('Achievements init error:', e); }
-  // Check for any newly achievable badges
-  checkAchievements();
 }
 
 // ── 成就系統 ──────────────────────────────────────────────────
@@ -1147,6 +1152,7 @@ function _checkDrift() {
   if (_ownerDrifted()) { _memToPhone(); if (!_onlyInMemory()) location.reload(); return; }
   if (_whoNow() !== _memOwner) return;   // 歸屬先變回來、這一頁的登入通知還沒到：拿錯人重跑會把對方登出，繼續擋著，等通知來收
   _driftHeld = false; _loginBusy(null);
+  if (!currentUser && !state.setup) showWelcomeScreen();   // 訪客那份在別的分頁全部重置了
   if (currentUser) _runSettle(currentUser, ++_authSeq).then(() => { flushReflPending(); flushChapterPending(); flushAchPending(); });
 }
 
@@ -1484,7 +1490,7 @@ auth.onAuthStateChanged(async user => {
   if (_ownerDrifted()) { reloadForOwner(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
   _dropCeremony();
-  _dropDiary();
+  _dropDiary(); _achRead = null;
   profileCache = null; renderGroupChip(); renderSaveState();   // 「存好了沒」的提示跟著帳號走：換人就看不到上一個人的
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
@@ -1745,6 +1751,9 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
   if (e.key === 'bible_state_owner') { if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
+  // 訪客的進度由另一個分頁說了算（可能剛重置）：不能把這一頁的舊進度合併回去
+  const guest = ['guest', 'legacy'].includes(_memOwner);
+  if (e.key === 'bible_state' && !e.newValue && guest && !_ownerDrifted()) { state = loadState(); state.rewardClaimed = state.rewardClaimed || {}; unlockedAchievements = {}; return; }   // 全部重置：畫面由接著來的歸屬通知處理
   if (e.key !== 'bible_state' || !e.newValue || _ownerDrifted()) return;   // 手機上已經是別人的進度：不能拿來換掉這一頁還沒存好的
   try {
     const mine = state;
@@ -1752,7 +1761,7 @@ window.addEventListener('storage', e => {
     if (!state.rewardClaimed) state.rewardClaimed = {};
     // 登入的帳號：這個分頁有、那個分頁沒有的進度要留著（例如剛被拒絕寫入的那章）。訪客照那個分頁的（可能是重置）
     // 擋著等登入回來時也一樣：登入通知可能還沒到，但手機上記的已經是同一個人
-    if (_driftHeld || currentUser && stateBelongsToCurrentUser()) _growWith(mine);
+    if (_driftHeld ? !guest : currentUser && stateBelongsToCurrentUser()) _growWith(mine);
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
       homeChanged('tab');
     }
@@ -4002,10 +4011,10 @@ async function doReset(type) {
   if (type==='all') {
     if (_resetting) return;
     const who = _whoNow(), seq = _authSeq, same = () => _whoNow() === who && _authSeq === seq && !_ownerDrifted();   // 等的時候換了人（含別的分頁）：不清別人的
-    const ach = () => Object.values(_achPending).some(b => Object.keys(b).length);   // 還沒上雲端的成就：重置會一起清掉
+    const ach = () => currentUser && _achRead !== currentUser.uid || Object.values(_achPending).some(b => Object.keys(b).length);   // 還沒上雲端的成就：重置會一起清掉
     const late = () => currentUser && (_lastSynced !== _syncShot() || ach());   // 主進度或成就還沒確認上雲端
     if (!same()) return;
-    if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { await resendNow(); } finally { _resetting = false; } if (!same()) return; }
+    if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { if (currentUser && _achRead !== currentUser.uid) await _withTimeout(_readAch(), 8000).catch(() => {}); if (same()) await resendNow(); } finally { _resetting = false; } if (!same()) return; }
     _memToPhone();
     if ((late() || ach() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
     if (!same()) return;

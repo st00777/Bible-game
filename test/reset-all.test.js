@@ -11,7 +11,7 @@ const resetBox = (o = {}) => {
   const box = m => ({ removeItem: k => m.delete(k), getItem: k => m.get(k) ?? null });
   const w = vm.createContext({ localStorage: box(store), _whoNow: () => 'a', closeOverlay() {}, canResetProgress: () => true, location: { reload: () => w.reload++ }, reload: 0, moved: 0, asked: 0, sent: 0, yes: false, drift: false,
     currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => w.drift, _lastSynced: 'x', _syncShot: () => 'x', showToast() {}, resendNow: async () => { w.sent++; await null; w.during?.(); },
-    _chMem: {}, _reflMem: {}, _achPending: {}, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
+    _chMem: {}, _reflMem: {}, _achPending: {}, _achRead: 'a', reads: 0, _readAch: async () => { w.reads++; w.onRead?.(); }, _withTimeout: p => p, confirm: () => { w.asked++; w.asking?.(); return w.yes; }, _memToPhone: () => { w.moved = store.has('bible_state') ? -1 : 1; }, ...o });
   vm.runInContext(keys + '\nlet _resetting = false;\n' + fn('doReset'), w);
   return { w, store, go: () => vm.runInContext("doReset('all')", w), kept: () => [w.reload, store.size] };
 };
@@ -35,4 +35,16 @@ test('全部重置等待時：連按只跑一次；換人、別的分頁換了�
 test('全部重置：還沒上雲端的成就會一起被清掉，所以先補存、不行就問', async () => {
   let x = resetBox({ _achPending: { a: { first: 1 } } }); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, ...x.kept()], [1, 1, 0, 3]);
   x = resetBox({ _achPending: { a: { first: 1 } } }); x.w.during = () => { x.w._achPending = { a: {} }; }; await x.go(); assert.deepEqual([x.w.sent, x.w.asked, x.w.reload], [1, 0, 1]);
+});
+test('全部重置：成就還沒從雲端讀到，就不知道有沒有漏送：先讀，讀不到要問；訪客不必', async () => {
+  let x = resetBox({ _achRead: null }); await x.go(); assert.deepEqual([x.w.reads, x.w.asked, ...x.kept()], [1, 1, 0, 3]);
+  x = resetBox({ _achRead: null, onRead: () => { x.w._achRead = 'a'; } }); await x.go(); assert.deepEqual([x.w.reads, x.w.asked, x.w.reload], [1, 0, 1]);
+  x = resetBox({ _achRead: null, onRead: () => { x.w._authSeq++; } }); await x.go(); assert.deepEqual([x.w.sent, x.w.asked, ...x.kept()], [0, 0, 0, 3], '讀的途中換人：不動');
+  x = resetBox({ _achRead: null, currentUser: null }); await x.go(); assert.deepEqual([x.w.reads, x.w.asked, x.w.reload], [0, 0, 1]);
+});
+test('讀成就：讀到、手機多的排進待送才算；失敗、離線快取、換人都不算', async () => {
+  const run = async (o = {}) => { const got = []; const doc = { exists: true, data: () => ({ unlockedAt: { a: 1 } }), metadata: { fromCache: !!o.cache } }, q = { collection: () => q, doc: () => q, set: async () => {}, get: async () => { o.mid?.(w); if (o.bad) throw Error('x'); return doc; } };
+    const w = vm.createContext({ currentUser: { uid: 'a' }, _authSeq: 1, db: q, unlockedAchievements: { b: 2 }, _keepUnlocked() {}, saveUnlocked: k => got.push(...k), stateBelongsToCurrentUser: () => true, console: { warn() {} } });
+    vm.runInContext('let _achRead = null;\n' + fn('_readAch'), w); await vm.runInContext('_readAch()', w); return [vm.runInContext('_achRead', w), got.join()]; };
+  assert.deepEqual(await run(), ['a', 'b']); assert.equal((await run({ bad: 1 }))[0], null); assert.equal((await run({ cache: 1 }))[0], null); assert.equal((await run({ mid: w => { w._authSeq++; } }))[0], null);
 });
