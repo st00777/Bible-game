@@ -142,7 +142,7 @@ body.home-new.focus-mode #home-root { display: none; }
 body.home-new.home-reading .container { display: none; }
 body.home-new.home-reading #home-root:not([hidden]) { display: block; }
 /* 新首頁還在下載（弱網最多 10 秒，之後退回舊首頁）：不能一片空白 */
-body.home-new:not(.focus-mode) #home-root[hidden] { display: block; }
+body.home-new:not(.focus-mode) #home-root[hidden] { display: block; background: none !important; }   /* 有存檔提示列時頁尾是深色底，等待文字會看不清 */
 #home-root[hidden]::before { content: '正在打開…'; display: block; padding: 40vh 16px 0; text-align: center; color: #16324a; font-weight: 700; opacity: 0; animation: homeWait .3s .5s forwards; }
 @keyframes homeWait { to { opacity: 1; } }
 .container{position:relative;z-index:1;max-width:420px;margin:0 auto;padding:16px 16px 80px;}
