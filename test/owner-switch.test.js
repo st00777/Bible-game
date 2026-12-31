@@ -14,12 +14,12 @@ test('平常：登入者合併；訪客照另一個分頁的（可能是重置�
 test('換人：日記清空、收起；上一個人晚到的結果不畫', async () => {
   const els = {}, el = id => els[id] ||= { innerHTML: '', value: '', show: false, classList: { contains: () => els[id].show } }, asks = [];
   const q = { collection: () => q, doc: () => q, orderBy: () => q, get: () => new Promise((ok, no) => asks.push({ ok, no })) };
-  const w = vm.createContext({ document: { getElementById: el }, currentUser: { uid: 'a' }, db: q, track() {}, showToast() {}, console: { warn() {} }, openOverlay: id => { el(id).show = true; }, closeOverlay: id => { el(id).show = false; }, renderDiaryList: l => { el('diary-list').innerHTML = l.map(e => e.reflectionText).join(); } });
+  const w = vm.createContext({ document: { getElementById: el }, currentUser: { uid: 'a' }, _authSeq: 1, _ownerDrifted: () => false, stateBelongsToCurrentUser: () => true, _withTimeout: p => p, MAIN_DOC_TIMEOUT_MS: 1, db: q, track() {}, showToast() {}, console: { warn() {} }, openOverlay: id => { el(id).show = true; }, closeOverlay: id => { el(id).show = false; }, renderDiaryList: l => { el('diary-list').innerHTML = l.map(e => e.reflectionText).join(); } });
   vm.runInContext(cut('let diaryData = []', 'function renderDiaryList('), w); const run = s => vm.runInContext(s, w), docs = t => ({ forEach: f => f({ id: 'NUM4', data: () => ({ reflectionText: t }) }) });
   let p = run('openDiary()'); asks.shift().ok(docs('甲的話')); await p; assert.equal(el('diary-list').innerHTML, '甲的話'); el('diary-detail-content').innerHTML = '甲的話'; el('diary-detail-overlay').show = true;
   run('_dropDiary()'); assert.deepEqual([el('diary-list').innerHTML, el('diary-detail-content').innerHTML, el('diary-overlay').show, el('diary-detail-overlay').show, run('diaryData.length')], ['', '', false, false, 0]);
   for (const bad of [false, true]) { p = run('openDiary()'); run('_dropDiary()'); const a = asks.shift(); bad ? a.no(Error('x')) : a.ok(docs('甲的話')); await p; assert.equal(run('diaryData.length'), 0); assert.ok(!/甲|失敗/.test(el('diary-list').innerHTML)); }
-  assert.match(app, /_dropDiary\(\); _achRead = null;\n  profileCache = null;/);
+  assert.match(app, /_dropDiary\(\); _dropMessages\(prevUser\); _achRead = null;/);
 });
 test('離開頁面（切走、關掉、重新整理）前，只在記憶體的再搬一次', () => {
   const on = {}, log = [], w = vm.createContext({ document: { hidden: true, addEventListener: (n, f) => { on[n] = f; } }, window: { addEventListener: (n, f) => { on[n] = f; } }, flushReflPending: () => log.push('flush'), _saveLate: () => log.push('late'), _memToPhone: () => log.push('phone') });

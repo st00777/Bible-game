@@ -23,6 +23,163 @@ const auth = firebase.auth();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 let currentUser = null;
 
+// 新首頁設定裡的閱讀顯示（C3）：只在這次開啟有效，不存手機、不上雲端
+var _show = { night: false, calm: false, plain: false };
+const _nightHour = () => { const h = new Date().getHours(); return h > 21 || h < 5; }, _isNight = () => _show.night || _nightHour();   // 前者管「夜深了，少一點字」，後者只管紙色
+const _sysCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function _showReset() { _show = { night: false, calm: false, plain: false }; document.body.classList.remove('home-calm'); }   // 換人、換回舊首頁
+// ==== READER ADAPTER START ====
+// 新閱讀頁轉接器（reader-num-spec §4/§5.1/§7.5）：模組只拿凍結 ctx、只經 actions
+var READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝回退
+var _rdF = ['reader.css', 'cloud.css', 'reader.js', 'scenes.js', 'verses.js'], _rd = { t: 0, L: {} }, _rdE = i => document.getElementById(i), _rdJ = o => JSON.parse(JSON.stringify(o));
+function _rdZ(o) { if (o && typeof o == 'object') Object.values(Object.freeze(o)).forEach(_rdZ); return o; }
+const _rdLd = f => _rd.L[f] || (_rd.L[f] = new Promise((y, n) => {
+  const c = f.endsWith('.css'), e = document.createElement(c ? 'link' : 'script');
+  if (c) e.rel = 'stylesheet';
+  e[c ? 'href' : 'src'] = 'ui/reader/' + f; e.onload = y;
+  e.onerror = () => { e.remove(); delete _rd.L[f]; n(); }; document.head.append(e);
+}));
+const _rdH = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 4).map(x => (x + 256).toString(16).slice(1)).join('');
+const _rdY = () => new Promise(r => setTimeout(r));   // 讓
+const _rdCalm = () => _show.calm || _sysCalm();
+function _rdTo(i) {   // 捲到定位，讓開 sticky 焦點列
+  const e = _rdE(i);
+  e.style.scrollMarginTop = _rdE('focus-bar').offsetHeight + 16 + 'px'; e.scrollIntoView({ block: 'start', behavior: _rdCalm() ? 'auto' : 'smooth' });
+}
+async function _rdCtx(ch) {
+  const d = getChapter(ch), k = chapterKey(ch), b = bookOfChapter(ch), g = d.guide, sd = findScheduleDate(ch), day = sd ? getScheduleChapters(sd).map(chapterKey) : [], r = [], u = {};
+  let sc = null;
+  if (!_show.plain) try {   // 指紋或經文任一不合＝文字版（scene:null, verses:{}）
+    const V = READER_VERSES, S = READER_SCENES[k], R = S.relation;
+    JSON.stringify(READER_SCENES, (n, v) => (n == 'ref' && r.push(v), v));
+    if (V.v === 1 && V.src == await _rdH(r.sort().join('')) && S.src == await _rdH([d.verse, d.verseRef, g.intro, g.focus, g.hard].join('\u0001'))) {
+      for (const x of [...(R ? [R.lead, ...R.rules] : []), ...S.spots.flatMap(p => p.cite || [])]) { const n = x.ref.split(' ')[1], t = V.verses[k][n]; if (!t.trim()) throw 0; u[n] = t; }
+      sc = _rdJ(S);
+    }
+  } catch (e) {}
+  await _rdY();
+  return _rdZ({ key: k, label: chapterLabel(ch), full: chapterFull(ch), bookKey: b.key, bookName: b.name, verse: d.verse, verseRef: d.verseRef, readTime: d.readTime,
+    guide: _rdJ({ intro: g.intro, focus: g.focus, outline: g.outline, hard: g.hard }), bookIntro: BOOK_INTRO[b.key] ? {} : null,
+    bibleLink: BIBLE_LINKS[ch], readDone: chapterReadDone, xpReady: readXpAvailable(ch), done: isChapterDone(ch), doneDate: state.completed[k] || null,
+    merged: day.length > 1 ? { siblings: day.filter(c => c != k) } : null, scene: sc, verses: sc ? u : {},
+    reducedMotion: _rdCalm(), isGuest: !currentUser, isNight: _isNight(), late: _nightHour() });
+}
+function _rdMount(c, H) {   // H＝新首頁外框
+  const go = i => { readerUnmount(); _rdTo(i); },
+    W = { reader_spot: 'idx', reader_proceed: '', reader_close: 'dwellSec', reader_art_fail: 'reason' };
+  try {
+    const m = JourneyReader.mount(H ? H.host : _rdE('reader-host'), c, Object.freeze({
+      markRead: s => (s == 'bible_com' || s == 'already') && markAsRead(s), proceed: () => go('scenario-lbl'), close: () => go('reader-entry'),
+      openFeedback: () => openFeedback(), openBookIntro: () => openBookDetail(c.bookKey), openFontSize: () => openFontSizePicker(),
+      track: (n, p) => {   // 只放行 §5.2 事件；參數只留數字或列舉
+        const f = W[n], v = (p || {})[f], o = { chapter: c.key };
+        if (f == null) return;
+        if (f == 'reason' ? v == 'load' || v == 'timeout' : Number.isFinite(v)) o[f] = v;
+        track(n, o);
+      }, ...H?.acts }));
+    _rd.k = m.unmount; _rd.u = m.update;
+  } catch (e) { readerUnmount(); H?.host.replaceChildren(); return H || _rdBtn(1); }
+  if (H) return 1;
+  _rdE('reader-entry').hidden = true;
+  return document.body.classList.add('reader-open') || 1;
+}
+const _rdNo = () => _ownerDrifted() || _rdE('login-busy');   // 帳號未定不開
+async function _rdOpen() {
+  const w = _rd.t + 1;
+  if (_rdNo()) return;
+  readerUnmount();
+  if (_rd.t != w || _rd.c === false || _rd.o) return;
+  const t = w, ch = selectedChapter;
+  let c;
+  try { await Promise.all(_rdF.map(_rdLd)); await _rdY(); c = await _rdCtx(ch); } catch (e) { return t == _rd.t && _rdBtn(1); }
+  if (t != _rd.t || _rdNo() || !_rdMount(c)) return;
+  _rdBtn(0);
+  track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
+  await _rdY(); t == _rd.t && _rdTo('reader-host');
+}
+function _rdBtn(x) {
+  _rdE('reader-entry').innerHTML = '<button type="button" class="read-already-btn" onclick="_rdOpen()">' + (x ? '新閱讀頁暫時打不開，照原本方式讀（再試一次）' : '📖 用新閱讀頁讀（試用）<small>讀完會回到今日情境，其他都一樣</small>') + '</button>';
+}
+// 選章、離開焦點模式、換帳號都先收掉
+function readerUnmount() {
+  const k = _rd.k, en = _rdE('reader-entry');
+  _rd.t++; _rd.k = _rd.u = null;
+  try { k && k(); } catch (e) {}
+  _rdE('reader-host')?.replaceChildren();
+  document.body.classList.remove('reader-open');
+  if (en) en.hidden = !_rd.c || _rd.o;
+}
+function readerRefresh() {   // 進度變了：只換 +15 與已完成兩行字，不重畫、不搶焦點
+  if (_rd.u && !_rdNo()) try {
+    const d = state.completed[chapterKey(selectedChapter)];
+    _rd.u({ xpReady: readXpAvailable(selectedChapter), done: !!d, doneDate: d });
+  } catch (e) {}
+}
+const _rdOff = () => !!(_rd.c && _rd.d) && !getScheduleChapters(_rd.d).map(chapterKey).includes(chapterKey(selectedChapter));
+function readerSync(ch) {   // 舊頁面沒容器
+  _rd.c = _rdE('reader-entry') && _rdE('reader-host') && READER_CHAPTERS.includes(chapterKey(ch)); _rd.o = _rdOff();
+  readerUnmount(); if (_rd.c) _rdBtn(0);
+}
+function readerDay(ds) {   // 日期列沒有這章：收掉；選回再出現
+  _rd.d = ds;
+  if (_rdOff() != !!_rd.o) { _rd.o = !_rd.o; _rd.h || readerUnmount(); }
+}
+// ==== READER ADAPTER END ====
+// ==== READER IN HOME START ====
+// 新首頁借用閱讀模組（介面卡 C2a 第 4 節）：掛在 #home-root 裡的節點，返回、字級、求助由外框給。舊畫面不走這一段。
+// 整章的凍結副本；還沒載到回 null。
+function chapterContent(ch) {
+  const d = getChapter(ch);
+  return d ? _rdZ(_rdJ(d)) : null;
+}
+// 下一步按鈕的字：圖文閱讀與文字閱讀共用。只看目前開著的這一章。
+function readerNextText() {
+  const d = getChapter(selectedChapter);
+  if (!d) return '';
+  if (isChapterDone(selectedChapter)) return '往下：這一章的題目與默想 ↓';
+  if (choiceConfirmed) return '往下：回到剛才那一題 ↓';
+  if (interactKind(d) !== 'none') return '往下：經文互動 ↓';
+  return chapterType(d) === 'review' ? '往下：本週回顧 ↓' : '往下：今日情境 ↓';
+}
+// frame＝{ host, proceed, close, openNotes?, leave?, gone? }。
+// 回 'opened'；'text'＝這章沒有圖文或載不到，外框改用文字閱讀；'stale'＝等待中換了章、換了人或被收掉。
+// 只有 'opened' 之後被收掉才會叫 gone（含外框自己收）。還沒開成就被取消只會回 'stale'：外框要自己看還是不是這一次、要不要改用文字。
+// leave：每次點外連、記已讀之前（記位置用）。
+const RD_WAIT_MS = 10000;
+async function _rdFiles() {   // 逾時只放棄等待，不重載（載兩次會重複宣告）；晚到的下次直接用
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(no, RD_WAIT_MS); });
+  try { await Promise.race([Promise.all(_rdF.map(_rdLd)), late]); } finally { clearTimeout(timer); }
+}
+async function readerOpenIn(frame) {
+  if (_rdNo()) return 'stale';
+  if (!_rd.c) return 'text';
+  const was = _rd.t;
+  readerUnmount();
+  if (_rd.t !== was + 1) return 'stale';   // 收掉上一頁時，對方已經另外開了一次：以那一次為準
+  const t = _rd.t, ch = selectedChapter, live = () => t === _rd.t && !_rdNo() && frame.host.isConnected;
+  let c;
+  try { await _rdFiles(); await _rdY(); c = await _rdCtx(ch); } catch (e) { return live() ? 'text' : 'stale'; }
+  if (!live()) return 'stale';
+  const acts = {
+    markRead(source) {
+      if (source !== 'bible_com' && source !== 'already') return;
+      if (source === 'bible_com') try { frame.leave?.(); } catch (e) {}   // 記位置失敗不擋已讀
+      markAsRead(source);
+    },
+    proceed: () => frame.proceed(), close: () => frame.close(),
+  };
+  if (frame.openNotes) acts.openNotes = () => frame.openNotes();
+  if (_rdMount(_rdZ({ ...c, shell: true, nextText: readerNextText() }), { host: frame.host, acts }) !== 1) return 'text';
+  const drop = _rd.k, update = _rd.u;
+  _rd.h = true;   // 日期列改到別天不收
+  _rd.k = () => { _rd.h = false; try { drop(); } finally { frame.gone?.(); } };
+  _rd.u = next => update({ ...next, nextText: readerNextText() });
+  track('reader_open', { chapter: c.key, mode: 'read', illustrated: !!c.scene });
+  return 'opened';
+}
+// ==== READER IN HOME END ====
+
 // ══ B1 事件流 timeline（W22, users/{uid}/events 雙寫 GA4+Firestore）═══
 // 設計方案 2026-04-28 通過、CLAUDE.md「事件流設計方案」章節。
 // fire-and-forget；訪客（未登入）不寫；sessionId 用 crypto.randomUUID，
@@ -129,6 +286,8 @@ function stashCurrentState(owner) {
 function _storageFull() { showToast('⚠️ 手機儲存空間不足，請先清出一些空間'); }
 // 換成 owner 自己的那份（stash 裡有就拿出來，沒有就是全新），並標上歸屬
 function switchToOwner(owner) {
+  readerUnmount();   // 新閱讀頁：換本機進度歸屬先收掉（READER ADAPTER）
+  homeUnmount('owner');
   const s = _readStash();
   const saved = s[owner];
   delete s[owner];
@@ -155,6 +314,13 @@ let _authSeq = 0;           // 每次登入／登出 +1：較早那次的讀取�
 // 資料變了，請畫面重畫（homeChanged 由 B1 提供；還沒有就什麼都不做）。畫面出錯不能影響存檔
 function _tellHome(reason) {
   try { if (typeof homeChanged === 'function') homeChanged(reason); } catch (e) { console.error('[home]', e); }
+}
+
+// 帳號判定完、擋板收掉以後，讓新首頁掛回來（homeSync 由 C1 提供；該不該掛由它自己判斷，還沒有就什麼都不做）
+function _homeBack() {
+  if (getStateOwner() !== (currentUser ? currentUser.uid : 'guest')) return;   // 登入通知還沒到、或換人換到一半出錯：手上還是上一個人的進度，不掛
+  if (typeof _tutHold === 'function' && _tutHold()) return;
+  try { if (typeof homeSync === 'function') homeSync(); } catch (e) { console.error('[home]', e); }
 }
 
 // ── 雲端主文件同步（2026-12-22 改為交易）──────────────────────────
@@ -237,7 +403,8 @@ function _syncMainDoc(uid) {
   const job = { uid, again: false };
   job.promise = (async () => {
     let r;
-    do { job.again = false; r = await _syncOnce(uid); _tellHome('sync'); } while (job.again);   // 途中又有人要存就再跑一次；失敗也要：可能正是「恢復連線」那一次，不必等下一輪重試
+    // 每一輪之後通知新閱讀頁（雲端進度可能合併進來了）。另接一條，畫面出錯不影響存檔（READER ADAPTER）
+    do { job.again = false; r = await _syncOnce(uid); _tellHome('sync'); Promise.resolve().then(readerRefresh).catch(() => {}); } while (job.again);   // 途中又有人要存就再跑一次；失敗也要：可能正是「恢復連線」那一次，不必等下一輪重試
     return r;
   })().finally(() => {
     if (_syncJob === job) _syncJob = null;
@@ -279,6 +446,531 @@ async function loadFromFirestore(uid, opts) {
   homeChanged('cloud');
   if (!(opts && opts.quiet) || r.pushedLocal) showToast(r.pushedLocal ? '☁️ 已同步進度（這支手機上次沒存上的也補上了）' : '☁️ 已從雲端載入進度');
   return 'loaded';
+}
+
+// ==== HOME PAGES START ====
+// 新首頁的月曆、旅程回顧、我的旅人、日記：開關、藏起來、收掉（CC，2026-12-30；介面卡 C2c 第 4 節）。
+// 資料出口與動作在 ui/home/pages-data.js，按了入口才載，首頁不變重。這裡不寫任何進度。
+const _pageFiles = { 'flow-data.js': ['FlowData', 'loaded'], 'pages-data.js': ['PagesData', 'actions'], 'gear-refs.js': ['GearRefs', 'refs'], 'art.js': ['Art', 'paint'], 'wear.js': ['Wear', 'mount'], 'calendar.js': ['Calendar', 'mount'], 'settings.js': ['Settings', 'draw'], 'pages.js': ['Pages', 'mount'], 'leaves.css': [], 'flow.css': [], 'pages.css': [] };
+function _pagesOpen(r, page, live) {
+  if (r.pages || r.page) return r.pages?.wait;
+  _tourClose(r, true);
+  const p = r.pages = { page, on: false, y: 0, opened: Date.now(), from: window.scrollY }, slow = setTimeout(() => { if (r.pages === p) showToast('正在翻開…'); }, 400);
+  return p.wait = Promise.all([...Object.keys(_pageFiles), ...(page === 'welcome' ? ['guide.js'] : [])].map(_homeFile)).then(() => {
+    if (r.pages !== p) return;
+    if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return _pagesClose(r);
+    p.box = document.createElement('div');
+    r.host.append(p.box);
+    p.ui = window.JourneyPages.mount(p.box, window.JourneyPagesData.actions(r, p, live), page);
+    p.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && p.on && !r.page && live()) { e.preventDefault(); if (!p.ui.back()) _pagesClose(r, true); } };
+    document.addEventListener('keydown', p.key, true);   // 先聽：讀經時這裡藏著、不理；不然同一次 Esc 收完閱讀又會把這頁也收掉
+    _pagesShow(r, true);
+  }).catch(() => { if (r.pages !== p) return; p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); }).finally(() => clearTimeout(slow));
+}
+// 讀某一章時整頁藏著、不拆掉：返回時還在同一天、同一個捲動位置（按下去時就記，開章會先捲到頂）
+function _pagesShow(r, on) {
+  const p = r.pages;
+  if (!p || p.on === on) return;
+  if (!p.ui) return _pagesClose(r);   // 還沒載好就開了別章：作廢
+  p.on = on; p.box.hidden = !on;
+  if (!on) return;
+  r.module.cover(true);
+  p.ui.update();
+  window.scrollTo({ top: p.y });
+  p.ui.show();   // 第一次把標題當焦點；回來時還給剛才按的那一顆
+}
+function _pagesClose(r, home) {   // home＝回封面，焦點還給原來那個入口
+  const p = r.pages;
+  if (!p) return;
+  r.pages = p.ask = p.diary = null;
+  document.removeEventListener('keydown', p.key, true);
+  try { p.ui?.unmount(); } catch (e) {}
+  p.box?.remove();
+  if (!home || r !== _homeRun) return;
+  if (p.page === 'welcome' && p.on && !p.quiet) _guideDone(r, p.opened);   // 自己離開改版卡（略過、返回、Esc）＝看過了
+  ++_openSeq; chapterNotice();   // 按了開章、還在下載就回封面：那一次作廢
+  r.module.cover(false);
+  window.scrollTo({ top: p.from });
+  (r.host.querySelector(`[data-act="${p.page === 'welcome' ? 'start' : p.page}"]`) || r.host.querySelector('[data-act="settings"]'))?.focus({ preventScroll: true });   // 公告從版本彈窗直接開：封面沒有它的鈕，焦點給設定
+}
+function _pagesUpdate(r) { const p = r.pages; if (p?.on) try { p.ui.update(); } catch (e) { p.quiet = true; _pagesClose(r, true); showToast('這一頁暫時打不開，請再試一次'); } }
+// 開著跨過午夜：到點、或回到前景時日期變了，整頁重畫一次
+function _pagesClock(r) {
+  const now = new Date(), check = () => { if (r === _homeRun && r.view && r.view.today !== todayStr()) _homeDraw(r, 'day'); };
+  const wake = () => { if (document.visibilityState !== 'hidden') check(); };
+  let timer = setTimeout(function tick() { check(); timer = setTimeout(tick, 3600000); }, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 500);
+  document.addEventListener('visibilitychange', wake);
+  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
+}
+// ==== HOME PAGES END ====
+
+// ==== HOME GUIDE START ====
+// 改版教學：什麼時候出現、看過沒有、帶路的開關（CC，2026-12-30；介面卡 C4 第 4 節）。畫面在 ui/home/guide.js。只讀進度，一個字都不寫。
+// 看過了只記在這支手機、每個人各一筆（jr1:guide:{帳號}，訪客 guest），值只有教學版本。不確定是誰就不讀不寫；手機存不進去就只記這次。
+const GUIDE_VERSION = '1', _guideFile = { 'guide.js': ['Guide', 'tour'] };   // 分開載：教學壞了，月曆、旅人、設定照樣打得開
+const _guideMem = new Set();
+let _bootPrompts = false;   // 開機那幾個彈窗（儀式、公告）還沒輪完
+function guideSeen() {
+  if (!_homeReady() || _guideMem.has(_whoNow())) return true;
+  try { return localStorage.getItem('jr1:guide:' + _whoNow()) === GUIDE_VERSION; } catch (e) { return false; }
+}
+function _guideDone(r, opened) {   // 自己看完或略過才算；被收掉（換人、擋板）不記、不送事件
+  if (r !== _homeRun || r.seq !== _authSeq || !_homeReady()) return;
+  const first = !guideSeen();
+  _guideMem.add(_whoNow());
+  try { localStorage.setItem('jr1:guide:' + _whoNow(), GUIDE_VERSION); } catch (e) {}
+  if (!first) return;
+  const source = Object.keys(state.completed || {}).length ? 'upgrade' : 'first';
+  track('tutorial_open', { source });
+  track('tutorial_close', { source, noRepeat: true, dwellSec: Math.round((Date.now() - opened) / 1000) });
+}
+// 第一次用新首頁時問一次。排在公告後面；已經開始讀經、開了別頁，這次就不問。先在背後載好，載入中按什麼都不會被擋
+function _guideOffer() {
+  const r = _homeRun, idle = () => r === _homeRun && r.seq === _authSeq && !r.offered && !!r.module && !r.tour && !_bootPrompts && !guideSeen();
+  if (!r || !idle() || r.host.inert) return;
+  const busy = () => _tutShown || r.started || r.page || r.pages || _hBody.contains('focus-mode');   // 這次開啟已經看過舊說明：不接著再教一套，下次再說
+  if (busy()) { r.offered = true; return; }
+  Promise.all([...Object.keys(_pageFiles), 'guide.js'].map(_homeFile)).then(() => {
+    if (!idle() || r.host.inert) return;   // 被視窗蓋住：關掉後會再叫一次
+    r.offered = true;
+    if (!busy()) { _guideShown = true; r.actions.openPage('welcome'); }
+  }).catch(() => {});
+}
+// 帶路：先回封面，再一處一處指。auto＝從改版卡進來的，走完、略過、或自己去開別的地方都算看過
+function _tourOpen(r, p) {
+  const auto = p.page === 'welcome', opened = p.opened;
+  p.quiet = true;
+  _pagesClose(r, true);
+  if (r !== _homeRun || r.tour) return;
+  window.scrollTo({ top: 0 });
+  const t = r.tour = { auto, opened };
+  const leave = seen => () => { if (r.tour !== t) return; r.tour = null; if (seen && auto) _guideDone(r, opened); r.host.querySelector('[data-act="start"]')?.focus({ preventScroll: true }); };
+  try { t.ui = window.JourneyGuide.tour(r.host, Object.freeze({ isGuest: !currentUser, look: () => ({ night: _isNight(), calm: _rdCalm() }), end: leave(true), cancel: leave(false) })); }
+  catch (e) { if (r.tour === t) r.tour = null; }
+}
+// own＝玩家自己去開別的地方或開始讀；其餘（換人、擋板、出錯）不算看過
+function _tourClose(r, own) {
+  const t = r.tour;
+  if (!t) return;
+  r.tour = null;
+  try { t.ui?.close(); } catch (e) {}
+  if (own && t.auto) _guideDone(r, t.opened);
+}
+function _welcomeClose(r) { if (r.pages?.page === 'welcome') { _pagesClose(r); r.module?.cover(false); } }   // 不是玩家自己關的：不記
+// ==== HOME GUIDE END ====
+
+// 新首頁開不成、退回舊首頁時的舊說明（2026-12-31）
+let _homeBroke = false, _tutShown = false, _guideShown = false;   // 新首頁沒開成；這次開啟已經看過舊說明／新教學
+const _tutByHome = () => _homeEnabled() && (!_homeBroke || !!_homeRun);   // 教學由新首頁負責；它開不成就還給舊說明，新玩家不能兩套都看不到（2026-12-31）
+function _homeBroken(on) { _homeBroke = on; if (on) setTimeout(_tutAfterBreak, 500); }   // 新首頁開成了沒：由 HOME ADAPTER 回報
+// 開機那一輪或建角色時，舊說明已經讓給新首頁：現在補開一次。等畫面上沒有別的視窗、也不在靈修中
+function _tutAfterBreak(n = 0) {
+  if (!_homeBroke || _tutShown || _guideShown || _bootPrompts || !state.setup || localStorage.getItem('tut_done')) return;
+  const reading = _hBody.contains('focus-mode');
+  if (_homeRun || reading || document.querySelector('.overlay.show, .month-picker-overlay.show, #login-busy')) { if (n < 240) setTimeout(_tutAfterBreak, 500, reading ? n : n + 1); return; }   // 正在重試新首頁、讀經中、有視窗：先等
+  openTutorial('first');
+}
+const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-overlay')?.classList.contains('show');   // 正在看舊說明：不在底下換成新首頁
+
+// 做到一半的那一章（已回答、還沒完成）：首頁主鈕寫「繼續靈修」，按了直接回到剛才那一步。只在這一次開著時有
+const _resumeCh = () => (choiceConfirmed || sessionInteract) && !isChapterDone(selectedChapter) && _reflDraftOwner === _draftOwnerNow() ? chapterKey(selectedChapter) : null;
+// HOME_STAGE：off＝全部關（出事時的總開關）；param＝網址帶 ?home=new；choice＝玩家自己選；on＝預設就是新首頁，可在設定換回舊首頁（James 2026-12-31）
+// jr1:home：'1' 新、'0' 換回舊的；沒記號時 on 算新、choice 算舊。每個分頁打開時讀一次：別的分頁切換，不會打斷這一頁正在寫的默想
+// 退回 off 要一起改 bible-game-v2.html 開頭的 stage（測試會對）
+// ==== HOME ADAPTER START ====
+const HOME_STAGE = 'on';
+const _homePick = /^(choice|on)$/.test(HOME_STAGE);
+let _homeRun, _homeFiles, _homePicked = false, _homeEntered = false;
+
+try { _homePicked = (localStorage.getItem('jr1:home')??(HOME_STAGE==='on' ? '1' : '0'))==='1'; } catch {}
+function setHomeChoice(on) {
+  try {
+    localStorage.setItem('jr1:home', on ? '1' : '0');
+    _homePicked = on;
+  } catch { _homePicked = false; showToast('手機沒記住這次的選擇，重開要再選'); }
+  if (!on) _showReset();
+  homeSync();
+  return _homePicked;
+}
+function _homeEnabled() {
+  return _homePick ? _homePicked :
+    HOME_STAGE==='param'&&new URLSearchParams(location.search).get('home')==='new';
+}
+function _homeVisible() {
+  const main = document.getElementById('main-app');
+  return main&&!main.hidden&&main.style.display!=='none'&&state.setup &&
+    !document.getElementById('login-busy')&&!main.classList.contains('index-pending');
+}
+function _homeReady() {
+  try {
+    return _homeEnabled()&&_homeVisible()&&_authSeq!==0&&!_ownerDrifted()&&getStateOwner()===_whoNow();
+  } catch { return false; }
+}
+const _hBody = document.body.classList;
+const _homeAssets = new Map();
+function _homeFile(file) {
+  if (_homeAssets.has(file)) return _homeAssets.get(file).promise;
+  const css = file.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
+  if (css) el.rel = 'stylesheet';
+  const promise = new Promise((resolve, reject)=>{
+    function finish(ok) {
+      clearTimeout(timer); el.onload = el.onerror = null;
+      if (ok) return resolve();
+      el.remove();
+      _homeAssets.delete(file);
+      reject(new Error(file));
+    }
+    el.onerror = ()=>finish(false);
+    const api = _homeExtra[file]||_flowFiles[file]||_pageFiles[file]||_guideFile[file];
+    const timer = api&&setTimeout(el.onerror,10000);
+    el.onload = ()=>{
+      const [name,method] = api||(file==='home.js' ? ['Home','mount'] : ['HomeModel','buildHomeView']);
+      const m = window['Journey'+name];
+      finish(css||m?.[method]&&(name==='HomeModel'||m.version==='1'));
+    };
+    el[css ? 'href' : 'src'] = 'ui/home/' + file;
+    document.head.append(el);
+  });
+  _homeAssets.set(file, { promise, el });
+  return promise;
+}
+const _flowFiles = { 'gear-refs.js': ['GearRefs', 'refs'], 'wear.js': ['Wear', 'mount'], 'flow.js': ['Flow', 'mount'], 'flow.css': [] };
+const _homeExtra = {
+  'flow-data.js':['FlowData','loaded'], 'art.js':['Art','paint'], 'read-text.js':['ReadText','mount'], 'leaves.js':['Reading','mount'],
+  'resume.js':['Resume','check'], 'leaves.css':[]
+};
+function _homeLoad() {
+  if (_homeFiles) return _homeFiles;
+  _homeFiles = Promise.all(['home.css', 'home.js', 'view-model.js'].map(_homeFile))
+    .catch(e=>{ _homeFiles = null; throw e; });
+  return _homeFiles;
+}
+const _homeWarm = _homeEnabled()&&document.getElementById('home-root') ? _homeLoad() : null;
+_homeWarm?.catch(()=>{});
+
+const _resumeKey = 'jr1:resume';
+function _forget(r) {
+  r.away = r.record = null;
+  try { sessionStorage.removeItem(_resumeKey); } catch {}
+}
+function _save(r,p) {
+  if (!p || p.key !== chapterKey(selectedChapter) || !_homeReady()) return;
+  try {
+    r.away = false;
+    r.record = {owner:getStateOwner(), key:p.key, readerOpen:p === r.page, scrollY:Math.max(0,window.scrollY), at:Date.now()};
+    sessionStorage.setItem(_resumeKey, JSON.stringify(r.record));
+  } catch { _forget(r); }
+}
+function _restore(r,p,y) {
+  p.cancel = window.JourneyResume.restore(r.host, y, r.page === p, () => showToast('已回到剛才讀到的地方。'));
+}
+function _close(r,how) {
+  const p = r.page;
+  r.page = null;
+  _hBody.remove('home-reading');
+  if (!p) return;
+  p.cancel?.();
+  _forget(r);
+  try { p.ui?.unmount(); } catch {}
+  try { readerUnmount(); } catch {}
+  p.box?.remove();
+  const pages = how === 'back' && r.pages;
+  if (!pages) { _pagesClose(r); r.module.cover(false); }
+  if (how === 'next') {
+    r.old = {key:p.key};
+    _rdTo('scenario-lbl');
+  }
+  if (how === 'back') {
+    exitFocusMode({noScroll:true});
+    if (r!==_homeRun) return;
+    if (!pages) r.module?.cover(false,p.key);
+    else if (pages.on) { r.module.cover(true); window.scrollTo({top:pages.y}); }   // 閱讀還沒載好就取消或失敗
+    else _pagesShow(r,true);
+  } else document.querySelector('#focus-bar button')?.focus({preventScroll:true});
+}
+function homeReadingCheck() {
+  const r = _homeRun, p = r?.page || r?.old;
+  if (r && (!_homeReady() || r.seq !== _authSeq)) { _tourClose(r); _welcomeClose(r); }
+  if (!p || p.key === chapterKey(selectedChapter) && _homeReady() && r.seq === _authSeq) return;
+  if (r.page) return _close(r);
+  p.cancel?.();
+  r.old = null;
+  _forget(r);
+}
+function _events(r) {
+  function visible(e) {
+    const a = r.record;
+    if (!a) return;
+    if (e.type === 'pagehide' || document.visibilityState === 'hidden') r.away = true;
+    else if (r.away) {
+      _forget(r);
+      if ((a.readerOpen ? r.page : r.old)?.key === a.key && _homeReady() && a.key === chapterKey(selectedChapter))
+        window.scrollTo({top:a.scrollY});
+    }
+  }
+  const events = [
+    [window,'pageshow',visible],[window,'pagehide',visible],[document,'visibilitychange',visible],
+    [document,'click',e => { if (r.old && e.target.closest?.('#bible-link')) _save(r,r.old); }],
+  ];
+  r.detach = r.module.listen(events);
+  try {
+    const raw = sessionStorage.getItem(_resumeKey);
+    if (raw == null) return;
+    sessionStorage.removeItem(_resumeKey);
+    _homeFile('resume.js').then(() => {
+      if (r !== _homeRun || r.started) return;
+      const a = window.JourneyResume.check(raw,{owner:getStateOwner(), now:Date.now(), completed:state.completed, isReady:getChapterInfo});
+      if (a) return r.actions.startChapter(a.key,a);
+    }).catch(() => {});
+  } catch {}
+}
+function homeUnmount(why) {
+  const r = _homeRun;
+  if (why==='owner') _showReset();
+  if (why==='owner'&&(r||_homeEntered)) {
+    _homeEntered = false;
+    _rewardPresenter = null; _dropCeremony();   // 上一個人的領獎與成就
+    _hBody.remove('focus-mode');
+    _focusEnterAt = null;
+  }
+  if (!r) return;
+  _homeRun = null;
+  r.detach?.();
+  r.old?.cancel?.();
+  if (r.old) _forget(r);
+  _tourClose(r);
+  _close(r);
+  _pagesClose(r);
+  r.clock?.();
+  clearTimeout(r.wait);
+  r.off?.();
+  r.observer?.disconnect();
+  if (r.remember) {
+    r.host.removeEventListener('focusin', r.remember);
+    r.host.removeEventListener('click', r.remember, true);
+  }
+  r.from = null;
+  try { r.module?.unmount(); } catch {}
+  r.host.replaceChildren();
+  r.host.hidden = true;
+  r.host.inert = false;
+  r.host.style.removeProperty('--jh-size');
+  _hBody.remove('home-new');
+}
+function _homeActions(r) {
+  const live = ()=>r===_homeRun&&r.seq===_authSeq&&_homeReady()&&!r.host.inert;
+  return Object.freeze({
+    read(id) {
+      const ch = getChapterInfo(id).chapter, content = chapterContent(ch);
+      const {gender,outfit,items,journey,days} = r.view;
+      return _rdZ({key:chapterKey(ch),label:chapterFull(ch),verseRef:content.verseRef,readTime:content.readTime,content,
+        bibleLink:BIBLE_LINKS[ch],readDone:chapterReadDone,xpReady:readXpAvailable(ch),done:isChapterDone(ch),
+        isGuest:!currentUser,isNight:_isNight(),late:_nightHour(),plain:_show.plain,reducedMotion:_rdCalm(),nextText:readerNextText(),
+        mood:{value:sessionMood,options:[...MOODS]},worn:{gender,outfit,items,journey,days}});
+    },
+    openReader(frame) {
+      const p = r.page;
+      return readerOpenIn({...frame,leave:() => { if (p === r.page) _save(r,p); }});
+    },
+    markRead(source) {
+      if (!live() || !r.page) return;
+      if (source === 'bible_com') _save(r,r.page);
+      markAsRead(source);
+    },
+    setMood:v => live() && r.page && setSessionMood(v),
+    nextStep:() => live() && _flowOpen(r,live),
+    leaveReading:why => r === _homeRun && (window.JourneyFlowData ? _flowLeave : _close)(r,why || 'back'),
+    startChapter(id,a) {
+      if (!live()) return;
+      if (r.page?.key === id) return r.page.opening;
+      const key = getChapterInfo(id)?.chapter;
+      if (key == null) return;
+      r.started = true;
+      _tourClose(r, !a);
+      _welcomeClose(r);
+      _close(r);
+      r.old?.cancel?.();
+      r.old = null;
+      _forget(r);
+      calShowChapter(key);
+      if (a&&!getScheduleChapters(_dayBarDate).map(chapterKey).includes(a.key)) return;
+      let opening;
+      const enter = ()=>{
+        if (!live()) return;
+        if (_currentPage!=='devotion') switchPage('devotion');
+        _homeEntered = true;
+        enterFocusMode(key);
+        const p = {key:chapterKey(key)};
+        if (a&&!a.readerOpen) {
+          r.old = p;
+          return _restore(r,p,a.scrollY);
+        }
+        r.page = p;
+        _hBody.add('home-reading');
+        opening = p.opening = Promise.all(Object.keys(_homeExtra).map(_homeFile)).then(()=>{
+          if (r.page!==p) return;
+          homeReadingCheck();
+          if (r.page!==p) return;
+          r.module.cover(true);
+          _pagesShow(r,false);
+          p.box = document.createElement('div');
+          if (a) p.box.dataset.resume = '1';
+          r.host.append(p.box);
+          p.ui = window.JourneyReading.mount(p.box,r.actions.read(p.key),r.actions);
+          if (a) {
+            p.ui.restore();
+            _restore(r,p,a.scrollY);
+          }
+        }).catch(()=>{
+          if (r.page!==p) return;
+          if (!r.pages) return _close(r);
+          _close(r,'back'); showToast('這章還沒載入，請再試一次');
+        });
+      };
+      if ((!_hBody.contains('focus-mode')||getChapter(key))&&chapterKey(selectedChapter)===chapterKey(key)&&!isChapterDone(key) &&
+          _reflDraftOwner===_draftOwnerNow()) {
+        ++_openSeq;
+        chapterNotice();
+        enter(); return opening;
+      }
+      return openChapter(key, enter).then(result=>{
+        if (!a&&result==='failed'&&live()) showToast('這章還沒載入，請再試一次');
+        return opening;
+      });
+    },
+    leaveChapter: ()=>live()&&(r.page ? _close(r,'back') : exitFocusMode({noScroll:true})),
+    openFeedback: ()=>live()&&openFeedback(),
+    openFontSize: ()=>live()&&openFontSizePicker(),
+    openBookIntro: key=>live()&&openBookDetail(key),
+    openPage: name=>live()&&_pagesOpen(r,name,live),
+  });
+}
+function _homeFail(r) {
+  if (_homeRun!==r) return;
+  homeUnmount();
+  _homeBroken(true);
+  showToast('新首頁暫時打不開，請先用原本的首頁');
+}
+function _homeDraw(r, reason) {
+  if (r!==_homeRun) return;
+  if (!_homeReady()||r.seq!==_authSeq) return homeUnmount();
+  try {
+    const view = r.view = Object.freeze({ ...window.JourneyHomeModel.buildHomeView(state, {
+      today: todayStr(), isGuest: !currentUser, achievements: ACHIEVEMENTS, unlockedAt: unlockedAchievements,
+    }), unread: _unread, group: groupName(), resume: _resumeCh() });
+    if (r.module) {
+      if (r.page) {
+        if (!r.page.ui) return;
+        r.page.ui.update(r.actions.read(r.page.key));
+        readerRefresh();
+        return;
+      }
+      if (r.old&&!_hBody.contains('focus-mode')) {
+        r.old.cancel?.();
+        r.old = null;
+        _forget(r);
+      }
+      if (r.pages||r.tour) reason = 'pages';   // 不搶焦點、不捲回頂
+      r.module.update(view, reason);
+      try { r.tour?.ui?.update(); } catch { _tourClose(r); }
+      if (r.pages) return _pagesUpdate(r);
+      if (reason==='refresh'&&!_hBody.contains('focus-mode')) window.scrollTo({ top: 0 });
+      return;
+    }
+    clearTimeout(r.wait);
+    const host = r.host, legacy = document.querySelector('.container');
+    host.style.setProperty('--jh-size', 'var(--fs-body)');
+    r.module = window.JourneyHome.mount(host, view, r.actions = _homeActions(r));
+    const sync = ()=>{
+      if (r!==_homeRun) return;
+      const was = host.inert;
+      host.inert = legacy.inert;
+      if (was&&!host.inert&&(r.page||!_hBody.contains('focus-mode')) &&
+          !document.getElementById('login-busy')) r.from?.focus({ preventScroll: true });
+      if (was!==host.inert) try { r.tour?.ui?.pause(host.inert); } catch { _tourClose(r); }
+      if (was&&!host.inert) _guideOffer();
+    };
+    r.remember = e=>{ r.from = e.target.closest('button'); };
+    host.addEventListener('focusin', r.remember);
+    host.addEventListener('click', r.remember, true);
+    r.observer = new MutationObserver(sync);
+    r.observer.observe(legacy, { attributes: true, attributeFilter: ['inert'] });
+    sync();
+    host.hidden = false;
+    _homeBroken(false);
+    _events(r);
+    r.clock = _pagesClock(r);
+    r.off = onHomeChanged(reason=>_homeDraw(r, reason));
+    _guideOffer();
+  } catch { _homeFail(r); }
+}
+window.homeSync = function homeSync() {
+  if (!_homeEnabled()||!_homeVisible()) return homeUnmount();
+  const host = document.getElementById('home-root');
+  if (!host) return homeUnmount();
+  if (_homeRun&&_homeRun.seq!==_authSeq) homeUnmount();
+  if (!_authSeq) {
+    if (!_homeRun) {
+      _hBody.add('home-new');
+      _homeRun = { host, seq: 0, wait: setTimeout(homeUnmount, 3000) };
+    }
+    return;
+  }
+  if (!_homeReady()) return homeUnmount();
+  if (_homeRun) return _homeRun.module ? _homeDraw(_homeRun, 'sync') : _homeRun.loading;
+  _hBody.add('home-new');
+  const r = _homeRun = { host, seq: _authSeq };
+  r.wait = setTimeout(()=>{
+    if (r!==_homeRun) return;
+    for (const { el } of _homeAssets.values()) el.onerror?.();
+    _homeFail(r);
+  }, 10000);
+  const files = _homeLoad();
+  const ready = files===_homeWarm ? files.catch(()=>{
+    if (r!==_homeRun) return;
+    if (r.seq!==_authSeq||!_homeReady()) return homeUnmount();
+    return _homeLoad();
+  }) : files;
+  return r.loading = ready.then(()=>_homeDraw(r, 'mount'), ()=>_homeFail(r));
+};
+// ==== HOME ADAPTER END ====
+// 帳號的小事變了（新回覆、小組名）：只重畫首頁與設定，讀經中不動
+function _homeNote() { const r = _homeRun; if (r?.module && !r.page) _homeDraw(r, 'note'); }
+// 求助入口（歡迎頁、建角色頁、表單裡的我的留言）與「換成新首頁」：新首頁開放前都不出現，舊畫面不變
+// 登入頁、建角色頁跟著換新樣式（2026-12-31）：只換外觀；載不到就維持舊樣式，照樣能登入
+function _entryLook() {
+  _entryHelp();
+  if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
+}
+// 書卷介紹、曠野呼聲、我的留言跟著換新樣式（2027-01-01）：只換外觀；載不到就維持舊樣式，照樣能用
+function _sheetLook() {
+  _hBody.toggle('sheet-night', _isNight());
+  if (!_homeEnabled()) _hBody.remove('sheet-new'); else _homeFile('sheets.css').then(() => _hBody.toggle('sheet-new', _homeEnabled())).catch(() => {});
+}
+function _entryHelp() {
+  _sheetLook();
+  const on = _homePick || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
+  document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
+  if (menu) menu.hidden = !_homePick;
+  if (mine) mine.hidden = !on || !currentUser;
+}
+// 版本彈窗的「查看完整更新公告」：新首頁開著就開它的公告頁，不然照舊
+async function openFullChangelog() {
+  const old = !_homeRun;
+  if (old) switchPage('changelog');
+  closeVersionNotice();
+  if (old) return;
+  await 0;
+  // 等登入確認完、檔案下載完（10 秒）；後面排著的說明視窗先開了，就等它關掉（1 分鐘）
+  for (let i = 0; _homeRun && (_homeRun.module ? i < 240 && _homeRun.host.inert : i < 40); i++) await new Promise(y => setTimeout(y, 250));
+  const r = _homeRun;
+  if (!r?.module) return switchPage('changelog');   // 新首頁沒開成：退回舊的公告頁
+  if (r.host.inert) return;
+  if (r.page) r.actions.leaveReading();
+  _pagesClose(r);
+  const opening = r.actions.openPage('changelog');
+  if (opening) track('page_switch', { page: 'changelog', from: 'home' });
+  return opening;
 }
 
 function safeAvatarImg(url, fallbackEmoji) {
@@ -390,7 +1082,7 @@ function handleLineLoginClick() {
 
 let _lineLoginPending = false;   // 從 LINE 回來、還在換登入憑證：這段時間擋住畫面，不讓人先建角色或完成章節
 function _endLineLogin() {
-  _lineLoginPending = false; _loginBusy(null);
+  _lineLoginPending = false; _loginBusy(null); _homeBack();
   if (!currentUser && !state.setup) _backToWelcome();
 }
 // 還沒有角色的人登入沒成功 → 回到有登入按鈕的歡迎畫面，不能停在建立角色頁（那裡沒有登入入口）
@@ -598,10 +1290,12 @@ async function saveProfileFromSheet() {
   if (ok) showToast('已儲存 ✨');
 }
 
+const groupName = () => String(profileCache?.groupName || '').trim();
 function renderGroupChip() {
+  if (_homeRun && _homeRun.view?.group !== groupName()) _homeNote();
   const chip = document.getElementById('av-group-chip');
   if (!chip) return;
-  const name = (profileCache && profileCache.groupName) ? profileCache.groupName.trim() : '';
+  const name = groupName();
   if (name) {
     chip.textContent = '⛪ ' + name;
     chip.style.display = '';
@@ -919,7 +1613,7 @@ const LS_KEYS = ['bible_state','avatar_state','tut_done','ach_unlocked','local_s
   'has_submitted_feedback','last_seen_version','line_state','login_choice_made',
   'nt_finale_seen','profile_nudge_last_shown','profile_nudge_last_skip',
   'profile_nudge_skip_count','commit_ask_enabled','commit_slot','fontSize',
-  'bible_state_owner','bible_state_nomerge'];
+  'bible_state_owner','bible_state_nomerge','jr1:home'];
 // ★ 刻意不在表內（全部重置也不清）：refl_pending_v1:*、chapter_pending_v1:*（還沒送上雲端的默想與完成紀錄）、
 //   bible_state_stash_v1（這支手機上其他帳號／訪客收起來的進度——全部重置是目前這個人按的，不能清掉別人的）。
 function loadLocalStats() { try { return JSON.parse(localStorage.getItem(LOCAL_STATS_KEY) || '{}'); } catch(e) { return {}; } }
@@ -1069,15 +1763,16 @@ const SAVE_TEXT = {
   unsaved: '⚠️ 還沒存好，先別關掉這一頁；現在關掉可能會不見。',
   phone: '📱 已存在這支手機，連上網會自動補上。',
   checking: '☁️ 正在存…',
-  partial: '☁️ 進度和默想都存好了。但這一章雲端早有一筆沒留下文字的紀錄，日記裡看不到這次寫的字。',
+  partial: '☁️ 進度和默想都存好了。有一章以前留下一筆沒有文字的紀錄，日記列表會先顯示那一筆。',
   saved: '☁️ 已存好',
   guest: '📱 靈修進度已存在這支手機。',
 };
 let _barWasOn = false, _barTimer = null, _saveTold = null;
+function saveTextNow(s = saveStateNow()) {   // 新舊領獎畫面同一句
+  return (s ? SAVE_TEXT[s] : '') + (s === 'guest' && Object.values(_saveWatch.chapters).some(Boolean) ? '訪客寫的默想不會保存。' : '');
+}
 function renderSaveState() {
-  const s = saveStateNow(), line = document.getElementById('save-state'), bar = document.getElementById('save-bar');
-  let text = s ? SAVE_TEXT[s] : '';
-  if (s === 'guest' && Object.values(_saveWatch.chapters).some(Boolean)) text += '訪客寫的默想不會保存。';
+  const s = saveStateNow(), line = document.getElementById('save-state'), bar = document.getElementById('save-bar'), text = saveTextNow(s);
   if (line && (line.textContent !== text || line.dataset.s !== (s || ''))) { line.textContent = text; line.dataset.s = s || ''; line.hidden = !s; }
   if (s !== _saveTold) { _saveTold = s; if (typeof _tellHome === 'function') _tellHome('save'); }
   if (!bar) return;
@@ -1154,6 +1849,7 @@ function _checkDrift() {
   _driftHeld = false; _loginBusy(null);
   if (!currentUser && !state.setup) showWelcomeScreen();   // 訪客那份在別的分頁全部重置了
   if (currentUser) _runSettle(currentUser, ++_authSeq).then(() => { flushReflPending(); flushChapterPending(); flushAchPending(); });
+  else _homeBack();
 }
 
 let achievementQueue = [];
@@ -1327,7 +2023,7 @@ function renderLibraryPage() {
 
 // ── A1 書卷詳情頁（純新增 view；只讀 state.completed，不寫狀態、不碰主流程）──
 function openBookDetail(bookKey) {
-  track('book_detail_open', { book: bookKey });
+  track('book_detail_open', { book: bookKey }); _sheetLook();
   renderBookDetail(bookKey);
   openOverlay('book-detail-overlay');
 }
@@ -1335,7 +2031,7 @@ function renderBookDetail(bookKey) {
   const book = BOOKS.find(b => b.key === bookKey);
   if (!book) return;
   const titleEl = document.getElementById('bd-title');
-  if (titleEl) titleEl.textContent = `${book.emoji} ${book.name}`;
+  if (titleEl) titleEl.innerHTML = `<span class="sh-e">${escapeHtmlMyMsg(book.emoji)} </span>${escapeHtmlMyMsg(book.name)}`;
   const esc = escapeHtmlMyMsg;   // 2026-08-31 加固（issue #76 B4）：移除 identity fallback——core.js 沒載入時寧可 fail-loud，不能退成不轉義
   let html = '';
 
@@ -1363,7 +2059,7 @@ function renderBookDetail(bookKey) {
   const listRows = intro ? [['怎麼分段', fillArr(intro.structure)], ['讀的時候會卡的地方', fillArr(intro.tips)]].filter(([, a]) => a.length) : [];
   const metaRows = intro ? [['作者', intro.author], ['時間', intro.time], ['地點', intro.place], ['主題', intro.theme], ['給誰', intro.audience]].filter(([, v]) => fillStr(v)) : [];
   if (summary || listRows.length || metaRows.length) {
-    html += '<div class="bd-section"><div class="bd-section-title">📜 書卷導讀</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">📜 </span>書卷導讀</div>';
     // 美術審查（2026-08-29）：敘事段落（summary／清單）與速查表（作者…給誰）分層，中間一條分節線
     if (summary) html += `<div class="bd-intro-summary">${esc(summary)}</div>`;
     for (const [label, arr] of listRows) {
@@ -1379,7 +2075,7 @@ function renderBookDetail(bookKey) {
 
   // ② 章節清單 + 進度（getBookProgress + state.completed 逐章標完成；不揭露默想內容）
   const prog = getBookProgress(book);
-  html += '<div class="bd-section"><div class="bd-section-title">📑 章節進度</div>';
+  html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">📑 </span>章節進度</div>';
   html += `<div class="bd-progress-text">已完成 ${prog.done} / ${prog.total} 章</div>`;
   html += '<div class="bd-chapter-grid">';
   book.entries.forEach((ch, i) => {
@@ -1406,7 +2102,7 @@ function renderBookDetail(bookKey) {
     });
     if (cells.length) {
       const got = cells.filter(c => c.includes('owned')).length;
-      html += `<div class="bd-section"><div class="bd-section-title">🎒 這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
+      html += `<div class="bd-section"><div class="bd-section-title"><span class="sh-e">🎒 </span>這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
     }
   }
 
@@ -1429,7 +2125,7 @@ function renderBookDetail(bookKey) {
     if (ps.length) entries.push({ c, ps });
   }
   if (entries.length) {
-    html += '<div class="bd-section"><div class="bd-section-title">👥 人物冊</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">👥 </span>人物冊</div>';
     for (const { c, ps } of entries) {
       html += `<div class="bd-char"><div class="bd-char-name">${esc(c.name)}</div>`;
       for (const p of ps) {
@@ -1481,6 +2177,8 @@ function renderBookDetail(bookKey) {
 
 let _appOpenFired = false;
 auth.onAuthStateChanged(async user => {
+  readerUnmount();   // 新閱讀頁：帳號變動先收掉（READER ADAPTER）
+  homeUnmount('owner');
   const prevUser = currentUser;
   currentUser = user;
   updateAuthUI();
@@ -1490,8 +2188,8 @@ auth.onAuthStateChanged(async user => {
   if (_ownerDrifted()) { reloadForOwner(); return; }   // 別的分頁已經換了帳號，這個分頁還拿著上一個人的進度 → 重新整理
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
   _dropCeremony();
-  _dropDiary(); _achRead = null;
   profileCache = null; renderGroupChip(); renderSaveState();   // 「存好了沒」的提示跟著帳號走：換人就看不到上一個人的
+  _dropDiary(); _dropMessages(prevUser); _achRead = null;
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');   // 牧區、小組等個人資料是上一個人的，不能留給下一個人
   if (!user) {
     // R3：登出（或本來就是訪客）。本機若是某個帳號的進度 → 收起來，換回訪客自己那份，回到歡迎畫面。
@@ -1504,6 +2202,7 @@ auth.onAuthStateChanged(async user => {
     } else if (owner === 'legacy') {
       setStateOwner('guest');   // 改版前就以訪客身分在玩的裝置
     }
+    _homeBack();
     return;
   }
   await _runSettle(user, seq);
@@ -1541,7 +2240,7 @@ function _runSettle(user, seq) {
     if (r.ok) return settle();
     stuck = true;
   });
-  const p = work.then(() => { if (seq === _authSeq) _loginBusy(stuck ? 'slow' : null); });
+  const p = work.then(() => { if (seq === _authSeq) { _loginBusy(stuck ? 'slow' : null); _homeBack(); } });
   _ownerSettled = p;
   return p;
 }
@@ -1566,6 +2265,7 @@ function _loginBusy(mode) {
     document.body.appendChild(el);
   }
   _lockBehindBusy(true);
+  if (typeof homeReadingCheck === 'function') homeReadingCheck();
   setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) el.focus(); }, 0);   // 等文字放好再移焦點，讀屏才唸得到；換文字後焦點也不會掉
   const txt = 'font-size:calc(15px * var(--fs-k));line-height:1.8;color:var(--text);';
   if (mode === 'loading') { el.innerHTML = `<div style="${txt}"><div style="font-size:calc(34px * var(--fs-k));">☁️</div>正在讀取你的進度…</div>`; return Promise.resolve(false); }
@@ -1612,6 +2312,7 @@ async function _settleOwnerForUser(user, seq) {
   // 手機上收著這個帳號自己的進度（可能有還沒上雲端的）→ 拿回來合併，不能拿訪客那份蓋過去
   if ((action === 'fromGuest' || action === 'fromLegacy') && _worthKeeping((_readStash()[user.uid] || {}).state)) action = 'switch';
   if (action === 'same' && state.setup) {   // 已在主畫面，原地同步（舊行為），斷網也照常能玩
+    _homeBack();   // 同一個人回訪：不等雲端讀完，免得先看到舊首頁
     await loadFromFirestore(user.uid);
     return;
   }
@@ -1750,7 +2451,7 @@ if (!state.rewardClaimed) state.rewardClaimed = {};  // 既有 localStorage 無�
 // 避免舊分頁拿舊資料蓋掉雲端主文件。換了帳號歸屬 → 重新整理，交給登入流程處理。
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;   // sessionStorage 的事件不理
-  if (e.key === 'bible_state_owner') { if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
+  if (e.key === 'bible_state_owner') { readerUnmount(); homeUnmount('owner'); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
   // 訪客的進度由另一個分頁說了算（可能剛重置）：不能把這一頁的舊進度合併回去
   const guest = ['guest', 'legacy'].includes(_memOwner);
   if (e.key === 'bible_state' && !e.newValue && guest && !_ownerDrifted()) { state = loadState(); state.rewardClaimed = state.rewardClaimed || {}; unlockedAchievements = {}; _reflDrafts.clear(); _reflDraftOwner = null; _chapterSession++; _finalizing = null; return; }   // 全部重置（寫到一半的也不留）：畫面由接著來的歸屬通知處理
@@ -1765,6 +2466,7 @@ window.addEventListener('storage', e => {
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
       homeChanged('tab');
     }
+    readerRefresh();   // 新閱讀頁：別的分頁讀完了這章（READER ADAPTER）
   } catch (err) { console.warn('storage sync error:', err); }
 });
 
@@ -1820,17 +2522,19 @@ function finishSetup() {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();
-  if (!localStorage.getItem('tut_done')) openTutorial('setup');
+  if (!localStorage.getItem('tut_done') && !_tutByHome()) openTutorial('setup');   // 新首頁有自己的教學；舊說明寫的是舊位置
 }
 
 // ── Screen routing ────────────────────────────────────────
 function showWelcomeScreen() {
+  _entryLook();
   document.getElementById('welcome-screen').style.display = 'flex';
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'none';
 }
 function showSetupScreen() {
   document.getElementById('welcome-screen').style.display = 'none';
+  _entryLook();
   document.getElementById('setup-screen').style.display = 'flex';
   document.getElementById('main-app').style.display = 'none';
   selectGender('n');
@@ -1952,6 +2656,7 @@ function initApp() {
       });
     });
   }
+  homeSync();
 }
 
 // ── PR ② 焦點模式／日曆收合／出席燈／完成短畫面（2026-08-29）──
@@ -1984,6 +2689,7 @@ function enterFocusMode(ch) {
   window.scrollTo({ top: 0 });
 }
 function exitFocusMode(opts) {
+  readerUnmount();   // 新閱讀頁：離開焦點模式先收掉（READER ADAPTER）
   if (!document.body.classList.contains('focus-mode')) return;
   track('focus_exit', { chapter: selectedChapter, dwellSec: _focusEnterAt ? Math.round((Date.now() - _focusEnterAt) / 1000) : 0, completed: _focusRewarded });
   _focusEnterAt = null;
@@ -1996,6 +2702,7 @@ function exitFocusMode(opts) {
 // issue #31：今日章在 initApp 就自動載入首頁下方，玩家不按「開始靈修」也能做完 → 不在焦點模式，
 // 刷新不能只綁在 exitFocusMode 裡，closeReward 要無條件呼叫這支。
 function refreshHome() {
+  readerRefresh();   // 新閱讀頁：首頁直接做完這章時也要換提示（READER ADAPTER）
   homeChanged('refresh');
 }
 
@@ -2095,8 +2802,6 @@ function renderAvatar() {
   if (unlocked) { hint.classList.add('hidden'); }
   else {
     hint.classList.remove('hidden');
-    const rem = 3 - days;
-    document.getElementById('unlock-sub').innerHTML = `再完成 <strong>${rem} 天</strong>靈修解鎖衣櫃 👗`;
     const dots = document.getElementById('unlock-dots');
     dots.innerHTML = '';
     for (let i=0;i<3;i++) {
@@ -2367,6 +3072,7 @@ const SINGLE_DAY_BAR_HTML = `
 // 日期卡現在顯示的是哪一天（換月時 calSelectedDate 會清成 null，但日期卡還留著，所以另外記）
 let _dayBarDate = null;
 function updateDayInfoBar(ds, d) {
+  readerDay(ds);   // 新閱讀頁：日期列換了，入口要跟著對（READER ADAPTER）
   _dayBarDate = ds;
   renderDayInfoBar(ds, d);
   syncDayMismatch();
@@ -2508,10 +3214,11 @@ function proceedToChapter() {
   return openChapter(pick, () => {
     sessionMood = mood; // selectChapter 重置後才放回這一次的心情
     enterFocusMode(pick);
-    const session = _chapterSession;
+    const session = _chapterSession, trial = _rd.c;   // 記住「這次開的」是不是試讀章，0.2 秒內又換章也不會認錯
     setTimeout(() => {
-      if (session === _chapterSession && document.body.classList.contains('focus-mode'))
-        document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
+      if (session !== _chapterSession || !document.body.classList.contains('focus-mode')) return;   // 已經返回或換章：不捲
+      if (trial) return _rdTo('reader-entry');   // 新閱讀頁試讀章：停在入口，別捲過頭（READER ADAPTER）
+      document.querySelector('.verse-card').scrollIntoView({behavior:'smooth', block:'start'});
     }, 200);
   });
 }
@@ -2547,6 +3254,18 @@ function calChangeMonth(dir) {
   calWeek = 0;
   calSelectedDate = null;
   renderCalendar();
+}
+
+// 日期列對齊到某一章的日期（新首頁開章前用）：現在選的那天已經有這章、或這章沒有排程，就不動
+function calShowChapter(ch) {
+  const has = d => !!d && getScheduleChapters(d).some(c => chapterKey(c) === chapterKey(ch));
+  const ds = has(_dayBarDate) ? null : Object.keys(SCHEDULE).find(has);
+  if (!ds) return;
+  const [y, m, d] = ds.split('-').map(Number);
+  calYear = y; calMonth = m - 1; calWeek = calWeekOfMonth(y, m - 1, d);
+  calSelectedDate = ds;
+  renderCalendar();
+  updateDayInfoBar(ds, d);
 }
 
 function calGoToday() {
@@ -2624,7 +3343,7 @@ function restoreReflDraft() {
 // 寫到一半才知道別處完成了（_openUndone）：不鎖，還能接著寫，按完成、換章或離開這一頁時會存。只有還沒動筆的空欄才跟著鎖。
 function _lockRefl() {
   const ta = document.getElementById('refl-text'), card = document.getElementById('refl-card'), note = document.getElementById('refl-locked-note');
-  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta;
+  const has = !!ta.value.trim(), idle = !has && !_reflWrote && !reflSubmitted && _reflEditStart == null && document.activeElement !== ta && !document.body.classList.contains('home-new');   // 新首頁看不到這裡的說明，也不知道那邊點進去了沒：不鎖，寫了照樣存
   const on = isChapterDone(selectedChapter) && (!_openUndone || idle);
   ta.readOnly = on;
   if (!card || !note) return;   // 舊頁面沒有這兩個：至少已經不能打字
@@ -2640,6 +3359,7 @@ function _syncRefl() {
   if (isChapterDone(selectedChapter) || !document.getElementById('refl-text').readOnly) return _lockRefl();
   _reflDraftOwner = null;
   selectChapter(selectedChapter);
+  if (_homeRun?.page) _homeRun.actions.leaveReading('back');   // 新首頁停在這章的完成頁：答案已清掉，回到來的那一頁（封面或月曆等）重新開始
 }
 let _chapterSession = 0;   // 每次開章 +1；等 AI 或等存檔的途中換了章，舊的那次就不能再動新的一章
 function resetSessionState() {
@@ -2721,6 +3441,7 @@ function selectChapter(ch) {
   selectedChapter = ch;
   restoreReflDraft();
   syncDayMismatch();   // 載入的章換了：和日期卡相符就把收起來的內容放回來
+  if (typeof homeReadingCheck === 'function') homeReadingCheck();
   _rewardGone();       // 打開了別章：新的領獎畫面一定已經不在，排隊中的成就要放行
   // B1: chapter_select（同時記起點，後續階段帶 elapsedSec 算各段停留）
   _chapterSelectAt = Date.now();
@@ -2732,6 +3453,8 @@ function selectChapter(ch) {
 
   // Update badge
   document.getElementById('book-badge').textContent = `📖 ${chapterFull(ch)}`;
+  const barCh = document.getElementById('focus-bar-ch');
+  if (barCh) barCh.textContent = `📖 ${chapterFull(ch)}`;   // 靈修中登出或換人會改選章，返回列的章名要跟著換
 
   // Verse
   document.getElementById('verse-lbl-text').textContent = `✨ 今日經文`;
@@ -2796,6 +3519,7 @@ function selectChapter(ch) {
   }
   renderRewardRecovery(ch);   // 領裝備漏領補救：已完成但未領 → 補發鈕 + 安撫文案
   _restoreSession(data);
+  readerSync(ch);   // 新閱讀頁：先收掉舊的，試讀章才顯示入口（READER ADAPTER）
 }
 function _restoreSession(data) {
   const k = _sessKept.get(chapterKey(selectedChapter));
@@ -2841,16 +3565,17 @@ function renderInteract(data, done) {
     // 已完成章重看：有 interact 紀錄 → 直接顯示經文對照＋當時的回饋；
     // 舊紀錄沒 interact 欄位（改章前完成的人）→ 照舊顯示四格，絕不猜成「先跳過」；完全沒紀錄 → 當未操作呈現。
     ia.innerHTML = '<div class="ia-sub">載入中…</div>';
-    const myCh = selectedChapter;
+    const myCh = selectedChapter, st = interactState, uid = currentUser.uid;
+    const same = () => selectedChapter === myCh && interactState === st && currentUser?.uid === uid && !_ownerDrifted();   // 同一個人、同一次開章才算數
     // 讀取逾時（2026-10-21 code review 第 4 項）：網路卡住時 8 秒後當未操作呈現，不讓畫面停在「載入中…」；
     // 之後資料才回來就不理它（settled），免得畫面中途換掉。
     let settled = false;
-    const fallback = () => { if (settled) return; settled = true; if (selectedChapter === myCh && interactState) renderInteractUI(); };
+    const fallback = () => { if (settled) return; settled = true; if (same()) renderInteractUI(); };
     const timer = setTimeout(fallback, 8000);
     db.collection('users').doc(currentUser.uid).collection('chapters').doc(chapterKey(myCh)).get().then(doc => {
       if (settled) return;
       settled = true; clearTimeout(timer);
-      if (selectedChapter !== myCh || !interactState) return;   // 玩家已換章
+      if (!same()) return;   // 玩家已換章、重開，或換了人
       const rec = doc.exists ? doc.data() : null;
       if (rec && rec.interact && rec.interact.result) {
         interactState.locked = true;
@@ -2871,6 +3596,7 @@ function renderInteract(data, done) {
       }
     }, () => { clearTimeout(timer); fallback(); })
       // 只有「讀取失敗」才退回可操作；顯示過程自己出錯要留在 console 看得到（第 7 項：以前被同一個 catch 吞掉）
+      .then(() => { if (typeof _homeRun === 'object' && _homeRun?.page) _tellHome('save'); })   // 新首頁也要換成剛讀到的
       .catch(e => console.error('[interact] 重看顯示失敗', e));
     return;
   }
@@ -3178,12 +3904,13 @@ function _saveLate() {
   if (!late || !late.bad || !uid || _notMine()) return;   // 訪客只留著看；歸屬還對不上就先留著，離開或下次打開再試；換了人，下次開章整份丟掉
   late.bad = false;
   saveReflVersion(late.raw.trim()).then(ok => {
-    if (ok) return;
+    if (ok) return _tellHome('save');
     late.bad = true; late.hide = false;
     if (currentUser?.uid !== uid || _notMine() || _reflLate.get(key) !== late) return;   // 已經換人
     const ta = document.getElementById('refl-text');
     if (chapterKey(selectedChapter) === key && !ta.value.trim()) { ta.value = late.raw; _lockRefl(); }   // 還開著、輸入欄是空的：放回來，才看得到、複製得到
     showToast(`⚠️ ${name}先前寫的默想沒存成功，請重新打開那一章`);
+    _tellHome('save');
   });
 }
 // 換成「已完成」的樣子；selectChapter 會先把還沒存的字存好，再放回輸入欄。回傳有沒有換成；登入還沒確認完就先不換（false），呼叫的人要讓按鈕還能再按
@@ -3231,12 +3958,13 @@ async function askCompanion(onSaved) {
   cancelCompanion();
   const moved = _movedSince(), run = _aiRun = { off: false, stop() {} };
   const stale = () => run.off || moved() || isChapterDone(selectedChapter);
-  const quit = () => { _saveLate(); return { status: 'stale', text: '' }; };
+  const over = () => { if (_aiRun === run) _aiRun = null; };   // 只收自己這一次
+  const quit = () => { over(); _saveLate(); return { status: 'stale', text: '' }; };
   const text = document.getElementById('refl-text').value.trim();
   if (stale() || _finalizing === _chapterSession) return quit();
   const saved = await saveReflection();
   if (stale()) return quit();   // 默想已存好；AI 回應與後續完成都不能再用到新的那一章／那個帳號
-  if (!saved.ok) return { status: 'save-failed', text: '' };
+  if (!saved.ok) { over(); return { status: 'save-failed', text: '' }; }
   if (onSaved) onSaved(saved.where);
   if (stale()) return quit();   // onSaved 裡就選了完成或離開：不必再送出
 
@@ -3591,7 +4319,8 @@ function replayReward() {
   const hasBonus = ownedForCh >= 2;
   const baseI = {...resolveItem(data.baseItem, gender), chapter: ch};
   const bonusI = hasBonus ? {...resolveItem(data.bonusItem, gender), chapter: ch} : null;
-  showReward(baseI, bonusI, hasBonus);                             // 純展示動畫
+  _rewardReplay = true;
+  try { showReward(baseI, bonusI, hasBonus); } finally { _rewardReplay = false; }   // 純展示動畫
   if (!state.rewardClaimed) state.rewardClaimed = {};
   state.rewardClaimed[key] = true;
   saveState();
@@ -3601,13 +4330,13 @@ function replayReward() {
 let lastRewardItems = [];   // 領獎畫面「試穿」用：本次新入袋的裝備
 let _rewardOpenAt = null;
 // 領獎交接（B-CC）：新首頁登記自己的領獎畫面；沒登記、或它出錯，就走下面原本的領獎視窗
-let _rewardPresenter = null, _rewardN = 0, _rewardView = false;   // _rewardView＝新的領獎畫面正開著
+let _rewardPresenter = null, _rewardN = 0, _rewardReplay = false, _rewardView = false;   // _rewardView＝新的領獎畫面正開著
 function setRewardPresenter(fn) { _rewardPresenter = typeof fn === 'function' ? fn : null; if (!_rewardPresenter) _rewardGone(); }   // 畫面拆掉時若還開著，成就要放行
 function _presentReward(item, bonus, newTitles, shareText) {
   if (!_rewardPresenter) return false;
   const n = ++_rewardN; _rewardView = true; holdAchievements();   // 先擋住再交出去：畫面一出來，成就就不能插隊
   try {
-    const r = _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText });
+    const r = _rewardPresenter({ item: { ...item }, bonus: bonus ? { ...bonus } : null, newTitles: newTitles.map(t => ({ ...t })), chapter: selectedChapter, shareText, replay: _rewardReplay });
     if (r && typeof r.catch === 'function') r.catch(e => { console.error('[reward] 新領獎畫面出錯', e); if (n === _rewardN) _rewardGone(); });   // 約定是同步畫好；誤寫成非同步又出錯，至少成就不會卡住
     return true;
   } catch (e) { console.error('[reward] 新領獎畫面出錯，改用原本的', e); _rewardView = false; releaseAchievements(); return false; }
@@ -3783,25 +4512,26 @@ function pickCommit(k, mode) {
 // ══ COPY SHARE ══════════════════════════════════════════
 
 function copyShare() {
-  track('share', { chapter: selectedChapter });
-  const text = document.getElementById('share-text').innerText;
   const btn = document.querySelector('#reward-overlay .green-btn');
-  const ok = () => { btn.textContent='✅ 已複製！貼到Line群組吧'; setTimeout(()=>btn.textContent='📋 複製分享給小組',2500); };
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).then(ok).catch(()=>fallbackCopy(text,btn));
-  } else { fallbackCopy(text,btn); }
+  copyText(document.getElementById('share-text').innerText).then(ok => {
+    btn.textContent = ok ? '✅ 已複製！貼到Line群組吧' : '⚠️ 請長按文字手動複製';
+    setTimeout(() => btn.textContent = '📋 複製分享給小組', 2500);
+  });
 }
-
-function fallbackCopy(text, btn) {
-  const ta = document.createElement('textarea');
+// 複製分享文字（新舊畫面共用）：送 share 事件，回有沒有複製成功；失敗由畫面請玩家長按
+async function copyText(text) {
+  track('share', { chapter: selectedChapter });
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 改用下面的舊方法 */ }
+  }
+  const ta = document.createElement('textarea'), back = document.activeElement;
   ta.value = text;
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px;';
   document.body.appendChild(ta);
   ta.focus(); ta.select();
-  try { const ok = document.execCommand('copy'); btn.textContent = ok?'✅ 已複製！貼到Line群組吧':'⚠️ 請長按文字手動複製'; }
-  catch(e) { btn.textContent='⚠️ 請長按文字手動複製'; }
-  document.body.removeChild(ta);
-  setTimeout(()=>btn.textContent='📋 複製分享給小組',2500);
+  try { return document.execCommand('copy'); }
+  catch (e) { return false; }
+  finally { document.body.removeChild(ta); back?.focus?.({ preventScroll: true }); }
 }
 
 // ══ WARDROBE ══════════════════════════════════════════
@@ -4025,6 +4755,8 @@ async function doReset(type) {
     // issue #75 A4：全清 app 擁有的 key（單一登錄表 LS_KEYS，D17）
     LS_KEYS.forEach(k => localStorage.removeItem(k));
     _memToPhone();   // 待送的默想與章紀錄本來就保留，只在記憶體的也一樣
+    localStorage.removeItem('jr1:guide:' + _whoNow());   // 只清自己看過帶路的記號，別人的留著
+    try { sessionStorage.removeItem(_resumeKey); } catch (e) {}   // 重來之後不要又跳回剛才讀的那一章
     location.reload();
   } else {
     // Keep name & gender, reset progress
@@ -4098,7 +4830,8 @@ function _topDialog() {
 function _syncDialogs() {
   try {
     if (document.getElementById('login-busy')) return;
-    const main = document.querySelector('.container');
+    const box = document.querySelector('.container'), entry = ['welcome-screen', 'setup-screen'].map(id => document.getElementById(id)).filter(Boolean);
+    const main = entry.find(el => el.style.display === 'flex') || box;   // 還沒進主畫面時，底下是歡迎頁或建角色頁
     const top = _topDialog();
     const prev = _activeDialog;
     const trigger = _dialogClick?.eventPhase && _dialogClick.target.closest?.('button, [onclick]');
@@ -4114,7 +4847,7 @@ function _syncDialogs() {
       el.inert = el !== top;
       if (!el.classList.contains('show')) _dialogBack.delete(el);
     }
-    main.inert = !!top;
+    for (const el of [box, ...entry]) el.inert = !!top;
     if (prev === top && (!top || top.contains(from))) return;
 
     const layer = top || main;
@@ -4169,7 +4902,7 @@ function closeOverlay(id) {
 // B1（2026-08-30）：說明頁曝光／關閉；source：first（首次自動）／version（公告後）／setup（建角色後）／menu（手動）
 let _tutOpenAt = null;
 function openTutorial(source) {
-  _tutOpenAt = Date.now();
+  _tutOpenAt = Date.now(); _tutShown = true;
   track('tutorial_open', { source: source || 'unknown' });
   openOverlay('tut-overlay');
 }
@@ -4221,7 +4954,7 @@ function toggleMoreMenu(e) {
     return;
   }
   // 「我的留言」只給已登入玩家看（含只送過匿名的，因為他們有 uid）
-  renderCommitMenuLabel();
+  renderCommitMenuLabel(); _entryHelp();
   const myMsgsBtn = document.getElementById('more-menu-my-msgs');
   if (myMsgsBtn) myMsgsBtn.style.display = currentUser ? 'block' : 'none';
   // Anchor the menu's top-right to just below the button's bottom-right,
@@ -4254,11 +4987,14 @@ const FEEDBACK_VERSES = [
 ];
 
 function openFeedback() {
+  _entryHelp();
   resetFeedbackForm();
   openOverlay('feedback-overlay');
 }
 
+let _fbSeq = 0;   // 每次清空表單 +1
 function resetFeedbackForm() {
+  _fbSeq++;
   feedbackState = { mood: null, identity: null, category: null, wantReply: null };
   document.querySelectorAll('#feedback-overlay .fb-opt.sel').forEach(el => el.classList.remove('sel'));
   // 清掉 wantReply 區塊的鎖定狀態與提示
@@ -4332,15 +5068,16 @@ async function submitFeedback() {
     wantReply: feedbackState.wantReply === 'yes',
   };
 
+  const same = _sameUser(), form = _fbSeq;
   try {
     await db.collection('feedback').add(doc);
     track('submit_feedback', { mood: feedbackState.mood, category: feedbackState.category });
     localStorage.setItem('has_submitted_feedback', '1');
-    showFeedbackThanks();
-    setTimeout(() => checkAchievements(), 1000);
+    if (same() && form === _fbSeq) showFeedbackThanks();   // 送出途中換了人、或重開了表單：現在寫的那份不動
+    setTimeout(() => { if (same() && state.setup) checkAchievements(); }, 1000);   // 還沒建角色（歡迎頁送的）：成就等之後再判定
   } catch (e) {
     console.error('Feedback submit error:', e);
-    showToast('送出失敗，請再試一次');
+    if (same()) showToast('送出失敗，請再試一次');
   }
 }
 
@@ -4352,7 +5089,17 @@ function showFeedbackThanks() {
     `<div>${v.t}</div><div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);margin-top:6px;text-align:right;font-family:'Noto Sans TC',sans-serif;">${v.r}</div>`;
 }
 
-function goToLoginFromFeedback() {
+// 有沒有寫了還沒完成的默想（正開著的，或換章時暫留的）：換人就會整份清掉
+function _draftAtRisk() {
+  if (_otherOwner()) return false;
+  const key = chapterKey(selectedChapter), here = !!document.getElementById('refl-text').value.trim() && (!_doneHere() || _openUndone);   // 途中在別處完成的，字還沒存，也算
+  return here || [..._reflDrafts.keys()].some(k => k !== key) || [..._reflLate.values()].some(l => l.bad);   // 別章的暫留都還沒存（在這一頁完成的，離開時已刪掉）；上次沒存成的也算
+}
+const _keepWriting = login => login ? showConfirm('📝', '還沒完成的默想不會帶過去', '登入後要重新寫。可以先完成這一章，再去登入。', '先不登入', '現在登入')
+  : showConfirm('📝', '還沒完成的默想會清掉', '登出後要重新寫。可以先完成這一章，再登出。', '先不登出', '現在登出');
+// 新首頁寫到一半去登入：先說一聲（訪客的草稿不會帶過去）
+async function goToLoginFromFeedback() {
+  if (_homeRun && _draftAtRisk() && await _keepWriting(true)) return;
   closeOverlay('feedback-login-prompt');
   closeOverlay('feedback-overlay');
   handleLineLoginClick();
@@ -4371,7 +5118,21 @@ function switchToAnonFeedback() {
 // ── Diary (靈修日記) ──────────────────────────────────────
 
 let diaryData = [], _diaryAsk = null;   // _diaryAsk：最近一次打開；換人或重開後，晚到的舊結果不畫
-// 換人：上一個人的日記清掉、收起來，不能留給下一個人看
+
+// 讀日記：舊日記視窗與新畫面共用。讀的途中換了人、登出：回 stale，內容不交出去。每次都重新讀，不留快取
+async function readDiary() {
+  if (!currentUser) return { status: 'guest', entries: [] };
+  const uid = currentUser.uid, seq = _authSeq, mine = () => currentUser?.uid === uid && seq === _authSeq && !_ownerDrifted() && stateBelongsToCurrentUser();
+  if (!mine()) return { status: 'stale', entries: [] };
+  try {
+    const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
+    if (!mine()) return { status: 'stale', entries: [] };
+    const entries = [];
+    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
+    return { status: 'ok', entries };
+  } catch (e) { console.warn('Diary load error:', e); return { status: mine() ? 'failed' : 'stale', entries: [] }; }
+}
+// 換了人：舊日記視窗裡的文字也不能留給下一個人
 function _dropDiary() {
   diaryData = []; _diaryAsk = null;
   for (const id of ['diary-detail', 'diary']) {
@@ -4394,22 +5155,11 @@ async function openDiary() {
   const ask = _diaryAsk = {};
   diaryData = [];
 
-  try {
-    const snapshot = await db.collection('users').doc(currentUser.uid)
-      .collection('chapters').orderBy('completedAt', 'desc').get();
-    if (ask !== _diaryAsk) return;
-    snapshot.forEach(doc => {
-      const d = doc.data();
-      if (d.reflectionText || d.hasReflection) {
-        diaryData.push({ key: doc.id, ...d });
-      }
-    });
-    renderDiaryList(diaryData);
-  } catch(e) {
-    console.warn('Diary load error:', e);
-    if (ask !== _diaryAsk) return;
-    document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>';
-  }
+  const { status, entries } = await readDiary();
+  if (ask !== _diaryAsk) return;
+  if (status !== 'ok') { document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>'; return; }
+  diaryData = entries;
+  renderDiaryList(diaryData);
 }
 
 function renderDiaryList(entries) {
@@ -4555,25 +5305,44 @@ const catEmoji = { '靈性感受':'🙏','遊戲體驗':'🎮','我的異象':'�
 
 let myMessagesData = [];
 
+// 換了人、登出：上一個人的留言與寫到一半的求助都收掉、清空。訪客登入時求助表單留著：那是同一個人正在填的
+function _dropMessages(prev) {
+  setUnreadDots(false);
+  isThreadSending = false;
+  myMessagesData = []; currentThreadDocId = null; currentThreadData = null; currentThreadMessages = [];
+  for (const id of ['my-msgs-list', 'thread-body', 'thread-badge']) { const box = document.getElementById(id); if (box) box.innerHTML = ''; }
+  const text = document.getElementById('thread-text'); if (text) { text.value = ''; text.disabled = false; }
+  const shut = ['my-msg-thread-overlay', 'my-msgs-overlay'];
+  if (prev && prev.uid !== currentUser?.uid) { resetFeedbackForm(); shut.push('feedback-login-prompt', 'feedback-overlay'); }
+  for (const id of shut) if (document.getElementById(id)?.classList.contains('show')) closeOverlay(id);
+  _entryHelp();
+}
+// 讀留言的途中換了人：晚到的不能畫給下一個人看
+function _sameUser() { const uid = currentUser?.uid, seq = _authSeq; return () => currentUser?.uid === uid && seq === _authSeq; }
+
 async function openMyMessages() {
   if (!currentUser) {
     showToast('登入後可查看自己的留言');
     return;
   }
+  _sheetLook();
   document.getElementById('my-msgs-list').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
   openOverlay('my-msgs-overlay');
 
+  const same = _sameUser();
   try {
     const snapshot = await db.collection('feedback')
       .where('uid', '==', currentUser.uid)
       .orderBy('createdAt', 'desc')
       .get();
+    if (!same()) return;
     myMessagesData = [];
     snapshot.forEach(doc => {
       myMessagesData.push({ id: doc.id, ...doc.data() });
     });
     renderMyMessagesList(myMessagesData);
   } catch (e) {
+    if (!same()) return;
     console.warn('My messages load error:', e);
     // Firestore 對 where + orderBy 複合查詢需要先建索引；缺索引會帶建立連結到 e.message
     if (String(e.message || '').includes('requires an index')) {
@@ -4642,28 +5411,31 @@ let currentThreadData = null;     // parent feedback doc 快照
 let currentThreadMessages = [];   // messages 子集合按 createdAt 升序
 let isThreadSending = false;
 
+let _threadSeq = 0;   // 每次打開一串 +1：離開又點回同一串，前一次的結果也不能動畫面
 async function openMyMessageThread(docId) {
   if (!currentUser) {
     showToast('登入後可查看對話');
     return;
   }
-  currentThreadDocId = docId;
+  currentThreadDocId = docId; _threadSeq++;
   isThreadSending = false;
 
   // 先開 overlay 顯示載入中
   document.getElementById('thread-body').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
-  document.getElementById('thread-text').value = '';
+  document.getElementById('thread-text').value = ''; document.getElementById('thread-text').disabled = false;
   document.getElementById('thread-count').textContent = '0 / 300';
   document.getElementById('thread-closed-hint').style.display = 'none';
   document.getElementById('thread-send-btn').disabled = true;
   openOverlay('my-msg-thread-overlay');
 
+  const same = _sameUser(), open = _threadSeq, here = () => same() && currentThreadDocId === docId && open === _threadSeq;
   try {
     const feedbackRef = db.collection('feedback').doc(docId);
     const [parentSnap, messagesSnap] = await Promise.all([
       feedbackRef.get(),
       feedbackRef.collection('messages').orderBy('createdAt', 'asc').get(),
     ]);
+    if (!here()) return;
     if (!parentSnap.exists) {
       document.getElementById('thread-body').innerHTML = '<div class="diary-empty">⚠️ 留言不存在或已被刪除</div>';
       return;
@@ -4679,6 +5451,7 @@ async function openMyMessageThread(docId) {
         .catch(e => console.warn('Mark as read failed:', e));
     }
   } catch (e) {
+    if (!here()) return;
     console.warn('Thread load error:', e);
     if (String(e.message || '').includes('requires an index')) {
       document.getElementById('thread-body').innerHTML = '<div class="diary-empty">⚠️ 需建立 Firestore 索引<br><br>請聯絡管理員（看 console 取得建立連結）</div>';
@@ -4785,6 +5558,7 @@ async function sendThreadMessage() {
     return;
   }
 
+  const same = _sameUser(), id = currentThreadDocId, open = _threadSeq, here = () => same() && currentThreadDocId === id && open === _threadSeq;
   isThreadSending = true;
   ta.disabled = true;
   document.getElementById('thread-send-btn').disabled = true;
@@ -4809,6 +5583,7 @@ async function sendThreadMessage() {
       increment: firebase.firestore.FieldValue.increment,
     }));
     await batch.commit();
+    if (!here()) return;   // 送出了，但人換了或已離開這串：現在畫面上的不是它，不動
 
     // 2026-09-01 D12：本地 append 取代整串重讀（原本每送一則要 1+N 個 doc 讀，隨 thread 變長線性成長）。
     // admin/detail.html appendAdminBubble 已用同模式。createdAt 先用用戶端 Timestamp.now() 呈現
@@ -4831,7 +5606,8 @@ async function sendThreadMessage() {
     renderThreadView();
   } catch (e) {
     console.warn('Send message error:', e);
-    showToast('送出失敗，請稍後再試');
+    if (same()) showToast('送出失敗，請稍後再試');
+    if (!here()) return;
     isThreadSending = false;
     ta.disabled = false;
     // 保留 textarea 內容（玩家文字不丟失），button disabled 依文字內容
@@ -4853,12 +5629,14 @@ function closeMyMsgThread() {
 }
 
 async function refreshMyMessagesList() {
+  const same = _sameUser();
   // 跟 openMyMessages 同 query，但不開 overlay 不顯示載入動畫（避免閃爍）
   try {
     const snapshot = await db.collection('feedback')
       .where('uid', '==', currentUser.uid)
       .orderBy('createdAt', 'desc')
       .get();
+    if (!same()) return;
     myMessagesData = [];
     snapshot.forEach(doc => myMessagesData.push({ id: doc.id, ...doc.data() }));
     renderMyMessagesList(myMessagesData);
@@ -4872,12 +5650,15 @@ async function refreshMyMessagesList() {
 // 列表卡片紅點走 renderMyMessagesList，這裡只負責頂層兩處 + Toast 邏輯
 const UNREAD_TOAST_SESSION_KEY = 'feedback_unread_toast_shown';
 
+let _unread = false;
 function setUnreadDots(visible) {
-  const ids = ['more-btn-dot', 'my-msgs-menu-dot'];
+  const was = _unread; _unread = !!visible;
+  const ids = ['more-btn-dot', 'my-msgs-menu-dot', 'fb-msgs-dot'];
   ids.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = visible ? 'inline-block' : 'none';
   });
+  if (was !== _unread) _homeNote();
 }
 
 async function checkUnreadFeedback({ toast = false } = {}) {
@@ -4885,12 +5666,14 @@ async function checkUnreadFeedback({ toast = false } = {}) {
     setUnreadDots(false);
     return;
   }
+  const same = _sameUser();
   try {
     const snap = await db.collection('feedback')
       .where('uid', '==', currentUser.uid)
       .where('unreadByPlayer', '==', true)
       .limit(1)
       .get();
+    if (!same()) return;
     const hasUnread = !snap.empty;
     setUnreadDots(hasUnread);
 
@@ -4996,9 +5779,10 @@ document.addEventListener('DOMContentLoaded', () => {
         show: () => maybeShowNtFinale(), delay: 0 },   // 期間／預覽／已看過／等其他 overlay 的判定都在 maybeShowNtFinale 內
       { id: 'version', when: () => shouldShowVersionNotice(localStorage.getItem('last_seen_version'), GAME_VERSION, _suppress),
         show: () => { _versionNoticeShown = true; showVersionNotice(); }, delay: 600 },
-      { id: 'tutorial', when: () => !localStorage.getItem('tut_done'),
-        show: () => openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },
+      { id: 'tutorial', when: () => !localStorage.getItem('tut_done') && !_tutByHome(),
+        show: () => _tutByHome() ? startupPromptNext() : openTutorial(_versionNoticeShown ? 'version' : 'first'), delay: 500 },   // 等的時候換成新首頁：讓給新教學
     ];
+    _bootPrompts = true;
     startupPromptNext();
   } else if (localStorage.getItem('login_choice_made') === '1' || new URLSearchParams(location.search).get('code')) {
     // Returning from LINE redirect OR previously chose login/guest — show setup
@@ -5076,7 +5860,7 @@ let _activeStartupPrompt = null;   // 目前由隊列開出、顯示中的 promp
 function startupPromptNext(delayMs) {
   _activeStartupPrompt = null;
   const p = _startupQueue.shift();
-  if (!p) return;
+  if (!p) { _bootPrompts = false; _guideOffer(); return; }
   if (p.when()) {
     setTimeout(() => { _activeStartupPrompt = p.id; p.show(); }, delayMs != null ? delayMs : p.delay);
   } else {

@@ -13,7 +13,15 @@ CMD="${1:-}"
 sync_public() {
   mkdir -p public
   node scripts/sync-shared.js
-  cp -f index.html bible-game-v2.html app.js schedule.js content.js content-loader.js core.js public/
+  # 頁面載的 app.web.js 要和 app.js 是同一版，不然玩家會靜靜拿到舊程式
+  node -e "const r=f=>require('fs').readFileSync(f,'utf8');process.exit(require('./scripts/web-app.js').webApp(r('app.js'))===r('app.web.js')?0:1)" || { echo "✖ app.web.js 不是最新的，請先跑 node scripts/build-content.js --write-whole" >&2; return 1; }
+  cp -f index.html bible-game-v2.html app.js app.web.js schedule.js content.js content-loader.js core.js public/
+  # 新閱讀頁模組（reader-num-spec §3.1、契約 K35）：只同步轉接器會載入的五個檔；ui/reader/dev/（測試頁與 fixture）永不公開
+  mkdir -p public/ui/reader
+  cp -f ui/reader/reader.js ui/reader/reader.css ui/reader/cloud.css ui/reader/scenes.js ui/reader/verses.js public/ui/reader/
+  # 新首頁模組（C1、C2a、C2b）：只同步轉接器會載入的檔；圖在 img/home/，由下面的 img/ 同步涵蓋
+  mkdir -p public/ui/home
+  cp -f ui/home/home.js ui/home/home.css ui/home/entry.css ui/home/sheets.css ui/home/view-model.js ui/home/leaves.js ui/home/leaves.css ui/home/art.js ui/home/read-text.js ui/home/resume.js ui/home/gear-refs.js ui/home/flow.js ui/home/wear.js ui/home/flow.css ui/home/pages-data.js ui/home/calendar.js ui/home/pages.js ui/home/pages.css ui/home/settings.js ui/home/guide.js ui/home/flow-data.js public/ui/home/
   # A1 圖片（封面／人物立繪）正本在根目錄 img/a1/，跟著同步；rsync --delete 讓刪圖也同步、不留孤兒
   mkdir -p img/a1 public/img
   rsync -a --delete --exclude art img/ public/img/
@@ -22,7 +30,7 @@ sync_public() {
   mkdir -p public/hub
   { printf '<!doctype html>\n<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'; cat art/hub/flythrough-desk.html; } > public/hub/index.html
   cp -f art/hub/desk-v2.webp art/hub/num-cover.webp art/hub/book-cover.webp art/hub/book-page-r.webp art/hub/book-page-l.webp public/hub/
-  echo "▶ 已同步 public/（index.html + bible-game-v2.html + schedule.js + content.js + core.js + shared/ + img/）"
+  echo "▶ 已同步 public/（index.html + bible-game-v2.html + schedule.js + content.js + core.js + shared/ + img/ + 閱讀頁與首頁模組）"
 }
 
 # AI fallback 文案守門（issue #7）：單一正本在 content.js 的 AI_FALLBACK_TEXT，

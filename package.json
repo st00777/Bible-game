@@ -8,6 +8,7 @@
     "validate:content": "node scripts/validate-content.js",
     "check:runway": "node scripts/check-runway.js",
     "verify:scripture": "node scripts/verify-scripture.js",
+    "build:reader-verses": "node scripts/build-reader-verses.js",
     "verify:cuv": "node scripts/verify-cuv.js",
     "freeze:check": "node scripts/content-freeze.js --check",
     "freeze:snapshot": "node scripts/content-freeze.js",

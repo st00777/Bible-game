@@ -4,7 +4,7 @@
 
 ## 技術架構
 
-**前端**：HTML + CSS + JavaScript（bible-game-v2.html + app.js + content.js，無建置步驟）
+**前端**：HTML + CSS + JavaScript（bible-game-v2.html + app.js + content.js；頁面載的 app.web.js 由 `node scripts/build-content.js --write-whole` 去掉 app.js 的註解產生，其餘無建置步驟）
 **部署**：GitHub Pages（HTTPS，免費）
 **後端**：Firebase（Firestore Database + Authentication + Cloud Functions Gen 2）
 **登入方式**：Google 登入、LINE 登入（未登入可繼續使用訪客模式）

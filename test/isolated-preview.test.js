@@ -30,6 +30,9 @@ if (process.env.ISO_CHECK_DIR) {
 } else {
   BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-iso-'));
   const cleanEnv = { ...process.env }; delete cleanEnv.ISO_SRC_ROOT;   // 預設建置一定用這個版本庫當來源，不吃外面設的環境變數
+  const versesFile = path.join(BASE, 'verses-for-test.js');   // 真的經文小檔不在版本庫裡，測試用佔位檔
+  fs.writeFileSync(versesFile, require('./helpers-reader-verses').versesSource());
+  process.env.READER_VERSES_FILE = cleanEnv.READER_VERSES_FILE = versesFile;
   for (const m of ['public', 'test']) execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.js'), m, path.join(BASE, m)], { stdio: 'pipe', env: cleanEnv });
   test.after(() => fs.rmSync(BASE, { recursive: true, force: true }));   // 只刪本測試自己建的暫存資料夾
 }
@@ -61,6 +64,7 @@ for (const mode of ['public', 'test']) {
     const dir = need(path.join(BASE, mode));
     const app = fs.readFileSync(path.join(dir, 'app.js'), 'utf8');
     const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
+    assert.equal(fs.readFileSync(path.join(dir, 'app.web.js'), 'utf8'), require('../scripts/web-app.js').webApp(app), '頁面實際載的那份要從隔離後的程式產生');
     assert.match(app, /const firebaseConfig = \{\};/);
     assert.match(app, /const AI_FUNCTION_URL = '';/);
     assert.match(app, /const LINE_FUNCTION_URL = '';/);
@@ -83,7 +87,7 @@ for (const mode of ['public', 'test']) {
     const dir = need(path.join(BASE, mode));
     const html = fs.readFileSync(path.join(dir, 'bible-game-v2.html'), 'utf8');
     const own = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="(?!https?:|data:|#)([^"?]+\.js)/g)].map(m => m[1]);
-    assert.ok(own.includes('content.js') && own.includes('app.js'));
+    assert.ok(own.includes('content.js') && own.includes('app.web.js'));
     assert.deepEqual(own.filter(f => !fs.existsSync(path.join(dir, f))), []);
   });
 
