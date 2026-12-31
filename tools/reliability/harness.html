@@ -832,6 +832,43 @@ Object.assign(SCN, {
     const ok = await waitFor(() => eq(refls('test-A', 'NUM4'), ['送出的那一版']) && !D(a, 'login-busy'), 45000, 300);
     record(n, '登入回甲：補存好；沒有因此變成完成', ok && !L(a).completed.includes('NUM4') && !cloudDoc('users/test-A/chapters/NUM4'), JSON.stringify(refls('test-A', 'NUM4')));
   },
+  // ── 2026-12-31 熱修審查補的三個 ──
+  async S50_heldThenOthersProgress() {
+    const n = 'S50 擋著的時候，另一個分頁寫入乙的進度';
+    const a = await lateUnsaved(n), before = L(a).completed.slice().sort(); ownerIs(a, 'test-B'); await sleep(500);
+    const put = v => { W(a).__fake.realLS.setItem('dev:A:bible_state', v); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: 'bible_state', newValue: ${JSON.stringify(v)} }))`); };
+    const mine = JSON.stringify(E(a, 'state')); put(JSON.stringify({ setup: true, name: '乙', level: 1, xp: 30, items: [], completed: { NUM7: '2026-12-31' }, rewardClaimed: {} })); await sleep(300);
+    record(n, '甲這一頁的進度沒被換掉、沒混入乙的', eq(L(a).completed.slice().sort(), before) && E(a, 'state.name') === '甲', L(a).completed.join());
+    W(a).__fake.realLS.setItem('dev:A:bible_state', mine); W(a).__fake.failPath = null; W(a).__fake.phoneFull = false; ownerIs(a, 'test-A'); await login(a, 'A');
+    const ok = await waitFor(() => eq(refls('test-A', 'NUM4'), ['甲的最後一版']) && !D(a, 'login-busy'), 45000, 300); await sleep(1500);
+    record(n, '登入回甲：默想補存好，雲端沒有乙的章', ok && !(cloudDoc('users/test-A').completed || {}).NUM7 && !cloudDoc('users/test-A/chapters/NUM7'), JSON.stringify(cloudDoc('users/test-A').completed));
+  },
+  async S51_diaryNotLeftBehind() {
+    const n = 'S51 甲看過日記後登出，乙登入';
+    const a = await start(); await complete(a, 'NUM4', '甲的悄悄話'); await settled(a, 'test-A'); await sleep(1500); closeR(a);
+    await E(a, 'openDiary()'); record(n, '（前提）甲看得到自己的日記', D(a, 'diary-list').innerText.includes('甲的悄悄話') || E(a, 'diaryData.length') === 1, D(a, 'diary-list').innerText); E(a, "closeOverlay('diary-overlay')");
+    await logout(a); await login(a, 'B'); await sleep(1200); await setup(a, '乙'); await sleep(800);
+    record(n, '乙這邊沒有甲的日記，搜尋也叫不出來', E(a, 'diaryData.length') === 0 && !D(a, 'diary-list').innerHTML.includes('甲的悄悄話') && !D(a, 'diary-detail-content').innerHTML.includes('甲的悄悄話'), String(E(a, 'diaryData.length')));
+  },
+  async S52_reloadAfterSpace() {
+    const n = 'S52 送出兩邊都失敗，手機有空間後直接重新整理';
+    const a = await start(); W(a).__fake.phoneFull = true; W(a).__fake.failPath = REFL;
+    E(a, "selectChapter('NUM4'); sessionChoice='A'; choiceConfirmed=true;"); typeIn(a, '重整前的那一版'); W(a).eval('completeDevotional()'); await waitFor(() => !D(a, 'complete-btn').disabled, 20000); await sleep(300);
+    record(n, '（前提）沒存成', !claimBtn(a) && !refls('test-A', 'NUM4').length, ''); W(a).__fake.phoneFull = false;
+    W(a).__old = true; W(a).location.reload(); await sleep(400); await ready(a); await login(a, 'A');
+    record(n, '重新整理後自動補存，只有一篇，沒有因此算完成', await waitFor(() => eq(refls('test-A', 'NUM4'), ['重整前的那一版']), 45000, 300) && !L(a).completed.includes('NUM4'), JSON.stringify(refls('test-A', 'NUM4')));
+  },
+  async S53_guestResetWhileHeld() {
+    const n = 'S53 甲有沒存成的默想、登出回訪客，另一個分頁全部重置';
+    const a = await lateUnsaved(n), keep = W(a).__fake.realLS, mem = E(a, 'JSON.stringify(_reflMem)');
+    W(a).__fake.phoneFull = false; await logout(a); E(a, `Object.assign(_reflMem, ${mem})`); record(n, '（前提）回到訪客，甲那一版還只在這一頁', E(a, '_memOwner') === 'guest' && E(a, '_onlyInMemory()'), E(a, '_memOwner'));
+    E(a, "state.setup=true; state.name='訪客舊的'; state.completed={ROM1:'2026-05-20'}; saveState();"); E(a, "selectChapter('NUM5')"); typeIn(a, '訪客寫到一半'); W(a).__fake.failPath = REFL; W(a).__fake.phoneFull = true;
+    ['bible_state', 'bible_state_owner'].forEach(k => { keep.removeItem('dev:A:' + k); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: '${k}', newValue: null }))`); }); await sleep(500);
+    record(n, '訪客的舊進度不留', !E(a, "state.completed.ROM1") && E(a, 'state.name') !== '訪客舊的', E(a, 'state.name'));
+    W(a).__fake.failPath = null; W(a).__fake.phoneFull = false; ownerIs(a, 'guest'); await sleep(3000); E(a, 'saveState()');
+    E(a, "state.setup=true; saveState(); selectChapter('NUM5')"); record(n, '寫到一半的舊默想也不再出現', !D(a, 'refl-text').value, D(a, 'refl-text').value); E(a, "state=loadState()");
+    record(n, '擋板解除、再存檔也不會寫回去', !String(keep.getItem('dev:A:bible_state')).includes('ROM1') && !D(a, 'login-busy'), String(keep.getItem('dev:A:bible_state')).slice(0, 120));
+  },
 });
 async function runAll(names) {
   for (const k of names || Object.keys(SCN).filter(k => !skip.includes(k))) {

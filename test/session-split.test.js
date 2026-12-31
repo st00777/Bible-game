@@ -40,7 +40,7 @@ function world({ uid = 'u1' } = {}) {
     homeChanged: reason => { calls.push(['home', reason]); if (reason !== 'reset') w._syncRefl(); },   // 和 app.js 的 homeChanged 一樣
     state: { items: [], completed: {}, xp: 10, level: 1, streak: 0, gender: 'm' }, todayStr: () => '2026-12-28', booksCompleted: () => 0, _wornDirty: new Set(), watchChapterSave() {}, saveState: () => calls.push('saveState'), flushToFirestore() {}, renderAvatar() {}, renderChapterGrid() {}, renderSaveState() {}, checkAchievements: async () => {},
     saveChapterRecord: (ch, c, has, read, t) => calls.push(['finish', t, w.lastAiResponse]), showReward: (i, b, has) => calls.push(['reward', has]),
-    _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
+    _whoNow: () => (w.currentUser ? w.currentUser.uid : 'guest'), drift: false, _memToPhone() {}, _ownerDrifted: () => w.drift, stateBelongsToCurrentUser: () => w.owner === w.currentUser.uid,
     _openSeq: 0, _dayBarDate: '', getChapterInfo: c => !!c,
     currentNudgeFieldKey: null, _syncJob: null, _mainDirty: false, _retryN: 0,
     AI_FALLBACK_TEXT: '備用', AI_FUNCTION_URL: 'ai', chapterFull: c => c, aiEquipment: () => [],

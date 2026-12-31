@@ -1030,7 +1030,7 @@ function updateAuthUI() {
 async function _askLogout(normal) {
   if (_onlyInMemory()) { showToast('☁️ 還有進度沒存好，先再存一次…'); await resendNow(); }
   if (!currentUser) return;
-  if (confirm(_onlyInMemory() ? '你剛完成的進度或默想還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
+  if (confirm(_onlyInMemory() ? '剛完成的進度或默想還沒存好，現在登出可能會不見。\n建議先留在這一頁，等畫面寫「已存好」再登出。\n還是要登出嗎？' : normal)) auth.signOut();
 }
 function handleAuthClick() {
   if (currentUser) {
@@ -1554,7 +1554,13 @@ document.addEventListener('visibilitychange', () => {
 
 async function initAchievements() {
   if (!currentUser) return;
-  const uid = currentUser.uid;
+  await _readAch();
+
+  checkAchievements();
+}
+let _achRead = null;
+async function _readAch() {
+  const uid = currentUser.uid, seq = _authSeq;
   try {
     const ref = db.collection('users').doc(uid)
       .collection('achievements').doc('data');
@@ -1571,9 +1577,8 @@ async function initAchievements() {
     } else {
       if (stateBelongsToCurrentUser()) await ref.set({ unlockedAt: unlockedAchievements, progress: {} }, { merge: true });
     }
+    if (seq === _authSeq && stateBelongsToCurrentUser() && !doc.metadata?.fromCache) _achRead = uid;
   } catch(e) { console.warn('Achievements init error:', e); }
-
-  checkAchievements();
 }
 
 
@@ -1836,6 +1841,7 @@ function _checkDrift() {
   if (_ownerDrifted()) { _memToPhone(); if (!_onlyInMemory()) location.reload(); return; }
   if (_whoNow() !== _memOwner) return;
   _driftHeld = false; _loginBusy(null);
+  if (!currentUser && !state.setup) showWelcomeScreen();
   if (currentUser) _runSettle(currentUser, ++_authSeq).then(() => { flushReflPending(); flushChapterPending(); flushAchPending(); });
   else _homeBack();
 }
@@ -2177,7 +2183,7 @@ auth.onAuthStateChanged(async user => {
   _wornDirty.clear(); _mainDirty = false; _lastSynced = ''; _driftHeld = false; _loginBusy(null);
   _dropCeremony();
   profileCache = null; renderGroupChip(); renderSaveState();
-  _dropDiary(); _dropMessages(prevUser);
+  _dropDiary(); _dropMessages(prevUser); _achRead = null;
   if (document.getElementById('profile-overlay')?.classList.contains('show')) closeOverlay('profile-overlay');
   if (!user) {
 
@@ -2440,13 +2446,17 @@ if (!state.rewardClaimed) state.rewardClaimed = {};
 window.addEventListener('storage', e => {
   if (e.storageArea && e.storageArea !== localStorage) return;
   if (e.key === 'bible_state_owner') { readerUnmount(); homeUnmount('owner'); if (_driftHeld && !_ownerDrifted()) _checkDrift(); else reloadForOwner(); return; }
-  if (e.key !== 'bible_state' || !e.newValue) return;
+
+  const guest = ['guest', 'legacy'].includes(_memOwner);
+  if (e.key === 'bible_state' && !e.newValue && guest && !_ownerDrifted()) { state = loadState(); state.rewardClaimed = state.rewardClaimed || {}; unlockedAchievements = {}; _reflDrafts.clear(); _reflDraftOwner = null; _chapterSession++; _finalizing = null; return; }
+  if (e.key !== 'bible_state' || !e.newValue || _ownerDrifted()) return;
   try {
     const mine = state;
     state = loadState();
     if (!state.rewardClaimed) state.rewardClaimed = {};
 
-    if (currentUser && stateBelongsToCurrentUser()) _growWith(mine);
+
+    if (_driftHeld ? !guest : currentUser && stateBelongsToCurrentUser()) _growWith(mine);
     if (typeof renderAvatar === 'function' && document.getElementById('main-app')?.style.display !== 'none') {
       homeChanged('tab');
     }
@@ -3857,8 +3867,9 @@ async function _flushReflOnce() {
   if (sent) { renderSaveState(); showToast('☁️ 之前沒送出的默想已補存'); }
 }
 window.addEventListener('online', flushReflPending);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _saveLate(); });
-window.addEventListener('pagehide', () => _saveLate());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushReflPending(); else _leaving(); });
+window.addEventListener('pagehide', () => _leaving());
+function _leaving() { _saveLate(); _memToPhone(); }
 
 
 
@@ -4724,11 +4735,16 @@ async function doReset(type) {
   if (type==='all') {
     if (_resetting) return;
     const who = _whoNow(), seq = _authSeq, same = () => _whoNow() === who && _authSeq === seq && !_ownerDrifted();
-    const late = () => currentUser && _lastSynced !== _syncShot();
     if (!same()) return;
-    if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { await resendNow(); } finally { _resetting = false; } if (!same()) return; }
+    try {
+      const kept = JSON.parse(localStorage.getItem('ach_unlocked') || '{}'), more = Object.keys(kept).filter(k => kept[k] && !unlockedAchievements[k]);
+      if (currentUser && more.length) { more.forEach(k => { unlockedAchievements[k] = kept[k]; }); _achRead = null; }
+    } catch (e) {}
+    const ach = () => currentUser && _achRead !== currentUser.uid || Object.values(_achPending).some(b => Object.keys(b).length);
+    const late = () => currentUser && (_lastSynced !== _syncShot() || ach());
+    if (late()) { _resetting = true; showToast('☁️ 先把進度存好…'); try { if (currentUser && _achRead !== currentUser.uid) await _withTimeout(_readAch(), 8000).catch(() => {}); if (same()) await resendNow(); } finally { _resetting = false; } if (!same()) return; }
     _memToPhone();
-    if ((late() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
+    if ((late() || ach() || Object.values(_chMem).concat(Object.values(_reflMem)).some(l => l.length)) && !confirm('剛完成的進度或默想還沒存好，現在重置可能會不見。\n建議先連上網，等畫面寫「已存好」再重置。\n還是要重置嗎？')) return;
     if (!same()) return;
 
     LS_KEYS.forEach(k => localStorage.removeItem(k));
@@ -5130,8 +5146,10 @@ async function openDiary() {
   document.getElementById('diary-search').value = '';
   document.getElementById('diary-list').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
   openOverlay('diary-overlay');
+  const ask = _diaryAsk = {};
+  diaryData = [];
 
-  const ask = _diaryAsk = {}, { status, entries } = await readDiary();
+  const { status, entries } = await readDiary();
   if (ask !== _diaryAsk) return;
   if (status !== 'ok') { document.getElementById('diary-list').innerHTML = '<div class="diary-empty">載入失敗，請重試</div>'; return; }
   diaryData = entries;
