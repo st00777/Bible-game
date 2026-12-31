@@ -39,4 +39,7 @@ test('預設開：沒選過就下載，換回舊首頁的人不下載，讀不�
   assert.deepEqual(run('on'), ALL);
   assert.deepEqual(run('on', { saved: '0' }), []);
   assert.deepEqual(run('on', { broken: true }), []);
+  assert.deepEqual(run('on', { saved: 'bogus' }), []);
+  assert.deepEqual(run('choice', { saved: '01' }), []);
+  assert.deepEqual(run('param', { search: '?home=new', broken: true }), ALL);
 });

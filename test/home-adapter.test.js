@@ -109,6 +109,7 @@ function world(stage = 'param', chapters = ['NUM9'], initial = {}) {
   const run = s => vm.runInContext(s, w);
   run(read('core.js'));
   if (initial.choice) store.set('jr1:home', '1');
+  if (initial.saved) store.set('jr1:home', initial.saved);
   run(app.match(/^var _show = .*\nconst _nightHour = .*\nconst _sysCalm = .*\nfunction _showReset.*$/m)[0]);
   run(flow);
   run(pagesSrc + '\nvar _realClock = _pagesClock; _pagesClock = () => () => {}; _bootPrompts = true;');   // 改版教學另外測（home-guide-data.test.js）
@@ -171,15 +172,16 @@ test('選用僅記手機，同一支手機換人沿用，讀寫故障退回，�
   w.localStorage.setItem = () => { throw Error(); };
   assert.equal(w.setHomeChoice(false), false);
   assert.ok(!x.active());
+  assert.match(x.calls.at(-1), /手機沒記住/);
   w.localStorage.getItem = () => { throw Error(); };
   assert.equal(w.setHomeChoice(true), false);
-  assert.equal(w.homeChoice(), false);
+  assert.equal(w._homeEnabled(), false);
 });
 
 test('預設開：沒選過就是新首頁；換回舊首頁記在手機、重開仍是舊的；再換回來又是新的', async () => {
   const x = world('on'), { w, host, store } = x;
   const initial = structuredClone(w.state);
-  assert.equal(w.homeChoice(), true);
+  assert.equal(w._homeEnabled(), true);
   await x.mount();
   assert.equal(w.setHomeChoice(false), false);
   assert.deepEqual([...store], [['jr1:home', '0']]);
@@ -190,6 +192,19 @@ test('預設開：沒選過就是新首頁；換回舊首頁記在手機、重�
   assert.equal(store.get('jr1:home'), '1');
   await x.mount();
   assert.deepEqual(w.state, initial);
+});
+
+test('重開（全新環境）沿用手機記的選擇；看不懂的記號當舊首頁；別的分頁切換不影響這一頁', async () => {
+  for (const [stage, saved, want] of [['on', null, true], ['on', '1', true], ['on', '0', false], ['on', 'bogus', false], ['choice', null, false], ['choice', '1', true], ['choice', '01', false], ['off', '1', false]]) {
+    const x = world(stage, ['NUM9'], { saved, search: '' });
+    assert.equal(x.w._homeEnabled(), want, stage + saved);
+  }
+  const x = world('on');
+  await x.mount();
+  x.store.set('jr1:home', '0');   // 另一個分頁換回舊首頁
+  x.w.homeSync();
+  assert.ok(x.active() && !x.host.hidden);
+  assert.equal(x.w._homeEnabled(), true);
 });
 
 test('首次登入先遮住，三秒未判定回舊版，判定同人不用等雲端', async () => {
