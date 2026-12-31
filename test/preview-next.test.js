@@ -12,11 +12,11 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-isolated-preview.
 patch(dir);
 const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
 
-test('新首頁開著，三處開關一致；原始碼的開關仍是 off', () => {
+test('新首頁開著，三處開關一致；原始碼的開關不動', () => {
   for (const f of ['app.js', 'app.web.js']) assert.match(rd(f), /const HOME_STAGE = 'param'/);
   assert.match(rd('bible-game-v2.html'), /const stage = 'param'/);
   assert.match(rd('index.html'), /bible-game-v2\.html\?home=new'/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), /const HOME_STAGE = 'off'/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), /const HOME_STAGE = 'on'/);
 });
 test('經文小檔是空的，場景檔沒有「讀這一節」', () => {
   const c = {}; vm.runInNewContext(rd('ui/reader/verses.js'), c);

@@ -575,17 +575,19 @@ const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-o
 
 const _resumeCh = () => (choiceConfirmed || sessionInteract) && !isChapterDone(selectedChapter) && _reflDraftOwner === _draftOwnerNow() ? chapterKey(selectedChapter) : null;
 
-const HOME_STAGE = 'off';
+
+
+const HOME_STAGE = 'on';
+const _homePick = /^(choice|on)$/.test(HOME_STAGE);
 let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
 
 function homeChoice() {
-  try { return !_homeChoiceFailed&&localStorage.getItem('jr1:home')==='1'; }
+  try { return !_homeChoiceFailed&&(localStorage.getItem('jr1:home')||HOME_STAGE==='on')==1; }
   catch { return false; }
 }
 function setHomeChoice(on) {
   try {
-    if (on) localStorage.setItem('jr1:home', '1');
-    else localStorage.removeItem('jr1:home');
+    localStorage.setItem('jr1:home', on ? '1' : '0');
     _homeChoiceFailed = false;
   } catch { _homeChoiceFailed = true; }
   if (!on) _showReset();
@@ -593,7 +595,7 @@ function setHomeChoice(on) {
   return homeChoice();
 }
 function _homeEnabled() {
-  return HOME_STAGE==='choice' ? homeChoice() :
+  return _homePick ? homeChoice() :
     HOME_STAGE==='param'&&new URLSearchParams(location.search).get('home')==='new';
 }
 function _homeVisible() {
@@ -943,9 +945,9 @@ function _entryLook() {
   if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
 }
 function _entryHelp() {
-  const on = HOME_STAGE === 'choice' || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
+  const on = _homePick || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
   document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
-  if (menu) menu.hidden = HOME_STAGE !== 'choice';
+  if (menu) menu.hidden = !_homePick;
   if (mine) mine.hidden = !on || !currentUser;
 }
 

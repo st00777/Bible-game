@@ -4,7 +4,8 @@
 (() => {
 'use strict';
 if (window.JourneyPagesData) return;
-const _pageDay = k => { const d = (state.completed || {})[k]; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
+const _pageDay = k => { const c = state.completed || {}, d = c[k] || (/^ACT\d+$/.test(k) ? c[k.slice(3)] : undefined);   // 徒的舊鍵可能只有數字：日期讀得到，算不算完成仍照正式規則
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
 function _pageChapter(ch) {   // 目錄裡沒有的舊章也給得出名字
   const info = getChapterInfo(ch), key = window.JourneyHomeModel.keyOf(ch), act = !info && /^ACT(\d+)$/.exec(key), id = info ? info.chapter : act ? +act[1] : ch;
   return { key, label: chapterLabel(id), full: chapterFull(id), ready: !!info, done: !!(state.completed || {})[key], date: _pageDay(key) };
@@ -25,17 +26,17 @@ const _pageTrail = r => r.view.journey;
 // 裝備：目錄裡已經沒有的舊章也給章鍵和章名，才回得去那一章（ready:false）
 const _pageGear = i => { const g = gearView(i), own = i.chapter != null && i.chapter !== '' && !['starter', 'title'].includes(i.chapter) && i.slot !== 'title', c = g.key || own ? _pageChapter(g.key || i.chapter) : null; return { ...g, key: c ? c.key : null, full: c ? c.full : '', ready: !!c && c.ready }; };
 function memoryView(r, id) {
-  const c = _pageChapter(id), m = window.JourneyHomeModel.chapterMemory(state, c.key, null), trail = _pageTrail(r), at = trail.indexOf(c.key), near = k => k ? _rdJ(_pageChapter(k)) : null;
-  const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key);
-  return _rdZ({ ...c, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(_pageGear), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
-    diary: !!currentUser && c.done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
+  const c = _pageChapter(id), m = window.JourneyHomeModel.chapterMemory(state, c.key, null), trail = _pageTrail(r), at = trail.findIndex(k => window.JourneyHomeModel.keyOf(k) === c.key), near = k => k ? _rdJ(_pageChapter(k)) : null;
+  const items = (state.items || []).filter(i => i && typeof i === 'object' && window.JourneyHomeModel.keyOf(i.chapter) === c.key), done = c.done || at >= 0;   // 旅程列了（含舊的數字鍵），點進來就是讀過
+  return _rdZ({ ...c, done, loaded: m.contentReady, verse: m.verse, verseRef: m.verseRef, items: items.map(_pageGear), index: at, prev: near(trail[at - 1]), next: at < 0 ? null : near(trail[at + 1]),
+    diary: !!currentUser && done && items.length >= 2 });   // 兩件＝寫過默想（和漏領補看同一個判斷），不必先讀日記
 }
 function travelerView(r) {
   const v = r.view, trail = _pageTrail(r), last = trail[trail.length - 1];
   let worn = null;   // 「帶著這一頁」：身上第一個穿著的部位剛好只對到一件、那一章也完成了，才認得出是哪一章
   for (const slot of ['bg', 'hand', 'body', 'hat']) { const o = v.outfit[slot]; if (o.status === 'empty' || o.maybeFace) continue; const k = o.status === 'one' && o.sources[0].chapter; if (k && state.completed[k] && getChapterInfo(k)) worn = k; break; }
   const t = nextTitle(booksCompleted());
-  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.length,
+  return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.filter(i => window.JourneyHomeModel.SLOTS[i.slot]).length,
     awards: ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length, wardrobe: v.wardrobe.homeEntry, nextTitle: t ? { name: t.name, books: t.books - booksCompleted() } : null,
     page: worn || last ? { ..._pageChapter(worn || last), worn: !!worn } : null });
 }
@@ -106,7 +107,7 @@ function entryView(p, key) {
 function settingsView(r) {
   const v = r.view, font = ['sm', 'md', 'lg'].find(k => document.documentElement.classList.contains('fs-' + k)) || 'md';
   return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
-    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: HOME_STAGE === 'choice' });
+    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: _homePick });
 }
 // 教學：給人看的數字都是現有進度。auto＝第一次用新首頁自己出現的；upgrade＝已經完成過至少一章的人
 const guideView = (r, p) => _rdZ({ auto: p.page === 'welcome', upgrade: r.view.chaptersDone > 0, isGuest: !currentUser, days: r.view.days, chapters: r.view.chaptersDone, items: r.view.items.length });
@@ -141,7 +142,7 @@ function _pageActions(r, p, live) {
     }), tour: on(() => _tourOpen(r, p)),
     login: on(sign(true)), logout: on(sign(false)), openProfile: on(openProfileSheet), openMessages: on(openMyMessages), openReset: on(() => openOverlay('reset-overlay')),
     setFont: on(k => { if (['sm', 'md', 'lg'].includes(k)) setFontSize(k); }), setCommit: on(v => { if (!!v !== commitAskEnabled()) toggleCommitAsk(); }),
-    setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (HOME_STAGE === 'choice') setHomeChoice(false); }),
+    setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (_homePick) setHomeChoice(false); }),
     calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), view: see(() => _rdZ({ isNight: travelerView(r).isNight })),   // view 給衣櫃（wear.js）用
     closet: see(() => _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(_pageGear))),
     books: see(booksView), volume: see(volumeView), people: see(peopleView), awards: see(awardsView),

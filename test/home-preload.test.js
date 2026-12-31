@@ -35,3 +35,8 @@ test('關著、沒帶參數、沒選新首頁、讀不到儲存：都不下載',
   assert.deepEqual(run('choice', { broken: true }), []);
 });
 test('選了新首頁才提早下載', () => assert.deepEqual(run('choice', { saved: '1' }), ALL));
+test('預設開：沒選過就下載，換回舊首頁的人不下載，讀不到儲存也不下載', () => {
+  assert.deepEqual(run('on'), ALL);
+  assert.deepEqual(run('on', { saved: '0' }), []);
+  assert.deepEqual(run('on', { broken: true }), []);
+});

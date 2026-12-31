@@ -42,8 +42,7 @@ test('public/ 只含白名單檔案（img/ 下只准圖片）', () => {
   const files = listFiles(path.join(ROOT, 'public'));
   const imgs = files.filter(f => f.startsWith(PUBLIC_IMG_DIR));
   const rest = files.filter(f => !f.startsWith(PUBLIC_IMG_DIR));
-  // verses.js 授權確認前不進版本庫，也不得出現在 public/（本機產物只放 ui/reader/）
-  assert.deepEqual(rest.sort(), PUBLIC_ALLOW.filter(f => f !== 'ui/reader/verses.js').sort());
+  assert.deepEqual(rest.sort(), [...PUBLIC_ALLOW].sort());
   for (const f of imgs) assert.match(f, IMG_EXT, `public/${f} 不是圖片檔，不該公開`);
 });
 
@@ -57,14 +56,14 @@ test('deploy.sh 只同步新閱讀頁五個檔，不同步 ui/reader/dev/', () =
   assert.match(fn, /rsync -a --delete --exclude art img\/ public\/img\//);
 });
 
-// 經文授權確認前（James 2026-12-27）：經文小檔不進版本庫，這條分支的部署在同步前就中止。授權後這兩條要一起改。
-test('新閱讀頁經文未放行：verses.js 不受版控、部署一開始就中止', () => {
-  const tracked = require('node:child_process').execFileSync('git', ['ls-files', 'ui/reader', 'public/ui/reader'], { cwd: ROOT, encoding: 'utf8' });
-  assert.doesNotMatch(tracked, /verses\.js/);
-  const sh = fs.readFileSync(path.join(ROOT, 'deploy.sh'), 'utf8');
-  const fn = sh.slice(sh.indexOf('sync_public() {'));
-  assert.ok(fn.indexOf('return 1') > 0 && fn.indexOf('return 1') < fn.indexOf('mkdir -p public'), '同步公開檔案前要先中止');
-  assert.match(sh, /^set -euo pipefail$/m);
+// James 2026-12-31 放行：經文小檔進版本庫並公開；根目錄與 public/ 要是同一份，而且只有場景用到的 7 節
+test('新閱讀頁經文小檔已放行：受版控、兩份相同、只有 7 節', () => {
+  const tracked = require('node:child_process').execFileSync('git', ['ls-files', 'ui/reader', 'public/ui/reader'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  for (const f of ['ui/reader/verses.js', 'public/ui/reader/verses.js']) assert.ok(tracked.includes(f), f);
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  assert.equal(rd('ui/reader/verses.js'), rd('public/ui/reader/verses.js'));
+  assert.equal(Object.values(require('../ui/reader/verses.js').verses).reduce((n, v) => n + Object.keys(v).length, 0), 7);
+  assert.match(rd('deploy.sh'), /^set -euo pipefail$/m);
 });
 
 // 分卷產物的供應方式待 James 核准（介面卡 A2 第 2.1 節）：核准前不追蹤、不同步、不部署

@@ -41,10 +41,10 @@ function patch(dir) {
   for (const f of ['app.js', 'app.web.js']) {
     const s = rd(f);
     if (/(local|session)Storage\s*\[|Object\.\w+\((local|session)Storage/.test(s)) throw new Error(f + ' 有直接用屬性存取手機儲存的寫法，前綴隔不開');
-    wr(f, "if (!window.__nextStore) throw new Error('手機儲存沒有隔開，停止');\n" + swap(s, "const HOME_STAGE = 'off'", "const HOME_STAGE = 'param'"));
+    wr(f, "if (!window.__nextStore) throw new Error('手機儲存沒有隔開，停止');\n" + swap(s, "const HOME_STAGE = 'on'", "const HOME_STAGE = 'param'"));
   }
   let html = rd('bible-game-v2.html');
-  html = swap(html, "const stage = 'off'", "const stage = 'param'");
+  html = swap(html, "const stage = 'on'", "const stage = 'param'");
   html = swap(html, '預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。', NOTE);
   const csp = html.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/)[0];
   html = swap(html, csp, csp + `\n<meta name="robots" content="noindex">\n<script>${STORE}</script>`);

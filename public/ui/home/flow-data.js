@@ -55,7 +55,7 @@ var WHOLE_REFS = ['王下 2:13', '箴 31:10', '路 15:8'];   // 稱號與初始�
 // 一件裝備要畫的：經文、出處、書卷色（0–6，沒有是 -1）、來源的短章名
 function gearView(i) {
   const ch = currentItemId(i).split('|')[0] || (i.slot === 'title' || i.chapter === 'starter' ? '' : i.chapter), info = ch !== '' && ch != null && getChapterInfo(ch), book = info && bookOfChapter(info.chapter);
-  return { id: itemIdentity(i), slot: i.slot, emoji: i.emoji, name: i.name, verse: currentItemVerse(i), source: itemSource(i),
+  return { id: itemIdentity(i), slot: window.JourneyHomeModel.slotOf(i), emoji: i.emoji, name: i.name, verse: currentItemVerse(i), source: itemSource(i),
     tone: book ? BOOKS.findIndex(b => b.key === book.key) % 7 : -1, from: i.slot === 'title' ? '稱號' : i.chapter === 'starter' ? '初始裝備' : info ? chapterLabel(info.chapter) : '舊收藏', key: info ? chapterKey(info.chapter) : null };
 }
 function closetView() { return _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(gearView)); }
