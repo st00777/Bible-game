@@ -107,7 +107,7 @@ function entryView(p, key) {
 function settingsView(r) {
   const v = r.view, font = ['sm', 'md', 'lg'].find(k => document.documentElement.classList.contains('fs-' + k)) || 'md';
   return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
-    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: HOME_STAGE === 'choice' });
+    font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: _homePick });
 }
 // 教學：給人看的數字都是現有進度。auto＝第一次用新首頁自己出現的；upgrade＝已經完成過至少一章的人
 const guideView = (r, p) => _rdZ({ auto: p.page === 'welcome', upgrade: r.view.chaptersDone > 0, isGuest: !currentUser, days: r.view.days, chapters: r.view.chaptersDone, items: r.view.items.length });
@@ -142,7 +142,7 @@ function _pageActions(r, p, live) {
     }), tour: on(() => _tourOpen(r, p)),
     login: on(sign(true)), logout: on(sign(false)), openProfile: on(openProfileSheet), openMessages: on(openMyMessages), openReset: on(() => openOverlay('reset-overlay')),
     setFont: on(k => { if (['sm', 'md', 'lg'].includes(k)) setFontSize(k); }), setCommit: on(v => { if (!!v !== commitAskEnabled()) toggleCommitAsk(); }),
-    setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (HOME_STAGE === 'choice') setHomeChoice(false); }),
+    setShow: on((k, v) => { if (!(k in _show)) return; _show[k] = !!v; document.body.classList.toggle('home-calm', _show.calm); }), oldHome: on(() => { if (_homePick) setHomeChoice(false); }),
     calendar: see(calendarView), traveler: see(() => travelerView(r)), trail: see(() => _rdZ(_pageTrail(r).map(_pageChapter).reverse())), memory: see(id => memoryView(r, id)), worn: see(() => r.view), view: see(() => _rdZ({ isNight: travelerView(r).isNight })),   // view 給衣櫃（wear.js）用
     closet: see(() => _rdZ((state.items || []).filter(i => i && typeof i === 'object').map(_pageGear))),
     books: see(booksView), volume: see(volumeView), people: see(peopleView), awards: see(awardsView),

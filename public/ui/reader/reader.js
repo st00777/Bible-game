@@ -202,7 +202,7 @@
           }
         }
       }
-      swap.textContent = still ? '一次看一張' : '三張圖一起看';
+      swap.textContent = still ? '一次看一張' : '三張圖都展開';
       select(current, false);
     }
     function reduceChanged() {

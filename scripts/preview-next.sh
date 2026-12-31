@@ -7,9 +7,12 @@ set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEV="${2:-$HOME/bible-work/Bible-game}"; OUT="$HOME/bible-work/.iso-build/next"
 git fetch -q origin
-# 根目錄那份會連正式資料庫，一定要是最新、乾淨的 dev；沒追蹤的檔案也不能混進公開資料夾
+# 根目錄那份會連正式資料庫，一定要是最新、乾淨的 dev；上線前給 James 用真帳號驗收新版時，改成 ROOT_REF=origin/integration/home
+ROOT_REF="${ROOT_REF:-origin/dev}"
+case "$ROOT_REF" in origin/dev|origin/integration/home) ;; *) echo "✖ 根目錄只能放 origin/dev 或 origin/integration/home"; exit 1 ;; esac
+# 沒追蹤的檔案也不能混進公開資料夾
 check_dev() {
-  [ "$(git -C "$DEV" rev-parse HEAD)" = "$(git rev-parse origin/dev)" ] || { echo "✖ $DEV 不是最新的 origin/dev"; exit 1; }
+  [ "$(git -C "$DEV" rev-parse HEAD)" = "$(git rev-parse "$ROOT_REF")" ] || { echo "✖ $DEV 不是最新的 $ROOT_REF"; exit 1; }
   git -C "$DEV" diff --quiet HEAD || { echo "✖ $DEV 有沒提交的修改"; exit 1; }
   [ -z "$(git -C "$DEV" status --porcelain -- public img art/hub)" ] || { echo "✖ $DEV 的 public/、img/、art/hub/ 有沒追蹤的檔案"; exit 1; }
 }

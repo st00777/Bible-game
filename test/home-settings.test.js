@@ -22,8 +22,8 @@ test('四個求助視窗在主畫面外面、排在前面；新入口預設全�
   assert.match(html, /id="fb-my-msgs" hidden /); assert.match(html, /id="more-menu-home" hidden>/); assert.match(html, /\.sky-btn\[hidden\], \.more-menu button\[hidden\] \{ display: none; \}/);
 });
 test('入口只在新首頁啟用時露出；我的留言還要登入；換新首頁只在選用階段', () => {
-  for (const [stage, on, user, want] of [['off', false, 1, [true, true, true]], ['param', false, 1, [true, true, true]], ['param', true, 1, [false, false, true]], ['param', true, 0, [false, true, true]], ['choice', false, 1, [false, false, false]]]) {
-    const b = {}, mine = {}, menu = {}, w = vm.createContext({ HOME_STAGE: stage, _homeEnabled: () => on, currentUser: user ? { uid: 'a' } : null, document: { querySelectorAll: () => [b], getElementById: id => ({ 'fb-my-msgs': mine, 'more-menu-home': menu })[id] } });
+  for (const [stage, on, user, want] of [['off', false, 1, [true, true, true]], ['param', false, 1, [true, true, true]], ['param', true, 1, [false, false, true]], ['param', true, 0, [false, true, true]], ['choice', false, 1, [false, false, false]], ['on', false, 1, [false, false, false]]]) {
+    const b = {}, mine = {}, menu = {}, w = vm.createContext({ _homePick: stage === 'choice' || stage === 'on', _homeEnabled: () => on, currentUser: user ? { uid: 'a' } : null, document: { querySelectorAll: () => [b], getElementById: id => ({ 'fb-my-msgs': mine, 'more-menu-home': menu })[id] } });
     vm.runInContext(fn('_entryHelp') + ';_entryHelp()', w); assert.deepEqual([b.hidden, mine.hidden, menu.hidden], want, stage + on + user);
   }
 });

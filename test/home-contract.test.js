@@ -10,8 +10,8 @@ const app = read('app.js'), html = read('bible-game-v2.html');
 const js = read('ui/home/home.js'), css = read('ui/home/home.css'), model = read('ui/home/view-model.js');
 const adapter = app.match(/\/\/ ==== HOME ADAPTER START ====[\s\S]*?\/\/ ==== HOME ADAPTER END ====/)[0];
 
-test('① 預設關閉，空掛載點在舊主區前，僅靠兩道開關切換', () => {
-  assert.match(adapter, /const HOME_STAGE = 'off';/);
+test('① 預設開啟（James 2026-12-31），空掛載點在舊主區前，僅靠兩道開關切換', () => {
+  assert.match(adapter, /const HOME_STAGE = 'on';/);
   assert.match(html, /id="main-app"[\s\S]*<div id="home-root" hidden><\/div>\s*<div class="container">/);
   assert.match(html, /body\.home-new:not\(\.focus-mode\) \.container \{ display: none; \}/);
   assert.match(html, /body\.home-new\.focus-mode #home-root \{ display: none; \}/);

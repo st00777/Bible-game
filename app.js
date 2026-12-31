@@ -574,26 +574,26 @@ const _tutHold = () => _homeBroke && !_homeRun && document.getElementById('tut-o
 
 // 做到一半的那一章（已回答、還沒完成）：首頁主鈕寫「繼續靈修」，按了直接回到剛才那一步。只在這一次開著時有
 const _resumeCh = () => (choiceConfirmed || sessionInteract) && !isChapterDone(selectedChapter) && _reflDraftOwner === _draftOwnerNow() ? chapterKey(selectedChapter) : null;
+// HOME_STAGE：off＝全部關（出事時的總開關）；param＝網址帶 ?home=new；choice＝玩家自己選；on＝預設就是新首頁，可在設定換回舊首頁（James 2026-12-31）
+// jr1:home：'1' 新、'0' 換回舊的；沒記號時 on 算新、choice 算舊。每個分頁打開時讀一次：別的分頁切換，不會打斷這一頁正在寫的默想
+// 退回 off 要一起改 bible-game-v2.html 開頭的 stage（測試會對）
 // ==== HOME ADAPTER START ====
-const HOME_STAGE = 'off';
-let _homeRun, _homeFiles, _homeChoiceFailed = false, _homeEntered = false;
+const HOME_STAGE = 'on';
+const _homePick = /^(choice|on)$/.test(HOME_STAGE);
+let _homeRun, _homeFiles, _homePicked = false, _homeEntered = false;
 
-function homeChoice() {
-  try { return !_homeChoiceFailed&&localStorage.getItem('jr1:home')==='1'; }
-  catch { return false; }
-}
+try { _homePicked = (localStorage.getItem('jr1:home')??(HOME_STAGE==='on' ? '1' : '0'))==='1'; } catch {}
 function setHomeChoice(on) {
   try {
-    if (on) localStorage.setItem('jr1:home', '1');
-    else localStorage.removeItem('jr1:home');
-    _homeChoiceFailed = false;
-  } catch { _homeChoiceFailed = true; }
+    localStorage.setItem('jr1:home', on ? '1' : '0');
+    _homePicked = on;
+  } catch { _homePicked = false; showToast('手機沒記住這次的選擇，重開要再選'); }
   if (!on) _showReset();
   homeSync();
-  return homeChoice();
+  return _homePicked;
 }
 function _homeEnabled() {
-  return HOME_STAGE==='choice' ? homeChoice() :
+  return _homePick ? _homePicked :
     HOME_STAGE==='param'&&new URLSearchParams(location.search).get('home')==='new';
 }
 function _homeVisible() {
@@ -943,9 +943,9 @@ function _entryLook() {
   if (!_homeEnabled()) _hBody.remove('entry-new'); else _homeFile('entry.css').then(() => _hBody.toggle('entry-new', _homeEnabled())).catch(() => {});
 }
 function _entryHelp() {
-  const on = HOME_STAGE === 'choice' || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
+  const on = _homePick || _homeEnabled(), menu = document.getElementById('more-menu-home'), mine = document.getElementById('fb-my-msgs');
   document.querySelectorAll('.entry-help').forEach(b => { b.hidden = !on; });
-  if (menu) menu.hidden = HOME_STAGE !== 'choice';
+  if (menu) menu.hidden = !_homePick;
   if (mine) mine.hidden = !on || !currentUser;
 }
 // 版本彈窗的「查看完整更新公告」：新首頁開著就開它的公告頁，不然照舊

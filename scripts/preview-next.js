@@ -5,7 +5,7 @@
 //   1 新版用隔離建置（假資料庫、不能登入、不連 AI／分析），疊在 dev 預覽旁邊，不取代它
 //   2 手機儲存加前綴 next:——同一個網域下兩份頁面共用手機儲存，不隔開的話，這裡的假進度會被 dev 預覽併進真帳號
 //   3 還沒放行的經文（ui/reader/verses.js）不帶：民 9 少「讀這一節」、民 26 退回文字版
-//   4 內容檔、進度檔必須和正式站（origin/main）相同，不多公開任何經文
+//   4 章節內容、進度檔必須和正式站（origin/main）相同（版號與公告可以不同），不多公開任何經文
 // 用法：node scripts/preview-next.js <dev 工作樹> <輸出資料夾>；部署用 scripts/preview-next.sh
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -33,6 +33,8 @@ function swap(s, from, to) {
   if (n !== 1) throw new Error(`應命中 1 處，實際 ${n} 處：${from.slice(0, 60)}`);
   return s.replace(from, () => to);
 }
+// 比對內容時不看版號、公告開關、公告文字與整行註解；章節內容差一個字都不行
+const body = s => s.replace(/^\/\/.*\n/gm, '').replace(/^const GAME_VERSION = '[\d.]+';$/m, '').replace(/^const SUPPRESS_VERSION_POPUP = \w+;$/m, '').replace(/^const VERSION_NOTES = \[\n(?:  '[^'\n]*',?\n)*\];$/m, '');
 const hash8 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
 
 // 把一份 public 隔離產物改成驗收版（就地修改）
@@ -41,10 +43,10 @@ function patch(dir) {
   for (const f of ['app.js', 'app.web.js']) {
     const s = rd(f);
     if (/(local|session)Storage\s*\[|Object\.\w+\((local|session)Storage/.test(s)) throw new Error(f + ' 有直接用屬性存取手機儲存的寫法，前綴隔不開');
-    wr(f, "if (!window.__nextStore) throw new Error('手機儲存沒有隔開，停止');\n" + swap(s, "const HOME_STAGE = 'off'", "const HOME_STAGE = 'param'"));
+    wr(f, "if (!window.__nextStore) throw new Error('手機儲存沒有隔開，停止');\n" + swap(s, s.match(/const HOME_STAGE = '\w+'/)[0], "const HOME_STAGE = 'param'"));
   }
   let html = rd('bible-game-v2.html');
-  html = swap(html, "const stage = 'off'", "const stage = 'param'");
+  html = swap(html, html.match(/const stage = '\w+'/)[0], "const stage = 'param'");
   html = swap(html, '預覽測試版：不能登入、不會存到雲端、默想回覆是固定範例。', NOTE);
   const csp = html.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/)[0];
   html = swap(html, csp, csp + `\n<meta name="robots" content="noindex">\n<script>${STORE}</script>`);
@@ -65,7 +67,7 @@ function main(devTree, out) {
   if (fs.existsSync(out) && !fs.existsSync(path.join(out, '.preview-next'))) throw new Error('輸出位置已有不是這支工具建的東西：' + out);
   for (const f of ['content.js', 'schedule.js']) {
     const live = execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, maxBuffer: 1 << 28 });
-    if (!live.equals(fs.readFileSync(path.join(ROOT, f)))) throw new Error(f + ' 和正式站不同：會多公開還沒上線的內容，先停');
+    if (body(String(live)) !== body(fs.readFileSync(path.join(ROOT, f), 'utf8'))) throw new Error(f + ' 和正式站不同：會多公開還沒上線的內容，先停');
   }
   fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, '.preview-next'), '');
@@ -85,7 +87,7 @@ function main(devTree, out) {
   fs.copyFileSync(path.join(devTree, '.firebaserc'), path.join(out, '.firebaserc'));
   console.log('✔ ' + site);
 }
-module.exports = { patch, STORE };
+module.exports = { patch, STORE, body };
 if (require.main === module) {
   if (process.argv.length !== 4) { console.error('用法：node scripts/preview-next.js <dev 工作樹> <輸出資料夾>'); process.exit(1); }
   try { main(process.argv[2], process.argv[3]); } catch (e) { console.error('✖ ' + e.message); process.exit(1); }

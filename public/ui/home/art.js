@@ -186,7 +186,10 @@
     place.append(actor);
     const scene = image(bg,'panorama');
     scene.onerror = () => { box.hidden = true; };
-    layer.append(scene, place);
+    layer.append(scene);
+    // 民 9「雲彩停住的地方」才有雲柱；同圖示的別件背景（雲霧、雲中的宣告）不加
+    if (bg === 'cloud' && outfit.bg.status === 'one' && outfit.bg.sources[0].name === scenes.NUM9[1]) layer.append(image('column','column'));
+    layer.append(place);
     box.append(layer);
     return box;
   }

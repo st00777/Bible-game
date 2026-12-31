@@ -36,6 +36,8 @@ if tag and 'src="content-loader.js' in s:
 PY
 # 頁面載去掉註解的 app.web.js 時：從這份副本的 app.js 現做（不可直接複製根目錄那份，那份連正式專案）
 if grep -q 'src="app.web.js' "$OUT/index.html"; then node -e "const f=require('fs'),d=process.argv[1];f.writeFileSync(d+'/app.web.js',require(process.argv[2]).webApp(f.readFileSync(d+'/app.js','utf8')))" "$(cd "$OUT" && pwd)" "$S/scripts/web-app.js"; fi
+# 正本預設開新首頁（2026-12-31）；這套情境先一律關掉驗舊首頁，HOME_ON=1 再驗新首頁
+if [ "$REV" = WORKTREE ]; then for f in app.js app.web.js; do sed -i '' "s/const HOME_STAGE = '[a-z]*'/const HOME_STAGE = 'off'/" "$OUT/$f"; done; fi
 # HOME_ON=1：新首頁一律開著（只在這份副本；正本的開關不動），讓同一套情境也驗新首頁（2026-12-31）
 if [ "${HOME_ON:-}" = 1 ] && [ "$REV" = WORKTREE ]; then
   cp -R "$S/ui" "$OUT/"; rm -rf "$OUT/ui/reader/dev"

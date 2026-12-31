@@ -53,7 +53,7 @@
 
     heading(paper,'遊戲說明');
     for (const text of ['先讀當天的經文，再來這裡。','回應一題，排列和配對的題目可以跳過。默想寫不寫都可以。',
-      '最後按「領取裝備」，這一章就完成了。','漏了幾天沒關係，想補的時候，到首頁的「月曆補讀」。']) put(paper,'p',text);
+      '最後按「領取裝備」，這一章就完成了。','中間隔幾天也沒關係，想補的時候，到首頁的「月曆補讀」。']) put(paper,'p',text);
     button(paper,again,'tour');
     put(paper,'h2',compare);
     function part(parent,tag,role,text) {
@@ -92,7 +92,7 @@
 
   function tour(host,opts) {
     const steps = [
-      ['start','開始靈修','每天的經文從這裡翻開。讀過的章，也從這裡回顧。'],
+      ['start','開始靈修','每天的經文從這裡翻開。讀過的章，也從這裡重讀。'],
       ['calendar','月曆補讀','想補讀，或看其他日期，從這裡選。'],
       ['history','旅程回顧',opts.isGuest ? '讀過的章和書卷進度都在這裡。' : '讀過的章、日記和書卷進度都在這裡。'],
       ['traveler','我的旅人','看穿搭和收藏，成就、人物冊也在這裡。']

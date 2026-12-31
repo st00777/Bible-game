@@ -105,7 +105,7 @@
         b.setAttribute('aria-pressed',String(slot === k));
         put(note,trying || !o || o.status === 'empty' ? '未穿上' : same(o) ? '相同外觀' : '已穿上');
       }
-      const key = JSON.stringify([w.gender,w.days,w.journey,...slots.slice(0,4).map(k => outfit[k]?.value)]);
+      const key = JSON.stringify([w.gender,w.days,w.journey,...slots.slice(0,4).map(k => [outfit[k]?.value,outfit[k]?.status])]);
       if (pictureKey !== key) {
         picture.replaceChildren(window.JourneyArt.portrait(w,outfit));
         pictureKey = key;
