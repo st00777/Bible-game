@@ -860,11 +860,12 @@ Object.assign(SCN, {
   },
   async S53_guestResetWhileHeld() {
     const n = 'S53 甲有沒存成的默想、登出回訪客，另一個分頁全部重置';
-    const a = await lateUnsaved(n), keep = W(a).__fake.realLS; await logout(a); await sleep(500);
+    const a = await lateUnsaved(n), keep = W(a).__fake.realLS, mem = E(a, 'JSON.stringify(_reflMem)');
+    W(a).__fake.phoneFull = false; await logout(a); E(a, `Object.assign(_reflMem, ${mem})`); record(n, '（前提）回到訪客，甲那一版還只在這一頁', E(a, '_memOwner') === 'guest' && E(a, '_onlyInMemory()'), E(a, '_memOwner'));
     E(a, "state.setup=true; state.name='訪客舊的'; state.completed={ROM1:'2026-05-20'}; saveState();"); W(a).__fake.failPath = REFL; W(a).__fake.phoneFull = true;
     ['bible_state', 'bible_state_owner'].forEach(k => { keep.removeItem('dev:A:' + k); E(a, `window.dispatchEvent(new StorageEvent('storage', { key: '${k}', newValue: null }))`); }); await sleep(500);
     record(n, '訪客的舊進度不留', !E(a, "state.completed.ROM1") && E(a, 'state.name') !== '訪客舊的', E(a, 'state.name'));
-    W(a).__fake.failPath = null; W(a).__fake.phoneFull = false; await sleep(9000); E(a, 'saveState()');
+    W(a).__fake.failPath = null; W(a).__fake.phoneFull = false; ownerIs(a, 'guest'); await sleep(3000); E(a, 'saveState()');
     record(n, '擋板解除、再存檔也不會寫回去', !String(keep.getItem('dev:A:bible_state')).includes('ROM1') && !D(a, 'login-busy'), String(keep.getItem('dev:A:bible_state')).slice(0, 120));
   },
 });
