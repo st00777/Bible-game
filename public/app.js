@@ -2031,7 +2031,7 @@ function renderBookDetail(bookKey) {
   const book = BOOKS.find(b => b.key === bookKey);
   if (!book) return;
   const titleEl = document.getElementById('bd-title');
-  if (titleEl) titleEl.innerHTML = `<span class="en-e">${escapeHtmlMyMsg(book.emoji)} </span>${escapeHtmlMyMsg(book.name)}`;
+  if (titleEl) titleEl.innerHTML = `<span class="sh-e">${escapeHtmlMyMsg(book.emoji)} </span>${escapeHtmlMyMsg(book.name)}`;
   const esc = escapeHtmlMyMsg;   // 2026-08-31 加固（issue #76 B4）：移除 identity fallback——core.js 沒載入時寧可 fail-loud，不能退成不轉義
   let html = '';
 
@@ -2059,7 +2059,7 @@ function renderBookDetail(bookKey) {
   const listRows = intro ? [['怎麼分段', fillArr(intro.structure)], ['讀的時候會卡的地方', fillArr(intro.tips)]].filter(([, a]) => a.length) : [];
   const metaRows = intro ? [['作者', intro.author], ['時間', intro.time], ['地點', intro.place], ['主題', intro.theme], ['給誰', intro.audience]].filter(([, v]) => fillStr(v)) : [];
   if (summary || listRows.length || metaRows.length) {
-    html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">📜 </span>書卷導讀</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">📜 </span>書卷導讀</div>';
     // 美術審查（2026-08-29）：敘事段落（summary／清單）與速查表（作者…給誰）分層，中間一條分節線
     if (summary) html += `<div class="bd-intro-summary">${esc(summary)}</div>`;
     for (const [label, arr] of listRows) {
@@ -2075,7 +2075,7 @@ function renderBookDetail(bookKey) {
 
   // ② 章節清單 + 進度（getBookProgress + state.completed 逐章標完成；不揭露默想內容）
   const prog = getBookProgress(book);
-  html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">📑 </span>章節進度</div>';
+  html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">📑 </span>章節進度</div>';
   html += `<div class="bd-progress-text">已完成 ${prog.done} / ${prog.total} 章</div>`;
   html += '<div class="bd-chapter-grid">';
   book.entries.forEach((ch, i) => {
@@ -2102,7 +2102,7 @@ function renderBookDetail(bookKey) {
     });
     if (cells.length) {
       const got = cells.filter(c => c.includes('owned')).length;
-      html += `<div class="bd-section"><div class="bd-section-title"><span class="en-e">🎒 </span>這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
+      html += `<div class="bd-section"><div class="bd-section-title"><span class="sh-e">🎒 </span>這卷的裝備</div><div class="bd-progress-text">已收集 ${got} / ${cells.length} 件</div><div class="bd-item-grid">${cells.join('')}</div></div>`;
     }
   }
 
@@ -2125,7 +2125,7 @@ function renderBookDetail(bookKey) {
     if (ps.length) entries.push({ c, ps });
   }
   if (entries.length) {
-    html += '<div class="bd-section"><div class="bd-section-title"><span class="en-e">👥 </span>人物冊</div>';
+    html += '<div class="bd-section"><div class="bd-section-title"><span class="sh-e">👥 </span>人物冊</div>';
     for (const { c, ps } of entries) {
       html += `<div class="bd-char"><div class="bd-char-name">${esc(c.name)}</div>`;
       for (const p of ps) {
@@ -5325,6 +5325,7 @@ async function openMyMessages() {
     showToast('登入後可查看自己的留言');
     return;
   }
+  _sheetLook();
   document.getElementById('my-msgs-list').innerHTML = '<div class="diary-empty"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 載入中</div>';
   openOverlay('my-msgs-overlay');
 

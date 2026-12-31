@@ -9,7 +9,7 @@
 .sheet-new.sheet-night :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) {
   --paper: #222e32; --copy: #f6ecd7; --muted: #d4c6ac; --source: #f4bf85; --accent: #a6dfd9; --line: #b49c7a; --wash: #303e42;
 }
-.sheet-new :is(.sheet, .modal) .en-e { display: none; }
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) .sh-e { display: none; }
 /* 整頁：深藍頁首＋紙 */
 .sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay) { padding: 0; align-items: stretch; background: var(--bar); backdrop-filter: none; }
 .sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay) .sheet {
@@ -17,7 +17,7 @@
   padding: 0 max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   border: solid var(--bar); border-width: 0 5px; border-radius: 0; background: var(--paper);
 }
-.sheet-new .overlay .sheet-handle { display: none; }
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) .sheet-handle { display: none; }
 .sheet-new #book-detail-overlay .sheet > div:nth-child(2), .sheet-new #feedback-overlay .sheet > div:nth-child(2), .sheet-new #my-msgs-overlay .sheet > div:nth-child(2), .sheet-new #my-msg-thread-overlay .thread-header {
   position: sticky; top: 0; z-index: 3; flex: none; gap: 8px;
   margin: 0 calc(0px - max(16px, env(safe-area-inset-right))) 16px calc(0px - max(16px, env(safe-area-inset-left))) !important;
@@ -92,4 +92,4 @@
 .sheet-new .thread-input-area { border-top-color: var(--divider); }
 .sheet-new #my-msgs-list > div:first-child { font-size: calc(14px * var(--fs-k)) !important; }
 .sheet-new .fb-opt-row > span:last-child { line-height: 1.45; }
-.sheet-new :is(.sheet-title, .fb-opt-row small) { text-wrap: balance; }
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) :is(.sheet-title, .fb-opt-row small) { text-wrap: balance; }
