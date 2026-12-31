@@ -382,12 +382,12 @@ test('書卷慢載保留進度，切換書卷或關閉後舊請求不重畫，�
   vm.runInContext(app.slice(app.indexOf('function renderBookDetail('), app.indexOf('// ── 分享次數')), ctx);
   ctx.renderBookDetail('A');
   assert.match(body.html, /1 \/ 1/);
-  assert.equal(title.textContent, '+ A');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ A');
   const stale = finish;
   ctx.renderBookDetail('B');
   stale({ ok: false });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(title.textContent, '+ B');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ B');
   assert.equal(retry, undefined);
   visible = false;
   finish({ ok: false });

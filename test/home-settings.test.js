@@ -24,7 +24,7 @@ test('四個求助視窗在主畫面外面、排在前面；新入口預設全�
 test('入口只在新首頁啟用時露出；我的留言還要登入；換新首頁只在選用階段', () => {
   for (const [stage, on, user, want] of [['off', false, 1, [true, true, true]], ['param', false, 1, [true, true, true]], ['param', true, 1, [false, false, true]], ['param', true, 0, [false, true, true]], ['choice', false, 1, [false, false, false]], ['on', false, 1, [false, false, false]]]) {
     const b = {}, mine = {}, menu = {}, w = vm.createContext({ _homePick: stage === 'choice' || stage === 'on', _homeEnabled: () => on, currentUser: user ? { uid: 'a' } : null, document: { querySelectorAll: () => [b], getElementById: id => ({ 'fb-my-msgs': mine, 'more-menu-home': menu })[id] } });
-    vm.runInContext(fn('_entryHelp') + ';_entryHelp()', w); assert.deepEqual([b.hidden, mine.hidden, menu.hidden], want, stage + on + user);
+    vm.runInContext('function _sheetLook(){};' + fn('_entryHelp') + ';_entryHelp()', w); assert.deepEqual([b.hidden, mine.hidden, menu.hidden], want, stage + on + user);
   }
 });
 
@@ -34,7 +34,7 @@ function msgs() {
   const later = () => new Promise((ok, no) => asks.push({ ok, no })), q = { where: () => q, orderBy: () => q, limit: () => q, get: later, collection: () => q, doc: () => q, update: async () => log.push('read') };
   const w = vm.createContext({ document: { getElementById: el }, currentUser: { uid: 'a' }, _authSeq: 1, db: { collection: () => q, batch: () => ({ set() {}, update() {}, commit: later }) }, firebase: { firestore: { FieldValue: { serverTimestamp: () => 0, increment: () => 0 }, Timestamp: { now: () => 0 } } },
     playerReplyUpdate: () => ({}), playerMarkReadUpdate: () => ({}), normalizeUnread: () => true, normalizeFeedbackStatus: () => 'open', showToast: t => log.push(t), openOverlay: id => { el(id).show = true; }, closeOverlay: id => { el(id).show = false; log.push('close ' + id); },
-    renderMyMessagesList: l => log.push('list ' + l.map(m => m.id)), renderThreadView: () => log.push('thread'), resetFeedbackForm: () => log.push('form'), _entryHelp() {}, _homeNote: () => log.push('note'), sessionStorage: { getItem: () => '1', setItem() {} }, UNREAD_TOAST_SESSION_KEY: 'k', console: { warn() {}, error() {} } });
+    renderMyMessagesList: l => log.push('list ' + l.map(m => m.id)), renderThreadView: () => log.push('thread'), resetFeedbackForm: () => log.push('form'), _entryHelp() {}, _sheetLook() {}, _homeNote: () => log.push('note'), sessionStorage: { getItem: () => '1', setItem() {} }, UNREAD_TOAST_SESSION_KEY: 'k', console: { warn() {}, error() {} } });
   const run = s => vm.runInContext(s, w);
   run('let _unread = false, myMessagesData = [], currentThreadDocId = null, currentThreadData = null, currentThreadMessages = [], isThreadSending = false, _threadSeq = 0;\n' + ['setUnreadDots', '_dropMessages', '_sameUser', 'openMyMessages', 'openMyMessageThread', 'refreshMyMessagesList', 'checkUnreadFeedback', 'sendThreadMessage'].map(fn).join('\n'));
   const swap = to => { w.prev = w.currentUser; w._authSeq++; w.currentUser = to && { uid: to }; run('_dropMessages(prev)'); };
