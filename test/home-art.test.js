@@ -18,7 +18,9 @@ test('清單逐檔對正本、公開副本與認定表第 4 節', t => {
   const approved = [[4,/^James 同意 (12\/27)$/,'2026-12-27'],[7,/^James 同意 (2027-\d\d-\d\d)$/,null]].flatMap(([n,re,day]) =>
     part(n).split('\n').filter(l => l.startsWith('|') && l.includes('James 同意'))
     .map(l => l.split('|').slice(1,-1).map(v => v.trim()))
-    .map(([id,file,size,hash,allowed,source,decision]) => {
+    .map(cells => {
+      assert.equal(cells.length,7,cells[0]);
+      const [id,file,size,hash,allowed,source,decision] = cells;
       assert.equal(allowed,'是',id);
       assert.match(decision,re,id);
       return [id,file,Number(size.replaceAll(',','')),hash,source,day || decision.match(re)[1]];

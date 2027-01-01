@@ -487,8 +487,7 @@ test('章畫定稿表所有章的檔名、標題、替代文字與提示一致',
   const art = x.w.JourneyArt;
   const { active,chapters } = require('../tools/phase7/art-manifest');
   const rows = Object.entries(chapters(active(require('../docs/integration/art-list-v9.json'))).scenes);
-  assert.equal(rows.length,require('../docs/integration/art-list-v9.json').統計.有專屬章畫的章);
-  assert.ok(rows.length >= 36,String(rows.length));
+  assert.equal(rows.length,36);   // 加章畫時一起改
   for (const [key,[plate,title,alt,look]] of rows) {
     const scene = art.forChapter(key,{});
     assert.equal(scene.title,title);
