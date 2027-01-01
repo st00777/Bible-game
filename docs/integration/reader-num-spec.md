@@ -70,7 +70,7 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | `ui/reader/dev/harness.html`、`ui/reader/dev/fixtures/*.json` | ✅ 新增 | 審查 | 本機測試頁，**不進公開白名單、不部署** |
 | `test/reader-contract.test.js` | ✅ 新增（項目照第 11.1 節） | 審查 | 契約靜態檢查 |
 | `CONTRACT-CHECK.md`（放 PR 說明，不進 repo） | ✅ | 審查 | 第 4–11 節逐條勾選 |
-| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤6 KB（原 3 KB，James 12/20 同意調整） |
+| `app.js` 轉接器區塊 | ⛔ 只能在 PR 說明提「建議修改」 | ✅ 寫 | 夾在 `// ==== READER ADAPTER START ====`／`END` 兩行之間，≤6 KB（原 3 KB；指紋驗證與 ctx 凍結需要空間，James 2026-12-20 同意調整） |
 | `bible-game-v2.html` 入口容器與掛載點 | ⛔ 同上 | ✅ 寫 | 只加兩個空 `<div>`（第 4.2 節） |
 | `deploy.sh`、`test/hosting-allowlist.test.js` | ⛔ 同上 | ✅ 寫 | 公開白名單（契約 K35） |
 | `docs/metric-changelog.md` | ⛔ 同上 | ✅ 寫 | 五個新事件上線前登記 |
@@ -100,6 +100,13 @@ const READER_CHAPTERS = ['NUM9', 'NUM20', 'NUM26'];   // 空陣列＝整個新�
 | 帳號變動 | `auth.onAuthStateChanged`（`app.js:1147`）回呼開頭、`switchToOwner()`（`app.js:104`）開頭 | `readerUnmount()` |
 | 收起／往下 | `actions.close()`／`actions.proceed()` | `readerUnmount()`；`body` 移除 `reader-open`；`proceed` 另捲到 `#scenario-lbl`（`bible-game-v2.html:1249`） |
 
+- **2026-12-24 補的接點**（準備③，驗收見 `reader-prep3-acceptance-2026-12-24.md`）
+  - `updateDayInfoBar()` 開頭 → `readerDay(ds)`：日期列的日期沒有目前這章，就收起入口與開著的閱讀頁；選回來入口再出現。選章時也用同一條規則再核一次（例如開著跨過午夜）。
+  - `storage` 監聽、`_syncMainDoc()` 每一輪之後、`refreshHome()` → `readerRefresh()` → 模組的 `update()`：不管在哪裡讀完這章，+15 與已完成都會更新。同步那條另外接，畫面出錯不影響存檔。
+  - `proceedToChapter()`：試讀章捲到入口，不捲過頭；已經返回或換章就不捲。
+  - `selectChapter()`：返回列的章名跟著選章換（靈修中登出或換人時，原本會留著上一章的名字）。
+  - `readerSync()` 先看容器在不在：舊頁面配新程式時當作沒有這個功能，不擋開章。
+  - 「往下」「收起」捲到定位時，讓開上方的返回列。
 - `readerUnmount()`：若有 `handle` 就呼叫 `handle.unmount()`（包 `try/catch`），清空掛載點、移除 `reader-open`、`handle = null`。可重複呼叫。
 - **轉接器不得呼叫 `selectChapter()`**：它會跑 `resetSessionState()`（`app.js:1995`），清掉默想框已打的字、已讀狀態與互動狀態。
 - **轉接器不得改** `markAsRead()`（`app.js:1606`）、`finalizeCompletion()`（`app.js:2539`）、任何存檔或補送函式。
@@ -130,7 +137,7 @@ body.reader-open #verse-card { display: none; }
 
 ## 5. 模組介面（叩叩照這個寫）
 
-### 5.1 `JourneyReader.mount(host, ctx, actions)` → `{ unmount() }`
+### 5.1 `JourneyReader.mount(host, ctx, actions)` → `{ unmount(), update(next) }`
 
 全域只暴露 `window.JourneyReader = { version: '1', mount }`。
 
@@ -150,13 +157,13 @@ body.reader-open #verse-card { display: none; }
 | `guide.hard` | string[] | `.guide.hard` | 可能缺或空 |
 | `readTime` | number | `getChapter().readTime` | 分鐘 |
 | `bookIntro` | object 或 `null` | `BOOK_INTRO[bookKey]` | 只用來決定要不要顯示「書卷介紹」入口 |
-| `bibleLink` | string | `BIBLE_LINKS[key]`（退路同 `app.js:2041–2042`） | Bible.com；J4 未改前照舊 |
+| `bibleLink` | string | `BIBLE_LINKS[key]`。2026-12-25 起不帶使徒行傳退路（那條只對使徒行傳有意義）；日後要加使徒行傳的章，先補回 | Bible.com；J4 未改前照舊 |
 | `readDone` | boolean | 轉接器讀正式 `chapterReadDone`（`app.js:1589`；`renderGuide` 換章時重設） | 已領閱讀勳章 → 讀整章區塊顯示「已讀 🏅」 |
 | `done`、`doneDate` | boolean、string 或 `null` | `isChapterDone()`、`state.completed[key]` | 只顯示「已於 YYYY/M/D 完成」，不顯示其他 |
 | `merged` | `null` 或 `{ siblings: string[] }` | `getScheduleChapters(findScheduleDate(ch))` 長度 ≥2 時 | NUM20 會是 `{ siblings: ['NUM21'] }`；只用來顯示「今天另有民數記 21 章」一行，不做任何導頁 |
 | `scene` | object 或 `null` | `READER_SCENES[key]`（第 7 節），驗證不過＝`null` | `null`＝文字版 |
 | `verses` | `{ [ref]: string }`（`Object.freeze`） | 轉接器從 `READER_VERSES` 挑出**本章 `scene` 用得到的節**（7.5） | 例 `{ '26:53': '你要按著人名的數目將地分給這些人為業。' }`；`scene` 為 `null` 時是 `{}`。模組顯示經文引語**只能**從這裡取 |
-| `fontSize` | `'sm'|'md'|'lg'` | `<html>` 的 `fs-*` class | 模組不另存 |
+| ~~`fontSize`~~ | — | — | **2026-12-24 移除**：模組從沒用過，而且改字級後會是舊值。字級一律靠 CSS 的 `--fs-body`、`--fs-k` |
 | `reducedMotion` | boolean | `matchMedia('(prefers-reduced-motion: reduce)')` | |
 | `isGuest` | boolean | `!currentUser`（正式程式的訪客判斷，見 `app.js:35`） | 只影響文案 |
 | `isNight` | boolean | 本機時間 22:00–05:00 | 夜間文案更短（紅線 5） |
@@ -172,8 +179,12 @@ body.reader-open #verse-card { display: none; }
 | `close()` | 收起、回正式經文卡 | |
 | `openFeedback()` | `openFeedback()`（`app.js:3151`） | 曠野呼聲，紅線 2 |
 | `openBookIntro()` | `openBookDetail('NUM')`（`app.js:1014`） | |
-| `openFontSize()` | `openFontSizePicker()`（`app.js:3100`）；字級改了，轉接器重建 `ctx` 再 `mount` 一次 | |
+| `openFontSize()` | `openFontSizePicker()`（`app.js:3100`）；2026-12-24 起字級改了**不重掛**（原本會重建再 `mount`，展開的說明會收起、位置會跑） | |
 | `track(name, params)` | 正式 `track()`（`bible-game-v2.html:19`） | 轉接器只放行 5.2 的事件與參數 |
+
+**首次開啟不准有超過 50 毫秒的長任務**（契約 4.10；2026-12-25 查明）：轉接器把「載檔」「組資料＋掛載」「捲動」分開；模組 `mount()` 同步回傳控制物件，內容可以在之後幾個任務分段掛上，掛完前 `unmount()`、`update()` 都要正確，且不搶走玩家的焦點。
+
+**`update({ xpReady, done, doneDate })`**（2026-12-24 新增）：進度變了，由轉接器呼叫。只換「+15」與「已完成」兩行字；**不准重畫、不准搶焦點、不准動位置與展開狀態、不送事件**。可重複呼叫。
 
 **`unmount()`**：可重複呼叫；清掉所有計時器、`requestAnimationFrame`、事件監聽、`IntersectionObserver`、圖片物件；把 `host` 清空。
 
@@ -195,22 +206,25 @@ body.reader-open #verse-card { display: none; }
 
 ### 6.1 共通版面（由上到下）
 
+> 2026-12-30 起依介面卡 C2a（`dev` 的 `docs/integration/cards-v9/C2a.md` 5.2、5.5）調整，下表第 1、3、4、10、13 列已改寫，字以卡片 5.5 為準。
+
 | # | 區塊 | 內容來源 | 規則 |
 |---|---|---|---|
-| 1 | 頁首列 | `ctx.full`、`ctx.readTime` | 「民數記 第 N 章・約 N 分鐘」；右側「收起」「Aa 字級」「💬 曠野呼聲」三鈕（曠野呼聲 1 步，契約 6.3；**12/22 起**按鈕改寫「求助」、捲動後也要點得到，下一輪整合時改） |
+| 1 | 頁首列 | `ctx.full`、`ctx.readTime` | 「民數記 第 N 章・約 N 分鐘」；右側「收起」「Aa 字級」兩鈕。「求助」移到第 15 列（2026-12-24）。**掛在新首頁裡（`ctx.shell`）時，收起、字級、求助都由外框給，模組不顯示**；下方接「讀整章」（第 10 列） |
 | 2 | 插畫（有 `scene` 才有） | `scene.art`、`scene.alt` | 見 6.2；載不到＝整塊不出現、記 `reader_art_fail` |
-| 3 | 金句 | `ctx.verse`、`ctx.verseRef` | 原字串、完整、不截斷、不覆蓋；字級最大仍完整 |
-| 4 | 導言 | `ctx.guide.intro` | 全文顯示，不收合 |
+| 3 | 金句 | `ctx.verse`、`ctx.verseRef` | 上方標題「今日金句」；原字串、完整、不截斷、不覆蓋；字級最大仍完整 |
+| 4 | 導言 | `ctx.guide.intro` | 上方標題「導讀」；全文顯示，不收合 |
 | 5 | 章節專屬區塊 | `scene.relation`（只有 NUM26） | 見 6.5 |
 | 6 | 今天看這裡 | `ctx.guide.focus` | **只出現一次**（叩叩舊版非插畫章顯示兩次，契約 M1 風險 1，必修） |
 | 7 | 觀察點說明（有 `scene` 才有） | `scene.spots` | 點插畫上的點或下方清單都能打開；可以完全不點 |
 | 8 | 段落大綱 | `ctx.guide.outline` | 預設收合，標題列出段數；空就整塊不出現 |
 | 9 | 難處說明 | `ctx.guide.hard` | **預設收合，但收合列本身寫出第一條的前 20 字＋「（共 N 條）」**；≤1 次點擊全開（契約 K20）；空就整塊不出現 |
-| 10 | 讀整章 | `ctx.bibleLink`、`ctx.readDone` | 「前往閱讀完整章節」外連＋「我已經讀過這章了」；`readDone` 時兩鈕換成「已讀 🏅」；文案沿用正式 `bible-game-v2.html:1226–1235`（含 +15 XP 說明） |
+| 10 | 讀整章 | `ctx.bibleLink`、`ctx.readDone` | 放在頁首。正式外連（新分頁）＋「我已經讀過整章」；點外連就算已讀，說明要寫清楚。已讀後第二顆換成「已讀 🏅」（只出現一次）、說明收掉，**外連保留**，再點不再記、不再加分；夜間不顯示「建議先讀整章」 |
 | 11 | 合併日提示（`ctx.merged` 才有） | `ctx.merged.siblings` | 一行：「今天另有民數記 21 章，回到首頁就看得到。」不導頁、不催促 |
 | 12 | 已完成提示（`ctx.done` 才有） | `ctx.doneDate` | 一行：「這章已於 2027/1/1 完成，這次讀不會重複計分。」（事實：完成計分有重入護欄 K07；閱讀勳章另依正式 `markAsRead` 規則） |
-| 13 | 往下 | — | 主按鈕「往下：今日情境 ↓」 |
+| 13 | 往下 | — | 主按鈕，字用 `ctx.nextText`，沒給就用「往下：今日情境 ↓」 |
 | 14 | 書卷介紹 | `ctx.bookIntro` 存在才有 | 次要連結 |
+| 15 | 求助 | `actions.openFeedback()` | 貼在畫面底部，捲到哪裡都看得到、點一下就開（契約 6.3、K26）；讀到頁尾停在自己的位置，不蓋住「往下」 |
 
 ### 6.2 插畫與觀察點（三章共通）
 
@@ -398,7 +412,7 @@ if (typeof module !== 'undefined') module.exports = { READER_SCENES };
 | K17／K18 | 經文唯一來源、金句完整 | 只顯示 `ctx.verse`；引語只從 `ctx.verses` 取（7.5） | 自動比對 DOM 金句＝`content.js` 原字串 |
 | K19 | 日記語意 | 不顯示過去選擇、回應、默想 | 靜態檢查＋目視 |
 | K20 | 難處說明 | ≤1 次點擊、收合列看得到第一條開頭 | 截圖三種字級 |
-| K22–K26 | 情境題、默想、心情、AI、曠野呼聲 | 往下之後全部照舊；曠野呼聲頁首 1 步（契約 6.3） | playtest 17 步跑兩次（11.3） |
+| K22–K26 | 情境題、默想、心情、AI、曠野呼聲 | 往下之後全部照舊；求助 1 步、不必捲動（契約 6.3） | playtest 17 步跑兩次（11.3） |
 | K27 | 紅線九條 | 無計分、計時、倒數、驚喜獎勵；夜間文案更短 | 紅線逐條對照表附截圖 |
 | K28／K31 | 裝備契約、獎勵改版未定 | 不顯示別針、收藏、寶物 | 7.4 禁止欄位靜態檢查 |
 | K32 | 事件口徑 | 只多 5 個 `reader_*`；既有事件不重複 | 11.4 事件序列比對 |

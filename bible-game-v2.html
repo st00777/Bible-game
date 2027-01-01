@@ -5,7 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#C8E6FA">
 <title>靈修冒險 · 每日聖經靈修遊戲</title>
-<link rel="preload" as="script" href="app.js?v=9df8510d1a">
+<link rel="preload" as="script" href="app.web.js?v=29370312f9">
+<!-- 分享連結的預覽（LINE、FB）：圖一律用正式站的完整網址 -->
+<meta name="description" content="每天 3–5 分鐘，讀一章、想一想，收下今天的裝備。免費、免安裝，手機打開就能開始。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="靈修冒險">
+<meta property="og:title" content="靈修冒險・曠野行記｜全新改版">
+<meta property="og:description" content="每天 3–5 分鐘，讀一章、想一想，收下今天的裝備。免費、免安裝，手機打開就能開始。">
+<meta property="og:url" content="https://st00777.github.io/Bible-game/bible-game-v2.html">
+<meta property="og:image" content="https://st00777.github.io/Bible-game/img/share-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="旅人坐在帳篷裡寫日記，遠方是晨光中的營地">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+// 新首頁提早下載（弱網少等一趟來回）。stage 要和 app.js 的 HOME_STAGE 相同，測試會對；off 時什麼都不做。
+(() => {
+  const stage = 'on';
+  let on = false;
+  try {
+    on = stage === 'on' || stage === 'choice' ? (localStorage.getItem('jr1:home') ?? (stage === 'on' ? '1' : '0')) === '1' :
+      stage === 'param' && new URLSearchParams(location.search).get('home') === 'new';
+  } catch {}
+  if (!on) return;
+  for (const file of ['home.css', 'home.js', 'view-model.js']) {
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = file.endsWith('.css') ? 'style' : 'script';
+    link.href = 'ui/home/' + file;
+    document.head.append(link);
+  }
+})();
+</script>
 <!-- Google Analytics GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HZ3EGYB8BB"></script>
 <script>
@@ -115,6 +147,17 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .c2::before{width:28px;height:28px;top:-14px;left:8px;}
 .c2::after{width:18px;height:18px;top:-9px;left:28px;}
 @keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(15px)}}
+body.home-new:not(.focus-mode) .container { display: none; }
+body.home-calm *, body.home-calm *::before, body.home-calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+.sky-btn[hidden], .more-menu button[hidden] { display: none; }
+.sky-btn.entry-help { position: fixed; z-index: 2; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: auto; min-width: 64px; min-height: 44px; margin: 0; padding: 6px 16px; }
+body.home-new.focus-mode #home-root { display: none; }
+body.home-new.home-reading .container { display: none; }
+body.home-new.home-reading #home-root:not([hidden]) { display: block; }
+/* 新首頁還在下載（弱網最多 10 秒，之後退回舊首頁）：不能一片空白 */
+body.home-new:not(.focus-mode) #home-root[hidden] { display: block; background: none !important; }   /* 有存檔提示列時頁尾是深色底，等待文字會看不清 */
+#home-root[hidden]::before { content: '正在打開…'; display: block; padding: 40vh 16px 0; text-align: center; color: #16324a; font-weight: 700; opacity: 0; animation: homeWait .3s .5s forwards; }
+@keyframes homeWait { to { opacity: 1; } }
 .container{position:relative;z-index:1;max-width:420px;margin:0 auto;padding:16px 16px 80px;}
 
 /* Topbar */
@@ -157,6 +200,7 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .fb-opt{flex:1 1 calc(33% - 6px);min-width:72px;background:white;border:2px solid var(--sky-deep);border-radius:12px;padding:10px 6px;cursor:pointer;font-family:inherit;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:4px;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;font-size:22px;line-height:1;}
 #fb-category .fb-opt{flex:1 1 calc(50% - 4px);}
 .fb-opt span{font-size:calc(12px * var(--fs-k));font-weight:700;}
+#fb-category .sh-e{font-size:inherit;}   /* 圖示維持原本大小；.sh-e＝新樣式收起來的圖示 */
 .fb-opt.sel{border-color:var(--green-dark);background:linear-gradient(135deg,#E8F5E9,#F1F8E9);}
 .fb-opt-row{flex-direction:row !important;align-items:flex-start;text-align:left;padding:12px 10px;flex:1 1 calc(50% - 4px);font-size:22px;gap:8px;}
 .fb-opt-row>span:first-child{flex-shrink:0;}
@@ -411,6 +455,9 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .refl-input{width:100%;background:var(--sky);border:2px solid var(--sky-deep);border-radius:11px;padding:12px;font-family:'Noto Sans TC',sans-serif;font-size:max(16px,var(--fs-body));color:var(--text);resize:none;min-height:80px;transition:border-color .2s;line-height:1.7;}
 .refl-input:focus{outline:none;border-color:var(--purple);}
 .refl-input::placeholder{color:rgba(122,96,80,.4);}
+.refl-locked .bonus-badge,.refl-empty .refl-input{display:none;}
+.refl-locked .refl-input{border-style:dashed;}
+.refl-locked-note{margin:8px 0 0;font-size:calc(13px * var(--fs-k));color:var(--text-soft);line-height:1.6;}
 .ai-resp{margin-top:11px;background:linear-gradient(135deg,#F3E8FF,#EDE0FF);border-radius:11px;padding:13px;font-size:var(--fs-body);line-height:1.8;border-left:3px solid var(--purple);display:none;}
 .ai-resp.show{display:block;animation:popIn .4s var(--ease-out);}
 .ai-lbl{font-size:calc(10px * var(--fs-k));font-weight:700;color:var(--purple-ink);margin-bottom:5px;letter-spacing:.1em;}
@@ -423,6 +470,10 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .save-state[data-s="unsaved"]{padding:8px 12px;border-radius:10px;background:#FFF1E0;color:#7A3B00;font-weight:700;}
 .save-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:90;padding:11px 14px;border-radius:12px;background:#FFF8E7;border:2px solid var(--sand-dark);color:var(--text);font-size:calc(14px * var(--fs-k));font-weight:700;line-height:1.6;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18);}
 .save-bar[data-s="unsaved"]{background:#FFF1E0;border-color:#C9782B;color:#7A3B00;}
+/* 新首頁：提示條不擋下面的按鈕；頁尾讓出一條，捲到底就看得到（2026-12-31） */
+body.home-new .save-bar{pointer-events:none;}
+body.home-new:has(.save-bar:not([hidden])) #home-root{padding-bottom:calc(100px * var(--fs-k) + env(safe-area-inset-bottom,0px));background:#071624;}
+body.home-new:has(.save-bar:not([hidden])) .jh-root .jh-confirm{bottom:calc(92px * var(--fs-k) + env(safe-area-inset-bottom,0px));}
 .save-state[hidden],.save-bar[hidden],.refl-claim-hint[hidden]{display:none;}
 .refl-claim-hint{margin-top:16px;margin-bottom:10px;text-align:center;font-size:calc(var(--fs-body) - 2px);font-weight:400;line-height:1.6;color:var(--text-soft);}
 
@@ -433,6 +484,8 @@ body{background:linear-gradient(180deg,#C8E6FA 0%,#E8F4FD 40%,#F0F7E8 100%);min-
 .done-banner-sub{font-size:calc(12px * var(--fs-k));color:#14539A;line-height:1.6;}
 
 /* Overlay base */
+/* 視窗容器、主區由程式移焦點（B2）：容器本身不畫框，舊瀏覽器不認得 focusVisible 選項也一樣；裡面的按鈕照常有鍵盤提示 */
+.overlay:focus,.month-picker-overlay:focus,.container:focus{outline:none;}
 .overlay{position:fixed;inset:0;background:rgba(61,43,31,.75);z-index:100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s;backdrop-filter:blur(4px);padding-top:max(20px, env(safe-area-inset-top));}
 .overlay.center{align-items:center;padding:20px;}
 .overlay.show{opacity:1;pointer-events:all;}
@@ -764,6 +817,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   #book-detail-overlay .sheet{transform:none;transition:opacity .2s ease;}
   #book-detail-overlay .bd-section,.bd-cover,.bd-cover-emoji{animation:none;opacity:1;}
 }
+body.reader-open #verse-card { display: none; } /* 新閱讀頁開著時隱藏正式經文卡，避免金句出現兩次（reader-num-spec §4.2） */
 </style>
 </head>
 <body>
@@ -772,21 +826,22 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 
 <!-- ══ WELCOME (LOGIN CHOICE) SCREEN ══ -->
 <div id="welcome-screen" style="display:none;min-height:100vh;min-height:-webkit-fill-available;min-height:100svh;align-items:center;justify-content:center;">
+  <button type="button" class="sky-btn entry-help" hidden onclick="openFeedback()">求助</button>
   <div class="setup-wrap" style="max-width:340px;">
-    <div style="font-size:60px;margin-bottom:14px;">✝️</div>
+    <div style="font-size:60px;margin-bottom:14px;" class="en-logo">✝️</div>
     <div class="setup-title">靈修冒險</div>
     <div class="setup-sub">每天 3–5 分鐘<br>讓信仰成為習慣</div>
 
     <button class="green-btn" style="background:linear-gradient(135deg,#06C755,#05B34D);box-shadow:0 5px 18px rgba(6,199,85,.4);" onclick="chooseLineLogin()">
-      💬 使用 LINE 登入
+      <span class="en-e">💬 </span>使用 LINE 登入
     </button>
 
     <button class="green-btn" style="background:linear-gradient(135deg,#4285F4,#1A73E8);box-shadow:0 5px 18px rgba(66,133,244,.4);margin-bottom:16px;" onclick="chooseGoogleLogin()">
-      🔑 使用 Google 登入
+      <span class="en-e">🔑 </span>使用 Google 登入
     </button>
 
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.75;text-align:center;margin:0 0 14px;">
-      💬 LINE 與 🔑 Google 會各自建立獨立的存檔，進度不共用。
+      <span class="en-e">💬 </span>LINE 與 <span class="en-e">🔑 </span>Google 會各自建立獨立的存檔，進度不共用。
     </div>
 
     <button class="sky-btn" onclick="chooseGuestMode()" style="font-size:calc(13px * var(--fs-k));">
@@ -794,32 +849,151 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     </button>
 
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.75;margin-top:10px;padding:11px 13px;background:rgba(255,255,255,.55);border-radius:11px;border-left:3px solid var(--sand-dark);text-align:left;">
-      ⚠️ 訪客模式的進度只存在這個瀏覽器，換手機或清除快取後進度會消失。建議使用 LINE 或 Google 登入保存進度。
+      <span class="en-e">⚠️ </span>訪客模式的進度只存在這個瀏覽器，換手機或清除快取後進度會消失。建議使用 LINE 或 Google 登入保存進度。
     </div>
   </div>
 </div>
 
 <!-- ══ SETUP SCREEN ══ -->
 <div id="setup-screen" style="display:none;min-height:100vh;min-height:-webkit-fill-available;min-height:100svh;align-items:center;justify-content:center;">
+  <button type="button" class="sky-btn entry-help" hidden onclick="openFeedback()">求助</button>
   <div class="setup-wrap">
-    <div style="font-size:48px;margin-bottom:12px;">✝️</div>
+    <div style="font-size:48px;margin-bottom:12px;" class="en-e">✝️</div>
     <div class="setup-title">歡迎來到靈修冒險</div>
     <div class="setup-sub">先設定你的旅程角色<br>每天只需 3-5 分鐘，讓信仰成為習慣</div>
     <div style="font-size:calc(14px * var(--fs-k));font-weight:700;color:var(--text-soft);margin-bottom:12px;align-self:flex-start;">選擇角色</div>
     <div class="gender-row">
       <div class="gender-btn" id="gender-m" onclick="selectGender('m')">
-        🧔<div class="gender-lbl">弟兄</div>
+        <span class="en-e">🧔</span><div class="gender-lbl">弟兄</div>
       </div>
       <div class="gender-btn" id="gender-f" onclick="selectGender('f')">
-        👩<div class="gender-lbl">姐妹</div>
+        <span class="en-e">👩</span><div class="gender-lbl">姐妹</div>
       </div>
       <div class="gender-btn" id="gender-n" onclick="selectGender('n')">
-        😊<div class="gender-lbl">不設定</div>
+        <span class="en-e">😊</span><div class="gender-lbl">不設定</div>
       </div>
     </div>
     <div style="font-size:calc(14px * var(--fs-k));font-weight:700;color:var(--text-soft);margin-bottom:10px;align-self:flex-start;">你的暱稱</div>
     <input class="setup-input" id="setup-name" placeholder="輸入暱稱（例如：小明）" maxlength="12">
-    <button class="green-btn" onclick="finishSetup()">✨ 開始靈修冒險！</button>
+    <button class="green-btn" onclick="finishSetup()"><span class="en-e">✨ </span>開始靈修冒險！</button>
+  </div>
+</div>
+
+<!-- 求助與我的留言：放在主畫面外面，歡迎頁和建角色頁才打得開；要排在主畫面前面，確認視窗才會疊在上面（C3，2026-12-30） -->
+<!-- Feedback (曠野呼聲) sheet -->
+<div class="overlay" id="feedback-overlay" role="dialog" aria-modal="true" aria-label="曠野呼聲" tabindex="-1">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+      <div class="sheet-title"><span class="sh-e">🏜️ </span>曠野呼聲・求助與回饋</div>
+      <button onclick="closeOverlay('feedback-overlay')" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
+    </div>
+    <div class="sheet-sub">想求助、想說說話，或想提建議，都可以寫在這裡。</div>
+    <!-- 求助提醒（James 2026-12-23 定字，ADR 0007 第十二輪）：放在表單外，送出後也看得到 -->
+    <p class="fb-care" id="fb-care">急需有人陪，請直接聯絡牧者或小組長</p>
+    <p class="sheet-sub" id="fb-not-live">這裡不是即時服務</p>   <!-- 契約 6.3 C（James 2026-12-22） -->
+
+    <button type="button" class="sky-btn" id="fb-my-msgs" hidden onclick="openMyMessages()">我的留言<span class="unread-dot" id="fb-msgs-dot" style="display:none;margin-left:8px;vertical-align:middle;"></span></button>
+
+    <div id="fb-form">
+      <div class="fb-label">今天靈修的感覺如何？</div>
+      <!-- ⚠️ 修改下面 5 個 mood 選項時請同步更新 firestore.rules 的 moods() helper（line 12） -->
+      <div class="fb-opts" id="fb-mood">
+        <button class="fb-opt" data-val="平靜" onclick="selectFbOption('fb-mood','mood',this)">😇<span>平靜</span></button>
+        <button class="fb-opt" data-val="有動力" onclick="selectFbOption('fb-mood','mood',this)">🔥<span>有動力</span></button>
+        <button class="fb-opt" data-val="有點累" onclick="selectFbOption('fb-mood','mood',this)">😴<span>有點累</span></button>
+        <button class="fb-opt" data-val="經文太難" onclick="selectFbOption('fb-mood','mood',this)">🤔<span>經文太難</span></button>
+        <button class="fb-opt" data-val="其他" onclick="selectFbOption('fb-mood','mood',this)">✏️<span>其他</span></button>
+      </div>
+
+      <div class="fb-label">身份</div>
+      <div class="fb-opts" id="fb-ident">
+        <button class="fb-opt fb-opt-row" data-val="anon" onclick="selectFbOption('fb-ident','identity',this)">
+          <span class="sh-e">🫥</span><span>匿名填寫<small>安心暢所欲言</small></span>
+        </button>
+        <button class="fb-opt fb-opt-row" data-val="named" onclick="selectFbOption('fb-ident','identity',this)">
+          <span class="sh-e">🆔</span><span>具名留言<small>方便開發團隊進一步追蹤</small></span>
+        </button>
+      </div>
+
+      <div class="fb-label">希望收到團隊回覆？</div>
+      <!-- v2 多輪對話：匿名留言時兩顆按鈕會被 selectFbOption 鎖成灰色並自動選「不用回覆」 -->
+      <div class="fb-opts" id="fb-want-reply">
+        <button class="fb-opt fb-opt-row" data-val="yes" onclick="selectFbOption('fb-want-reply','wantReply',this)">
+          <span class="sh-e">💬</span><span>我想收到回覆<small>需具名留言</small></span>
+        </button>
+        <button class="fb-opt fb-opt-row" data-val="no" onclick="selectFbOption('fb-want-reply','wantReply',this)">
+          <span class="sh-e">📭</span><span>不用回覆<small>單純分享想法</small></span>
+        </button>
+      </div>
+      <div id="fb-want-reply-hint" style="display:none;font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.6;margin-top:4px;"><span class="sh-e">📌 </span>匿名留言無法收到回覆，如希望收到回覆請改具名</div>
+
+      <div class="fb-label">分類</div>
+      <!-- ⚠️ 修改下面 4 個 category 選項時請同步更新 firestore.rules 的 categories() helper（line 15） -->
+      <div class="fb-opts" id="fb-category">
+        <button class="fb-opt" data-val="靈性感受" onclick="selectFbOption('fb-category','category',this)"><span class="sh-e">🙏</span><span>靈性感受</span></button>
+        <button class="fb-opt" data-val="遊戲體驗" onclick="selectFbOption('fb-category','category',this)"><span class="sh-e">🎮</span><span>遊戲體驗</span></button>
+        <button class="fb-opt" data-val="我的異象" onclick="selectFbOption('fb-category','category',this)"><span class="sh-e">💡</span><span>我的異象</span></button>
+        <button class="fb-opt" data-val="其他" onclick="selectFbOption('fb-category','category',this)"><span class="sh-e">✏️</span><span>其他</span></button>
+      </div>
+
+      <div class="fb-label">想多說什麼嗎？（選填）</div>
+      <textarea id="fb-message" class="fb-textarea" placeholder="把心裡想說的寫下來..." maxlength="300" oninput="updateFbCount()"></textarea>
+      <div class="fb-count" id="fb-count">0 / 300</div>
+
+      <button class="green-btn" onclick="submitFeedback()"><span class="sh-e">📜 </span>送出曠野呼聲</button>
+    </div>
+
+    <div id="fb-thanks" style="display:none;text-align:center;padding:16px 0 8px;">
+      <div style="font-size:56px;margin-bottom:10px;">🕊️</div>
+      <div class="sheet-title" style="text-align:center;">感謝你的聲音！</div>
+      <p style="font-size:calc(14px * var(--fs-k));color:var(--text-soft);line-height:1.8;margin:10px 0 0;">你的回饋已送出，<br>我們會認真閱讀每一則留言 🙏</p>
+      <div id="fb-verse" class="fb-verse-box"></div>
+      <button class="sky-btn" onclick="closeOverlay('feedback-overlay')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Feedback: guest needs login prompt -->
+<div class="overlay center" id="feedback-login-prompt" role="dialog" aria-modal="true" aria-label="具名留言需要先登入" tabindex="-1">
+  <div class="modal">
+    <div class="sh-e" style="font-size:36px;margin-bottom:10px;">🆔</div>
+    <div class="sheet-title">具名留言需要先登入</div>
+    <p style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);line-height:1.7;margin:10px 0 18px;">你目前是訪客模式。<br>登入後才能具名留言，是否前往登入？</p>
+    <button class="green-btn" onclick="goToLoginFromFeedback()">前往登入</button>
+    <button class="sky-btn" onclick="switchToAnonFeedback()">改為匿名留言</button>
+  </div>
+</div>
+
+<!-- My Messages overview (曠野呼聲 v2 多輪對話) -->
+<div class="overlay" id="my-msgs-overlay" role="dialog" aria-modal="true" aria-label="我的留言" tabindex="-1">
+  <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <div class="sheet-title"><span class="sh-e">📨 </span>我的留言</div>
+      <button onclick="closeMyMessagesList()" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
+    </div>
+    <div class="sheet-sub">你過往送出的曠野呼聲都收在這裡</div>
+    <div style="flex:1;overflow-y:scroll;-webkit-overflow-scrolling:touch;min-height:0;margin-top:10px;" id="my-msgs-list"></div>
+  </div>
+</div>
+
+<!-- My Message Thread (Phase 2C 多輪對話 thread view) -->
+<div class="overlay" id="my-msg-thread-overlay" role="dialog" aria-modal="true" aria-label="留言對話" tabindex="-1">
+  <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
+    <div class="sheet-handle"></div>
+    <div class="thread-header">
+      <button onclick="closeMyMsgThread()" class="sky-btn" style="width:auto;margin:0;padding:6px 12px;font-size:calc(13px * var(--fs-k));">← 返回</button>
+      <div class="sheet-title"><span class="sh-e">💬 </span>對話</div>
+      <div id="thread-badge"></div>
+    </div>
+    <div class="thread-body" id="thread-body" style="flex:1;overflow-y:scroll;-webkit-overflow-scrolling:touch;min-height:0;"></div>
+    <div class="thread-input-area" id="thread-input-area">
+      <textarea id="thread-text" maxlength="300" placeholder="輸入訊息..." oninput="updateThreadCount()"></textarea>
+      <div class="thread-char-count" id="thread-count">0 / 300</div>
+      <div class="thread-closed-hint" id="thread-closed-hint" style="display:none;"></div>
+      <button id="thread-send-btn" class="green-btn" onclick="sendThreadMessage()" disabled>送出</button>
+    </div>
   </div>
 </div>
 
@@ -829,7 +1003,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <!-- Overlays -->
 
 <!-- Tutorial -->
-<div class="overlay center" id="mood-overlay">
+<div class="overlay center" id="mood-overlay" role="dialog" aria-modal="true" aria-label="今天的心情" tabindex="-1">
   <div class="mood-card">
     <div class="mood-q">今天，你帶著什麼來？</div>
     <div class="mood-chips">
@@ -843,7 +1017,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 </div>
 
-<div class="overlay" id="tut-overlay">
+<div class="overlay" id="tut-overlay" role="dialog" aria-modal="true" aria-label="遊戲說明" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -856,7 +1030,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div class="tut-step"><div class="tut-icon">🎭</div><div><div class="tut-step-title">③ 回應今日情境</div><div class="tut-step-desc">沒有對錯，選最有共鳴的答案。👆 點第一下預覽，再點一次確認，避免誤觸。</div></div></div>
     <div class="tut-step"><div class="tut-icon">💭</div><div><div class="tut-step-title">④ 選做默想（可跳過）</div><div class="tut-step-desc">寫幾句話，AI 給個人化回應（會參考你身上裝備的經文），還能解鎖默想裝備！</div></div></div>
     <div class="tut-step"><div class="tut-icon">🎒</div><div><div class="tut-step-title">⑤ 領取裝備，分身成長</div><div class="tut-step-desc">完成後獲得與章節相關的裝備，可直接「試穿」或截圖分享給小組！累計走完的書卷數到里程碑，還會解鎖第五個部位「稱號」。</div></div></div>
-    <div class="tut-step"><div class="tut-icon">👗</div><div><div class="tut-step-title">⑥ 衣櫃換裝（3天後解鎖）</div><div class="tut-step-desc">累積靈修 3 天後解鎖衣櫃，自由搭配收集到的裝備（中斷不歸零）。</div></div></div>
+    <div class="tut-step"><div class="tut-icon">👗</div><div><div class="tut-step-title">⑥ 衣櫃換裝</div><div class="tut-step-desc">累積靈修 3 天，就能打開衣櫃，自由搭配收集到的裝備。中間隔幾天也沒關係，天數不會歸零。</div></div></div>
     <div class="sec-lbl" style="margin-top:18px;">✨ 更多功能</div>
     <div class="tut-step"><div class="tut-icon">📚</div><div><div class="tut-step-title">書卷與成就</div><div class="tut-step-desc">主畫面切到「📚 書卷與成就」分頁：書架看每卷進度（點書背可翻開）、每卷徽章與已解鎖成就都在這裡。完成靈修、累積天數、填寫默想都會解鎖成就。</div></div></div>
     <div class="tut-step"><div class="tut-icon">📖</div><div><div class="tut-step-title">靈修日記</div><div class="tut-step-desc">每次填寫默想後自動記錄。在 ⋯ 選單開啟，可以回顧過去寫的默想與靈修回應，支援關鍵字搜尋。</div></div></div>
@@ -875,7 +1049,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Reset modal -->
-<div class="overlay center" id="reset-overlay">
+<div class="overlay center" id="reset-overlay" role="dialog" aria-modal="true" aria-label="重置進度" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔄</div>
     <div class="sheet-title">重置進度</div>
@@ -886,90 +1060,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 </div>
 
-<!-- Feedback (曠野呼聲) sheet -->
-<div class="overlay" id="feedback-overlay">
-  <div class="sheet">
-    <div class="sheet-handle"></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-      <div class="sheet-title">🏜️ 曠野呼聲</div>
-      <button onclick="closeOverlay('feedback-overlay')" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
-    </div>
-    <div class="sheet-sub">你的聲音對我們很重要，幫助靈修冒險變得更好 🙏</div>
-    <!-- 求助提醒（James 2026-12-23 定字，ADR 0007 第十二輪）：放在表單外，送出後也看得到 -->
-    <p class="fb-care" id="fb-care">急需有人陪，請直接聯絡牧者或小組長</p>
-
-    <div id="fb-form">
-      <div class="fb-label">今天靈修的感覺如何？</div>
-      <!-- ⚠️ 修改下面 5 個 mood 選項時請同步更新 firestore.rules 的 moods() helper（line 12） -->
-      <div class="fb-opts" id="fb-mood">
-        <button class="fb-opt" data-val="平靜" onclick="selectFbOption('fb-mood','mood',this)">😇<span>平靜</span></button>
-        <button class="fb-opt" data-val="有動力" onclick="selectFbOption('fb-mood','mood',this)">🔥<span>有動力</span></button>
-        <button class="fb-opt" data-val="有點累" onclick="selectFbOption('fb-mood','mood',this)">😴<span>有點累</span></button>
-        <button class="fb-opt" data-val="經文太難" onclick="selectFbOption('fb-mood','mood',this)">🤔<span>經文太難</span></button>
-        <button class="fb-opt" data-val="其他" onclick="selectFbOption('fb-mood','mood',this)">✏️<span>其他</span></button>
-      </div>
-
-      <div class="fb-label">身份</div>
-      <div class="fb-opts" id="fb-ident">
-        <button class="fb-opt fb-opt-row" data-val="anon" onclick="selectFbOption('fb-ident','identity',this)">
-          <span>🫥</span><span>匿名填寫<small>安心暢所欲言</small></span>
-        </button>
-        <button class="fb-opt fb-opt-row" data-val="named" onclick="selectFbOption('fb-ident','identity',this)">
-          <span>🆔</span><span>具名留言<small>方便開發團隊進一步追蹤</small></span>
-        </button>
-      </div>
-
-      <div class="fb-label">希望收到團隊回覆？</div>
-      <!-- v2 多輪對話：匿名留言時兩顆按鈕會被 selectFbOption 鎖成灰色並自動選「不用回覆」 -->
-      <div class="fb-opts" id="fb-want-reply">
-        <button class="fb-opt fb-opt-row" data-val="yes" onclick="selectFbOption('fb-want-reply','wantReply',this)">
-          <span>💬</span><span>我想收到回覆<small>需具名留言</small></span>
-        </button>
-        <button class="fb-opt fb-opt-row" data-val="no" onclick="selectFbOption('fb-want-reply','wantReply',this)">
-          <span>📭</span><span>不用回覆<small>單純分享想法</small></span>
-        </button>
-      </div>
-      <div id="fb-want-reply-hint" style="display:none;font-size:calc(12px * var(--fs-k));color:var(--text-soft);line-height:1.6;margin-top:4px;">📌 匿名留言無法收到回覆，如希望收到回覆請改具名</div>
-
-      <div class="fb-label">分類</div>
-      <!-- ⚠️ 修改下面 4 個 category 選項時請同步更新 firestore.rules 的 categories() helper（line 15） -->
-      <div class="fb-opts" id="fb-category">
-        <button class="fb-opt" data-val="靈性感受" onclick="selectFbOption('fb-category','category',this)">🙏<span>靈性感受</span></button>
-        <button class="fb-opt" data-val="遊戲體驗" onclick="selectFbOption('fb-category','category',this)">🎮<span>遊戲體驗</span></button>
-        <button class="fb-opt" data-val="我的異象" onclick="selectFbOption('fb-category','category',this)">💡<span>我的異象</span></button>
-        <button class="fb-opt" data-val="其他" onclick="selectFbOption('fb-category','category',this)">✏️<span>其他</span></button>
-      </div>
-
-      <div class="fb-label">想多說什麼嗎？（選填）</div>
-      <textarea id="fb-message" class="fb-textarea" placeholder="把心裡想說的寫下來..." maxlength="300" oninput="updateFbCount()"></textarea>
-      <div class="fb-count" id="fb-count">0 / 300</div>
-
-      <button class="green-btn" onclick="submitFeedback()">📜 送出曠野呼聲</button>
-    </div>
-
-    <div id="fb-thanks" style="display:none;text-align:center;padding:16px 0 8px;">
-      <div style="font-size:56px;margin-bottom:10px;">🕊️</div>
-      <div class="sheet-title" style="text-align:center;">感謝你的聲音！</div>
-      <p style="font-size:calc(14px * var(--fs-k));color:var(--text-soft);line-height:1.8;margin:10px 0 0;">你的回饋已送出，<br>我們會認真閱讀每一則留言 🙏</p>
-      <div id="fb-verse" class="fb-verse-box"></div>
-      <button class="sky-btn" onclick="closeOverlay('feedback-overlay')">關閉</button>
-    </div>
-  </div>
-</div>
-
-<!-- Feedback: guest needs login prompt -->
-<div class="overlay center" id="feedback-login-prompt">
-  <div class="modal">
-    <div style="font-size:36px;margin-bottom:10px;">🆔</div>
-    <div class="sheet-title">具名留言需要先登入</div>
-    <p style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);line-height:1.7;margin:10px 0 18px;">你目前是訪客模式。<br>登入後才能具名留言，是否前往登入？</p>
-    <button class="green-btn" onclick="goToLoginFromFeedback()">前往登入</button>
-    <button class="sky-btn" onclick="switchToAnonFeedback()">改為匿名留言</button>
-  </div>
-</div>
-
 <!-- Diary overview -->
-<div class="overlay" id="diary-overlay">
+<div class="overlay" id="diary-overlay" role="dialog" aria-modal="true" aria-label="靈修日記" tabindex="-1">
   <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -982,47 +1074,15 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Diary detail card -->
-<div class="overlay center" id="diary-detail-overlay">
+<div class="overlay center" id="diary-detail-overlay" role="dialog" aria-modal="true" aria-label="日記詳情" tabindex="-1">
   <div class="modal" style="max-width:400px;text-align:left;max-height:85vh;overflow-y:scroll;">
     <div id="diary-detail-content"></div>
     <button class="sky-btn" onclick="closeOverlay('diary-detail-overlay')">關閉</button>
   </div>
 </div>
 
-<!-- My Messages overview (曠野呼聲 v2 多輪對話) -->
-<div class="overlay" id="my-msgs-overlay">
-  <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
-    <div class="sheet-handle"></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-      <div class="sheet-title">📨 我的留言</div>
-      <button onclick="closeMyMessagesList()" class="sky-btn" style="width:auto;margin:0;padding:6px 14px;font-size:calc(13px * var(--fs-k));">關閉</button>
-    </div>
-    <div class="sheet-sub">你過往送出的曠野呼聲都收在這裡</div>
-    <div style="flex:1;overflow-y:scroll;-webkit-overflow-scrolling:touch;min-height:0;margin-top:10px;" id="my-msgs-list"></div>
-  </div>
-</div>
-
-<!-- My Message Thread (Phase 2C 多輪對話 thread view) -->
-<div class="overlay" id="my-msg-thread-overlay">
-  <div class="sheet" style="display:flex;flex-direction:column;height:90vh;overflow-y:hidden;">
-    <div class="sheet-handle"></div>
-    <div class="thread-header">
-      <button onclick="closeMyMsgThread()" class="sky-btn" style="width:auto;margin:0;padding:6px 12px;font-size:calc(13px * var(--fs-k));">← 返回</button>
-      <div class="sheet-title">💬 對話</div>
-      <div id="thread-badge"></div>
-    </div>
-    <div class="thread-body" id="thread-body" style="flex:1;overflow-y:scroll;-webkit-overflow-scrolling:touch;min-height:0;"></div>
-    <div class="thread-input-area" id="thread-input-area">
-      <textarea id="thread-text" maxlength="300" placeholder="輸入訊息..." oninput="updateThreadCount()"></textarea>
-      <div class="thread-char-count" id="thread-count">0 / 300</div>
-      <div class="thread-closed-hint" id="thread-closed-hint" style="display:none;"></div>
-      <button id="thread-send-btn" class="green-btn" onclick="sendThreadMessage()" disabled>送出</button>
-    </div>
-  </div>
-</div>
-
 <!-- Font size picker -->
-<div class="overlay center" id="fontsize-overlay">
+<div class="overlay center" id="fontsize-overlay" role="dialog" aria-modal="true" aria-label="字體大小" tabindex="-1">
   <div class="modal">
     <div style="font-size:36px;margin-bottom:10px;">🔤</div>
     <div class="sheet-title">字體大小</div>
@@ -1037,7 +1097,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Achievement unlock ceremony -->
-<div class="overlay center" id="ach-unlock-overlay">
+<div class="overlay center" id="ach-unlock-overlay" role="dialog" aria-modal="true" aria-label="成就徽章" tabindex="-1">
   <div class="modal">
     <div id="ach-unlock-content"></div>
     <button class="green-btn" onclick="closeOverlay('ach-unlock-overlay')">繼續靈修旅程 →</button>
@@ -1045,7 +1105,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- A1 書卷詳情頁（純新增 view，不碰主流程；只讀 state.completed）-->
-<div class="overlay" id="book-detail-overlay">
+<div class="overlay" id="book-detail-overlay" role="dialog" aria-modal="true" aria-label="書卷詳情" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1057,7 +1117,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Wardrobe -->
-<div class="overlay center" id="ward-overlay">
+<div class="overlay center" id="ward-overlay" role="dialog" aria-modal="true" aria-label="我的衣櫃" tabindex="-1">
   <div class="modal" style="max-width:400px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <div style="font-size:calc(17px * var(--fs-k));font-weight:900;">👗 我的衣櫃</div>
@@ -1083,7 +1143,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- Reward modal -->
-<div class="overlay center" id="reward-overlay">
+<div class="overlay center" id="reward-overlay" role="dialog" aria-modal="true" aria-label="今日裝備" tabindex="-1">
   <div class="modal">
     <div class="rw-attend" id="rw-attend"><div class="rw-fire">🔥 今天出席了</div><div class="rw-fire-sub" id="rw-fire-sub"></div></div>
     <div class="sheet-title" id="reward-title">裝備獲得！</div>
@@ -1109,7 +1169,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <div class="save-bar" id="save-bar" role="status" aria-live="polite" hidden></div>
 
 <!-- Confirm prompt -->
-<div class="overlay center" id="confirm-overlay">
+<div class="overlay center" id="confirm-overlay" role="dialog" aria-modal="true" aria-label="確認操作" tabindex="-1">
   <div class="modal">
     <div style="font-size:26px;margin-bottom:10px;" id="cp-icon">⭐</div>
     <div class="sheet-title" id="cp-title"></div>
@@ -1120,6 +1180,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- ══ MAIN CONTENT ══ -->
+<div id="home-root" hidden></div>
 <div class="container">
 
   <!-- Top bar -->
@@ -1169,8 +1230,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div class="unlock-hint" id="unlock-hint">
       <span class="ul-icon">🔒</span>
       <div class="ul-text">
-        <div class="ul-title">衣櫃功能即將解鎖！</div>
-        <div class="ul-sub" id="unlock-sub">再完成 <strong>3 天</strong>靈修解鎖衣櫃 👗</div>
+        <div class="ul-title">衣櫃換裝</div>
+        <div class="ul-sub" id="unlock-sub">累積靈修 <strong>3 天</strong>，就能打開衣櫃換裝。中間隔幾天也沒關係。</div>
         <div class="ul-dots" id="unlock-dots"></div>
       </div>
     </div>
@@ -1213,6 +1274,8 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div id="chapter-load" role="status" aria-live="polite" hidden><span></span><button type="button" class="day-info-btn" hidden>重試</button></div>
     <!-- 選的日期和下面的內容不相符時的說明（平常不顯示；app.js syncDayMismatch） -->
     <div class="day-mismatch-note" id="day-mismatch-note" role="status" aria-live="polite"></div>
+    <div id="reader-entry" hidden></div>   <!-- 新閱讀頁入口鈕容器：轉接器填入按鈕 -->
+    <div id="reader-host"></div>           <!-- 新閱讀頁掛載點：模組全部 DOM 都在 .jr-root 底下 -->
 
     <!-- Verse + Reading Steps card -->
     <div class="verse-card" id="verse-card">
@@ -1299,13 +1362,14 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 
     <!-- Reflection -->
     <div class="sec-lbl">💭 默想（選做）</div>
-    <div class="refl-card">
+    <div class="refl-card" id="refl-card">
       <div class="refl-header">
         <div class="refl-title" id="refl-title">今日默想</div>
         <div class="bonus-badge">⭐ 默想裝備</div>
       </div>
       <div class="refl-q" id="refl-q"></div>
-      <textarea class="refl-input" id="refl-text" placeholder="想到什麼就寫什麼，幾句話就好…"></textarea>
+      <textarea class="refl-input" id="refl-text" placeholder="想到什麼就寫什麼，幾句話就好…" aria-describedby="refl-locked-note"></textarea>
+      <p class="refl-locked-note" id="refl-locked-note" hidden></p>
       <div class="ai-resp" id="ai-resp">
         <div class="ai-lbl">✨ 靈修回應</div>
         <span id="ai-resp-text"></span>
@@ -1332,6 +1396,39 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
     <div style="margin-bottom:20px;">
       <div class="sheet-title" style="text-align:left;margin-bottom:4px;">📢 更新公告</div>
       <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);">靈修冒險的最新版本與功能更新</div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2027.01.01 · 首頁換新了</div>
+      <div class="log-date">2027年1月</div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>新首頁：打開就看到今天的章節，按一下就能開始。進度、裝備和默想都還在</span></div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>閱讀、月曆、日記、穿搭和登入頁都換了新樣子</span></div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>想用原本的首頁，到「設定」按「換回原本的首頁」；之後從原本首頁的「⋯」選單可以再換成新的</span></div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.31 · 默想與進度更不容易遺失</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>默想暫時存不進去時，留在這一頁會自動再試；登出或換帳號前會先存，存不進會告訴你</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>共用手機換帳號時，不會看到前一個人的日記，兩人的進度也不會混在一起</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>全部重置前，會先存好進度和默想；存不好會先問你</span></div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.30 · 默想輸入欄修正</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>章節完成後，默想不能再補寫。以前完成後輸入欄還能打字，但那些字不會存下來，所以現在改成不能打了</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>寫到一半時，別支手機完成了同一章，正在寫的字會留著，也會存下來</span></div>
+    </div>
+
+    <div class="log-entry">
+      <div class="log-ver">2026.12.29 · 成就彩帶、不必久等</div>
+      <div class="log-date">2026年12月</div>
+      <div class="log-item"><span class="log-tag tag-new">新增</span><span>解鎖新成就時會放彩帶</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>切到別章再回來，選過的答案、心情、已讀都還在</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>AI 回應太久時，先顯示備用文字，可以先領裝備</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>同一章已在別支手機完成時，會顯示「已完成」</span></div>
+      <div class="log-item"><span class="log-tag tag-fix">修正</span><span>太長的提示會換行；視窗關掉後，鍵盤焦點回到原本的按鈕</span></div>
     </div>
 
     <div class="log-entry">
@@ -1702,7 +1799,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <!-- 純邏輯先就緒，目錄與分卷失敗時由載入器回退整包。 -->
-<script src="core.js?v=a65cf99463"></script>
+<script src="core.js?v=aaec56dab7"></script>
 <script>
   // 在 defer 腳本執行前準備失敗狀態。載入器缺檔時，登入與首頁都能走既有的重新整理流程。
   // 目錄會提供實際公告資料，載入器初始化完成才接手；回退版則直接讀整包。
@@ -1721,7 +1818,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 <script src="shared/feedback-schema.js?v=d945d72e8c"></script>
 
 <!-- Month picker -->
-<div class="month-picker-overlay" id="month-picker-overlay">
+<div class="month-picker-overlay" id="month-picker-overlay" role="dialog" aria-modal="true" aria-label="選擇月份" tabindex="-1">
   <div class="month-picker-modal">
     <div style="font-size:calc(16px * var(--fs-k));font-weight:900;text-align:center;margin-bottom:4px;" id="picker-year-title">2026年</div>
     <div style="font-size:calc(12px * var(--fs-k));color:var(--text-soft);text-align:center;">點選月份跳轉</div>
@@ -1732,7 +1829,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 
 <!-- Version notice -->
 <!-- 新約之旅・終點（2026-08-28 起一次性儀式；9/06 後不再出現。全體數字＝2026-08-24 快照，寫死不查詢）-->
-<div class="overlay center" id="nt-finale-overlay">
+<div class="overlay center" id="nt-finale-overlay" role="dialog" aria-modal="true" aria-label="新約之旅終點" tabindex="-1">
   <div class="modal" style="max-width:380px;background:linear-gradient(180deg,#FFFDF8 0%,#F5E6C8 100%);">
     <div style="font-size:40px;margin-bottom:6px;">✨</div>
     <div class="sheet-title" style="font-size:calc(20px * var(--fs-k));">新約之旅・終點</div>
@@ -1749,20 +1846,20 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   </div>
 </div>
 
-<div class="overlay center" id="version-overlay">
+<div class="overlay center" id="version-overlay" role="dialog" aria-modal="true" aria-label="遊戲更新" tabindex="-1">
   <div class="modal" style="max-width:360px;">
     <div style="font-size:32px;margin-bottom:10px;">🎉</div>
     <div class="sheet-title">遊戲已更新！</div>
     <div style="font-size:calc(13px * var(--fs-k));color:var(--text-soft);margin:6px 0 16px;">靈修冒險 <span id="ver-num" style="color:var(--purple-ink);font-weight:700;"></span></div>
     <div id="ver-notes" style="background:var(--sky);border-radius:13px;padding:14px;margin-bottom:18px;text-align:left;"></div>
     <button class="green-btn" onclick="closeVersionNotice()">太好了，開始靈修！✨</button>
-    <button class="sky-btn" onclick="switchPage('changelog');closeVersionNotice()">查看完整更新公告</button>
+    <button class="sky-btn" onclick="openFullChangelog()">查看完整更新公告</button>
   </div>
 </div>
-<script src="app.js?v=9df8510d1a" defer></script>
+<script src="app.web.js?v=29370312f9" defer></script>
 
 <!-- ══ E1: Profile / 個人資料 sheet ══ -->
-<div class="overlay" id="profile-overlay">
+<div class="overlay" id="profile-overlay" role="dialog" aria-modal="true" aria-label="個人資料" tabindex="-1">
   <div class="sheet">
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1824,7 +1921,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
 </div>
 
 <!-- ══ E1: Profile gentle nudge (領獎後輕量提示) ══ -->
-<div class="overlay center" id="profile-nudge-overlay">
+<div class="overlay center" id="profile-nudge-overlay" role="dialog" aria-modal="true" aria-label="個人資料提問" tabindex="-1">
   <div class="modal">
     <div class="profile-nudge-icon" id="profile-nudge-icon">🌱</div>
     <div class="sheet-title" id="profile-nudge-title">想問你一個問題嗎？</div>
@@ -1846,6 +1943,7 @@ body.focus-mode .choice-feedback{scroll-margin-top:80px;}   /* 情境題回饋�
   <button onclick="openFontSizePicker(); closeMoreMenu()">🔤 字體大小</button>
   <button onclick="toggleCommitAsk(); closeMoreMenu()" id="more-menu-commit">⏰ 明天約定：問我</button>
   <button onclick="switchPage('changelog'); closeMoreMenu()">📢 更新公告</button>
+  <button onclick="closeMoreMenu(); setHomeChoice(true)" id="more-menu-home" hidden>🏕️ 換成新首頁</button>
 </div>
 </body>
 </html>

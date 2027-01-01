@@ -53,7 +53,8 @@
 
 ```
 bible-game-v2.html   畫面結構與樣式
-app.js               遊戲流程、登入、資料同步與 UI
+app.js               遊戲流程、登入、資料同步與 UI（改這份）
+app.web.js           app.js 去掉註解，頁面載這份（自動產生，見 scripts/web-app.js）
 core.js              零 DOM 依賴的純規則（經驗值、章節鍵、日曆、進度），Node 可測
 content.js           靈修內容資料，每週更新；末尾有五張表自檢
 shared/              曠野呼聲（玩家回饋）狀態機正本

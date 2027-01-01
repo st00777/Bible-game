@@ -1,0 +1,387 @@
+{
+  "pr": 286,
+  "card": "reader-ui-card-2026-12-24.md §10",
+  "baseline": "214683abeaaac92f5a504f4b08b2acecb5bad3a7",
+  "synced": "57fd05428922fd2726325e369915e8e8a36eb113",
+  "previous": "2262763",
+  "env": {
+    "chrome": "159.0.8154.113",
+    "node": "v24.18.0",
+    "playwright": "1.62.1",
+    "device": "macOS headless Chrome, touch emulation, isolated synthetic visitors and accounts, no production data",
+    "cpu": "4x for perf only"
+  },
+  "evidence": "~/bible-work/evidence/286/r2/",
+  "contrast": {
+    "day": {
+      "fbf4e4": {
+        "655844": 6.32,
+        "937851": 3.8,
+        "302f28": 12.26,
+        "81491f": 6.59,
+        "15434b": 9.9
+      },
+      "f1e6cf": {
+        "655844": 5.59,
+        "937851": 3.36,
+        "302f28": 10.85,
+        "81491f": 5.84,
+        "15434b": 8.76
+      }
+    },
+    "night": {
+      "222e32": {
+        "f6ecd7": 11.89,
+        "d4c6ac": 8.29,
+        "f4bf85": 8.4,
+        "a6dfd9": 9.42,
+        "b49c7a": 5.3
+      },
+      "303e42": {
+        "f6ecd7": 9.45,
+        "d4c6ac": 6.59,
+        "f4bf85": 6.67,
+        "a6dfd9": 7.49,
+        "b49c7a": 4.21
+      }
+    },
+    "marker": {
+      "15434b": {
+        "fff8e6": 10.24
+      }
+    },
+    "callouts": {
+      "14343b": {
+        "fff6db": 12.28
+      },
+      "7c3618": {
+        "fff6db": 8.11
+      }
+    }
+  },
+  "images": {
+    "num20-rock.webp": 225878,
+    "num26-census.webp": 224132,
+    "num9-cloud-camp.webp": 108568,
+    "num9-cloud-journey.webp": 76372,
+    "num9-cloud-pillar.webp": 40530
+  },
+  "bytesRawGzip": {
+    "ui/reader/reader.js": [
+      26823,
+      9644
+    ],
+    "ui/reader/reader.css": [
+      10635,
+      3239
+    ],
+    "ui/reader/cloud.css": [
+      9923,
+      3011
+    ],
+    "ui/reader/scenes.js": [
+      3943,
+      2046
+    ],
+    "ui/reader/verses.js": [
+      1369,
+      875
+    ],
+    "ui/reader/dev/verify.cjs": [
+      27861,
+      9533
+    ],
+    "ui/reader/dev/staging.cjs": [
+      6531,
+      2792
+    ],
+    "ui/reader/dev/rounds.cjs": [
+      1449,
+      735
+    ],
+    "test/reader-ui.test.js": [
+      3900,
+      1933
+    ]
+  },
+  "gzipModule": 17940,
+  "sourceSHA256": {
+    "ui/reader/reader.js": "d44cdf7ae956958900a76d02becff1b5eba1201799aeef4c5cbe44339dc67aab",
+    "ui/reader/reader.css": "08ac534f251c18ea871e3b0666170e8dc8dd8f17900cc0006e8258305d58d354",
+    "ui/reader/cloud.css": "77ac655086216dfe5d9e67652628142e80db14df04cbd4ac3f9683747bed7ed2",
+    "ui/reader/scenes.js": "8d5a2a6f0a7ea1da3a5b349aed4150b39d0c91317da4b281d31f23b1d559f1dc",
+    "ui/reader/verses.js": "84b0b4ebfb23cabfc8de3d9cdba840a592f4b71e3296d2c7f003f3c40f38758e",
+    "ui/reader/dev/verify.cjs": "8e6b3fa502e88bdfa3a6060af51496560bde0829f0935f5d4e49ab1728789059",
+    "ui/reader/dev/staging.cjs": "bf3c9ad39c8b0132d99ce8848a187273374332fef13819fd083a44f0f93600e1",
+    "ui/reader/dev/rounds.cjs": "bb2adcc854bd22da333d2e0e63ffc5cf901c41d35062cfb87061880684464313",
+    "test/reader-ui.test.js": "83f26aa6ea7406ab80603cf66b47abbdb576585e2cf61a6d7c4ff04646140a54"
+  },
+  "npm": {
+    "tests": 308,
+    "pass": 308,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "suites": {
+    "staging": 31,
+    "layout": 102,
+    "cloud": 5,
+    "edges": 12,
+    "help": 36,
+    "flows": 12,
+    "faults": 14,
+    "gallery": 8,
+    "mutations": 2
+  },
+  "V1toV4": [
+    {"key":"9 cancel","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"9 update","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"9 focus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"9 numbers","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"9 earlyFailure","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"9 normalFocus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 cancel","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 update","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 focus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 numbers","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 earlyFailure","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"20 normalFocus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 cancel","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 update","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 focus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 numbers","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 earlyFailure","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"26 normalFocus","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"caught cancel","ok":true,"details":{"cancel":false,"update":true,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"caught update","ok":true,"details":{"cancel":true,"update":false,"focus":true,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"caught earlyFailure","ok":true,"details":{"cancel":true,"update":true,"focus":true,"numbers":true,"earlyFailure":false,"normalFocus":true}},
+    {"key":"caught focus","ok":true,"details":{"cancel":true,"update":true,"focus":false,"numbers":true,"earlyFailure":true,"normalFocus":true}},
+    {"key":"320 legacy","ok":true,"details":[{"left":"64%","delta":11.94,"inside":true},{"left":"32%","delta":15.33,"inside":true}]},
+    {"key":"caught missing fallback","ok":true,"details":[{"left":"","delta":196.25,"inside":false},{"left":"","delta":76.82,"inside":false}]},
+    {"key":"360 legacy","ok":true,"details":[{"left":"64%","delta":6.34,"inside":true},{"left":"32%","delta":8.13,"inside":true}]},
+    {"key":"375 legacy","ok":true,"details":[{"left":"64%","delta":4.23,"inside":true},{"left":"32%","delta":5.43,"inside":true}]},
+    {"key":"390 legacy","ok":true,"details":[{"left":"64%","delta":2.14,"inside":true},{"left":"32%","delta":2.72,"inside":true}]},
+    {"key":"U3 320 single","ok":true,"details":{"text":"三張圖一起看","width":95.484375,"height":44,"visible":true}},
+    {"key":"U3 320 all","ok":true,"details":{"text":"一次看一張","width":79.90625,"height":44,"visible":true}},
+    {"key":"U3 360 single","ok":true,"details":{"text":"三張圖一起看","width":95.484375,"height":44,"visible":true}},
+    {"key":"U3 360 all","ok":true,"details":{"text":"一次看一張","width":79.90625,"height":44,"visible":true}}
+  ],
+  "U1": {
+    "markers": 44,
+    "minVisibleFraction": 1,
+    "maxSampleMs": 223
+  },
+  "U4": [
+    {"width":390,"bounds":true,"figure":[358,249],"points":[[0.646,0.52],[0.312,0.24]],"bar":62,"before":390,"aligned":true},
+    {"width":390,"bounds":true,"figure":[358,249],"points":[[0.646,0.52],[0.312,0.24]],"bar":62,"before":390,"aligned":true},
+    {"width":360,"bounds":true,"figure":[328,249],"points":[[0.659,0.52],[0.295,0.24]],"bar":62,"before":360,"aligned":true},
+    {"width":360,"bounds":true,"figure":[328,249],"points":[[0.659,0.52],[0.295,0.24]],"bar":62,"before":360,"aligned":true},
+    {"width":329,"bounds":true,"figure":[288,249],"points":[[0.681,0.52],[0.267,0.24]],"bar":72,"before":329,"aligned":true},
+    {"width":320,"bounds":true,"figure":[288,249],"points":[[0.681,0.52],[0.267,0.24]],"bar":62,"before":320,"aligned":true},
+    {"width":844,"bounds":true,"figure":[374,249.328125],"points":[[0.64,0.52],[0.32,0.24]],"bar":62,"before":844,"aligned":true},
+    {"width":844,"bounds":true,"figure":[374,249.328125],"points":[[0.64,0.52],[0.32,0.24]],"bar":62,"before":844,"aligned":true},
+    {"width":375,"bounds":true,"figure":[343,249],"points":[[0.652,0.52],[0.304,0.24]],"bar":62,"before":375,"aligned":true},
+    {"width":375,"bounds":true,"figure":[343,249],"points":[[0.652,0.52],[0.304,0.24]],"bar":62,"before":375,"aligned":true}
+  ],
+  "U2": [
+    {
+      "samples": 203,
+      "bad": []
+    },
+    {
+      "samples": 6,
+      "bad": []
+    },
+    []
+  ],
+  "U1U2mutations": [
+    {
+      "key": "U1 caught center regression",
+      "ok": true,
+      "details": 0
+    },
+    {
+      "key": "U2 caught premature label",
+      "ok": true,
+      "details": [
+        [
+          1,
+          50,
+          52,
+          0.001,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          100,
+          102,
+          0.007,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          150,
+          151,
+          0.021,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          200,
+          201,
+          0.045,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          250,
+          251,
+          0.085,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          300,
+          302,
+          0.154,
+          0,
+          1,
+          "火柱"
+        ],
+        [
+          1,
+          350,
+          352,
+          0.285,
+          0,
+          1,
+          "火柱"
+        ]
+      ]
+    }
+  ],
+  "U3": [
+    "三張圖一起看",
+    "一次看一張"
+  ],
+  "U5": "未實作",
+  "perfRule": {
+    "cpu": 4,
+    "coldBaselineMedianLimitMs": {
+      "9": 130,
+      "20": 120,
+      "26": 180
+    },
+    "requiredConsecutiveValidRounds": 5,
+    "casesPerValidRound": 12,
+    "longTaskLimitMs": 50,
+    "quoteLimitMs": 1000,
+    "baselineSamplesPerChapter": 3
+  },
+  "interrupted": {
+    "afterRound": 25,
+    "baseSamples": 8,
+    "reason": "Isolated Chrome stopped responding at browser.newPage on 9th baseline sample. No candidate started. Partial data kept separately and entire pair rerun."
+  },
+  "attempts": [
+    {"round":1,"baselineMedianMs":{"9":147,"20":157,"26":143},"invalidChapters":["9","20"],"passed":6,"failed":["9 art","9 slow","20 art","20 slow","26 art","26 slow"],"consecutive":0,"details":[["9 text",54,[]],["9 art",423,[[134,98]]],["9 warm",101,[]],["9 slow",480,[[265,56]]],["20 text",56,[]],["20 art",899,[[129,72],[203,101],[304,187],[499,230],[767,129]]],["20 warm",70,[]],["20 slow",321,[[2821,644]]],["26 text",49,[]],["26 art",364,[[149,98],[1628,77]]],["26 warm",68,[]],["26 slow",595,[[294,184],[496,66]]]]},
+    {"round":2,"baselineMedianMs":{"9":240,"20":134,"26":178},"invalidChapters":["9","20"],"passed":8,"failed":["9 slow","20 art","20 slow","26 slow"],"consecutive":0,"details":[["9 text",63,[]],["9 art",246,[]],["9 warm",102,[]],["9 slow",543,[[280,100],[3043,66]]],["20 text",59,[]],["20 art",307,[[136,69],[237,69]]],["20 warm",80,[]],["20 slow",301,[[2802,85]]],["26 text",115,[]],["26 art",199,[]],["26 warm",67,[]],["26 slow",434,[[2934,62]]]]},
+    {"round":3,"baselineMedianMs":{"9":0,"20":0,"26":93},"invalidChapters":[],"passed":10,"failed":["20 art","26 art"],"consecutive":0,"details":[["9 text",49,[]],["9 art",146,[]],["9 warm",98,[]],["9 slow",297,[]],["20 text",58,[]],["20 art",214,[[155,58]]],["20 warm",60,[]],["20 slow",293,[]],["26 text",52,[]],["26 art",356,[[137,91],[254,68]]],["26 warm",68,[]],["26 slow",318,[]]]},
+    {"round":4,"baselineMedianMs":{"9":108,"20":104,"26":177},"invalidChapters":[],"passed":12,"failed":[],"consecutive":1,"details":[["9 text",51,[]],["9 art",238,[]],["9 warm",108,[]],["9 slow",354,[]],["20 text",48,[]],["20 art",135,[]],["20 warm",57,[]],["20 slow",274,[]],["26 text",48,[]],["26 art",160,[]],["26 warm",75,[]],["26 slow",306,[]]]},
+    {"round":5,"baselineMedianMs":{"9":110,"20":99,"26":146},"invalidChapters":[],"passed":12,"failed":[],"consecutive":2,"details":[["9 text",46,[]],["9 art",240,[]],["9 warm",98,[]],["9 slow",365,[]],["20 text",53,[]],["20 art",143,[]],["20 warm",58,[]],["20 slow",278,[]],["26 text",56,[]],["26 art",180,[]],["26 warm",72,[]],["26 slow",326,[]]]},
+    {"round":6,"baselineMedianMs":{"9":103,"20":104,"26":157},"invalidChapters":[],"passed":10,"failed":["9 art","26 art"],"consecutive":0,"details":[["9 text",48,[]],["9 art",1261,[[182,63],[262,320],[695,313],[1023,119],[1261,152],[2014,115]]],["9 warm",103,[]],["9 slow",357,[]],["20 text",56,[]],["20 art",157,[]],["20 warm",67,[]],["20 slow",315,[]],["26 text",47,[]],["26 art",233,[[144,52]]],["26 warm",68,[]],["26 slow",356,[]]]},
+    {"round":7,"baselineMedianMs":{"9":105,"20":295,"26":430},"invalidChapters":["20","26"],"passed":9,"failed":["9 art","9 slow","20 slow"],"consecutive":0,"details":[["9 text",48,[]],["9 art",466,[[165,95]]],["9 warm",108,[]],["9 slow",775,[[387,64],[456,128]]],["20 text",60,[]],["20 art",158,[]],["20 warm",66,[]],["20 slow",320,[[266,54]]],["26 text",46,[]],["26 art",208,[]],["26 warm",81,[]],["26 slow",313,[]]]},
+    {"round":8,"baselineMedianMs":{"9":126,"20":210,"26":392},"invalidChapters":["20","26"],"passed":12,"failed":[],"consecutive":0,"details":[["9 text",66,[]],["9 art",256,[]],["9 warm",108,[]],["9 slow",376,[]],["20 text",57,[]],["20 art",148,[]],["20 warm",66,[]],["20 slow",299,[]],["26 text",48,[]],["26 art",131,[]],["26 warm",76,[]],["26 slow",385,[]]]},
+    {"round":9,"baselineMedianMs":{"9":96,"20":116,"26":184},"invalidChapters":["26"],"passed":9,"failed":["9 art","20 slow","26 art"],"consecutive":0,"details":[["9 text",61,[]],["9 art",629,[[231,59],[305,100],[516,60],[1379,58]]],["9 warm",114,[]],["9 slow",398,[]],["20 text",53,[]],["20 art",177,[]],["20 warm",68,[]],["20 slow",830,[[137,60],[422,65],[489,116],[611,111],[761,68],[3331,102]]],["26 text",52,[]],["26 art",281,[[114,52],[181,69]]],["26 warm",68,[]],["26 slow",313,[]]]},
+    {"round":10,"baselineMedianMs":{"9":107,"20":162,"26":193},"invalidChapters":["20","26"],"passed":12,"failed":[],"consecutive":0,"details":[["9 text",50,[]],["9 art",225,[]],["9 warm",104,[]],["9 slow",370,[]],["20 text",49,[]],["20 art",123,[]],["20 warm",60,[]],["20 slow",268,[]],["26 text",46,[]],["26 art",162,[]],["26 warm",73,[]],["26 slow",313,[]]]},
+    {"round":11,"baselineMedianMs":{"9":135,"20":98,"26":91},"invalidChapters":["9"],"passed":12,"failed":[],"consecutive":0,"details":[["9 text",47,[]],["9 art",231,[]],["9 warm",109,[]],["9 slow",381,[]],["20 text",51,[]],["20 art",104,[]],["20 warm",71,[]],["20 slow",326,[]],["26 text",47,[]],["26 art",222,[]],["26 warm",66,[]],["26 slow",287,[]]]},
+    {"round":12,"baselineMedianMs":{"9":129,"20":100,"26":144},"invalidChapters":[],"passed":12,"failed":[],"consecutive":1,"details":[["9 text",62,[]],["9 art",225,[]],["9 warm",108,[]],["9 slow",356,[]],["20 text",48,[]],["20 art",104,[]],["20 warm",71,[]],["20 slow",273,[]],["26 text",63,[]],["26 art",134,[]],["26 warm",76,[]],["26 slow",271,[]]]},
+    {"round":13,"baselineMedianMs":{"9":51,"20":53,"26":65},"invalidChapters":[],"passed":12,"failed":[],"consecutive":2,"details":[["9 text",50,[]],["9 art",202,[]],["9 warm",98,[]],["9 slow",360,[]],["20 text",48,[]],["20 art",148,[]],["20 warm",59,[]],["20 slow",253,[]],["26 text",49,[]],["26 art",131,[]],["26 warm",74,[]],["26 slow",257,[]]]},
+    {"round":14,"baselineMedianMs":{"9":0,"20":69,"26":117},"invalidChapters":[],"passed":12,"failed":[],"consecutive":3,"details":[["9 text",62,[]],["9 art",204,[]],["9 warm",107,[]],["9 slow",354,[]],["20 text",47,[]],["20 art",164,[]],["20 warm",57,[]],["20 slow",306,[]],["26 text",49,[]],["26 art",195,[]],["26 warm",72,[]],["26 slow",301,[]]]},
+    {"round":15,"baselineMedianMs":{"9":63,"20":73,"26":100},"invalidChapters":[],"passed":11,"failed":["20 slow"],"consecutive":0,"details":[["9 text",49,[]],["9 art",239,[]],["9 warm",106,[]],["9 slow",394,[]],["20 text",48,[]],["20 art",134,[]],["20 warm",68,[]],["20 slow",322,[[266,55]]],["26 text",48,[]],["26 art",145,[]],["26 warm",69,[]],["26 slow",330,[]]]},
+    {"round":16,"baselineMedianMs":{"9":114,"20":121,"26":151},"invalidChapters":["20"],"passed":12,"failed":[],"consecutive":0,"details":[["9 text",49,[]],["9 art",170,[]],["9 warm",105,[]],["9 slow",385,[]],["20 text",59,[]],["20 art",163,[]],["20 warm",72,[]],["20 slow",252,[]],["26 text",50,[]],["26 art",127,[]],["26 warm",81,[]],["26 slow",279,[]]]},
+    {"round":17,"baselineMedianMs":{"9":0,"20":0,"26":101},"invalidChapters":[],"passed":11,"failed":["26 slow"],"consecutive":0,"details":[["9 text",49,[]],["9 art",227,[]],["9 warm",101,[]],["9 slow",365,[]],["20 text",55,[]],["20 art",158,[]],["20 warm",62,[]],["20 slow",323,[]],["26 text",59,[]],["26 art",135,[]],["26 warm",75,[]],["26 slow",461,[[277,82],[377,61]]]]},
+    {"round":18,"baselineMedianMs":{"9":93,"20":106,"26":150},"invalidChapters":[],"passed":11,"failed":["26 slow"],"consecutive":0,"details":[["9 text",47,[]],["9 art",229,[]],["9 warm",112,[]],["9 slow",377,[]],["20 text",60,[]],["20 art",193,[]],["20 warm",63,[]],["20 slow",311,[]],["26 text",51,[]],["26 art",200,[]],["26 warm",77,[]],["26 slow",428,[[278,52]]]]},
+    {"round":19,"baselineMedianMs":{"9":86,"20":64,"26":150},"invalidChapters":[],"passed":11,"failed":["20 slow"],"consecutive":0,"details":[["9 text",47,[]],["9 art",243,[]],["9 warm",107,[]],["9 slow",354,[]],["20 text",48,[]],["20 art",177,[]],["20 warm",57,[]],["20 slow",328,[[276,51]]],["26 text",47,[]],["26 art",175,[]],["26 warm",73,[]],["26 slow",333,[]]]},
+    {"round":20,"baselineMedianMs":{"9":100,"20":113,"26":150},"invalidChapters":[],"passed":12,"failed":[],"consecutive":1,"details":[["9 text",49,[]],["9 art",217,[]],["9 warm",110,[]],["9 slow",369,[]],["20 text",49,[]],["20 art",107,[]],["20 warm",59,[]],["20 slow",302,[]],["26 text",51,[]],["26 art",191,[]],["26 warm",74,[]],["26 slow",319,[]]]},
+    {"round":21,"baselineMedianMs":{"9":148,"20":109,"26":275},"invalidChapters":["9","26"],"passed":12,"failed":[],"consecutive":0,"details":[["9 text",61,[]],["9 art",300,[]],["9 warm",119,[]],["9 slow",379,[]],["20 text",65,[]],["20 art",122,[]],["20 warm",76,[]],["20 slow",277,[]],["26 text",66,[]],["26 art",213,[]],["26 warm",115,[]],["26 slow",363,[]]]},
+    {"round":22,"baselineMedianMs":{"9":103,"20":69,"26":68},"invalidChapters":[],"passed":12,"failed":[],"consecutive":1,"details":[["9 text",63,[]],["9 art",192,[]],["9 warm",114,[]],["9 slow",369,[]],["20 text",62,[]],["20 art",131,[]],["20 warm",76,[]],["20 slow",299,[]],["26 text",64,[]],["26 art",244,[]],["26 warm",119,[]],["26 slow",364,[]]]},
+    {"round":23,"baselineMedianMs":{"9":111,"20":110,"26":148},"invalidChapters":[],"passed":12,"failed":[],"consecutive":2,"details":[["9 text",67,[]],["9 art",255,[]],["9 warm",116,[]],["9 slow",371,[]],["20 text",60,[]],["20 art",155,[]],["20 warm",71,[]],["20 slow",313,[]],["26 text",59,[]],["26 art",228,[]],["26 warm",120,[]],["26 slow",350,[]]]},
+    {"round":24,"baselineMedianMs":{"9":106,"20":118,"26":146},"invalidChapters":[],"passed":12,"failed":[],"consecutive":3,"details":[["9 text",61,[]],["9 art",222,[]],["9 warm",121,[]],["9 slow",372,[]],["20 text",60,[]],["20 art",183,[]],["20 warm",72,[]],["20 slow",293,[]],["26 text",60,[]],["26 art",204,[]],["26 warm",107,[]],["26 slow",361,[]]]},
+    {"round":25,"baselineMedianMs":{"9":98,"20":98,"26":118},"invalidChapters":[],"passed":12,"failed":[],"consecutive":4,"details":[["9 text",57,[]],["9 art",264,[]],["9 warm",121,[]],["9 slow",367,[]],["20 text",66,[]],["20 art",154,[]],["20 warm",75,[]],["20 slow",321,[]],["26 text",60,[]],["26 art",265,[]],["26 warm",116,[]],["26 slow",355,[]]]},
+    {"round":26,"baselineMedianMs":{"9":131,"20":108,"26":158},"invalidChapters":["9"],"passed":11,"failed":["20 slow"],"consecutive":4,"details":[["9 text",65,[]],["9 art",210,[]],["9 warm",113,[]],["9 slow",371,[]],["20 text",60,[]],["20 art",169,[]],["20 warm",68,[]],["20 slow",580,[[355,146]]],["26 text",64,[]],["26 art",207,[]],["26 warm",108,[]],["26 slow",360,[]]]},
+    {"round":27,"baselineMedianMs":{"9":111,"20":209,"26":64},"invalidChapters":["20"],"passed":12,"failed":[],"consecutive":4,"details":[["9 text",64,[]],["9 art",187,[]],["9 warm",121,[]],["9 slow",314,[]],["20 text",67,[]],["20 art",121,[]],["20 warm",74,[]],["20 slow",259,[]],["26 text",65,[]],["26 art",166,[]],["26 warm",107,[]],["26 slow",314,[]]]},
+    {"round":28,"baselineMedianMs":{"9":0,"20":75,"26":89},"invalidChapters":[],"passed":11,"failed":["26 slow"],"consecutive":0,"details":[["9 text",66,[]],["9 art",256,[]],["9 warm",106,[]],["9 slow",354,[]],["20 text",65,[]],["20 art",150,[]],["20 warm",78,[]],["20 slow",280,[]],["26 text",64,[]],["26 art",197,[]],["26 warm",109,[]],["26 slow",363,[[2863,52]]]]},
+    {"round":29,"baselineMedianMs":{"9":120,"20":83,"26":154},"invalidChapters":[],"passed":12,"failed":[],"consecutive":1,"details":[["9 text",64,[]],["9 art",217,[]],["9 warm",108,[]],["9 slow",362,[]],["20 text",55,[]],["20 art",147,[]],["20 warm",74,[]],["20 slow",286,[]],["26 text",61,[]],["26 art",206,[]],["26 warm",106,[]],["26 slow",363,[]]]},
+    {"round":30,"baselineMedianMs":{"9":75,"20":98,"26":156},"invalidChapters":[],"passed":12,"failed":[],"consecutive":2,"details":[["9 text",64,[]],["9 art",214,[]],["9 warm",108,[]],["9 slow",352,[]],["20 text",63,[]],["20 art",160,[]],["20 warm",72,[]],["20 slow",306,[]],["26 text",64,[]],["26 art",208,[]],["26 warm",107,[]],["26 slow",344,[]]]},
+    {"round":31,"baselineMedianMs":{"9":103,"20":51,"26":81},"invalidChapters":[],"passed":12,"failed":[],"consecutive":3,"details":[["9 text",64,[]],["9 art",205,[]],["9 warm",104,[]],["9 slow",327,[]],["20 text",67,[]],["20 art",128,[]],["20 warm",76,[]],["20 slow",254,[]],["26 text",65,[]],["26 art",192,[]],["26 warm",108,[]],["26 slow",358,[]]]},
+    {"round":32,"baselineMedianMs":{"9":0,"20":0,"26":74},"invalidChapters":[],"passed":12,"failed":[],"consecutive":4,"details":[["9 text",65,[]],["9 art",183,[]],["9 warm",115,[]],["9 slow",364,[]],["20 text",71,[]],["20 art",113,[]],["20 warm",78,[]],["20 slow",306,[]],["26 text",66,[]],["26 art",196,[]],["26 warm",121,[]],["26 slow",344,[]]]},
+    {"round":33,"baselineMedianMs":{"9":112,"20":97,"26":78},"invalidChapters":[],"passed":12,"failed":[],"consecutive":5,"details":[["9 text",64,[]],["9 art",235,[]],["9 warm",117,[]],["9 slow",366,[]],["20 text",62,[]],["20 art",166,[]],["20 warm",69,[]],["20 slow",307,[]],["26 text",59,[]],["26 art",215,[]],["26 warm",108,[]],["26 slow",361,[]]]}
+  ],
+  "implementation": "6bd080709ba3bba893a200b9cebeac314cf39778",
+  "priorImplementation": "a9e6591fab6b56993e435de876507919416006e1",
+  "notes": [
+    "Rounds 1–20 are diagnostic history before splitting out the quotation and table. Acceptance starts at 21 on 6bd0807. Rolling counts restart at any valid failure.",
+    "Rounds 1 and 2 predate the K26 syntax correction. Both were invalid by baseline. Round 2 overlapped a functional check after the baseline.",
+    "Starting at round 3, a 1600 ms wait before clicking the reader entry lets both builds settle. No adjustment to the timed interval.",
+    "0 in baseline means no task >50 ms in the cold-open sample. Details: [case, ms until quote layout, long tasks as [relative start ms,duration ms]].",
+    "Non-scoring trace runs are separate. A trial 18ms interval was discarded, 8ms retained.",
+    "Reduced motion: transient 0.01ms swap box-shadow caught in a rerun. Fixed on the swap button; original full cloud check and staging suite rerun."
+  ],
+  "diagnosticTraceMs": {
+    "diagnostic": [
+      27.19,
+      37.67,
+      28.68
+    ],
+    "diag-spacing": [
+      28.7,
+      73.44,
+      35.32
+    ],
+    "slow-head": [
+      44.72,
+      37.28,
+      32.32
+    ],
+    "slow-partial": [
+      41.55,
+      30.44,
+      24.93
+    ],
+    "slow-split": [
+      27.9,
+      24.41,
+      22.94
+    ]
+  },
+  "invalidRounds": 11,
+  "perfPass": true,
+  "finalInvalidRounds": 3,
+  "validFailures": [
+    3,
+    6,
+    15,
+    17,
+    18,
+    19,
+    28
+  ],
+  "finalStreak": 5,
+  "limitations": [
+    "真機、LINE、VoiceOver、TalkBack、舊手機實機",
+    "手機是否仍採用相同字型，隔離站無 Google 字型，未測下載時間",
+    "正式站、真實玩家、正式 AI、真實網路、發布驗收"
+  ]
+}

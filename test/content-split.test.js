@@ -18,9 +18,9 @@ test('公開版本庫不可追蹤分卷產物，庫外分卷頁只引用目錄�
   assert.equal(execFileSync('git', ['ls-files', '--', 'content/'], { cwd: root, encoding: 'utf8' }), '');
   assert.match(read('.gitignore'), /^\/content\/$/m);
   const html = splitPage();
-  for (const file of ['app.js', 'core.js']) {
+  for (const file of ['app.web.js', 'core.js']) {
     const hash = createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
-    const tag = '<script src="' + file + '?v=' + hash + '"' + (file === 'app.js' ? ' defer' : '') + '></script>';
+    const tag = '<script src="' + file + '?v=' + hash + '"' + (file === 'app.web.js' ? ' defer' : '') + '></script>';
     assert.equal(html.split(tag).length, 2);
   }
   assert.ok(html.indexOf('src="core.js?') < html.indexOf('src="content/index.js?'));
@@ -132,7 +132,7 @@ function chapterLab() {
       querySelector: () => button, classList: { remove() {} },
     } },
     _dayBarDate: 'a', _authSeq: 1, _chapterSession: 1, _finalizing: null,
-    getStateOwner: () => owner, getChapterInfo: ch => ch !== 'missing', getChapter: ch => ch === 'ready',
+    getStateOwner: () => owner, _ownerDrifted: () => false, _ownerToast() {}, getChapterInfo: ch => ch !== 'missing', getChapter: ch => ch === 'ready',
     ContentStore: { load: () => new Promise(resolve => { finish = resolve; }) },
     selectChapter: ch => calls.push(ch),
   });
@@ -162,6 +162,23 @@ test('慢載中改日期、登入世代、歸屬、擋板、完成狀態或開�
   assert.deepEqual(t.calls, ['ready', 'focus']);
   t.ctx._finalizing = 1;
   assert.equal(await t.ctx.openChapter('slow'), 'stale');
+  t.ctx._finalizing = null; t.ctx._ownerDrifted = () => true;
+  assert.equal(await t.ctx.openChapter('ready'), 'stale', '別的分頁換了人：不換章');
+  assert.deepEqual(t.calls, ['ready', 'focus']);
+});
+
+test('慢載或重試途中別的分頁換了人：不換章、提示一次；已被取代的舊請求不提示', async () => {
+  const lab2 = () => { const t = chapterLab(); t.toast = 0; t.ctx._ownerToast = () => { t.toast++; }; return t; };
+  const a = lab2(), slow = a.ctx.openChapter('slow');
+  a.switchOwner(); a.ctx._ownerDrifted = () => true; a.finish();
+  assert.equal(await slow, 'stale'); assert.deepEqual(a.calls, []); assert.equal(a.toast, 1);
+  const b = lab2(); b.ctx.ContentStore.load = async () => ({ ok: false });
+  assert.equal(await b.ctx.openChapter('slow'), 'failed');
+  b.switchOwner(); b.ctx._ownerDrifted = () => true; b.button.onclick(); await null;
+  assert.deepEqual(b.calls, []); assert.equal(b.toast, 1);
+  const c = lab2(), old = c.ctx.openChapter('slow');
+  await c.ctx.openChapter('ready'); c.switchOwner(); c.ctx._ownerDrifted = () => true; c.finish();
+  assert.equal(await old, 'stale'); assert.deepEqual(c.calls, ['ready']); assert.equal(c.toast, 0);
 });
 
 test('慢卷逾時中止兩次，整包逾時不拋例外，之後重試不重複注入', async () => {
@@ -244,7 +261,7 @@ for (const withIndex of [true, false]) {
       renderAvatar() { assert.fail('載入器未就緒，不得進入一般開章流程'); },
     });
     // 同步標籤先執行，之後依序模擬 defer 的目錄、載入器缺檔、app 啟動。
-    const tags = html.slice(html.indexOf('<script src="core.js?'), html.indexOf('<script src="app.js?'));
+    const tags = html.slice(html.indexOf('<script src="core.js?'), html.indexOf('<script src="app.web.js?'));
     for (const m of tags.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(m[1], ctx);
     if (withIndex) Object.assign(ctx, { GAME_VERSION: '1', CHAPTER_INDEX: [{ chapter: 7 }] });
     vm.runInContext(app.slice(app.indexOf('let _openSeq'), app.indexOf('function selectChapter(ch)')), ctx);
@@ -365,12 +382,12 @@ test('書卷慢載保留進度，切換書卷或關閉後舊請求不重畫，�
   vm.runInContext(app.slice(app.indexOf('function renderBookDetail('), app.indexOf('// ── 分享次數')), ctx);
   ctx.renderBookDetail('A');
   assert.match(body.html, /1 \/ 1/);
-  assert.equal(title.textContent, '+ A');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ A');
   const stale = finish;
   ctx.renderBookDetail('B');
   stale({ ok: false });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(title.textContent, '+ B');
+  assert.equal(title.innerHTML.replace(/<[^>]+>/g, ''), '+ B');
   assert.equal(retry, undefined);
   visible = false;
   finish({ ok: false });

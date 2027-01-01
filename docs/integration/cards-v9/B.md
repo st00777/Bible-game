@@ -1,6 +1,6 @@
 # 介面卡 B｜共用底層：首頁通知與換裝（B1）、視窗無障礙（B2）、CC 先拆的函式（B-CC）
 
-> 狀態：**B-CC 已生效（2026-12-28 James 同意啟動 B）**；B1 等 B-CC 經叩叩覆核通過並合併後生效，B2 接在 B1 後。這一輪只到預覽站，正式站另問 James。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
+> 狀態：B-CC、B1 已審過合併（12/29，[B1 複審](../home-changed-b1-review.md)）；**B2 已審過合併（12/29，[B2 複審](../dialog-a11y-b2-review.md)）**，**三包已於 12/29 上正式站（`main` 440df5d，版號 2026.12.29），自動與真機終驗都過（James 12/30）**，見[上線卡](../../release-card-b-2026-12-29.md)。常設規則 [`team-and-handoff.md`](../../agents/team-and-handoff.md)；總表 [`README.md`](README.md)。
 > 行為以 `dev` 9f62453 為準；存檔修復、A 合併後會移動，請用函式名與唯一字串定位。
 
 ## 1. 起點
@@ -10,7 +10,7 @@
 | 固定方向 | 第 9 版（試作 `4441d17`、交接 `7d78eee`）是設計基準，不合併、不複製它的計分、假帳號、存檔、AI、求助、測試入口。這一包**舊畫面看不出差別** |
 | 底 | A 的過渡組合（A2＋A3＋A4，仍讀整份內容檔）已合併、已上線的最新 `dev`。B 沒有用到分卷，不必等分卷公開；但驗收要用 `whole`，並在本機用 `split` 跑一次 |
 | 順序 | **B-CC（CC）→ B1（叩叩）→ B2（叩叩，疊在 B1 上）**，三個合成同一版上線 |
-| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → 先對 B1，B1 合併後改對 `dev` |
+| 分支 | `fix/p8b-session-split`（CC）；`codex/p8b1-home-notify` → `dev`；`codex/p8b2-dialog-a11y` → B1 已合併，直接從最新 `dev` 開、對 `dev` |
 | 已經做好、不要重做 | 每章一份默想草稿（`keepReflDraft`／`restoreReflDraft`，只在記憶體、按人＋章）；日期不符時收起內容（`syncDayMismatch`） |
 
 ## 2. 可以動的（叩叩）
@@ -18,7 +18,7 @@
 | 包 | 檔案與函式 |
 |---|---|
 | B1 | `app.js`：新增 `homeChanged`、`onHomeChanged`、`applyWear`；改 `refreshHome`、`saveWardrobe`、`markAsRead` 與 `unlockAllItems` 裡的重畫那一行；第 3 節列出的紅區重畫行。`test/home-changed.test.js`（新） |
-| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新） |
+| B2 | `app.js`：`openOverlay`、`closeOverlay`、`renderAchievementCard` 結尾兩行、新增 `_syncDialogs`、`_topDialog`。`bible-game-v2.html`：19 個 `.overlay` 與 `#month-picker-overlay` 的對話框標記屬性。`test/dialog-a11y.test.js`（新）。複審時 CC 另加：容器不畫框的一條 CSS、`closeMoreMenu` 把焦點還給「⋯」、隔離預覽建置器的比對字串 |
 
 ## 3. 不可以動，以及紅區裡允許替換的重畫行
 
@@ -79,6 +79,20 @@
 
 第 4–6 項的埋點意義會變，CC 同時寫 `docs/metric-changelog.md`：新版「送默想」不等於「看了 AI」。
 
+**實際接口（B-CC 已做，B1、C2b 照這裡用；和上表不同時以這裡為準）**
+
+- `askCompanion(onSaved)`：`onSaved(where)` 在默想存好、開始等 AI 時呼叫。回 `ok`、`fallback` 以外的，都沒有回應可以顯示。`_reflSentText`＝目前這一則回應針對的那一版文字；和輸入欄不同就要標「針對你前一版寫的」。
+- **離開閱讀畫面時，C2b 要自己呼叫 `cancelCompanion()`**。退出焦點模式不會取消（舊畫面離開後回應仍會出現在下方，維持原樣）。
+- `completeChapter()` 的 `reason`：`''` 成功、`done` 早已完成或途中在別處完成（沒有發獎，不會交出領獎畫面）、`choice` 情境題沒確認、`busy`、`cancelled` 玩家選回去寫、`save-failed`、`moved` 換了章或人，或登入還沒確認完（最先判斷，優先於 `done`；確認後再按一次即可）。
+- 寫過默想又清空再完成，一定先問一次；切到別章再回來也記得。
+- `setRewardPresenter(fn)`：`fn` 要同步畫好；丟例外就退回原本的領獎畫面。畫面拆掉要呼叫 `setRewardPresenter(null)`，成就才會放行。
+- **換章以前先呼叫 `leaveReward()`**。直接換章只會放行成就與個人資料提問，不送 `reward_close`、不離開焦點模式。
+- 換人時，排隊中、正在播的成就與提問全部收掉，不必由畫面處理；**新領獎畫面本身要自己收掉**，此時不要呼叫 `leaveReward()`（會直接返回）。
+- 這一章在別處完成時，還沒存的那一版會自動存進默想歷史並留在輸入欄；`completeChapter()` 回 `done` 之後，同一畫面再改的字不會再存，C2b 收到就要換成已完成的樣子；C2b 不必另外補存，但換章一定要走 `openChapter()`。別的分頁換了人、這一頁還沒跟上時，`openChapter()` 會提示並回 `stale`，畫面不要自己先換。
+- `finalizeCompletion()` 只有真的在這一頁完成才回 `true`。
+- `homeChanged('sync')` 每一輪同步各一次；第二輪還在跑時，第一輪的就會先到。
+- `saveStateNow()` 還有第七種值 `'partial'`（進度和默想都存好，但那一章雲端早有一筆沒留下文字的紀錄）；文字一樣用 `SAVE_TEXT`。
+
 ### 4.4 B2：視窗規則
 
 1. **開著**：視窗有 `role="dialog"`、`aria-modal="true"`、名稱；焦點移到視窗容器（不是輸入框，免得手機鍵盤跳出來）。
@@ -120,11 +134,16 @@
 
 | 測試 | 怎麼處理（不減任何斷言） |
 |---|---|
-| `main-doc-sync.test.js` | 它切函式原文來跑，假環境的空函式清單要加 `homeChanged`、`onHomeChanged`。`saveWardrobe` 兩條測試照跑，並加測直接呼叫 `applyWear`。`submitReflection`、`completeDevotional` 的切段起訖由 CC 在 B-CC 換 |
+| `main-doc-sync.test.js` | 它切函式原文來跑，假環境的空函式清單要加 `homeChanged`、`onHomeChanged`（`_tellHome` 已有）。`saveWardrobe` 兩條測試照跑，並加測直接呼叫 `applyWear`。`submitReflection`、`completeDevotional` 的切段起訖由 CC 在 B-CC 換 |
 | `phase7-save-contract.test.js` | 沿用同一個假環境。把裡面手寫的「正確寫法」換成真的 `applyWear`，結果要相同 |
 | `refl-draft.test.js`、`day-mismatch.test.js` | 不換 |
 | `a1-book-detail.test.js` | 假的 `openOverlay` 照舊 |
 | `isolated-preview.test.js` | B-CC 若動到 AI 或 LINE 的 `fetch` 那一行，隔離建置的替換規則由 CC 一起改 |
+
+**B2 另外兩條**（B1 複審後加）：
+
+- 補 B1 的三處通知接線測試：刪掉 `homeChanged('complete')`、`homeChanged('reset')`、`homeChanged('tab')` 任何一行，`npm test` 都要失敗。可加在 `test/home-changed.test.js`，或用現有的假環境；只加測試，不改那三個函式。
+- 其他測試切到 `openOverlay`、`closeOverlay` 原文而缺少替身時，可以補替身，斷言不減，並在 PR 列出來。
 
 每一組新測試各附一次「故意改壞，有抓到」。
 
@@ -134,7 +153,7 @@
 
 ## 8. 交件
 
-team-and-handoff 第 6 節全部；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
+team-and-handoff 第 6 節全部；分卷首次下載量（B2 後是 302,589 B，已過提醒線；320,000 B 失敗，不可調高門檻）；B1 附「所有重畫呼叫點」清單（換了哪些、哪些沒換、為什麼）；B2 附 20 個視窗的焦點紀錄。真機讀屏由 James 在 D 做，照實寫「未驗」。
 
 ## 9. 已答完
 

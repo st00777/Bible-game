@@ -1,63 +1,88 @@
 #!/usr/bin/env node
-// 美術清單原型（第七階段，2026-12-23）：新增一章的畫只加資料與圖檔，不改程式。
-// 用法：node tools/phase7/art-manifest.js --from-lab <實驗站版本資料夾> <輸出.json>   從叩叩寫死在程式裡的表轉出來
-//       node tools/phase7/art-manifest.js --check <清單.json> [圖檔資料夾]              檢查（給發布前用）
-// 清單只管「長什麼樣子」：不放經文、不放玩家資料，也不是裝備編號。缺圖＝用通用圖或圖示，不擋發布。
+// node tools/phase7/art-manifest.js --check [清單.json] [專案根目錄]
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.join(__dirname, '..', '..');
-const POSES = ['sit', 'stand'], MAX_PLATE = 250 * 1024, MAX_PART = 40 * 1024;
-function game() {
-  const w = { console: { log() {}, warn() {}, error() {} } }; w.globalThis = w; w.self = w; vm.createContext(w);
-  ['schedule.js', 'content.js', 'core.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8') + (f === 'content.js' ? ';Object.assign(globalThis,{CHAPTERS,BOOKS});' : ''), w));
-  return w;
-}
-const gearOf = w => w.CHAPTERS.flatMap(c => [c.baseItem, c.bonusItem].map(d => ({ ...w.resolveItem(d, 'n'), chapter: c.chapter }))).concat(...['m', 'f', 'n'].map(g => w.starterItems(g)));
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const limits = { 章畫:250000, 閱讀圖:250000, 封面:250000, 改版卡:250000,
+  人物:40960, 道具:20000, 章印:20000, 裝備圓章:20000, 封面小圖:25000 };
+const exceptions = { 'img/home/dawn.webp':471092, 'img/home/leaf/stand0.webp':43692 };
+const active = list => list.圖.filter(r => r.現況 === '已在 integration/home');
 
-function fromLab(dir) {
-  const c = vm.createContext({ location: { search: '?day=30' }, URLSearchParams, console });
-  ['catalog', 'rules', 'achievements', 'model', 'world'].forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), c));
-  const t = JSON.parse(vm.runInContext('JSON.stringify({plates,studies,scenes,locales,stylesByName,files:Object.fromEntries(Object.keys(plates).map(k=>[k,fileOf(k)]))})', c));
-  const m = { v: 1, plates: {}, chapters: {}, gear: {} }, note = { 同圖不同造型: [], 內容檔查無: [] };
-  for (const [id, [pose, x, y, h, focus, light, edge]] of Object.entries(t.plates)) m.plates[id] = { file: t.files[id], pose, foot: [x, y], height: h, focus, light, edge };
-  const add = (k, plate, title, alt, look) => { if (k !== 'PSA23' && !m.chapters[k]) m.chapters[k] = { plate, title, alt, look }; };
-  for (const [k, [, plate, title, alt, , look]] of Object.entries(t.studies)) add(k, plate, title, alt, look);
-  for (const [k, [plate, title, alt, look]] of Object.entries(t.scenes)) add(k, plate, title, alt, look);
-  for (const [k, [plate, title]] of Object.entries(t.locales)) add(k, t.plates[plate] ? plate : 'hero', title, '', '');   // 只有圖與標題，替代文字待補
-  // 裝備造型：正式存檔只存圖示，所以鍵是「部位|圖示」。同圖不同名、造型不同 → 不能用名稱分，列出來由美術決定共用哪一張
-  const w = game(), seen = {};
-  for (const i of gearOf(w)) { const s = (t.stylesByName[i.slot] || {})[i.name]; if (s) (seen[`${i.slot}|${i.emoji}`] ??= new Set()).add(s); }
-  for (const [k, set] of Object.entries(seen)) { m.gear[k] = [...set][0]; if (set.size > 1) note.同圖不同造型.push(`${k}：${[...set].join('、')}`); }
-  const names = new Set(gearOf(w).map(i => `${i.slot}|${i.name}`));
-  for (const [slot, o] of Object.entries(t.stylesByName)) for (const n of Object.keys(o)) if (!names.has(`${slot}|${n}`)) note.內容檔查無.push(`${slot}|${n}`);
-  return { m, note };
-}
-function check(m, imgDir) {
-  const w = game(), err = [], warn = [], gear = gearOf(w), combos = new Set(gear.map(i => `${i.slot}|${i.emoji}`));
-  if (m.v !== 1) err.push('v 必須是 1');
-  for (const [id, p] of Object.entries(m.plates)) {
-    if (!POSES.includes(p.pose)) err.push(`${id}：姿勢 ${p.pose} 沒有定裝圖`);
-    if (!Array.isArray(p.foot) || p.foot.some(n => typeof n !== 'number' || n < 0 || n > 130) || !(p.height > 0 && p.height <= 100)) err.push(`${id}：站位數字不合理`);
-    if (imgDir) { const f = path.join(imgDir, p.file); if (!fs.existsSync(f)) warn.push(`${id}：缺圖檔 ${p.file}（會退回通用圖）`); else if (fs.statSync(f).size > MAX_PLATE) err.push(`${id}：圖超過 250 KB`); }
+function chapters(rows) {
+  const scenes = {}, poses = {}, panels = [];
+  for (const row of rows.filter(r => r.用途 === '章畫')) {
+    const id = path.basename(row.檔名,'.webp').replace(/^olive-tree$/, 'tree');
+    const p = row.站位;
+    if (p === '三格直接排，不疊旅人') {
+      assert.match(id,/^home-[012]$/);
+      assert.equal(row.文字.length,1);
+      panels[Number(id.at(-1))] = row.文字[0];
+      continue;
+    }
+    assert.ok(['sit','stand'].includes(p.姿勢) && p.腳的位置.length === 2 &&
+      p.腳的位置.every(n => Number.isFinite(n) && n >= 0 && n <= 130) &&
+      p.人物高 > 0 && p.人物高 <= 100, id);
+    poses[id] = [p.姿勢,...p.腳的位置,p.人物高,p.畫面焦點,p.光線,p.前景];
+    assert.ok(row.文字.length,id);
+    for (const t of row.文字) {
+      assert.ok(!scenes[t.章],t.章);
+      scenes[t.章] = [id,t.標題,t.替代文字,t.看畫提示];
+    }
   }
-  for (const [k, c] of Object.entries(m.chapters)) {
-    if (!w.getChapter(k) || w.chapterKey(w.getChapter(k).chapter) !== k) err.push(`章 ${k}：內容檔沒有這一章`);
-    if (!m.plates[c.plate]) err.push(`章 ${k}：找不到圖 ${c.plate}`);
-    if (!String(c.title || '').trim()) err.push(`章 ${k}：缺標題`);
-    if (!String(c.alt || '').trim()) warn.push(`章 ${k}：缺替代文字，讀屏聽不到畫面內容（發布前要補）`);
-    if (!String(c.look || '').trim()) warn.push(`章 ${k}：缺看畫提示`);
-    if (/[「」]/.test(`${c.title}${c.alt}${c.look || ''}`)) err.push(`章 ${k}：有引號，疑似經文引語（沒加引號的經文機器抓不到，由主編審）`);
-  }
-  for (const k of Object.keys(m.gear)) if (!combos.has(k)) warn.push(`裝備 ${k}：現行內容沒有這個圖示`);
-  const slots = s => [...combos].filter(k => k.startsWith(s + '|')), has = s => slots(s).filter(k => m.gear[k]).length;
-  const pieces = gear.filter(i => i.chapter !== 'starter');
-  return { err, warn, 統計: { 章數: w.CHAPTERS.length, 有章畫設定: Object.keys(m.chapters).length, 標題與替代文字與提示齊全: Object.values(m.chapters).filter(c => [c.title, c.alt, c.look].every(x => String(x || '').trim())).length, 這些章用到的底圖: new Set(Object.values(m.chapters).map(c => c.plate)).size, 圖示組合: combos.size,
-    有造型的組合: Object.fromEntries(['hat', 'body', 'hand', 'bg'].map(s => [s, `${has(s)}/${slots(s).length}`])), 章節裝備有造型: `${pieces.filter(i => m.gear[`${i.slot}|${i.emoji}`]).length}/${pieces.length}` } };
+  assert.equal(panels.length,3);
+  const { 標題,看畫提示 } = panels[2];
+  for (const t of panels) assert.deepEqual([t.章,t.標題,t.看畫提示],['COL3',標題,看畫提示]);
+  assert.ok(!scenes.COL3);
+  scenes.COL3 = ['home-2',標題,panels.map(t => t.替代文字),看畫提示];
+  return { scenes,poses };
 }
-module.exports = { fromLab, check, game, gearOf };
+
+function check(root,list = JSON.parse(fs.readFileSync(path.join(root,'docs/integration/art-list-v9.json')))) {
+  const rows = active(list), files = rows.map(r => r.檔名).sort();
+  const actual = ['img/home','img/reader'].flatMap(dir =>
+    fs.readdirSync(path.join(root,dir),{ recursive:true,withFileTypes:true })
+      .filter(e => !e.isDirectory()).map(e => path.relative(root,path.join(e.parentPath,e.name))));
+  for (const f of actual) assert.ok(files.includes(f),'清單外檔案 ' + f);
+  for (const f of files) assert.ok(actual.includes(f),'缺檔 ' + f);
+  assert.equal(new Set(files).size,files.length,'重複檔名');
+  const warnings = new Set();
+  let cloud = 0;
+  for (const r of rows) {
+    const f = r.檔名, bytes = fs.readFileSync(path.join(root,f));
+    assert.equal(bytes.length,r.大小,'大小 ' + f);
+    assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0,12),r.指紋,'指紋 ' + f);
+    if (exceptions[f]) assert.equal(bytes.length,exceptions[f],f);
+    else assert.ok(bytes.length > 0 && bytes.length <= limits[r.用途],'上限 ' + f);
+    assert.doesNotMatch(JSON.stringify(r),/待主編/,f);
+    for (const t of r.文字 || []) {
+      assert.match(t.章,/^[1-3]?[A-Z]{2,3}[1-9]\d{0,2}$/,f);
+      assert.ok(t.替代文字.trim(),f);
+      if (r.用途 === '章畫') assert.ok(t.標題.trim() && t.看畫提示.trim(),f);
+      if (/[「」『』]/.test(t.標題 + t.看畫提示)) warnings.add(t.章 + ' 標題或提示含引號');
+      if (r.用途 === '閱讀圖' && t.章 === 'NUM9') cloud += bytes.length;
+    }
+  }
+  assert.ok(cloud <= 250000,'民 9 三層合計');
+  const { scenes,poses } = chapters(rows);
+  assert.ok(files.includes(list.通用圖.檔名));
+  assert.deepEqual(list.統計,{ 同意的圖:list.圖.length, 已在整合分支:rows.length,
+    沒帶進來:list.圖.length-rows.length, 有專屬章畫的章:Object.keys(scenes).length,
+    共用底圖代碼:new Set(Object.values(scenes).map(s => s[0])).size });
+  return { rows,scenes,poses,warnings };
+}
+
+module.exports = { check,active,chapters };
 if (require.main === module) {
-  const [mode, a, b] = process.argv.slice(2);
-  if (mode === '--from-lab') { const { m, note } = fromLab(path.resolve(a)); fs.writeFileSync(b, JSON.stringify(m, null, 1) + '\n'); console.log('已寫入', b, JSON.stringify(note)); }
-  else if (mode === '--check') { const r = check(JSON.parse(fs.readFileSync(a, 'utf8')), b && path.resolve(b)); r.err.forEach(x => console.log('✖', x)); r.warn.forEach(x => console.log('⚠', x)); console.log(JSON.stringify(r.統計)); process.exit(r.err.length ? 1 : 0); }
-  else { console.log('用法見檔頭'); process.exit(2); }
+  const [mode,file,root = path.resolve(__dirname,'../..')] = process.argv.slice(2);
+  if (mode !== '--check') process.exit(2);
+  try {
+    const result = check(root,file ? JSON.parse(fs.readFileSync(file)) : undefined);
+    for (const note of result.warnings) console.warn('提醒',note);
+    console.log('通過',result.rows.length,'張',Object.keys(result.scenes).length,'章');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

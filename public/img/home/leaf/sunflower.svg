@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 227">
+ <defs>
+ <linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#fffabc"/><stop offset=".4" stop-color="#ffc83f"/><stop offset="1" stop-color="#af3c13"/></linearGradient>
+ <radialGradient id="seed"><stop stop-color="#2e1821"/><stop offset=".7" stop-color="#874223"/><stop offset="1" stop-color="#341925"/></radialGradient>
+ <path id="p" d="M60 60Q35 39 60 1Q84 37 60 60" fill="url(#gold)" stroke="#793f12" stroke-width="1.4"/>
+ <g id="a"><use href="#p"/><use href="#p" transform="rotate(30 60 60)"/><use href="#p" transform="rotate(60 60 60)"/></g>
+ </defs>
+ <path d="M51 61Q91 112 45 225" stroke="#403517" stroke-width="10" fill="none"/><path d="M51 61Q91 112 45 225" stroke="#94a03f" stroke-width="5" fill="none"/>
+ <path fill="#849644" stroke="#3f4019" stroke-width="3" d="M62 167Q21 175 4 118Q55 114 62 167 M65 151Q61 113 115 97Q111 140 65 151"/>
+ <use href="#a"/><use href="#a" transform="rotate(90 60 60)"/><use href="#a" transform="rotate(180 60 60)"/><use href="#a" transform="rotate(270 60 60)"/>
+ <circle fill="url(#seed)" cx="60" cy="60" r="29"/><circle fill="none" stroke="#eca64d" stroke-dasharray="3 5" stroke-width="5" cx="60" cy="60" r="22"/>
+</svg>
