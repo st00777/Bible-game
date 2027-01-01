@@ -132,7 +132,7 @@
 | 外連旁提醒 | 離開後頁面可能重新載入，還沒存下的默想會消失。 |
 | 回到原位 | 已回到剛才讀到的地方。 |
 
-章畫的標題、替代文字、看畫提示：見 [`home-leaf-texts.md`](../home-leaf-texts.md)。
+章畫的標題、替代文字、看畫提示：見 [`art-list-v9.json`](../art-list-v9.json) 每張圖的「文字」（C5 起併入，`node tools/phase7/art-manifest.js --check` 核對）。
 
 ## 6. 會擋下的測試
 

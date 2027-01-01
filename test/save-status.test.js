@@ -20,7 +20,7 @@ function world({ uid = 'u1' } = {}) {
   const w = {
     ...core, console: { warn() {} }, setTimeout: () => 1, clearTimeout() {}, Promise, JSON, Object, Map, Set, Math, Date, String,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { if (net.full) throw new Error('quota'); store.set(k, String(v)); }, removeItem: k => store.delete(k) },
-    document: { getElementById: el }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
+    document: { getElementById: el, body: { classList: { contains: () => false } } }, location: { reload: () => calls.push('reload') }, _loginBusy: m => { calls.push('busy:' + m); },
     currentUser: uid ? { uid } : null, selectedChapter: 'NUM4', _chapterSession: 1, _authSeq: 1, _localKept: true, _ownerVolatile: false, _memOwner: uid || 'guest', _mainDirty: false, _mainSaved: { uid: null, keys: new Set() },
     unlockedAchievements: {}, stateBelongsToCurrentUser: () => true, lastReflId: null, lastReflKey: null, _retryDelay: () => 1, SYNC_RETRY_MS: 1, _withTimeout: p => p, isChapterDone: () => false,
     flushReflPending: async () => {}, flushChapterPending: async () => {}, db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async d => { if (net.fail) throw new Error('denied'); net.ach = d; } }) }) }) }) },
@@ -83,7 +83,7 @@ test('舊的那次送達、補了默想的新版還在待送：不說已存好�
   const x = world(), s = () => x.run('saveStateNow()'); x.w._mainSaved = { uid: 'u1', keys: new Set(['NUM4']) };
   x.run(`watchChapterSave('NUM4', 'r1'); _reflCloud.add('u1|NUM4|r1'); _markSaved('u1', 'NUM4', 'create'); _writeChapterPending('u1', [${JSON.stringify(entry('NUM4', { hasReflection: true, reflId: 'r1' }))}])`);
   assert.equal(s(), 'phone'); x.run("_writeChapterPending('u1', [])"); assert.equal(s(), 'saved');
-  x.run("_saveWatch.saved.clear(); _markSaved('u1', 'NUM4', 'noop-notext')"); assert.equal(s(), 'partial'); assert.match(x.run('SAVE_TEXT.partial'), /日記裡看不到/);
+  x.run("_saveWatch.saved.clear(); _markSaved('u1', 'NUM4', 'noop-notext')"); assert.equal(s(), 'partial'); assert.match(x.run('SAVE_TEXT.partial'), /日記列表會先顯示那一筆/);
 });
 test('斷網時同一筆不重複排隊；默想超過上限時，減少仍寫得進去', async () => {
   const x = world(); let n = 0, go; const send = () => { n++; return new Promise(r => { go = r; }); }; x.w.send = send;
@@ -98,6 +98,8 @@ test('擋板：歸屬變回自己就收起來並重跑登入處理；都存好�
   drifted = false; x.w.currentUser = { uid: 'u2' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.length, settle.length], [1, 0], '歸屬先變回來、本頁還登入著別人：繼續擋，不能拿乙重跑登入');
   x.w.currentUser = { uid: 'u1' }; x.run('_checkDrift()'); assert.deepEqual([x.calls.at(-1), settle.join()], ['busy:null', 'u1']);
   drifted = true; x.run("reloadForOwner(); _chMem.u1 = []; _checkDrift()"); assert.equal(x.calls.at(-1), 'reload');
+  const g = world(); g.w.state = { setup: true }; let back = 0; Object.assign(g.w, { _ownerDrifted: () => false, _whoNow: () => 'guest', _memOwner: 'guest', currentUser: null, _homeBack: () => { back++; } });
+  g.run("_driftHeld = true; _checkDrift()"); assert.equal(back, 1, '訪客沒有登入流程可跑，要直接讓新首頁掛回來');
 });
 test('登出與 LINE 登入前都先查「只在記憶體裡的進度」', () => {
   const src = between('async function _askLogout(', 'let _lineLoginPending = false;');

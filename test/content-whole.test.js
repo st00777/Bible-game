@@ -14,7 +14,7 @@ const html = read(page);
 test('提交頁是產生的 whole，只有排程與整包不帶版本；整包可換新，不綁完整指紋', () => {
   const files = siteFiles(undefined, 'whole');
   assert.ok(files.get(page).equals(Buffer.from(html)), '請重跑 node scripts/build-content.js --write-whole');
-  const order = ['core.js', 'schedule.js', 'content.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.js'];
+  const order = ['core.js', 'schedule.js', 'content.js', 'content-loader.js', 'shared/feedback-schema.js', 'app.web.js'];
   assert.deepEqual([...files.keys()].sort(), [page, ...order].sort());
   assert.doesNotMatch(html, /content\/|extra\.js/);
   const tags = [...html.matchAll(/<script\b([^>]*?)src="(?!https:)([^"]+)"([^>]*)>/g)];

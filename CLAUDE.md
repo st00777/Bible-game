@@ -13,7 +13,7 @@
 - 預覽站（Firebase preview channel，網址固定、每次部署自動延長 30 天）：`https://bible-game-bcb84--dev-01luz2yz.web.app/bible-game-v2.html` —— dev 分支預覽用，`bash deploy.sh channel dev` 部署（每次自動延長 30 天）。新版內部驗收在同站 `/next/`（假資料）：從 `integration/home` 線跑 `bash scripts/preview-next.sh deploy`；單獨部署 dev 會收掉它，要再跑一次
 - 🔴 **規則：發布後的玩家端終驗只對正式站進行。驗測試站等同未驗。**（James 2026-08-20 確認）終驗＝`bible-playtest` skill 自動 17 步＋`docs/playtest-checklist.md` 真機 8 步（2026-08-28 起）。
 **GitHub Repo**：`github.com/st00777/Bible-game`
-**目前版本**：`2026.12.31`（存檔遺失修復，PR #414，不彈公告）；更早：`2026.12.30`（默想輸入欄修正，PR #404）；`2026.10.16`（經文互動加固五項，PR #179、#180；10/23 同版號補第 4/7/8 項 PR #182，不升版號以免預告第三次彈出，James 2026-10-23 破例同意；前版 2026.10.12 互動第一週預告 PR #177。日期版號制 2026-06-05 起，最後語意版號 v2.16。更早近況見 docs/history/）
+**目前版本**：`2027.01.01`（新版首頁預設開、可在設定換回舊首頁，PR #423／#424，彈公告）；更早：`2026.12.31`（存檔遺失修復，PR #414，不彈公告）；`2026.12.30`（默想輸入欄修正，PR #404）；`2026.10.16`（經文互動加固五項，PR #179、#180；10/23 同版號補第 4/7/8 項 PR #182，不升版號以免預告第三次彈出，James 2026-10-23 破例同意；前版 2026.10.12 互動第一週預告 PR #177。日期版號制 2026-06-05 起，最後語意版號 v2.16。更早近況見 docs/history/）
 
 **核心定位**：James 原本開發給自己用的每日靈修輔助遊戲，後來推廣給大光教會會友；內容跟著全教會統一的讀經進度走。不是取代靈修，而是輔助靈修——建議玩家先讀完當天經文再來玩。牧區群組每天有人提醒靈修，但不限玩本遊戲（每人靈修方式不同），遊戲只是其中一種方式。（2026-12-10 James 更正：沒有「成人查經班」這個聚會，舊寫法有誤。）
 
@@ -38,6 +38,7 @@
 ```
 bible-game-v2.html      遊戲主體（結構與樣式；主邏輯已抽至 app.js）
 app.js                  遊戲主邏輯（2026-09-01 自 HTML 抽出；SDK 與本檔皆 defer）
+app.web.js              app.js 去掉註解的版本，頁面載的是這份；自動產生，不要手改
 schedule.js             讀經進度 SCHEDULE（日期→章節、合併日只在這裡；換進度＝整份換檔）
 content.js              靈修內容（每週更新這個）；末尾 validateContent() 五張表自檢
 core.js                 零 DOM 依賴的純邏輯（chapterKey／進度／日曆／完成計分…），Node 可測
@@ -56,7 +57,7 @@ LEARNING.md             開發學習筆記（踩坑紀錄）
 **重要原則**：
 - 每次更新靈修內容只需修改 `content.js`（第八階段 A 上線後，另要重新產生分卷）；記得改 `GAME_VERSION` 和 `VERSION_NOTES`
 - 機制邏輯在 `app.js`、結構樣式在 `bible-game-v2.html`；純規則（不碰 DOM／state）放 `core.js` 並補 `test/core.test.js`
-- 改完 `app.js`／`core.js`／`content-loader.js`／`shared/` 先跑 `node scripts/build-content.js --write-whole`（更新頁面上的檔案指紋）；只改內容或進度表不用
+- 改完 `app.js`／`core.js`／`content-loader.js`／`shared/` 先跑 `node scripts/build-content.js --write-whole`（更新 `app.web.js` 與頁面上的檔案指紋）；只改內容或進度表不用。`app.web.js` 合併衝突不要手解：先解好 `app.js` 與 HTML，再重跑這一行
 - 改完 HTML／app.js／content／shared 跑 `npm test`（含 HTML 標籤平衡、inline script 與 app.js 編譯檢查）
 
 ---

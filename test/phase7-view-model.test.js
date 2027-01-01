@@ -94,3 +94,52 @@ test('當天沒有可讀的章（沒排程，或有排程但內容還沒做）�
   SCHEDULE[d] = ['XXX1'];
   try { const v = V(base(), d); assert.equal(v.isToday, false); assert.ok(v.chapter && v.chapter !== 'XXX1', '正式版會回落到別天的章'); } finally { delete SCHEDULE[d]; }
 });
+
+test('深層凍結獨立快照，不能從裝備、成就或章節帶出私人資料', () => {
+  assert.equal(vm, require('../ui/home/view-model.js'));
+  const player = structuredClone(PLAYERS.D_完走一卷.state);
+  Object.assign(player, { uid: '私人', reflectionText: '私人', mood: '私人', choice: '私人', aiResponse: '私人' });
+  player.items[0].desc = '私人';
+  const before = structuredClone(player);
+  const snap = vm.buildHomeView(player, { today: '2027-01-01', achievements: ACH, uid: '私人' });
+  function check(value) {
+    if (value && typeof value === 'object') {
+      assert.ok(Object.isFrozen(value));
+      Object.values(value).forEach(check);
+    }
+  }
+  check(snap);
+  check(vm.chapterMemory(player, 'NUM20'));
+  assert.ok(snap.outfit.title.sources.length);
+  assert.equal(Reflect.set(snap.outfit.title.sources[0], 'name', '修改'), false);
+  assert.doesNotMatch(JSON.stringify(snap), /私人/);
+  assert.deepEqual(player, before);
+  assert.ok(!Object.isFrozen(player.items[0]));
+  player.items[0].name = '修改';
+  assert.notEqual(snap.items[0].name, '修改');
+});
+
+test('目錄模式可認章、合併日與數字章號，回顧經文等整章註冊才有', () => {
+  const js = require('node:vm');
+  const w = js.createContext({
+    SCHEDULE: { '2027-01-01': [10, 'NUM1'] },
+    CHAPTER_INDEX: [{ chapter: 10 }, { chapter: 'NUM1' }],
+    BOOKS: [{ key: 'ACT', entries: [10] }, { key: 'NUM', prefix: 'NUM', name: '民數記', entries: ['NUM1'] }],
+  });
+  js.runInContext(read('core.js'), w);
+  js.runInContext(read('ui/home/view-model.js'), w);
+  const model = w.JourneyHomeModel, p = base({ completed: { ACT10: '2027-01-01' } });
+  const v = model.buildHomeView(p, { today: '2027-01-01' });
+  assert.ok(v.isToday && v.lit);
+  assert.equal(v.chapter, 'NUM1');
+  assert.deepEqual(Array.from(v.todayChapters, c => [c.key, c.done]), [['ACT10', true], ['NUM1', false]]);
+  assert.equal(v.todayChapters[0].label, '使徒行傳 第10章');
+  const memory = () => model.chapterMemory(p, '10');
+  assert.equal(memory().contentReady, false);
+  assert.equal(memory().verse, '');
+  assert.equal(memory().verseRef, '');
+  w.registerChapters([{ chapter: 10, verse: '合成文字', verseRef: '合成出處' }]);
+  assert.equal(memory().contentReady, true);
+  assert.equal(memory().verse, '合成文字');
+  assert.equal(memory().verseRef, '合成出處');
+});

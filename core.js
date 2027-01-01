@@ -252,11 +252,12 @@
     if (nextXp >= 100) { nextLevel++; nextXp = 10; }
     return { xp: nextXp, level: nextLevel };
   }
+  // 完成這一章加多少 XP：寫了默想 35、沒寫 20。領獎畫面只拿來顯示，和計分同一個數字
+  function completionXp(hasBonus) { return hasBonus ? 35 : 20; }
   function computeCompletion({ data, chapter, hasBonus, gender, xp, level, completed, dayChapters, today }) {
     const newItem = { ...resolveItem(data.baseItem, gender), chapter };
     const bonusItem = hasBonus ? { ...resolveItem(data.bonusItem, gender), chapter } : null;
-    // xp / 升級：有默想 +35、無 +20
-    const { xp: nextXp, level: nextLevel } = applyXp(xp, level, hasBonus ? 35 : 20);
+    const { xp: nextXp, level: nextLevel } = applyXp(xp, level, completionXp(hasBonus));
     // streak：合併日同日內若已完成另一章，第二章不重複 +streak（今日仍算一次靈修）
     const sameDayOtherChapters = dayChapters.filter(c => c !== chapter);
     const sameDayAlreadyDoneToday = sameDayOtherChapters.some(c => completed[chapterKey(c)] === today);
@@ -329,6 +330,8 @@
     return null;
   }
   const textOf = f => f && f.desc ? String(f.desc).trim() : '';
+  // 這件裝備在現行內容裡是哪一章的哪一件：'NUM9|base'；查不到回空字串。查出處用
+  function currentItemId(item) { const f = item && item.slot !== 'title' && findCurrentItem(item); return f ? f.id : ''; }
   // 畫面顯示用：這件裝備現在的經文；查不到來源回空字串
   function currentItemVerse(item) { return textOf(findCurrentItem(item)); }
   // 送 AI 用：再排除已知有出入的
@@ -594,8 +597,8 @@
     chapterLabel, chapterFull, bookOfChapter,
     getScheduleChapters, findScheduleDate, isMakeupChapterOn,
     isChapterDoneIn, bookProgress, pickDefaultChapterFrom, dayContentMismatch, todayChapterFor,
-    STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, computeCompletion, escapeHtmlMyMsg,
-    totalDevotionDays, bestStreak, UNVERIFIED_ITEMS, currentItemVerse, verifiedItemVerse, equippedVerses,
+    STARTER_ITEMS, starterItems, TITLE_LADDER, titlesForBooks, titlesUnlockedBetween, nextTitle, resolveItem, applyXp, completionXp, computeCompletion, escapeHtmlMyMsg,
+    totalDevotionDays, bestStreak, UNVERIFIED_ITEMS, currentItemId, currentItemVerse, verifiedItemVerse, equippedVerses,
     chapterType, reviewChapters, choiceEmoji,
     interactKind, seededShuffle, interactLayout, interactSummary,
     REFL_PENDING_MAX, reflPendingKey, parseReflPending, addReflPending, removeReflPending,

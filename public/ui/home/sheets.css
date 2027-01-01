@@ -1,0 +1,95 @@
+/* 書卷介紹、曠野呼聲、我的留言：新首頁開著時換新樣式。只換外觀，結構、文字與送出動作都是原本那一份（2027-01-01） */
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) {
+  --bar: #081725; --gold: #ffdc94; --paper: #fbf4e4; --copy: #302f28; --muted: #655844; --source: #81491f; --accent: #15434b; --line: #937851; --wash: #f1e6cf;
+  --divider: color-mix(in srgb, var(--line) 55%, var(--paper));
+  --serif: 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+  --text: var(--copy); --text-soft: var(--muted);
+  color: var(--copy);
+}
+.sheet-new.sheet-night :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) {
+  --paper: #222e32; --copy: #f6ecd7; --muted: #d4c6ac; --source: #f4bf85; --accent: #a6dfd9; --line: #b49c7a; --wash: #303e42;
+}
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) .sh-e { display: none; }
+/* 整頁：深藍頁首＋紙 */
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay) { padding: 0; align-items: stretch; background: var(--bar); backdrop-filter: none; }
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay) .sheet {
+  max-width: 640px; height: 100% !important; max-height: none;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border: solid var(--bar); border-width: 0 5px; border-radius: 0; background: var(--paper);
+}
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) .sheet-handle { display: none; }
+.sheet-new #book-detail-overlay .sheet > div:nth-child(2), .sheet-new #feedback-overlay .sheet > div:nth-child(2), .sheet-new #my-msgs-overlay .sheet > div:nth-child(2), .sheet-new #my-msg-thread-overlay .thread-header {
+  position: sticky; top: 0; z-index: 3; flex: none; gap: 8px;
+  margin: 0 calc(0px - max(16px, env(safe-area-inset-right))) 16px calc(0px - max(16px, env(safe-area-inset-left))) !important;
+  padding: calc(4px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+  border-bottom: 1px solid #ffdc9440; background: var(--bar);
+}
+.sheet-new #book-detail-overlay .sheet-title, .sheet-new #feedback-overlay .sheet > div:nth-child(2) .sheet-title, .sheet-new #my-msgs-overlay .sheet-title, .sheet-new #my-msg-thread-overlay .sheet-title {
+  margin: 0; color: #fff4da; font-family: var(--serif); font-weight: 700; letter-spacing: .04em; text-align: left !important;
+}
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay) .sheet > div:nth-child(2) .sky-btn, .sheet-new #my-msg-thread-overlay .thread-header .sky-btn {
+  flex: none; min-width: 52px; min-height: 44px; padding: 6px 10px !important; border: 0; background: none; box-shadow: none; color: var(--gold); font-size: calc(16px * var(--fs-k)) !important; font-weight: 500;
+}
+/* 按鈕 */
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) :is(.green-btn, .sky-btn) { min-height: 48px; border-radius: 10px; font-size: calc(16px * var(--fs-k)); font-weight: 700; }
+.sheet-new :is(#feedback-overlay, #my-msg-thread-overlay, #feedback-login-prompt) .green-btn { border: 1px solid var(--accent); background: var(--accent); box-shadow: 0 3px 0 var(--line); color: var(--paper); }
+.sheet-new #my-msg-thread-overlay .green-btn:disabled { border-color: var(--line); background: var(--wash); box-shadow: none; color: var(--muted); }
+.sheet-new #feedback-overlay :is(#fb-my-msgs, #fb-thanks .sky-btn), .sheet-new #book-detail-body .sky-btn, .sheet-new #thread-body .sky-btn, .sheet-new #feedback-login-prompt .sky-btn { border: 1px solid var(--line); background: none; color: var(--accent); }
+.sheet-new #feedback-login-prompt .modal { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.sheet-new #feedback-login-prompt .sheet-title, .sheet-new #fb-thanks .sheet-title { color: var(--copy); font: 700 calc(22px * var(--fs-k))/1.4 var(--serif); }
+/* 書卷介紹 */
+.sheet-new .bd-section { margin: 0; padding: 4px 0 20px; border-radius: 0; background: none; box-shadow: none; }
+.sheet-new .bd-section + .bd-section { padding-top: 18px; border-top: 1px solid var(--divider); }
+.sheet-new .bd-section-title { color: var(--copy); font: 700 calc(var(--fs-body) + 5px)/1.5 var(--serif); }
+.sheet-new .bd-intro-summary { line-height: 1.85; }
+.sheet-new .bd-intro-lbl { margin: 16px 0 4px; color: var(--source); font-size: max(14px, calc(var(--fs-body) - 2px)); letter-spacing: .06em; }
+.sheet-new :is(.bd-intro-item, .bd-intro-row) { font-size: calc(var(--fs-body) - 1px); line-height: 1.75; }
+.sheet-new .bd-intro-item::before { color: var(--source); }
+.sheet-new .bd-intro-meta { border-top-color: var(--divider); }
+.sheet-new :is(.bd-progress-text, .bd-period, .bd-period-ref, .bd-lock-tag) { font-size: max(14px, calc(var(--fs-body) - 2px)); }
+.sheet-new .bd-chapter { border: 1px solid var(--line); background: none; color: var(--muted); font-size: max(14px, calc(var(--fs-body) - 2px)); }
+.sheet-new .bd-chapter.done { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.sheet-new .bd-item { padding: 10px 4px; border: 1px solid var(--divider); background: none; }
+.sheet-new .bd-item.owned { border-color: var(--line); background: var(--wash); }
+.sheet-new .bd-item-name { color: var(--muted); font-size: max(13px, calc(var(--fs-body) - 3px)); line-height: 1.35; }
+.sheet-new .bd-item.owned .bd-item-name { color: var(--copy); }
+.sheet-new.sheet-night .bd-item.silhouette .bd-item-emoji { filter: grayscale(1) brightness(1.4); }
+.sheet-new .bd-char { padding: 12px 14px; border-radius: 10px; background: var(--wash); box-shadow: none; }
+.sheet-new .bd-char-name { color: var(--copy); font: 700 calc(var(--fs-body) + 2px)/1.5 var(--serif); }
+.sheet-new .bd-period { border-top: 1px solid var(--divider); }
+.sheet-new .bd-period:first-of-type { border-top: 0; }
+.sheet-new .bd-lock-tag.on { background: var(--accent); color: var(--paper); }
+.sheet-new .bd-lock-tag.off { border: 1px solid var(--line); background: none; color: var(--muted); }
+.sheet-new .bd-cover { border-radius: 10px; box-shadow: none; }
+/* 曠野呼聲 */
+.sheet-new #feedback-overlay .sheet-sub, .sheet-new #my-msgs-overlay .sheet-sub { margin: 0 0 8px; font-size: calc(15px * var(--fs-k)); line-height: 1.7; text-align: left; }
+.sheet-new .fb-care { margin: 12px 0; padding: 12px 14px; border-left: 4px solid var(--source); background: var(--wash); color: var(--copy); font-size: calc(16px * var(--fs-k)); font-weight: 700; text-align: left; }
+.sheet-new .fb-label { margin: 22px 0 10px; color: var(--copy); font: 700 calc(18px * var(--fs-k))/1.5 var(--serif); }
+.sheet-new .fb-opt { min-height: 48px; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--accent); }
+.sheet-new .fb-opt span, .sheet-new .fb-opt-row > span:last-child { font-size: calc(15px * var(--fs-k)); }
+.sheet-new .fb-opt-row small { color: var(--muted); font-size: calc(14px * var(--fs-k)); }
+.sheet-new .fb-opt.sel { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.sheet-new .fb-opt.sel small { color: inherit; }
+.sheet-new #fb-want-reply-hint { color: var(--source) !important; font-size: calc(14px * var(--fs-k)) !important; }
+.sheet-new :is(.fb-textarea, .thread-input-area textarea) { border: 1px solid var(--muted); border-radius: 8px; background: var(--paper); color: var(--copy); }
+.sheet-new :is(.fb-textarea, .thread-input-area textarea):focus { border-color: var(--source); box-shadow: 0 0 0 2px var(--source); }
+.sheet-new :is(.fb-textarea, .thread-input-area textarea)::placeholder { color: var(--muted); }
+.sheet-new .thread-input-area textarea[readonly] { background: var(--wash); }
+.sheet-new :is(.fb-count, .thread-char-count, .thread-closed-hint) { font-size: calc(14px * var(--fs-k)); }
+.sheet-new .fb-verse-box, .sheet-new .thread-origin { border: 0; border-left: 4px solid var(--line); border-radius: 0; background: var(--wash); color: var(--copy); }
+/* 我的留言、對話 */
+.sheet-new .my-msg-card { border: 1px solid var(--line); border-radius: 10px; background: var(--wash); box-shadow: none; }
+.sheet-new :is(.my-msg-date, .my-msg-meta, .my-msg-preview, .my-msg-preview-empty, .my-msg-badge, .thread-origin-meta, .thread-time) { font-size: calc(14px * var(--fs-k)); }
+.sheet-new .my-msg-badge { border: 1px solid var(--line); background: none; color: var(--source); }
+.sheet-new .my-msg-badge-replied { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.sheet-new .my-msg-badge-closed { color: var(--muted); }
+.sheet-new #my-msg-thread-overlay .thread-header .my-msg-badge { border-color: var(--gold); background: none; color: var(--gold); }
+.sheet-new .thread-msg { max-width: 86%; }
+.sheet-new .thread-bubble { font-size: calc(16px * var(--fs-k)); line-height: 1.7; box-shadow: none; }
+.sheet-new .thread-bubble-player { background: var(--accent); color: var(--paper); }
+.sheet-new .thread-bubble-admin { border: 1px solid var(--line); background: var(--wash); color: var(--copy); }
+.sheet-new .thread-origin-text { font-size: calc(16px * var(--fs-k)); }
+.sheet-new .thread-input-area { border-top-color: var(--divider); }
+.sheet-new #my-msgs-list > div:first-child { font-size: calc(14px * var(--fs-k)) !important; }
+.sheet-new .fb-opt-row > span:last-child { line-height: 1.45; }
+.sheet-new :is(#book-detail-overlay, #feedback-overlay, #my-msgs-overlay, #my-msg-thread-overlay, #feedback-login-prompt) :is(.sheet-title, .fb-opt-row small) { text-wrap: balance; }
