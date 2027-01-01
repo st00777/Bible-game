@@ -92,7 +92,7 @@ function page(start,guide,overrides) {
 for (const [upgrade,isGuest,title,copy] of [
   [true,false,'畫面換新了','走過的路都帶過來了。'],
   [true,true,'畫面換新了','這個瀏覽器裡的進度還在。'],
-  [false,true,'一起翻開第一頁','到首頁按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。']
+  [false,true,'一起翻開第一頁','等一下到首頁，按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方之後慢慢看。']
 ]) test('welcome upgrade='+upgrade+' guest='+isGuest,() => {
   const x = page('welcome',Object.freeze({upgrade,isGuest,days:365,chapters:81,items:12}));
   const h = x.all('h1')[0], img = x.all('img')[0];

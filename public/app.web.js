@@ -1659,15 +1659,15 @@ const ACHIEVEMENTS = [
   {key:'comeback',name:'重回羊圈',desc:'第1次補讀',emoji:'🐑',tier:'bronze',verse:'「你們中間誰有一百隻羊失去一隻，不把這九十九隻撇在曠野、去找那失去的羊，直到找著呢？」',verseRef:'—— 路加福音 15:4',
    check:()=>(cachedStats.makeupCount||0)>=1},
 
-  {key:'first_read',name:'認真讀經',desc:'第1次點閱讀完整章節',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生；給我作見證的就是這經。」',verseRef:'—— 約翰福音 5:39',
+  {key:'first_read',name:'認真讀經',desc:'第1次讀完整章',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生；給我作見證的就是這經。」',verseRef:'—— 約翰福音 5:39',
    check:()=>(cachedStats.readCount||0)>=1},
   {key:'first_reflection',name:'初次默想',desc:'第1次填寫默想',emoji:'💭',tier:'bronze',verse:'「惟喜愛耶和華的律法，晝夜思想，這人便為有福！」',verseRef:'—— 詩篇 1:2',
    check:()=>(cachedStats.reflectionCount||0)>=1},
-  {key:'read_10',name:'讀經達人',desc:'累計閱讀完整章節10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的，叫屬神的人得以完全，預備行各樣的善事。」',verseRef:'—— 提摩太後書 3:16-17',
+  {key:'read_10',name:'讀經達人',desc:'累計讀完整章10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的，叫屬神的人得以完全，預備行各樣的善事。」',verseRef:'—— 提摩太後書 3:16-17',
    check:()=>(cachedStats.readCount||0)>=10,progress:()=>`${Math.min(cachedStats.readCount||0,10)}/10`},
   {key:'reflect_10',name:'默想成習',desc:'累計填寫默想10次',emoji:'🙏',tier:'silver',verse:'「這些事你要殷勤去做，並要在此專心，使眾人看出你的長進來。」',verseRef:'—— 提摩太前書 4:15',
    check:()=>(cachedStats.reflectionCount||0)>=10,progress:()=>`${Math.min(cachedStats.reflectionCount||0,10)}/10`},
-  {key:'read_30',name:'聖經行者',desc:'累計閱讀完整章節30次',emoji:'🏅',tier:'gold',verse:'「少年人用甚麼潔淨他的行為呢？是要遵行你的話！」',verseRef:'—— 詩篇 119:9',
+  {key:'read_30',name:'聖經行者',desc:'累計讀完整章30次',emoji:'🏅',tier:'gold',verse:'「少年人用甚麼潔淨他的行為呢？是要遵行你的話！」',verseRef:'—— 詩篇 119:9',
    check:()=>(cachedStats.readCount||0)>=30,progress:()=>`${Math.min(cachedStats.readCount||0,30)}/30`},
   {key:'reflect_30',name:'默想深耕',desc:'累計填寫默想30次',emoji:'🌾',tier:'gold',verse:'「耶和華啊，我仰望你！主－我的神啊，你必應允我！」',verseRef:'—— 詩篇 38:15',
    check:()=>(cachedStats.reflectionCount||0)>=30,progress:()=>`${Math.min(cachedStats.reflectionCount||0,30)}/30`},
@@ -1893,16 +1893,19 @@ async function checkAchievements() {
   }
 }
 
-function renderAchievementCard(a, isReview) {
-  const tierLabel = { bronze:'🥉 銅級', silver:'🥈 銀級', gold:'🥇 金級' }[a.tier];
+
+function renderAchievementCard(got, isReview) {
+  const list = [].concat(got), many = list.length > 1;
+  const tierName = { bronze:'🥉 銅級', silver:'🥈 銀級', gold:'🥇 金級' };
   const reviewTag = isReview ? '<div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-bottom:8px;letter-spacing:0.1em;">✨ 回顧解鎖時刻</div>' : '';
   document.getElementById('ach-unlock-content').innerHTML = `
-    ${reviewTag}
+    ${reviewTag}${many ? `<div class="ach-unlock-count">得到 ${list.length} 個成就</div>` : ''}
+    ${list.map(a => `<div class="${many ? 'ach-unlock-many' : ''}">
     <div class="ach-unlock-emoji">${a.emoji}</div>
-    <div class="ach-unlock-tier">${tierLabel}</div>
+    <div class="ach-unlock-tier">${tierName[a.tier]}</div>
     <div class="ach-unlock-name">${a.name}</div>
     <div class="ach-unlock-desc">${a.desc}</div>
-    <div class="ach-unlock-verse">${a.verse}<div class="ach-unlock-verse-ref">${a.verseRef}</div></div>
+    <div class="ach-unlock-verse">${a.verse}<div class="ach-unlock-verse-ref">${a.verseRef}</div></div></div>`).join('')}
   `;
 
 
@@ -1910,6 +1913,7 @@ function renderAchievementCard(a, isReview) {
   const overlay = document.getElementById('ach-unlock-overlay');
   const modal = overlay.querySelector('.modal');
   void modal.offsetHeight;
+  modal.scrollTop = 0;
 
   openOverlay('ach-unlock-overlay');
 }
@@ -1917,9 +1921,9 @@ function renderAchievementCard(a, isReview) {
 function showNextAchievement() {
   if (_achHeld || achievementQueue.length === 0) { showingAchievement = false; _pumpAfterAch(); return; }
   showingAchievement = true;
-  const a = achievementQueue.shift();
-  renderAchievementCard(a, false);
-  track('achievement_unlocked', { key: a.key, tier: a.tier });
+  const batch = achievementQueue.splice(0);
+  renderAchievementCard(batch, false);
+  for (const a of batch) track('achievement_unlocked', { key: a.key, tier: a.tier });
 
   if (document.getElementById('reward-overlay').classList.contains('show')) _achConfettiDue = true;
   else launchConfetti();
@@ -5123,6 +5127,31 @@ function switchToAnonFeedback() {
 let diaryData = [], _diaryAsk = null;
 
 
+
+
+
+async function readLooseNotes(uid, entries, bare, got) {
+  const me = db.collection('users').doc(uid), have = new Set([...entries.map(e => e.key), ..._readChapterPending(uid).map(p => p.key)]);
+  const keys = new Set([...bare.keys()].filter(k => !have.has(k)));
+  try {
+    (await me.collection('events').where('type', '==', 'submit_reflection').get()).forEach(d => {
+      const c = d.data().chapter;
+      if (c == null) return;
+      const key = chapterKey(/^\d+$/.test(c) ? Number(c) : c);
+      if (!have.has(key)) keys.add(key);
+    });
+  } catch (e) { console.warn('Diary events error:', e); }
+  await Promise.all([...keys].map(async key => {
+    const all = [];
+    try { (await me.collection('chapters').doc(key).collection('reflections').get()).forEach(d => { const t = d.data().reflectionText; if (t) all.push([Number(d.id) || 0, t]); }); } catch (e) { return; }
+    const last = all.sort((a, b) => a[0] - b[0]).pop();
+    if (!last) return;
+    const [wroteAt, reflectionText] = last, done = bare.get(key);
+    got.push(done ? { key, ...done, reflectionText, hasReflection: true } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
+  }));
+}
+
+
 async function readDiary() {
   if (!currentUser) return { status: 'guest', entries: [] };
   const uid = currentUser.uid, seq = _authSeq, mine = () => currentUser?.uid === uid && seq === _authSeq && !_ownerDrifted() && stateBelongsToCurrentUser();
@@ -5130,8 +5159,16 @@ async function readDiary() {
   try {
     const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
     if (!mine()) return { status: 'stale', entries: [] };
-    const entries = [];
-    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
+    const entries = [], bare = new Map();
+    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); else bare.set(doc.id, d); });
+    const got = [];
+    await _withTimeout(readLooseNotes(uid, entries, bare, got), 5000).catch(() => {});
+    const loose = got.slice();
+    if (!mine()) return { status: 'stale', entries: [] };
+    if (loose.length) {
+      const at = e => e.wroteAt || (e.completedAt?.toMillis ? e.completedAt.toMillis() : (e.completedAt?.seconds || 0) * 1000);
+      entries.push(...loose); entries.sort((x, y) => at(y) - at(x));
+    }
     return { status: 'ok', entries };
   } catch (e) { console.warn('Diary load error:', e); return { status: mine() ? 'failed' : 'stale', entries: [] }; }
 }
