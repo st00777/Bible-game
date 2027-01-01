@@ -65,8 +65,8 @@
     return lamp;
   }
 
-  function chapterButton(ch, primary, today, merged, resume) {
-    const verb = ch.done ? '重新閱讀' : ch.key === resume ? '繼續靈修' : today ? '開始今日靈修' : '開始靈修';
+  function chapterButton(ch, primary, today, merged, resume, more) {
+    const verb = ch.done ? '重新閱讀' : ch.key === resume ? '繼續靈修' : more ? '再讀一章' : today ? '開始今日靈修' : '開始靈修';
     const el = button('start', '', primary ? 'start' : 'other');
     if (primary && merged) {
       const copy = node('span', 'chapter-action');
@@ -153,7 +153,9 @@
       this.book.hidden = !main?.bookKey;
       this.book.dataset.key = main?.bookKey || '';
       // 同步通知很頻繁，章節沒變就保留按鈕與鍵盤焦點。
-      const signature = JSON.stringify([date, isToday, view.chapter, chapters, this.resume = view.resume]);
+      // 一天兩章：做完一章就算今天有靈修，另一章是多讀的
+      const more = isToday && chapters.some(ch => ch.doneToday);
+      const signature = JSON.stringify([date, isToday, more, view.chapter, chapters, this.resume = view.resume]);
       if (this.signature !== signature) {
         this.signature = signature;
         const invite = this.invite;
@@ -163,16 +165,16 @@
         if (main) {
           const feature = features[main.key];
           if (feature) invite.append(node('p', 'subtitle', '水與曠野'));
-          const stamp = main.done ? '已完成' : isToday ? date : '';
+          const stamp = more ? '今天已完成' : main.done ? '已完成' : isToday ? date : '';
           const line = node('p', 'line', [stamp, feature && main.label].filter(Boolean).join('　'));
           if (line.textContent) invite.append(line);
           invite.append(node('h2', '', feature ? feature[0] : main.label));
           if (feature && !main.done) invite.append(node('p', 'intro', feature[1]));
           const merged = chapters.length > 1;
           invite.classList.toggle('jh-merged', merged);
-          invite.append(chapterButton(main, true, isToday, merged, view.resume));
+          invite.append(chapterButton(main, true, isToday, merged, view.resume, more));
           for (const ch of chapters) {
-            if (ch !== main) invite.append(chapterButton(ch, false, isToday, merged, view.resume));
+            if (ch !== main) invite.append(chapterButton(ch, false, isToday, merged, view.resume, more));
           }
           for (const btn of invite.querySelectorAll('button')) {
             if (btn.dataset.key === this.pending?.key) this.markButton(btn);

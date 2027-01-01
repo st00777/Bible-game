@@ -71,7 +71,7 @@ const approved = artRows.filter(r => r.用途 === '章畫')
 approved.push(manifest.通用圖.替代文字,
   artRows.find(r => r.編號 === 'C3').備註.match(/畫面標「([^」]+)」/)[1],
   artRows.find(r => r.檔名.endsWith('/num9-cloud-pillar.webp')).備註.match(/章畫替代文字改「([^」]+)」/)[1]);
-const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧'];
+const EXTRA = ['旅人，', '輕裝', '、', '拖動翻頁，放手暫停', '正在翻開…', '已完成', '回顧', '（今天聚焦在這段）'];
 test('閱讀用的模組：不接網路、儲存、登入、存檔，不拼 HTML，不夾帶經文與未定稿的字', () => {
   const corpus = read('docs/integration/cards-v9/C2a.md') + approved.join('\n') + EXTRA.join('\n');
   for (const f of NEW) {

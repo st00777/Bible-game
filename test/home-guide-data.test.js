@@ -24,7 +24,7 @@ const start = async (o = {}) => {
 test('公告還沒輪完不出現；輪完才開一次；進度逐欄不變', async () => {
   const x = await start(), before = plain(x.w.state); x.run('_guideOffer()'); await tick(); assert.equal(x.mounts(), '');
   await x.offer(); assert.equal(x.mounts(), 'mount welcome'); await x.offer(); assert.equal(x.mounts(), 'mount welcome'); assert.deepEqual(plain(x.w.state), before); assert.deepEqual(plain(x.marks()), [], '只是出現還不算看過');
-  const g = plain(x.act.guide()); assert.deepEqual(Object.keys(g).sort(), ['auto', 'chapters', 'days', 'isGuest', 'items', 'upgrade']); assert.equal(g.auto, true); assert.equal(g.upgrade, g.chapters > 0);
+  const g = plain(x.act.guide()); assert.deepEqual(Object.keys(g).sort(), ['auto', 'chapters', 'days', 'isGuest', 'items', 'upgrade']); assert.equal(g.auto, true); assert.equal(g.upgrade, Object.values(x.w.state.completed).some(d => d < '2027-01-01'));
 });
 test('略過或返回＝看過了：只記這個人、值只有版本；再也不出現；事件一組', async () => {
   const x = await start(); await x.offer(); x.act.home(); await tick(); assert.deepEqual(plain(x.marks()), [['jr1:guide:a', '1']]); assert.deepEqual(plain(x.sent).map(s => s[0]), ['tutorial_open', 'tutorial_close']); assert.equal(x.sent[0][1].source, Object.keys(x.w.state.completed).length ? 'upgrade' : 'first'); assert.equal(x.sent[1][1].noRepeat, true);

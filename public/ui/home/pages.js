@@ -263,7 +263,7 @@
         button(pair,'全部收藏・' + t.itemCount,'bag');
       } else {
         kicker(p,'全部收藏・' + t.itemCount);
-        fine(p,'累積靈修 3 天，就能從這裡換裝。');
+        fine(p,'領到第一件裝備，就能從這裡換裝。');
         fine(p,'每次領裝備時，都可以直接試穿。');
         button(p,'先看看收藏','bag');
       }
