@@ -39,7 +39,7 @@ async function open(opts = {}) {
   w.db = { collection: () => ({ doc: uid => ({ collection: name => ({
     where: (...q) => ({ get: async () => { assert.deepEqual([name, ...q], ['events', 'type', '==', 'submit_reflection']); if (x.noEvents) throw Error('denied'); return { forEach: f => (x.sent[uid] || []).forEach(chapter => f({ data: () => ({ chapter }) })) }; } }),
     orderBy: () => ({ get: async () => { x.reads.push('list ' + uid); if (x.hold) await x.hold; if (x.down) throw Error('down'); return snap(x.cloud[uid]); } }),
-    doc: key => ({ collection: () => ({ get: async () => { x.reads.push('notes ' + key); if (x.hold) await x.hold; return snap(x.notes[key]); } }) }),
+    doc: key => ({ collection: () => ({ get: async () => { x.reads.push('notes ' + key); if (x.stuck === key) { await x.stuckOn; } if (x.hold) await x.hold; return snap(x.notes[key]); } }) }),
   }) }) }) };
   Object.assign(w, { stateBelongsToCurrentUser: () => w.currentUser?.uid === w.owner, _otherOwner: () => false, MAIN_DOC_TIMEOUT_MS: 1e4, _withTimeout: p => p, pending: [], chPending: [], _readReflPending: () => w.pending, _readChapterPending: () => w.chPending, _reflLate: new Map(),
     ContentStore: { extraReady: () => !!x.extra, load: async () => ({ ok: true }), loadExtra: async () => { x.extra = true; return { ok: true }; } }, CHARACTERS: opts.people || {}, bookOfChapter: k => w.BOOKS.find(b => String(k).startsWith(b.key)), getChapter: k => w.CHAPTER_INDEX.find(c => c.chapter === k) || null, interactSummary: () => null, unlockedAchievements: {}, reviewAchievement: k => log.push('review ' + k), wearItem: (...a) => log.push('wear ' + a), openFontSizePicker: () => log.push('font'), openProfileSheet: () => log.push('profile'), openMyMessages: () => log.push('messages'), openOverlay: id => log.push('overlay ' + id), setFontSize: k => log.push('font ' + k), commitAskEnabled: () => x.commit !== false, toggleCommitAsk: () => { x.commit = x.commit === false; log.push('commit'); },
@@ -116,6 +116,18 @@ test('只在默想歷史裡的默想也進日記：沒完成的章、別處先�
   x.w.state.completed.NUM8 = '2027-01-01'; await x.act.openDiary(); assert.equal(x.act.entry('NUM8').date, '2026-12-26', '已經完成的不寫還沒完成');
   x.noEvents = true; assert.equal(await x.act.openDiary(), 'ok'); assert.deepEqual([x.act.entry('NUM8'), x.act.entry('NUM30').text], [null, '這支手機晚存的'], '事件讀不到，其他照給'); x.w.homeUnmount();
 });
+test('默想歷史讀到一半：卡住或出錯，原本的日記和已讀到的照給；換了帳號就全部不給', async () => {
+  for (const how of ['slow', 'error', 'switch']) {
+    let free, late; const x = await open({ page: 'traveler' }), { w } = x; x.cloud.a = { NUM9: row('正常的') }; x.sent.a = ['NUM8', 'NUM7']; x.notes = { NUM8: { 9: { reflectionText: '讀到的' } }, NUM7: { 9: { reflectionText: '卡住的' } } };
+    x.stuck = 'NUM7'; x.stuckOn = new Promise((ok, no) => { free = how === 'error' ? () => no(Error('down')) : ok; });
+    w._withTimeout = (p, ms) => ms === 5000 && how === 'slow' ? Promise.race([p, new Promise((_, no) => { late = () => no(Error('timeout')); })]) : p;
+    const wait = x.act.openDiary(); await tick(); if (how === 'slow') late(); else { if (how === 'switch') { w.currentUser = { uid: 'b' }; w.owner = 'b'; w._authSeq++; } free(); }
+    if (how === 'switch') { assert.equal(await wait, 'stale'); assert.equal(x.act.diary(), null); w.homeUnmount(); continue; }
+    assert.equal(await wait, 'ok'); free(); await tick(); assert.deepEqual([x.act.entry('NUM9').text, x.act.entry('NUM8').text, x.act.entry('NUM7')], ['正常的', '讀到的', null], how); w.homeUnmount();
+  }
+  const y = await open({ page: 'traveler' }); let go; y.cloud.a = { NUM9: row('甲') }; y.sent.a = ['NUM8']; y.notes.NUM8 = { 9: { reflectionText: '甲的秘密' } }; y.stuck = 'NUM8'; y.stuckOn = new Promise(r => { go = r; });
+  const p = y.run('readDiary()'); await tick(); y.w._authSeq++; go(); assert.deepEqual(plain(await p), { status: 'stale', entries: [] }); y.w._authSeq--; y.w.homeUnmount();
+});
 test('日記最後一版：之後又存下的那版另外給；補送的舊版晚到不算；沒送出的會標示', async () => {
   const x = await open({ page: 'traveler' }); const at = n => ({ completedAt: { toMillis: () => n } }); x.cloud.a = { NUM9: row('第二版', at(250)), NUM30: row('定稿', at(250)), ACT3: row('甲', at(250)) }; x.notes.ACT3 = { 100: { reflectionText: '甲' }, 200: { reflectionText: '放棄的乙' } };
   x.notes.NUM9 = { 300: { reflectionText: '第三版' }, 100: { reflectionText: '第一版' }, 200: { reflectionText: '第二版' } }; x.notes.NUM30 = { 100: { reflectionText: '草稿' }, 200: { reflectionText: '定稿' } };
@@ -139,7 +151,7 @@ test('舊日記視窗：換人就清空收掉；晚到的舊結果不畫；讀�
   const nodes = {}, el = id => nodes[id] ||= { innerHTML: '', value: '', show: false, classList: { contains: () => nodes[id].show } }; let go, uid = 'a', drawn = [];
   const w = vm.createContext({ document: { getElementById: el }, currentUser: { uid }, _authSeq: 1, _ownerDrifted: () => false, stateBelongsToCurrentUser: () => true, showToast() {}, track() {}, openOverlay: id => { el(id).show = true; }, closeOverlay: id => { el(id).show = false; }, renderDiaryList: l => drawn.push(l.map(e => e.key).join()), console: { warn() {} }, MAIN_DOC_TIMEOUT_MS: 1, _withTimeout: p => p,
     db: { collection: () => ({ doc: () => ({ collection: () => ({ orderBy: () => ({ get: () => new Promise((ok, no) => { go = { ok, no }; }) }) }) }) }) } });
-  vm.runInContext('let diaryData = [], _diaryAsk = null;\nasync function readLooseNotes() { return []; }\nasync ' + fn('readDiary') + '\n' + fn('_dropDiary') + '\nasync ' + fn('openDiary'), w); const snap = k => ({ forEach: f => f({ id: k, data: () => row('字') }) }), run = s => vm.runInContext(s, w);
+  vm.runInContext('let diaryData = [], _diaryAsk = null;\nasync function readLooseNotes() {}\nasync ' + fn('readDiary') + '\n' + fn('_dropDiary') + '\nasync ' + fn('openDiary'), w); const snap = k => ({ forEach: f => f({ id: k, data: () => row('字') }) }), run = s => vm.runInContext(s, w);
   let p = run('openDiary()'); go.ok(snap('NUM9')); await p; assert.deepEqual(drawn, ['NUM9']); el('diary-detail-content').innerHTML = '秘密'; el('diary-detail-overlay').show = true;
   run('_dropDiary()'); assert.deepEqual([el('diary-list').innerHTML, el('diary-detail-content').innerHTML, el('diary-overlay').show, el('diary-detail-overlay').show, run('diaryData.length')], ['', '', false, false, 0]);
   p = run('openDiary()'); const first = go; w._authSeq = 2; w.currentUser = { uid: 'b' }; run('_dropDiary()'); const q = run('openDiary()'); first.ok(snap('NUM1')); await p; assert.match(el('diary-list').innerHTML, /載入中/); assert.deepEqual(drawn, ['NUM9']); go.no(Error()); await q; assert.match(el('diary-list').innerHTML, /載入失敗/);
