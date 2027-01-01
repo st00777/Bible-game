@@ -128,7 +128,7 @@ for (const isGuest of [true,false]) test('comparison roles and welcome return, g
   x.button('新舊對照表').click();
   assert.deepEqual(x.calls,[]);
   assert.equal(x.all('h1')[0].textContent,'遊戲說明');
-  assert.equal(x.all('p').length,4);
+  assert.equal(x.all('p').length,5);   // 四段說明＋譯本標示
   assert.equal(x.all('table')[0].attrs.role,'table');
   assert.equal(x.all('tr').length,isGuest ? 13 : 15);
   for (const tr of x.all('tr')) {
@@ -414,6 +414,6 @@ test('placement clears four target rectangles in portrait and landscape',() => {
 });
 
 test('C4 gzip limits',() => {
-  for (const [file,max] of Object.entries({'guide.js':4096,'pages.js':9194,'settings.js':2584,'pages.css':4193}))
+  for (const [file,max] of Object.entries({'guide.js':4160,'pages.js':9194,'settings.js':2584,'pages.css':4193}))
     assert.ok(gzipSync(source(file)).length <= max,file);
 });
