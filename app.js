@@ -1659,15 +1659,15 @@ const ACHIEVEMENTS = [
   {key:'comeback',name:'重回羊圈',desc:'第1次補讀',emoji:'🐑',tier:'bronze',verse:'「你們中間誰有一百隻羊失去一隻，不把這九十九隻撇在曠野、去找那失去的羊，直到找著呢？」',verseRef:'—— 路加福音 15:4',
    check:()=>(cachedStats.makeupCount||0)>=1},
   // ── 深度 ──
-  {key:'first_read',name:'認真讀經',desc:'第1次點閱讀完整章節',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生；給我作見證的就是這經。」',verseRef:'—— 約翰福音 5:39',
+  {key:'first_read',name:'認真讀經',desc:'第1次讀完整章',emoji:'📖',tier:'bronze',verse:'「你們查考聖經，因你們以為內中有永生；給我作見證的就是這經。」',verseRef:'—— 約翰福音 5:39',
    check:()=>(cachedStats.readCount||0)>=1},
   {key:'first_reflection',name:'初次默想',desc:'第1次填寫默想',emoji:'💭',tier:'bronze',verse:'「惟喜愛耶和華的律法，晝夜思想，這人便為有福！」',verseRef:'—— 詩篇 1:2',
    check:()=>(cachedStats.reflectionCount||0)>=1},
-  {key:'read_10',name:'讀經達人',desc:'累計閱讀完整章節10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的，叫屬神的人得以完全，預備行各樣的善事。」',verseRef:'—— 提摩太後書 3:16-17',
+  {key:'read_10',name:'讀經達人',desc:'累計讀完整章10次',emoji:'📚',tier:'silver',verse:'「聖經都是神所默示的，於教訓、督責、使人歸正、教導人學義都是有益的，叫屬神的人得以完全，預備行各樣的善事。」',verseRef:'—— 提摩太後書 3:16-17',
    check:()=>(cachedStats.readCount||0)>=10,progress:()=>`${Math.min(cachedStats.readCount||0,10)}/10`},
   {key:'reflect_10',name:'默想成習',desc:'累計填寫默想10次',emoji:'🙏',tier:'silver',verse:'「這些事你要殷勤去做，並要在此專心，使眾人看出你的長進來。」',verseRef:'—— 提摩太前書 4:15',
    check:()=>(cachedStats.reflectionCount||0)>=10,progress:()=>`${Math.min(cachedStats.reflectionCount||0,10)}/10`},
-  {key:'read_30',name:'聖經行者',desc:'累計閱讀完整章節30次',emoji:'🏅',tier:'gold',verse:'「少年人用甚麼潔淨他的行為呢？是要遵行你的話！」',verseRef:'—— 詩篇 119:9',
+  {key:'read_30',name:'聖經行者',desc:'累計讀完整章30次',emoji:'🏅',tier:'gold',verse:'「少年人用甚麼潔淨他的行為呢？是要遵行你的話！」',verseRef:'—— 詩篇 119:9',
    check:()=>(cachedStats.readCount||0)>=30,progress:()=>`${Math.min(cachedStats.readCount||0,30)}/30`},
   {key:'reflect_30',name:'默想深耕',desc:'累計填寫默想30次',emoji:'🌾',tier:'gold',verse:'「耶和華啊，我仰望你！主－我的神啊，你必應允我！」',verseRef:'—— 詩篇 38:15',
    check:()=>(cachedStats.reflectionCount||0)>=30,progress:()=>`${Math.min(cachedStats.reflectionCount||0,30)}/30`},
@@ -1893,16 +1893,19 @@ async function checkAchievements() {
   }
 }
 
-function renderAchievementCard(a, isReview) {
-  const tierLabel = { bronze:'🥉 銅級', silver:'🥈 銀級', gold:'🥇 金級' }[a.tier];
+// 同時解鎖好幾個就排在同一張卡上（2027-01-01，原本會一張關掉又跳一張）；每個成就的經文都留著
+function renderAchievementCard(got, isReview) {
+  const list = [].concat(got), many = list.length > 1;
+  const tierName = { bronze:'🥉 銅級', silver:'🥈 銀級', gold:'🥇 金級' };
   const reviewTag = isReview ? '<div style="font-size:calc(11px * var(--fs-k));color:var(--text-soft);margin-bottom:8px;letter-spacing:0.1em;">✨ 回顧解鎖時刻</div>' : '';
   document.getElementById('ach-unlock-content').innerHTML = `
-    ${reviewTag}
+    ${reviewTag}${many ? `<div class="ach-unlock-count">得到 ${list.length} 個成就</div>` : ''}
+    ${list.map(a => `<div class="${many ? 'ach-unlock-many' : ''}">
     <div class="ach-unlock-emoji">${a.emoji}</div>
-    <div class="ach-unlock-tier">${tierLabel}</div>
+    <div class="ach-unlock-tier">${tierName[a.tier]}</div>
     <div class="ach-unlock-name">${a.name}</div>
     <div class="ach-unlock-desc">${a.desc}</div>
-    <div class="ach-unlock-verse">${a.verse}<div class="ach-unlock-verse-ref">${a.verseRef}</div></div>
+    <div class="ach-unlock-verse">${a.verse}<div class="ach-unlock-verse-ref">${a.verseRef}</div></div></div>`).join('')}
   `;
   // 步驟 1（上面 innerHTML）：把卡片內容寫進 modal — 此時 DOM 已改但瀏覽器還沒算 layout
   // 步驟 2：讀 offsetHeight 強制瀏覽器立刻同步算 layout，讓 modal 在新內容高度下被 align-items:center 重新置中
@@ -1910,6 +1913,7 @@ function renderAchievementCard(a, isReview) {
   const overlay = document.getElementById('ach-unlock-overlay');
   const modal = overlay.querySelector('.modal');
   void modal.offsetHeight;
+  modal.scrollTop = 0;   // 上一張捲到底了，這一張要從頭看
   // 保留上面的強制排版，再由共用入口顯示並依實際層級移交焦點。
   openOverlay('ach-unlock-overlay');
 }
@@ -1917,9 +1921,9 @@ function renderAchievementCard(a, isReview) {
 function showNextAchievement() {
   if (_achHeld || achievementQueue.length === 0) { showingAchievement = false; _pumpAfterAch(); return; }
   showingAchievement = true;
-  const a = achievementQueue.shift();
-  renderAchievementCard(a, false);
-  track('achievement_unlocked', { key: a.key, tier: a.tier });
+  const batch = achievementQueue.splice(0);
+  renderAchievementCard(batch, false);
+  for (const a of batch) track('achievement_unlocked', { key: a.key, tier: a.tier });
   // 領獎畫面開著時，成就卡在它下面，現在放彩帶玩家只看得到彩帶、看不到卡片
   if (document.getElementById('reward-overlay').classList.contains('show')) _achConfettiDue = true;
   else launchConfetti();
