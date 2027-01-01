@@ -318,7 +318,13 @@ function checkChapter(c, pages, loc) {
   for (const [field, quote, ref] of items) {
     let r;
     if (field === 'verse' && !String(ref || '').trim()) r = { verdict: 'ERR_REF', detail: '金句缺 verseRef' };
-    else r = judge(pages, loc.code, loc.ch, quote || '', ref, { exactRange: field === 'verse' });
+    else {
+      // 金句只引節內完整句時，出處可標「（節錄）」讓玩家看得出不是整節（James 2026-12-20 J2）；標了就要記原因，也不可以其實是整節
+      const cut = field === 'verse' && /（節錄）$/.test(String(ref));
+      r = judge(pages, loc.code, loc.ch, quote || '', cut ? String(ref).replace(/（節錄）$/, '') : ref, { exactRange: field === 'verse' });
+      if (cut && r.verdict === 'PASS_WHOLE') r = { ...r, verdict: 'FAIL_REF', detail: '引的是整節，出處不要標（節錄）' };
+      else if (cut && !c.excerptOk?.verse) r = { ...r, verdict: 'FAIL_REF', detail: '出處標了（節錄），excerptOk.verse 要記原因' };
+    }
     found[field] = r.found;
     rows.push({ key, field, quote: quote || '', ref: ref ? String(ref).replace(/^[—\s]+/, '') : null, verdict: r.verdict, detail: r.detail, found: slim(r.found) });
   }
