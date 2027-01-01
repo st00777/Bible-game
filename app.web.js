@@ -5127,6 +5127,31 @@ function switchToAnonFeedback() {
 let diaryData = [], _diaryAsk = null;
 
 
+
+
+
+async function readLooseNotes(uid, entries, bare, got) {
+  const me = db.collection('users').doc(uid), have = new Set([...entries.map(e => e.key), ..._readChapterPending(uid).map(p => p.key)]);
+  const keys = new Set([...bare.keys()].filter(k => !have.has(k)));
+  try {
+    (await me.collection('events').where('type', '==', 'submit_reflection').get()).forEach(d => {
+      const c = d.data().chapter;
+      if (c == null) return;
+      const key = chapterKey(/^\d+$/.test(c) ? Number(c) : c);
+      if (!have.has(key)) keys.add(key);
+    });
+  } catch (e) { console.warn('Diary events error:', e); }
+  await Promise.all([...keys].map(async key => {
+    const all = [];
+    try { (await me.collection('chapters').doc(key).collection('reflections').get()).forEach(d => { const t = d.data().reflectionText; if (t) all.push([Number(d.id) || 0, t]); }); } catch (e) { return; }
+    const last = all.sort((a, b) => a[0] - b[0]).pop();
+    if (!last) return;
+    const [wroteAt, reflectionText] = last, done = bare.get(key);
+    got.push(done ? { key, ...done, reflectionText, hasReflection: true } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
+  }));
+}
+
+
 async function readDiary() {
   if (!currentUser) return { status: 'guest', entries: [] };
   const uid = currentUser.uid, seq = _authSeq, mine = () => currentUser?.uid === uid && seq === _authSeq && !_ownerDrifted() && stateBelongsToCurrentUser();
@@ -5134,8 +5159,16 @@ async function readDiary() {
   try {
     const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
     if (!mine()) return { status: 'stale', entries: [] };
-    const entries = [];
-    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
+    const entries = [], bare = new Map();
+    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); else bare.set(doc.id, d); });
+    const got = [];
+    await _withTimeout(readLooseNotes(uid, entries, bare, got), 5000).catch(() => {});
+    const loose = got.slice();
+    if (!mine()) return { status: 'stale', entries: [] };
+    if (loose.length) {
+      const at = e => e.wroteAt || (e.completedAt?.toMillis ? e.completedAt.toMillis() : (e.completedAt?.seconds || 0) * 1000);
+      entries.push(...loose); entries.sort((x, y) => at(y) - at(x));
+    }
     return { status: 'ok', entries };
   } catch (e) { console.warn('Diary load error:', e); return { status: mine() ? 'failed' : 'stale', entries: [] }; }
 }

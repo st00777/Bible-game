@@ -5126,6 +5126,31 @@ function switchToAnonFeedback() {
 
 let diaryData = [], _diaryAsk = null;   // _diaryAsk：最近一次打開；換人或重開後，晚到的舊結果不畫
 
+// 只存在默想歷史、章紀錄上沒有的默想（2027-01-01；只讀，不補寫、不改統計）：
+//   ① 送出默想後沒有完成那一章：還沒有章紀錄，從自己的「送出默想」事件找是哪幾章
+//   ② 這一章在別處先完成了，這支手機最後寫的只進了默想歷史
+// 每章給最後存下的那一版。完成紀錄還在手機等補送的章不列，補上後就是正常的一篇
+async function readLooseNotes(uid, entries, bare, got) {
+  const me = db.collection('users').doc(uid), have = new Set([...entries.map(e => e.key), ..._readChapterPending(uid).map(p => p.key)]);
+  const keys = new Set([...bare.keys()].filter(k => !have.has(k)));
+  try {
+    (await me.collection('events').where('type', '==', 'submit_reflection').get()).forEach(d => {
+      const c = d.data().chapter;
+      if (c == null) return;
+      const key = chapterKey(/^\d+$/.test(c) ? Number(c) : c);
+      if (!have.has(key)) keys.add(key);
+    });
+  } catch (e) { console.warn('Diary events error:', e); }   // 這裡讀不到，②還是照找
+  await Promise.all([...keys].map(async key => {
+    const all = [];
+    try { (await me.collection('chapters').doc(key).collection('reflections').get()).forEach(d => { const t = d.data().reflectionText; if (t) all.push([Number(d.id) || 0, t]); }); } catch (e) { return; }
+    const last = all.sort((a, b) => a[0] - b[0]).pop();
+    if (!last) return;
+    const [wroteAt, reflectionText] = last, done = bare.get(key);
+    got.push(done ? { key, ...done, reflectionText, hasReflection: true } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
+  }));
+}
+
 // 讀日記：舊日記視窗與新畫面共用。讀的途中換了人、登出：回 stale，內容不交出去。每次都重新讀，不留快取
 async function readDiary() {
   if (!currentUser) return { status: 'guest', entries: [] };
@@ -5134,8 +5159,16 @@ async function readDiary() {
   try {
     const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
     if (!mine()) return { status: 'stale', entries: [] };
-    const entries = [];
-    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
+    const entries = [], bare = new Map();   // bare：完成了、但章紀錄上沒有默想
+    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); else bare.set(doc.id, d); });
+    const got = [];
+    await _withTimeout(readLooseNotes(uid, entries, bare, got), 5000).catch(() => {});   // 太慢、讀不到：給已經讀到的，原本的日記不受影響
+    const loose = got.slice();   // 逾時之後才到的不算，下次打開再給
+    if (!mine()) return { status: 'stale', entries: [] };
+    if (loose.length) {
+      const at = e => e.wroteAt || (e.completedAt?.toMillis ? e.completedAt.toMillis() : (e.completedAt?.seconds || 0) * 1000);
+      entries.push(...loose); entries.sort((x, y) => at(y) - at(x));
+    }
     return { status: 'ok', entries };
   } catch (e) { console.warn('Diary load error:', e); return { status: mine() ? 'failed' : 'stale', entries: [] }; }
 }
