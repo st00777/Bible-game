@@ -155,6 +155,11 @@ test('成就彩帶：每張新成就各一次；領獎畫面蓋著時等它關�
   const x = world(); x.run(ach('a') + ach('b')); assert.deepEqual([x.n('card'), x.n('confetti')], [1, 1]); x.closeCard(); x.fire(400); assert.deepEqual([x.n('card'), x.n('confetti')], [2, 2]);
   const y = world(); y.el('reward-overlay').classList.add('show'); y.run(ach('a')); assert.equal(y.n('confetti'), 0); y.run('closeReward()'); assert.equal(y.n('confetti'), 1); y.el('reward-overlay').classList.add('show'); y.run('closeReward()'); assert.equal(y.n('confetti'), 1);
 });
+test('成就卡開著時又來新成就：關掉後再合成下一張；開著時換人，排隊的不播', () => {
+  const keys = x => x.calls.filter(c => c[0] === 'card').map(c => c[1]);
+  const x = world(); x.run(ach('a')); x.run(ach('b') + ach('c')); assert.deepEqual(keys(x), ['a']); x.closeCard(); x.fire(400); assert.deepEqual(keys(x), ['a', 'b,c']); x.closeCard(); x.fire(400); assert.equal(x.n('card'), 2);
+  const y = world(); y.run(ach('a')); y.run(ach('b')); y.run('_dropCeremony()'); y.closeCard(); y.fire(400); assert.deepEqual(keys(y), ['a']);
+});
 const present = x => x.run("setRewardPresenter(p => { got = p; }); pendingProfileNudge = true; _rewardOpenAt = 1; _presentReward({ name: '甲' }, null, [], '文')");
 test('新領獎畫面：成就排在後面，離開才播，播完才問個人資料', () => {
   const x = world(); assert.equal(present(x), true); assert.equal(x.w.got.shareText, '文'); x.w._saveWatch = { checking: 1 };

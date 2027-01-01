@@ -310,7 +310,7 @@
         }
         return;
       }
-      heading(paper,'我的收藏','每件都記著是在哪一章得到的');
+      heading(paper,'我的收藏','每件都記著是怎麼來的');
       const tabs = block(paper,'jh-tabs');
       for (const k of Object.keys(slots)) button(tabs,slots[k],'tab',k).setAttribute('aria-pressed',String(slot === k));
       if (!groups.size) fine(paper,slot === 'title' ? '走完第一卷書，會得到第一個稱號。' : '這個部位還沒有收藏。');

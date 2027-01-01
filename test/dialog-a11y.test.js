@@ -101,6 +101,8 @@ test('B2 疊層：衣櫃看 z-index，同層成就按文件順序，保留首次
   x.closeOverlay(ach.id);
   assert.equal(x.active(), x.opener); assert.equal(x.window.scrollY, 153);
   assert.ok(!x.locked());
+  x.renderAchievementCard([{ tier: 'bronze', name: '甲', verse: '經文一', verseRef: '出處一' }, { tier: 'silver', name: '乙', verse: '經文二', verseRef: '出處二' }], false);
+  for (const t of ['得到 2 個成就', '甲', '經文一', '出處一', '乙', '經文二', '出處二']) assert.ok(x.els['ach-unlock-content'].innerHTML.includes(t), t);
   x.renderAchievementCard({ tier: 'gold' }, true);
   assert.equal(x.active(), ach);
 });
