@@ -5819,7 +5819,7 @@ if (BACK_ON) {
   window.addEventListener('click', e => {
     const btn = e.isTrusted && _backInGame() && e.target.closest?.('button, [onclick], [role="button"], summary');
     if (!btn) return;
-    if (/(登入|重新整理|再試一次)$/.test(btn.textContent.trim())) return clearTimeout(_backTimer);
+    if (/(登入|重新整理|再試一次|重試)$/.test(btn.textContent.trim())) return clearTimeout(_backTimer);
     _backPut();
     _backSettle();
   });

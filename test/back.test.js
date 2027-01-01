@@ -45,7 +45,7 @@ test('章節還在下載：不收格子；載好了還在', () => {
   const x = world(); x.w.busy = true; x.click(); x.settle(); assert.equal(x.n(), 1);
 });
 test('按登入、程式自己的點按、還沒建角色：都不動瀏覽紀錄', () => {
-  const x = world(); x.click('用 LINE 登入'); x.click('重新整理'); x.click('開始', false); x.settle(); assert.equal(x.depth(), 0);
+  const x = world(); x.click('用 LINE 登入'); x.click('重新整理'); x.click('重試'); x.click('開始', false); x.settle(); assert.equal(x.depth(), 0);
   const y = world({ setup: false }); y.click(); y.settle(); assert.equal(y.depth(), 0);
 });
 test('格數有上限；重新整理後接著數', () => {
@@ -66,4 +66,16 @@ test('每個確認視窗，按上一頁都落在「留下、不動資料」那�
 test('重新整理後人在首頁：剩下的格子自己收掉；正在離開時不收', () => {
   const x = world({ state: null }); x.history.pushState({ jrBack: 1 }); x.click(); x.w.focus = false; x.settle(); assert.equal(x.n(), 0);
   const y = world(); y.click(); y.fire('beforeunload'); y.settle(); assert.equal(y.n(), 1); y.fire('pageshow'); y.click(); y.settle(); assert.equal(y.n(), 0);
+});
+test('真的執行 showConfirm：沒特別指定時，上一頁按的那顆回答「留下」；指定 false 才是第二顆', async () => {
+  const fn = app.match(/let _confirmBack = [\s\S]*?\nfunction showConfirm\([\s\S]*?\n\}/)[0], els = {};
+  const ctx = { document: { getElementById: id => els[id] ||= {} }, openOverlay() {}, closeOverlay() {} };
+  vm.runInNewContext(fn + '\nthis.ask = showConfirm; this.back = () => document.getElementById(_confirmBack).onclick();', ctx);
+  const stay = ctx.ask('', '', '', '回去寫', '就這樣完成'); ctx.back(); assert.equal(await stay, true); assert.equal(els['cp-ok'].textContent, '回去寫');
+  const know = ctx.ask('', '', '', '打開', '知道了', false); ctx.back(); assert.equal(await know, false); assert.equal(els['cp-cancel'].textContent, '知道了');
+});
+test('確認視窗只有這五處：多一處（含寫成多行、寫在 ui/ 裡）就先回來想上一頁算哪一顆', () => {
+  const root = path.join(__dirname, '..'), files = ['app.js', 'content-loader.js', 'core.js', 'bible-game-v2.html', ...fs.readdirSync(path.join(root, 'ui'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => 'ui/' + f)];
+  const n = files.reduce((sum, f) => sum + (fs.readFileSync(path.join(root, f), 'utf8').match(/showConfirm\s*\(/g) || []).length, 0);
+  assert.equal(n, 6);   // 五處呼叫＋函式本身
 });
