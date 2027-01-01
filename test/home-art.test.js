@@ -13,18 +13,21 @@ const list = JSON.parse(read('docs/integration/art-list-v9.json'));
 test('清單逐檔對正本、公開副本與認定表第 4 節', t => {
   const { rows,warnings } = check(root);
   for (const warning of warnings) t.diagnostic(warning);
-  const section = read('docs/integration/art-clearance-2026-12-27.md').split(/^## 4\./m)[1].split(/^## /m)[0];
-  const approved = section.split('\n').filter(l => l.startsWith('|') && l.includes('James 同意'))
+  // 第 4 節＝12/27 那批；第 7 節＝之後新生的章畫，一批一個日期，沒寫「James 同意」的過不了
+  const part = n => read('docs/integration/art-clearance-2026-12-27.md').split(new RegExp('^## ' + n + '\\.','m'))[1].split(/^## /m)[0];
+  const approved = [[4,/^James 同意 (12\/27)$/,'2026-12-27'],[7,/^James 同意 (2027-\d\d-\d\d)$/,null]].flatMap(([n,re,day]) =>
+    part(n).split('\n').filter(l => l.startsWith('|') && l.includes('James 同意'))
     .map(l => l.split('|').slice(1,-1).map(v => v.trim()))
-    .map(([id,file,size,hash,allowed,source,decision]) => {
+    .map(cells => {
+      assert.equal(cells.length,7,cells[0]);
+      const [id,file,size,hash,allowed,source,decision] = cells;
       assert.equal(allowed,'是',id);
-      assert.match(decision,/^James 同意 12\/27$/,id);
-      return [id,file,Number(size.replaceAll(',','')),hash,source];
-    });
+      assert.match(decision,re,id);
+      return [id,file,Number(size.replaceAll(',','')),hash,source,day || decision.match(re)[1]];
+    }));
   assert.deepEqual(list.圖.map(r => {
     assert.equal(r.認定,'James 書面同意');
-    assert.equal(r.認定日期,'2026-12-27');
-    return [r.編號,'`'+r.第9版原檔+'`',r.大小,'`'+r.指紋+'`',r.來源狀態];
+    return [r.編號,'`'+(r.第9版原檔 || r.檔名)+'`',r.大小,'`'+r.指紋+'`',r.來源狀態,r.認定日期];
   }).sort(),approved.sort());
   for (const r of rows) {
     if (r.檔名.startsWith('img/home/') || fs.existsSync(path.join(root,'public/img/reader')))
@@ -58,7 +61,7 @@ test('章畫站位與文字、通用圖、閱讀圖各層和清單雙向相符',
   vm.runInNewContext(read('ui/home/art.js').replace('window.JourneyArt =','window.tables = { scenes,poses }; window.JourneyArt ='),{ window });
   assert.deepEqual(JSON.parse(JSON.stringify(window.tables)),{ scenes,poses });
   const g = list.通用圖;
-  const fallback = window.JourneyArt.forChapter('DEU1',{ label:g.標題,verseRef:g.看畫提示 });
+  const fallback = window.JourneyArt.forChapter('DEU4',{ label:g.標題,verseRef:g.看畫提示 });
   assert.deepEqual({...fallback},{ plate:path.basename(g.檔名,'.webp'),title:'用章名',look:'用當天金句的出處',alt:g.替代文字,generic:true });
   const reader = vm.runInNewContext(read('ui/reader/scenes.js')+'\nREADER_SCENES');
   const expected = [];

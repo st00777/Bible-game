@@ -15,7 +15,7 @@ test.afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 async function setup(opts = {}) {
-  const x = world('param',['NUM9','NUM30']);
+  const x = world('param',['NUM9',opts.other || 'NUM30']);
   const { w,host,run,calls,store } = x, d = w.document;
   const events = new Set(), files = [];
   cleanups.push(() => {
@@ -78,7 +78,7 @@ async function setup(opts = {}) {
     scrollY:123,innerHeight:600,performance:{now:()=>0},
     _dayBarDate:'2027-01-01',calShowChapter(ch) { w._dayBarDate = w.findScheduleDate(ch) || w._dayBarDate; },
     sessionStorage:w.localStorage, sessionMood:null, chapterReadDone:false,
-    BIBLE_LINKS:{NUM9:'bible',NUM30:'bible'},next:'往下',readerNextText:()=>w.next,
+    BIBLE_LINKS:{NUM9:'bible',NUM12:'bible',NUM30:'bible'},next:'往下',readerNextText:()=>w.next,
     _rdCalm:()=>!!opts.reduced, _rdTo:id=>calls.push(id),readerRefresh:()=>calls.push('refresh'),
     readXpAvailable:()=>!w.noXP, markAsRead(source) {
       calls.push(source);
@@ -178,7 +178,7 @@ test('快速翻頁、直接閱讀只在本次沿用，減少動態直接閱讀',
 });
 test('圖慢、圖壞仍進閱讀，通用章與雲柱、三格和行囊的替代文字',async()=>{
   for (const bad of [false,true]) {
-    const x = await setup();
+    const x = await setup({other:'NUM12'});   // 民 12 沒有專屬章畫；民 30 從 2027-01-01 起有了
     await x.start(1);
     assert.match(x.host.textContent,/旅途通用插畫/);
     if (bad) for (const i of x.host.querySelector('.jh-paint').querySelectorAll('img')) i.complete=true;
@@ -487,7 +487,7 @@ test('章畫定稿表所有章的檔名、標題、替代文字與提示一致',
   const art = x.w.JourneyArt;
   const { active,chapters } = require('../tools/phase7/art-manifest');
   const rows = Object.entries(chapters(active(require('../docs/integration/art-list-v9.json'))).scenes);
-  assert.equal(rows.length,22);
+  assert.equal(rows.length,36);   // 加章畫時一起改
   for (const [key,[plate,title,alt,look]] of rows) {
     const scene = art.forChapter(key,{});
     assert.equal(scene.title,title);
