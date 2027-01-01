@@ -2519,6 +2519,8 @@ function finishSetup() {
   // Give gender-specific starter items
   giveGenderItems(selectedGender);
   saveState();
+  // 剛建好角色的人沒看過舊版：下次打開不用跳「遊戲已更新」（2027-01-01 盲測）。在別支手機登入的老玩家不走這裡，照樣看得到
+  try { localStorage.setItem('last_seen_version', GAME_VERSION); } catch (e) {}
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();

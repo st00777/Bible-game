@@ -37,7 +37,7 @@ function travelerView(r) {
   for (const slot of ['bg', 'hand', 'body', 'hat']) { const o = v.outfit[slot]; if (o.status === 'empty' || o.maybeFace) continue; const k = o.status === 'one' && o.sources[0].chapter; if (k && state.completed[k] && getChapterInfo(k)) worn = k; break; }
   const t = nextTitle(booksCompleted());
   return _rdZ({ name: v.name, title: v.outfit.title.value, isGuest: v.isGuest, isNight: _isNight(), calm: _rdCalm(), group: v.group, days: v.days, level: v.level, xp: v.xp, chapters: v.chaptersDone, books: booksCompleted(), itemCount: v.items.filter(i => window.JourneyHomeModel.SLOTS[i.slot]).length,
-    awards: ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length, wardrobe: v.wardrobe.homeEntry, nextTitle: t ? { name: t.name, books: t.books - booksCompleted() } : null,
+    awards: ACHIEVEMENTS.filter(a => unlockedAchievements[a.key]).length, wardrobe: v.canDress, nextTitle: t ? { name: t.name, books: t.books - booksCompleted() } : null,
     page: worn || last ? { ..._pageChapter(worn || last), worn: !!worn } : null });
 }
 // 成就：和正式版同一套規則（退役但已得的看得到、沒得到的金級是問號）；已得的排前面
@@ -109,8 +109,8 @@ function settingsView(r) {
   return _rdZ({ name: v.name, days: v.days, isGuest: !currentUser, account: !currentUser ? '' : currentUser.uid.startsWith('line:') ? 'LINE' : 'Google', group: v.group, unread: v.unread, version: GAME_VERSION,
     font, commit: commitAskEnabled(), show: { night: _isNight(), calm: _rdCalm(), plain: _show.plain }, fixed: { night: _nightHour(), calm: _sysCalm() }, homeSwitch: _homePick });
 }
-// 教學：給人看的數字都是現有進度。auto＝第一次用新首頁自己出現的；upgrade＝已經完成過至少一章的人
-const guideView = (r, p) => _rdZ({ auto: p.page === 'welcome', upgrade: r.view.chaptersDone > 0, isGuest: !currentUser, days: r.view.days, chapters: r.view.chaptersDone, items: r.view.items.length });
+// 教學：給人看的數字都是現有進度。auto＝第一次用新首頁自己出現的；upgrade＝新首頁上線（2027-01-01）前就完成過的人，才看得懂「以前在哪」
+const guideView = (r, p) => _rdZ({ auto: p.page === 'welcome', upgrade: r.view.veteran, isGuest: !currentUser, days: r.view.days, chapters: r.view.chaptersDone, items: r.view.items.length });
 // 更新公告：文字只有舊畫面那一份，這裡照抄成資料
 let _news;
 const changelogView = () => _news?.length ? _news : _news = _rdZ([...document.querySelectorAll('#page-changelog .log-entry')].map(e => ({
@@ -166,7 +166,7 @@ function _pageActions(r, p, live) {
     closeDiary: () => { p.ask = p.diary = null; p.asked = false; },
     read: on(id => { const k = _pageChapter(id); if (!k.ready) return; const y = window.scrollY; if (r.page) { _close(r, 'back'); window.scrollTo(0, y); } p.y = y; return r.actions.startChapter(k.key); }),
     cancelRead: on(cancel),   // 按了開章、還在下載，玩家卻換到別頁：那一次作廢
-    wear: on((slot, id) => r.view.wardrobe.homeEntry && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),
+    wear: on((slot, id) => r.view.canDress && wearItem(slot, id)), award: on(reviewAchievement), openBook: on(openBookDetail), openFontSize: on(openFontSizePicker), openFeedback: on(() => openFeedback()), home: on(() => { cancel(); _pagesClose(r, true); }),
   });
 }
 window.JourneyPagesData = Object.freeze({ version: '1', actions: _pageActions });

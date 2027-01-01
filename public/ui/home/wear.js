@@ -6,7 +6,7 @@
   const value = i => i.slot === 'title' ? i.name : i.emoji;
   const same = o => o?.status === 'many' || o?.maybeFace;
   const worn = (o,i) => o && o.status !== 'empty' && o.value === value(i);
-  const status = (o,i) => !worn(o,i) ? '未穿上' : same(o) ? '相同外觀使用中' : '已穿上';
+  const status = (o,i,trying,rest = '') => !worn(o,i) ? (trying ? '試穿中' : rest) : same(o) ? '相同外觀使用中' : '已穿上';
 
   function put(el, t) {
     if (el.textContent !== t) el.textContent = t;
@@ -42,7 +42,7 @@
     const pending = add(paper,'div','','jh-status');
     const notice = add(paper,'div','','jh-status');
     notice.setAttribute('role','status');
-    add(paper,'p','試穿不會存下來，按「只穿上」才會換上那一件。','jh-fine');
+    add(paper,'p','圖上是試穿的樣子，按「穿上」才會真的換。','jh-fine');
     const recent = add(paper,'div','','jh-new');
     const links = fresh.map(i => {
       const b = button(recent,'',() => select(i));
@@ -103,18 +103,18 @@
           }
         }
         b.setAttribute('aria-pressed',String(slot === k));
-        put(note,trying || !o || o.status === 'empty' ? '未穿上' : same(o) ? '相同外觀' : '已穿上');
+        put(note,trying ? '試穿中' : !o || o.status === 'empty' ? (k === 'body' || k === 'bg' ? '原本的' : '無') : same(o) ? '相同外觀' : '已穿上');
       }
       const key = JSON.stringify([w.gender,w.days,w.journey,...slots.slice(0,4).map(k => [outfit[k]?.value,outfit[k]?.status])]);
       if (pictureKey !== key) {
         picture.replaceChildren(window.JourneyArt.portrait(w,outfit));
         pictureKey = key;
       }
-      put(pending,rest.length ? '尚未穿上・' + rest.join('、') : '目前穿搭');
+      put(pending,rest.length ? '試穿中・' + rest.join('、') : '目前穿搭');
       for (const { i,b,note } of links) {
         const selected = trial[slot] === undefined ? !same(w.outfit[slot]) && worn(w.outfit[slot],i) : trial[slot] === i.id;
         b.setAttribute('aria-pressed',String(slot === i.slot && !!selected));
-        put(note,status(w.outfit[i.slot],i));
+        put(note,status(w.outfit[i.slot],i,trial[i.slot] === i.id,'點一下試穿'));
       }
       const o = w.outfit[slot], groups = new Map();
       for (const i of all) if (i.slot === slot) {
@@ -126,7 +126,7 @@
       const multi = group.length > 1, active = current && worn(o,current);
       apply.hidden = !current;
       apply.setAttribute('aria-disabled',String(!current || !!active));
-      if (current) put(apply,active ? status(o,current) : '只穿上' + labels[slot] + '・' + (multi ? '相同外觀' : current.name));
+      if (current) put(apply,active ? status(o,current) : '穿上' + labels[slot] + '・' + (multi ? '相同外觀' : current.name));
       remove.hidden = !o || o.status === 'empty';
       put(remove,'卸下目前的' + labels[slot]);
       const dk = JSON.stringify([slot,group,active && o.maybeFace,groups.size === 0]);
@@ -157,7 +157,7 @@
       }
       for (const { b,i,note } of cards) {
         b.setAttribute('aria-pressed',String(!!current && value(current) === value(i)));
-        put(note,status(o,i));
+        put(note,status(o,i,!!current && value(current) === value(i)));
       }
       return rest;
     }

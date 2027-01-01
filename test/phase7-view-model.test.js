@@ -143,3 +143,18 @@ test('目錄模式可認章、合併日與數字章號，回顧經文等整章�
   assert.equal(memory().verse, '合成文字');
   assert.equal(memory().verseRef, '合成出處');
 });
+
+test('新首頁換裝：第一天領到裝備就能穿脫；只有起始裝備還不行；老玩家滿 3 天照舊（James 2027-01-01）', () => {
+  const ui = require('../ui/home/view-model.js'), env = { today: '2027-01-01', isGuest: true };
+  const starter = { emoji: '🧢', name: '起始', slot: 'hat', chapter: 'starter' }, got = { emoji: '👑', name: '得到的', slot: 'hat', chapter: 'NUM20' };
+  const of = o => ui.buildHomeView(base(o), env);
+  assert.equal(of({ streak: 0, completed: {}, items: [starter] }).canDress, false);
+  assert.equal(of({ streak: 1, completed: { NUM20: '2027-01-01' }, items: [starter, got] }).canDress, true);
+  assert.equal(of({ streak: 3, completed: {}, items: [] }).canDress, true);
+  assert.equal(of({ streak: 1, completed: { NUM20: '2027-01-01' }, items: [] }).veteran, false);
+  assert.equal(of({ streak: 1, completed: { NUM19: '2026-12-31' }, items: [] }).veteran, true);
+});
+test('剛建好角色的人記下目前版號，下次打開不跳更新公告', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8'), fn = app.slice(app.indexOf('function finishSetup()'), app.indexOf('function showWelcomeScreen()'));
+  assert.match(fn, /localStorage\.setItem\('last_seen_version', GAME_VERSION\)/);
+});
