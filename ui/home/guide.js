@@ -42,7 +42,7 @@
           put(cell,'b',String(n));
           put(cell,'small',unit);
         }
-      } else put(paper,'p','到首頁按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。');
+      } else put(paper,'p','等一下到首頁，按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方之後慢慢看。');
       const pair = block(paper,'jh-pair');
       button(pair,g.upgrade ? '看看東西搬到哪' : again,'tour');
       button(pair,'我自己走走','home');

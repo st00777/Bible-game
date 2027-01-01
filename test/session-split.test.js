@@ -45,7 +45,7 @@ function world({ uid = 'u1' } = {}) {
     currentNudgeFieldKey: null, _syncJob: null, _mainDirty: false, _retryN: 0,
     AI_FALLBACK_TEXT: '備用', AI_FUNCTION_URL: 'ai', chapterFull: c => c, aiEquipment: () => [],
     fetch: (u, o) => { calls.push(['fetch', JSON.parse(o.body)]); net.signal = o.signal; return net.fetch ? net.fetch(o) : Promise.resolve({ json: async () => ({ aiResponse: 'AI:' + JSON.parse(o.body).playerText }) }); },
-    renderAchievementCard: a => { calls.push(['card', a.key]); el('ach-unlock-overlay').classList.add('show'); }, launchConfetti: () => calls.push('confetti'),
+    renderAchievementCard: a => { calls.push(['card', [].concat(a).map(x => x.key).join()]); el('ach-unlock-overlay').classList.add('show'); }, launchConfetti: () => calls.push('confetti'),
     closeOverlay: id => { calls.push('close:' + id); el(id).classList.remove('show'); }, exitFocusMode: () => calls.push('exitFocus'), refreshHome: () => calls.push('refreshHome'),
     findScheduleDate: () => null, getScheduleChapters: () => [], calSelectedDate: null, pendingProfileNudge: false, _sameValue: null, maybeShowProfileNudge: () => calls.push('nudge'), _saveWatch: { checking: 0 },
   };
@@ -161,7 +161,9 @@ test('新領獎畫面：成就排在後面，離開才播，播完才問個人�
   x.run(ach('a') + ach('b')); assert.equal(x.n('card'), 0);
   x.run('leaveReward(); leaveReward()'); assert.equal(x.ev('reward_close').length, 1); assert.equal(x.n('card'), 1); x.fire(600); assert.equal(x.n('nudge'), 0);
   x.closeCard(); x.fire(400); x.closeCard(); x.fire(400); x.fire(600); assert.equal(x.n('nudge'), 0, '還沒判定完成就');
-  x.w._saveWatch.checking = 0; x.run('_pumpAfterAch()'); x.fire(600); assert.deepEqual([x.n('card'), x.n('nudge')], [2, 1]);
+  x.w._saveWatch.checking = 0; x.run('_pumpAfterAch()'); x.fire(600); assert.deepEqual([x.n('card'), x.n('nudge')], [1, 1]);
+  assert.deepEqual(x.calls.filter(c => c[0] === 'card'), [['card', 'a,b']], '一起解鎖的排在同一張卡');
+  assert.deepEqual(x.ev('achievement_unlocked').length, 2, '每個成就仍各記一筆');
 });
 test('新領獎畫面被收掉：換章放行成就；換人連排隊的一起丟；畫面自己出錯就退回原本的', () => {
   let x = world(); present(x); x.run(ach('a')); x.open('NUM5'); assert.equal(x.n('card'), 1); assert.equal(x.ev('reward_close').length, 0);
