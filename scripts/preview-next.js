@@ -51,7 +51,7 @@ function patch(dir) {
   const csp = html.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/)[0];
   html = swap(html, csp, csp + `\n<meta name="robots" content="noindex">\n<script>${STORE}</script>`);
   wr('bible-game-v2.html', html);
-  // 和正式站一樣預設新首頁：/next/、/next/bible-game-v2.html 有沒有帶 ?home=new 都會進新版（2027-01-01，之前直達不帶參數會開到舊首頁）
+  // 和正式站一樣預設新首頁：/next/、/next/bible-game-v2.html 有沒有帶 ?home=new 都會進新版，除非在這一份的設定裡換回過舊首頁（2027-01-01，之前直達不帶參數會開到舊首頁）
   wr('index.html', swap(swap(rd('index.html'), "location.replace('bible-game-v2.html' + location.search + location.hash)", "location.replace('bible-game-v2.html?home=new')"), 'url=bible-game-v2.html"', 'url=bible-game-v2.html?home=new"'));
   // 場景檔拿掉「讀這一節」；經文檔換成只有參照指紋、沒有任何經文的空檔（民 26 缺經文，會照既有規則退回文字版）
   const ctx = {}; require('vm').runInNewContext(rd('ui/reader/scenes.js') + '\n;globalThis.__s = READER_SCENES;', ctx);

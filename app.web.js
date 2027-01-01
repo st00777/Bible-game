@@ -4200,7 +4200,7 @@ async function _finalizeOnce(reflText) {
   const sess = _chapterSession, moved = _movedSince(), gone = () => { if (sess === _chapterSession) _ownerToast(); return 'moved'; };
   if (!reflText && (_reflWrote || reflSubmitted)) {
     const sent = currentUser && [...(_reflVersions.get(`${currentUser.uid}|${chapterKey(selectedChapter)}`) || new Map()).values()].some(v => v.ok);
-    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版仍會保留在你的日記裡。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
+    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版不會刪除，存上雲端後會列在你的日記裡。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
     if (back && !moved() && !isChapterDone(selectedChapter)) return 'cancelled';
   }
   if (reflText && currentUser) {
@@ -5147,7 +5147,7 @@ async function readLooseNotes(uid, entries, bare, got) {
     const last = all.sort((a, b) => a[0] - b[0]).pop();
     if (!last) return;
     const [wroteAt, reflectionText] = last, done = bare.get(key);
-    got.push(done ? { key, ...done, reflectionText, hasReflection: true, date: (done.date || '') + '・送出過，完成時沒有附上' } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
+    got.push(done ? { key, ...done, reflectionText, hasReflection: true, date: (done.date || '') + '・完成紀錄沒有附上這段' } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
   }));
 }
 
