@@ -129,6 +129,16 @@ test('checkChapter：缺欄位、金句缺出處、兩件裝備同節', () => {
   assert.ok(rows.some(r => r.verdict === 'WARN_SAME_VERSE'));
 });
 
+test('checkChapter：出處標（節錄）要記原因，整節不可標', () => {
+  const one = over => S.checkChapter(ch3(over), fx, LOC).find(r => r.field === 'verse');
+  const cut = { verse: '「這是完整的第一節。」', verseRef: '3:1（節錄）' };
+  assert.equal(one({ ...cut, excerptOk: { verse: '測試原因' } }).verdict, 'PASS_SENTENCE');
+  assert.match(one(cut).detail, /要記原因/);
+  assert.equal(one(cut).verdict, 'FAIL_REF');
+  assert.match(one({ verseRef: '3:7（節錄）', excerptOk: { verse: '測試原因' } }).detail, /引的是整節/);
+  assert.equal(one({ ...cut, verse: '「這是改過字的第一節。」', excerptOk: { verse: '測試原因' } }).verdict, 'FAIL_TEXT');
+});
+
 test('checkChapter：互動題引語要落在自己的 ref；配對題可分 lRef／rRef 或「左／右」', () => {
   const interact = {
     kind: 'pair', pairs: [
