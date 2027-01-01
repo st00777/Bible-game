@@ -5754,6 +5754,79 @@ function switchPage(name) {
   window.scrollTo(0,0);
 }
 
+// ==== BACK START ====
+// 手機的上一頁（返回鍵、左右滑）一次只退一層，不直接離開遊戲（2027-01-01，Duet 第三輪盲測）。
+// 做法：每次點按先在瀏覽紀錄墊一格；按上一頁會吃掉一格，這裡就代按畫面上的「返回」或視窗的「關閉」。
+// 回到首頁時把多墊的格子收掉，所以在首頁按上一頁照樣離開。只動瀏覽紀錄，不碰存檔；網址不變。
+// 為什麼跟著點按墊：瀏覽器會跳過「沒有人點過就自己墊上去」的格子，等按了上一頁才補就來不及。
+// 出事時把 BACK_ON 改成 false，就回到原來的樣子。
+const BACK_ON = true, _BACK_MAX = 10;
+let _backSeen = 0, _backDrain = false, _backTimer = null;
+const _backAt = () => Number(history.state?.jrBack) || 0;
+const _backPut = () => {
+  if (_backAt() >= _BACK_MAX) return;
+  try {
+    history.scrollRestoration = 'manual';   // 退一格時捲動位置由畫面自己還原，不讓瀏覽器插手
+    history.pushState({ jrBack: _backAt() + 1 }, '');
+    _backSeen = _backAt();
+  } catch (e) {}   // 短時間墊太多次，有的瀏覽器會拒絕：這一次就照舊
+};
+// 現在最上面的一層怎麼退；已經在最外層回 null
+function _backStep() {
+  const top = _topDialog();
+  if (top) {
+    if (top.id === 'mood-overlay') return () => { _pendingChapterPick = _pendingMood = null; closeOverlay(top.id); };   // 「先不說」會開章，退一步不該開
+    if (top.id === 'feedback-login-prompt') return () => closeOverlay(top.id);   // 三顆鈕都會往別處走
+    const btn = top.id === 'confirm-overlay' ? document.getElementById('cp-cancel') : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
+    return () => btn ? btn.click() : closeOverlay(top.id);
+  }
+  const r = _homeRun;
+  if (r?.module) {
+    if (r.tour) return () => _tourClose(r, true);
+    if (r.page || r.pages) return () => {
+      const bar = [...r.host.querySelectorAll('.jh-reader-bar button')].filter(b => b.textContent === '返回' && b.getClientRects().length).pop();
+      if (bar) bar.click();
+      else if (r.page) r.actions.leaveReading();   // 還沒畫好就按：取消這次打開
+      else _pagesClose(r, true);
+    };
+  }
+  if (document.getElementById('more-menu')?.classList.contains('show')) return closeMoreMenu;
+  if (_hBody.contains('focus-mode')) return () => exitFocusMode();
+  if (!r && _currentPage !== 'devotion') return () => switchPage('devotion');
+  return null;
+}
+const _backInGame = () => !!state.setup && document.getElementById('main-app')?.style.display !== 'none' && !document.getElementById('login-busy');
+// 畫面定下來之後：在首頁就把墊的收掉；還在裡面卻一格都沒有（例如自己跳出來的視窗）就補一格
+function _backSettle(wait = 700, left = 20) {
+  clearTimeout(_backTimer);
+  _backTimer = setTimeout(() => {
+    if (!_backInGame() || _backDrain) return;
+    if (document.querySelector('#home-root [aria-busy="true"]')) return left && _backSettle(700, left - 1);   // 章節還在下載
+    const n = _backAt();
+    if (_backStep()) { if (!n) _backPut(); }
+    else if (n) { _backDrain = true; history.go(-n); setTimeout(() => { _backDrain = false; }, 1500); }   // 萬一瀏覽器沒有回報，也不會一直卡著
+  }, wait);
+}
+if (BACK_ON) {
+  _backSeen = _backAt();   // 重新整理後接著數
+  window.addEventListener('click', e => {
+    const btn = e.isTrusted && _backInGame() && e.target.closest?.('button, [onclick], [role="button"], summary');
+    if (!btn) return;
+    if (/登入/.test(btn.textContent)) return clearTimeout(_backTimer);   // 正要跳去登入：這時動瀏覽紀錄，可能把跳轉取消
+    _backPut();
+    _backSettle();
+  });
+  window.addEventListener('popstate', () => {
+    const n = _backAt(), back = n < _backSeen;
+    _backSeen = n;
+    if (_backDrain) { _backDrain = false; if (!n) try { history.scrollRestoration = 'auto'; } catch (e) {} return; }
+    if (!back || !_backInGame()) return;
+    try { _backStep()?.(); } catch (e) { console.warn('[back]', e); }
+    _backSettle();
+  });
+}
+// ==== BACK END ====
+
 // ══ BOOT ════════════════════════════════════════════════
 // 包進 DOMContentLoaded：content.js 帶 defer（首畫面不被阻塞），
 // 但 inline script 是同步立即執行；BOOT 走 state.setup=true 路徑會經 initApp →

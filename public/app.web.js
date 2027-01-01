@@ -5760,6 +5760,79 @@ function switchPage(name) {
 
 
 
+const BACK_ON = true, _BACK_MAX = 10;
+let _backSeen = 0, _backDrain = false, _backTimer = null;
+const _backAt = () => Number(history.state?.jrBack) || 0;
+const _backPut = () => {
+  if (_backAt() >= _BACK_MAX) return;
+  try {
+    history.scrollRestoration = 'manual';
+    history.pushState({ jrBack: _backAt() + 1 }, '');
+    _backSeen = _backAt();
+  } catch (e) {}
+};
+
+function _backStep() {
+  const top = _topDialog();
+  if (top) {
+    if (top.id === 'mood-overlay') return () => { _pendingChapterPick = _pendingMood = null; closeOverlay(top.id); };
+    if (top.id === 'feedback-login-prompt') return () => closeOverlay(top.id);
+    const btn = top.id === 'confirm-overlay' ? document.getElementById('cp-cancel') : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
+    return () => btn ? btn.click() : closeOverlay(top.id);
+  }
+  const r = _homeRun;
+  if (r?.module) {
+    if (r.tour) return () => _tourClose(r, true);
+    if (r.page || r.pages) return () => {
+      const bar = [...r.host.querySelectorAll('.jh-reader-bar button')].filter(b => b.textContent === '返回' && b.getClientRects().length).pop();
+      if (bar) bar.click();
+      else if (r.page) r.actions.leaveReading();
+      else _pagesClose(r, true);
+    };
+  }
+  if (document.getElementById('more-menu')?.classList.contains('show')) return closeMoreMenu;
+  if (_hBody.contains('focus-mode')) return () => exitFocusMode();
+  if (!r && _currentPage !== 'devotion') return () => switchPage('devotion');
+  return null;
+}
+const _backInGame = () => !!state.setup && document.getElementById('main-app')?.style.display !== 'none' && !document.getElementById('login-busy');
+
+function _backSettle(wait = 700, left = 20) {
+  clearTimeout(_backTimer);
+  _backTimer = setTimeout(() => {
+    if (!_backInGame() || _backDrain) return;
+    if (document.querySelector('#home-root [aria-busy="true"]')) return left && _backSettle(700, left - 1);
+    const n = _backAt();
+    if (_backStep()) { if (!n) _backPut(); }
+    else if (n) { _backDrain = true; history.go(-n); setTimeout(() => { _backDrain = false; }, 1500); }
+  }, wait);
+}
+if (BACK_ON) {
+  _backSeen = _backAt();
+  window.addEventListener('click', e => {
+    const btn = e.isTrusted && _backInGame() && e.target.closest?.('button, [onclick], [role="button"], summary');
+    if (!btn) return;
+    if (/登入/.test(btn.textContent)) return clearTimeout(_backTimer);
+    _backPut();
+    _backSettle();
+  });
+  window.addEventListener('popstate', () => {
+    const n = _backAt(), back = n < _backSeen;
+    _backSeen = n;
+    if (_backDrain) { _backDrain = false; if (!n) try { history.scrollRestoration = 'auto'; } catch (e) {} return; }
+    if (!back || !_backInGame()) return;
+    try { _backStep()?.(); } catch (e) { console.warn('[back]', e); }
+    _backSettle();
+  });
+}
+
+
+
+
+
+
+
+
 
 document.addEventListener('DOMContentLoaded', () => {
 
