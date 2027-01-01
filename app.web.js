@@ -4736,7 +4736,7 @@ let _resetting = false;
 async function doReset(type) {
   closeOverlay('reset-overlay');
   if (type === 'progress' && !canResetProgress()) {
-    const ask = await showConfirm('☁️', '登入帳號不能只重置進度', '你的進度存在雲端，清掉就救不回來，所以目前不開放。\n你的進度沒有改變。如果需要協助，可以到曠野呼聲告訴我們。', '打開曠野呼聲', '知道了');
+    const ask = await showConfirm('☁️', '登入帳號不能只重置進度', '你的進度存在雲端，清掉就救不回來，所以目前不開放。\n你的進度沒有改變。如果需要協助，可以到曠野呼聲告訴我們。', '打開曠野呼聲', '知道了', false);
     if (ask) openFeedback();
     return;
   }
@@ -4967,6 +4967,7 @@ function toggleMoreMenu(e) {
   menu.style.right = (window.innerWidth - rect.right) + 'px';
   menu.style.left = 'auto';
   menu.classList.add('show');
+  if (typeof _backPut === 'function' && BACK_ON) { _backPut(); _backSettle(); }
 }
 function closeMoreMenu() {
   document.getElementById('more-menu').classList.remove('show');
@@ -5701,7 +5702,10 @@ function closeMyMessagesList() {
   }
 }
 
-function showConfirm(icon, title, msg, okLabel, cancelLabel) {
+
+let _confirmBack = 'cp-ok';
+function showConfirm(icon, title, msg, okLabel, cancelLabel, backIs = true) {
+  _confirmBack = backIs ? 'cp-ok' : 'cp-cancel';
   return new Promise(resolve => {
     document.getElementById('cp-icon').textContent = icon;
     document.getElementById('cp-title').textContent = title;
@@ -5761,7 +5765,7 @@ function switchPage(name) {
 
 
 const BACK_ON = true, _BACK_MAX = 10;
-let _backSeen = 0, _backDrain = false, _backTimer = null;
+let _backSeen = 0, _backDrain = false, _backTimer = null, _backGone = false;
 const _backAt = () => Number(history.state?.jrBack) || 0;
 const _backPut = () => {
   if (_backAt() >= _BACK_MAX) return;
@@ -5777,7 +5781,7 @@ function _backStep() {
   if (top) {
     if (top.id === 'mood-overlay') return () => { _pendingChapterPick = _pendingMood = null; closeOverlay(top.id); };
     if (top.id === 'feedback-login-prompt') return () => closeOverlay(top.id);
-    const btn = top.id === 'confirm-overlay' ? document.getElementById('cp-cancel') : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
+    const btn = top.id === 'confirm-overlay' ? document.getElementById(_confirmBack) : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
     return () => btn ? btn.click() : closeOverlay(top.id);
   }
   const r = _homeRun;
@@ -5800,7 +5804,7 @@ const _backInGame = () => !!state.setup && document.getElementById('main-app')?.
 function _backSettle(wait = 700, left = 20) {
   clearTimeout(_backTimer);
   _backTimer = setTimeout(() => {
-    if (!_backInGame() || _backDrain) return;
+    if (!_backInGame() || _backDrain || _backGone) return;
     if (document.querySelector('#home-root [aria-busy="true"]')) return left && _backSettle(700, left - 1);
     const n = _backAt();
     if (_backStep()) { if (!n) _backPut(); }
@@ -5809,10 +5813,13 @@ function _backSettle(wait = 700, left = 20) {
 }
 if (BACK_ON) {
   _backSeen = _backAt();
+  if (_backSeen) _backSettle(3000);
+  window.addEventListener('beforeunload', () => { _backGone = true; setTimeout(() => { _backGone = false; }, 5000); });
+  window.addEventListener('pageshow', () => { _backGone = false; });
   window.addEventListener('click', e => {
     const btn = e.isTrusted && _backInGame() && e.target.closest?.('button, [onclick], [role="button"], summary');
     if (!btn) return;
-    if (/登入/.test(btn.textContent)) return clearTimeout(_backTimer);
+    if (/(登入|重新整理|再試一次)$/.test(btn.textContent.trim())) return clearTimeout(_backTimer);
     _backPut();
     _backSettle();
   });

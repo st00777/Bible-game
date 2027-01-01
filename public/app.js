@@ -4736,7 +4736,7 @@ let _resetting = false;   // 正在等存檔，再按不重複
 async function doReset(type) {
   closeOverlay('reset-overlay');
   if (type === 'progress' && !canResetProgress()) {
-    const ask = await showConfirm('☁️', '登入帳號不能只重置進度', '你的進度存在雲端，清掉就救不回來，所以目前不開放。\n你的進度沒有改變。如果需要協助，可以到曠野呼聲告訴我們。', '打開曠野呼聲', '知道了');
+    const ask = await showConfirm('☁️', '登入帳號不能只重置進度', '你的進度存在雲端，清掉就救不回來，所以目前不開放。\n你的進度沒有改變。如果需要協助，可以到曠野呼聲告訴我們。', '打開曠野呼聲', '知道了', false);
     if (ask) openFeedback();
     return;
   }
@@ -4967,6 +4967,7 @@ function toggleMoreMenu(e) {
   menu.style.right = (window.innerWidth - rect.right) + 'px';
   menu.style.left = 'auto';
   menu.classList.add('show');
+  if (typeof _backPut === 'function' && BACK_ON) { _backPut(); _backSettle(); }   // 這顆鈕的點按不往外傳，自己墊一格
 }
 function closeMoreMenu() {
   document.getElementById('more-menu').classList.remove('show');
@@ -5701,7 +5702,10 @@ function closeMyMessagesList() {
   }
 }
 
-function showConfirm(icon, title, msg, okLabel, cancelLabel) {
+// backIs：按手機上一頁等於選哪一顆（true＝第一顆）。一定要是「留下、什麼都不做」的那顆；多數視窗的第二顆是「就這樣完成」「現在登出」，不能當成取消
+let _confirmBack = 'cp-ok';
+function showConfirm(icon, title, msg, okLabel, cancelLabel, backIs = true) {
+  _confirmBack = backIs ? 'cp-ok' : 'cp-cancel';
   return new Promise(resolve => {
     document.getElementById('cp-icon').textContent = icon;
     document.getElementById('cp-title').textContent = title;
@@ -5761,7 +5765,7 @@ function switchPage(name) {
 // 為什麼跟著點按墊：瀏覽器會跳過「沒有人點過就自己墊上去」的格子，等按了上一頁才補就來不及。
 // 出事時把 BACK_ON 改成 false，就回到原來的樣子。
 const BACK_ON = true, _BACK_MAX = 10;
-let _backSeen = 0, _backDrain = false, _backTimer = null;
+let _backSeen = 0, _backDrain = false, _backTimer = null, _backGone = false;
 const _backAt = () => Number(history.state?.jrBack) || 0;
 const _backPut = () => {
   if (_backAt() >= _BACK_MAX) return;
@@ -5777,7 +5781,7 @@ function _backStep() {
   if (top) {
     if (top.id === 'mood-overlay') return () => { _pendingChapterPick = _pendingMood = null; closeOverlay(top.id); };   // 「先不說」會開章，退一步不該開
     if (top.id === 'feedback-login-prompt') return () => closeOverlay(top.id);   // 三顆鈕都會往別處走
-    const btn = top.id === 'confirm-overlay' ? document.getElementById('cp-cancel') : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
+    const btn = top.id === 'confirm-overlay' ? document.getElementById(_confirmBack) : [...top.querySelectorAll('[onclick]')].find(b => /^(close|skipProfileNudge)/.test(b.getAttribute('onclick')));
     return () => btn ? btn.click() : closeOverlay(top.id);
   }
   const r = _homeRun;
@@ -5800,7 +5804,7 @@ const _backInGame = () => !!state.setup && document.getElementById('main-app')?.
 function _backSettle(wait = 700, left = 20) {
   clearTimeout(_backTimer);
   _backTimer = setTimeout(() => {
-    if (!_backInGame() || _backDrain) return;
+    if (!_backInGame() || _backDrain || _backGone) return;
     if (document.querySelector('#home-root [aria-busy="true"]')) return left && _backSettle(700, left - 1);   // 章節還在下載
     const n = _backAt();
     if (_backStep()) { if (!n) _backPut(); }
@@ -5808,11 +5812,14 @@ function _backSettle(wait = 700, left = 20) {
   }, wait);
 }
 if (BACK_ON) {
-  _backSeen = _backAt();   // 重新整理後接著數
+  _backSeen = _backAt();   // 重新整理後接著數；人在首頁的話，晚一點把剩下的收掉
+  if (_backSeen) _backSettle(3000);
+  window.addEventListener('beforeunload', () => { _backGone = true; setTimeout(() => { _backGone = false; }, 5000); });   // 正在離開或重新載入：別收格子；沒走成就恢復
+  window.addEventListener('pageshow', () => { _backGone = false; });
   window.addEventListener('click', e => {
     const btn = e.isTrusted && _backInGame() && e.target.closest?.('button, [onclick], [role="button"], summary');
     if (!btn) return;
-    if (/登入/.test(btn.textContent)) return clearTimeout(_backTimer);   // 正要跳去登入：這時動瀏覽紀錄，可能把跳轉取消
+    if (/(登入|重新整理|再試一次)$/.test(btn.textContent.trim())) return clearTimeout(_backTimer);   // 可能正要跳去登入或重新載入：這時動瀏覽紀錄，會把跳轉取消
     _backPut();
     _backSettle();
   });
