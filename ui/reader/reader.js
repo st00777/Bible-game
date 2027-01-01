@@ -270,7 +270,7 @@
     if (outline?.length) {
       panels.append(el('details', 'panel',
         el('summary', 'summary', '段落大綱（共 ' + outline.length + ' 段）'),
-        ...outline.map(({ nodes, text }) => el('p', 'detail', el('strong', 'ref', nodes), text))));
+        ...outline.map(({ nodes, text }) => el('p', 'detail', el('strong', 'ref', nodes), String(text).replace(/\s*✦/, '（今天聚焦在這段）')))));
     }
     if (hard?.length) {
       const preview = Array.from(hard[0]).slice(0, 20).join('');

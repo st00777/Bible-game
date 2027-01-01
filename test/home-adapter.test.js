@@ -791,4 +791,8 @@ test('一天兩章：兩章都沒做、或另一章是以前提前讀的，都�
   await x.mount();
   assert.match(x.btn('start').textContent, /第21章 · 開始今日靈修/);
   assert.doesNotMatch(x.btn('start').parent.textContent, /今天已完成/);
+  x.w.state.completed.NUM5 = today;   // 今天只補讀了別天的章
+  x.notify('complete');
+  assert.match(x.btn('start').textContent, /第21章 · 開始今日靈修/);
+  assert.doesNotMatch(x.btn('start').parent.textContent, /今天已完成/);
 });

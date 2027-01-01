@@ -623,3 +623,9 @@ test('扉頁框大小不變，改字級時重新量字，收放裝飾不觀察�
   x.click('返回');
   assert.equal(watched.size,0);
 });
+
+test('段落大綱的 ✦：文字版和圖文版都換成看得懂的字', () => {
+  const fs = require('fs'), path = require('path');
+  for (const f of ['ui/home/read-text.js', 'ui/reader/reader.js']) for (const d of ['', 'public/'])
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', d + f), 'utf8').includes(".replace(/\\s*✦/"), d + f);
+});

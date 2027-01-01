@@ -79,7 +79,7 @@ function buildHomeView(state, env) {
   const pick = core.todayChapterFor(env.today, completed);
   function describe(ch) {
     const id = core.getChapterInfo(ch).chapter, key = core.chapterKey(id);
-    return { key, label: core.chapterFull(id), bookKey: core.bookOfChapter(id)?.key || null, done: !!completed[key] };
+    return { key, label: core.chapterFull(id), bookKey: core.bookOfChapter(id)?.key || null, done: !!completed[key], doneToday: completed[key] === env.today };
   }
   return freeze({
     // isToday=false＝當天沒排程、或排程有但內容還沒做：正式版會回落到別天的章，畫面不能寫成「今日」

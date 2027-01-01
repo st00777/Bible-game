@@ -154,7 +154,7 @@
       this.book.dataset.key = main?.bookKey || '';
       // 同步通知很頻繁，章節沒變就保留按鈕與鍵盤焦點。
       // 一天兩章：做完一章就算今天有靈修，另一章是多讀的
-      const more = isToday && lit && chapters.some(ch => ch.done);
+      const more = isToday && chapters.some(ch => ch.doneToday);
       const signature = JSON.stringify([date, isToday, more, view.chapter, chapters, this.resume = view.resume]);
       if (this.signature !== signature) {
         this.signature = signature;
