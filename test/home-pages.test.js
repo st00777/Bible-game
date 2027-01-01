@@ -110,7 +110,7 @@ test('只在默想歷史裡的默想也進日記：沒完成的章、別處先�
   assert.deepEqual([v.total, v.waiting], [4, 1]); assert.ok(!JSON.stringify(v).includes('秘密'));
   assert.deepEqual(plain(x.run('_homeRun.pages.diary.entries.map(e => e.key)')), ['NUM8', 'NUM9', 'NUM30', 'ACT5'], '照寫下的時間，新到舊');
   assert.deepEqual([x.act.entry('NUM8').text, x.act.entry('NUM8').date], ['最後的秘密', '2026-12-26・這章還沒完成']);
-  assert.deepEqual([x.act.entry('NUM30').text, x.act.entry('NUM30').date], ['這支手機晚存的', '2026-12-10']);
+  assert.deepEqual([x.act.entry('NUM30').text, x.act.entry('NUM30').date], ['這支手機晚存的', '2026-12-10・完成紀錄沒有附上這段']);
   for (const k of ['NUM8', 'NUM30']) { x.act.openEntry(k); await tick(); assert.equal(x.act.entry(k).later, '', '同一版不重複列'); }
   assert.equal(JSON.stringify([x.cloud, x.notes, x.w.state]), before);
   x.w.state.completed.NUM8 = '2027-01-01'; await x.act.openDiary(); assert.equal(x.act.entry('NUM8').date, '2026-12-26', '已經完成的不寫還沒完成');

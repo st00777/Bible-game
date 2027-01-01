@@ -13,8 +13,8 @@ patch(dir);
 const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
 
 test('新首頁開著，三處開關一致；原始碼的開關不動', () => {
-  for (const f of ['app.js', 'app.web.js']) assert.match(rd(f), /const HOME_STAGE = 'param'/);
-  assert.match(rd('bible-game-v2.html'), /const stage = 'param'/);
+  for (const f of ['app.js', 'app.web.js']) assert.match(rd(f), /const HOME_STAGE = 'on'/);
+  assert.match(rd('bible-game-v2.html'), /const stage = 'on'/);
   assert.match(rd('index.html'), /bible-game-v2\.html\?home=new'/);
   assert.match(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), /const HOME_STAGE = 'on'/);
 });
