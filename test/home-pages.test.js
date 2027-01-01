@@ -98,23 +98,23 @@ test('日記：列表不含默想文字；搜尋照舊；舊章只有紀錄也�
   assert.equal(x.act.diary('蘋果').count, 1); assert.equal(x.act.diary('沒有這個').count, 0); assert.deepEqual([x.act.entry('NUM30').kept, x.act.entry('NUM9').text], [false, '蘋果樹下']); assert.equal(x.act.entry('ACT3'), null);
   x.cloud.a.NUM9 = row('換過的'); await x.act.openDiary(); assert.equal(x.act.entry('NUM9').text, '換過的'); assert.equal(x.reads.filter(r => r.startsWith('list')).length, 2); x.down = true; assert.equal(await x.act.openDiary(), 'failed'); x.act.closeDiary(); assert.equal(x.act.diary(), null); x.w.homeUnmount();
 });
-test('只在默想歷史裡的默想也進日記：沒完成的章、別處先完成的章；只讀不寫', async () => {
+test('送出默想、沒完成的章也進日記；章完成了但沒附默想的不列；只讀不寫', async () => {
   const at = n => ({ completedAt: { toMillis: () => n } }), D = d => Date.parse(d + 'T12:00:00');
   const x = await open({ page: 'traveler' });
   x.cloud.a = { NUM9: row('正常的', at(D('2026-12-20'))), NUM30: { hasRead: true, hasReflection: false, date: '2026-12-10', choiceSelected: 'B', ...at(D('2026-12-10')) }, ACT3: { hasRead: true, ...at(1) } };
-  x.sent.a = ['NUM8', 'NUM8', 'NUM9', '5', 'NUM7', 'NUM6', null];   // 舊使徒行傳的章號是數字；NUM7 沒留下文字；NUM6 的完成紀錄還在等補送
+  x.sent.a = ['NUM8', 'NUM8', 'NUM9', '5', 'NUM7', 'NUM6', 'NUM30', null];   // 舊使徒行傳的章號是數字；NUM7 沒留下文字；NUM6 的完成紀錄還在等補送
   x.notes = { NUM8: { [D('2026-12-25')]: { reflectionText: '先寫的' }, [D('2026-12-26')]: { reflectionText: '最後的秘密' } }, NUM30: { [D('2026-12-11')]: { reflectionText: '這支手機晚存的' } }, ACT5: { [D('2026-04-05')]: { reflectionText: '徒五' } }, NUM7: { 9: { reflectionText: '' } }, NUM6: { 9: { reflectionText: '等補送' } } };
   x.w.chPending = [{ key: 'NUM6', hasReflection: true }];
   const before = JSON.stringify([x.cloud, x.notes, x.w.state]);
   assert.equal(await x.act.openDiary(), 'ok'); const v = plain(x.act.diary());
-  assert.deepEqual([v.total, v.waiting], [4, 1]); assert.ok(!JSON.stringify(v).includes('秘密'));
-  assert.deepEqual(plain(x.run('_homeRun.pages.diary.entries.map(e => e.key)')), ['NUM8', 'NUM9', 'NUM30', 'ACT5'], '照寫下的時間，新到舊');
+  assert.deepEqual([v.total, v.waiting], [3, 1]); assert.ok(!JSON.stringify(v).includes('秘密'));
+  assert.deepEqual(plain(x.run('_homeRun.pages.diary.entries.map(e => e.key)')), ['NUM8', 'NUM9', 'ACT5'], '照寫下的時間，新到舊');
   assert.deepEqual([x.act.entry('NUM8').text, x.act.entry('NUM8').date], ['最後的秘密', '2026-12-26・這章還沒完成']);
-  assert.deepEqual([x.act.entry('NUM30').text, x.act.entry('NUM30').date], ['這支手機晚存的', '2026-12-10・完成紀錄沒有附上這段']);
-  for (const k of ['NUM8', 'NUM30']) { x.act.openEntry(k); await tick(); assert.equal(x.act.entry(k).later, '', '同一版不重複列'); }
+  assert.equal(x.act.entry('NUM30'), null, '可能是自己清空的，不列'); assert.ok(!x.reads.includes('notes NUM30'), '連讀都不讀');
+  x.act.openEntry('NUM8'); await tick(); assert.equal(x.act.entry('NUM8').later, '', '同一版不重複列');
   assert.equal(JSON.stringify([x.cloud, x.notes, x.w.state]), before);
-  x.w.state.completed.NUM8 = '2027-01-01'; await x.act.openDiary(); assert.equal(x.act.entry('NUM8').date, '2026-12-26', '已經完成的不寫還沒完成');
-  x.noEvents = true; assert.equal(await x.act.openDiary(), 'ok'); assert.deepEqual([x.act.entry('NUM8'), x.act.entry('NUM30').text], [null, '這支手機晚存的'], '事件讀不到，其他照給'); x.w.homeUnmount();
+  x.w.state.completed.NUM8 = '2027-01-01'; await x.act.openDiary(); assert.equal(x.act.entry('NUM8'), null, '剛完成、紀錄還沒上雲端的也不列'); delete x.w.state.completed.NUM8;
+  x.noEvents = true; assert.equal(await x.act.openDiary(), 'ok'); assert.deepEqual([x.act.entry('NUM8'), x.act.entry('NUM9').text], [null, '正常的'], '事件讀不到，原本的照給'); x.w.homeUnmount();
 });
 test('默想歷史讀到一半：卡住或出錯，原本的日記和已讀到的照給；換了帳號就全部不給', async () => {
   for (const how of ['slow', 'error', 'switch']) {
