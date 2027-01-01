@@ -10,7 +10,7 @@
 **部署網址（三站區分 · 正本，全 repo 其餘各處一律指向此處）**：
 - **玩家正式站（GitHub Pages）**：`https://st00777.github.io/Bible-game/bible-game-v2.html` —— 玩家實際使用的唯一正式站，對應 `main` 分支
 - 固定測試站（Firebase hosting:main）：`bible-game-bcb84.web.app` —— 測試用，**不是正式站**
-- 預覽站（Firebase preview channel，網址固定、每次部署自動延長 30 天）：`https://bible-game-bcb84--dev-01luz2yz.web.app/bible-game-v2.html` —— dev 分支預覽用，`bash deploy.sh channel dev` 部署（每次自動延長 30 天）。新版內部驗收在同站 `/next/`（假資料）：從 `integration/home` 線跑 `bash scripts/preview-next.sh deploy`；單獨部署 dev 會收掉它，要再跑一次
+- 預覽站（Firebase preview channel，網址固定、每次部署自動延長 30 天）：`https://bible-game-bcb84--dev-01luz2yz.web.app/bible-game-v2.html` —— dev 分支預覽用，`bash deploy.sh channel dev` 部署（每次自動延長 30 天）。新版內部驗收在同站 `/next/`（假資料；給人的連結一律寫 `/next/bible-game-v2.html?home=new`）：從 `integration/home` 線跑 `bash scripts/preview-next.sh deploy`；單獨部署 dev 會收掉它，要再跑一次
 - 🔴 **規則：發布後的玩家端終驗只對正式站進行。驗測試站等同未驗。**（James 2026-08-20 確認）終驗＝`bible-playtest` skill 自動 17 步＋`docs/playtest-checklist.md` 真機 8 步（2026-08-28 起）。
 **GitHub Repo**：`github.com/st00777/Bible-game`
 **目前版本**：`2027.01.01`（新版首頁預設開、可在設定換回舊首頁，PR #423／#424，彈公告；同日補申 15–21＋盲測第一批，PR #433；再補手機上一頁只退一層，PR #435）；更早：`2026.12.31`（存檔遺失修復，PR #414，不彈公告）；`2026.12.30`（默想輸入欄修正，PR #404）；`2026.10.16`（經文互動加固五項，PR #179、#180；10/23 同版號補第 4/7/8 項 PR #182，不升版號以免預告第三次彈出，James 2026-10-23 破例同意；前版 2026.10.12 互動第一週預告 PR #177。日期版號制 2026-06-05 起，最後語意版號 v2.16。更早近況見 docs/history/）
