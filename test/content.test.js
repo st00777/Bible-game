@@ -163,6 +163,12 @@ const matchInteract = () => ({ kind: 'match', prompt: 'p', hint: 'h', doneText: 
 // 互動章可省略 q／choices／responses
 const interactChapter = (ch, interact) => { const c = fullChapter(ch); delete c.q; delete c.choices; delete c.responses; c.interact = interact; return c; };
 
+test('檢查 11：配對題出處可分左右寫「1:2／1:15」；有一邊不在本章、或寫三段就擋', () => {
+  const run = ref => { const it = matchInteract(); it.pairs[0].ref = ref; return runWith({ ...healthy, CHAPTERS: [interactChapter(1, it), fullChapter('GEN1')] }).errors.filter(m => m.includes('要是本章節數')); };
+  assert.equal(run('1:2／1:15').length, 0);
+  for (const bad of ['1:2／2:15', '1:2／', '1:2／1:3／1:4']) assert.equal(run(bad).length, 1, bad);
+});
+
 test('檢查 11：排序／配對互動章省略四格 → 零錯誤；有寫四格照常驗', () => {
   const r = runWith({ ...healthy, CHAPTERS: [interactChapter(1, orderInteract()), { ...fullChapter('GEN1'), interact: matchInteract() }] });
   assert.equal(r.errors.length, 0, r.errors.join('\n'));
