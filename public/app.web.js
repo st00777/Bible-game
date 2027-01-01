@@ -4200,7 +4200,7 @@ async function _finalizeOnce(reflText) {
   const sess = _chapterSession, moved = _movedSince(), gone = () => { if (sess === _chapterSession) _ownerToast(); return 'moved'; };
   if (!reflText && (_reflWrote || reflSubmitted)) {
     const sent = currentUser && [...(_reflVersions.get(`${currentUser.uid}|${chapterKey(selectedChapter)}`) || new Map()).values()].some(v => v.ok);
-    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版不會刪除，存上雲端後會列在你的日記裡。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
+    const back = await showConfirm('📝', '默想已經清空', '這次會當作沒有寫，也不會拿到默想裝備。' + (sent ? '\n先前送出的那一版仍會保留。' : '') + '\n要這樣完成嗎？', '回去寫', '就這樣完成');
     if (back && !moved() && !isChapterDone(selectedChapter)) return 'cancelled';
   }
   if (reflText && currentUser) {
@@ -5130,24 +5130,21 @@ let diaryData = [], _diaryAsk = null;
 
 
 
-async function readLooseNotes(uid, entries, bare, got) {
-  const me = db.collection('users').doc(uid), have = new Set([...entries.map(e => e.key), ..._readChapterPending(uid).map(p => p.key)]);
-  const keys = new Set([...bare.keys()].filter(k => !have.has(k)));
-  try {
-    (await me.collection('events').where('type', '==', 'submit_reflection').get()).forEach(d => {
-      const c = d.data().chapter;
-      if (c == null) return;
-      const key = chapterKey(/^\d+$/.test(c) ? Number(c) : c);
-      if (!have.has(key)) keys.add(key);
-    });
-  } catch (e) { console.warn('Diary events error:', e); }
+async function readLooseNotes(uid, done, got) {
+  const me = db.collection('users').doc(uid), have = new Set([...done, ..._readChapterPending(uid).map(p => p.key)]), keys = new Set();
+  (await me.collection('events').where('type', '==', 'submit_reflection').get()).forEach(d => {
+    const c = d.data().chapter;
+    if (c == null) return;
+    const key = chapterKey(/^\d+$/.test(c) ? Number(c) : c);
+    if (!have.has(key) && !state.completed?.[key]) keys.add(key);
+  });
   await Promise.all([...keys].map(async key => {
     const all = [];
     try { (await me.collection('chapters').doc(key).collection('reflections').get()).forEach(d => { const t = d.data().reflectionText; if (t) all.push([Number(d.id) || 0, t]); }); } catch (e) { return; }
     const last = all.sort((a, b) => a[0] - b[0]).pop();
     if (!last) return;
-    const [wroteAt, reflectionText] = last, done = bare.get(key);
-    got.push(done ? { key, ...done, reflectionText, hasReflection: true, date: (done.date || '') + '・完成紀錄沒有附上這段' } : { key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + (state.completed?.[key] ? '' : '・這章還沒完成') });
+    const [wroteAt, reflectionText] = last;
+    got.push({ key, reflectionText, hasReflection: true, wroteAt, date: (wroteAt ? dateStr(new Date(wroteAt)) : '') + '・這章還沒完成' });
   }));
 }
 
@@ -5159,10 +5156,10 @@ async function readDiary() {
   try {
     const snapshot = await _withTimeout(db.collection('users').doc(uid).collection('chapters').orderBy('completedAt', 'desc').get(), MAIN_DOC_TIMEOUT_MS);
     if (!mine()) return { status: 'stale', entries: [] };
-    const entries = [], bare = new Map();
-    snapshot.forEach(doc => { const d = doc.data(); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); else bare.set(doc.id, d); });
+    const entries = [], done = [];
+    snapshot.forEach(doc => { const d = doc.data(); done.push(doc.id); if (d.reflectionText || d.hasReflection) entries.push({ key: doc.id, ...d }); });
     const got = [];
-    await _withTimeout(readLooseNotes(uid, entries, bare, got), 5000).catch(() => {});
+    await _withTimeout(readLooseNotes(uid, done, got), 5000).catch(() => {});
     const loose = got.slice();
     if (!mine()) return { status: 'stale', entries: [] };
     if (loose.length) {

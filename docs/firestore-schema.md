@@ -49,7 +49,7 @@ users/{userId}/chapters/{chapterKey}/reflections/{timestampId}   ← 默想歷�
   aiResponse:     '...'                  // 該次 AI 回應
   aiIsFallback:   false                  // AI 是否回 fallback（v2.9.x，2026-04-29 新增）
   completedAt:    Timestamp              // 此次寫入時間
-  // 日記（readDiary）也會讀這裡（2027-01-01，只讀不寫）：沒有章紀錄、或章紀錄上沒有默想的章，用 events 的 submit_reflection 找出章號，取最後一版列進日記
+  // 日記（readDiary）也會讀這裡（2027-01-01，只讀不寫）：沒有章紀錄的章，用 events 的 submit_reflection 找出章號，取最後一版列進日記；章完成了但沒附默想的不列（可能是玩家自己清空的）
   // doc id 用 Date.now() 字串，以時間排序；送出後、領取前改過字會再多一筆（2026-12-27 起），同樣的字重送沿用同一個 id，不會多
 
 users/{userId}/stats/data                ← 累計統計
