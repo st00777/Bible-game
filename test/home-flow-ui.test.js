@@ -356,7 +356,8 @@ test('檔案大小與畫面邊界', () => {
   const flow = ['flow.js','wear.js','gear-refs.js','flow.css'];
   const bytes = files => files.reduce((n,f) => n+gzipSync(source(f)).length,0);
   assert.ok(bytes(flow)<=26000);
-  assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && !['pages.js','calendar.js','pages.css','pages-data.js','guide.js','entry.css','sheets.css'].includes(f) && /\.(css|js)$/.test(f)))<=40000);
+  assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && !['pages.js','calendar.js','pages.css','pages-data.js','guide.js','entry.css','sheets.css','art.js'].includes(f) && /\.(css|js)$/.test(f)))<=34627);
+  assert.ok(bytes(['art.js'])<=6656);   // 章畫標題與提示會隨每批內容變多，2027-01-01 起自己一條上限；上一行同時扣掉它原本的 5,373，其他檔沒有放寬
   assert.ok(bytes(['entry.css'])<=1536);   // 登入頁樣式：只有沒登入、沒建角色的人會載
   assert.ok(bytes(['sheets.css'])<=2560);   // 書卷介紹、曠野呼聲的樣式：自己一條上限
   assert.ok(bytes(['guide.js'])<=4160);   // 教學另外載，自己一條上限；2027-01-01 加譯本標示，由 4096 放寬
