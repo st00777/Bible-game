@@ -5,7 +5,7 @@
   const rows = [
     ['今日靈修','首頁中間的開始鈕'],
     ['補讀或看其他日期','首頁 → 月曆補讀'],
-    ['衣櫃','我的旅人 → 我的衣櫃（累積靈修滿 3 天就有）'],
+    ['衣櫃','我的旅人 → 我的衣櫃（領到裝備就有）'],
     ['徽章、人物冊','我的旅人 → 我的成就、人物冊'],
     ['書卷與成就（書卷進度）','旅程回顧 → 書卷進度'],
     ['靈修日記','旅程回顧 → 我的日記',true],
@@ -42,7 +42,7 @@
           put(cell,'b',String(n));
           put(cell,'small',unit);
         }
-      } else put(paper,'p','按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。');
+      } else put(paper,'p','到首頁按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。');
       const pair = block(paper,'jh-pair');
       button(pair,g.upgrade ? '看看東西搬到哪' : again,'tour');
       button(pair,'我自己走走','home');
@@ -55,6 +55,11 @@
     for (const text of ['先讀當天的經文，再來這裡。','回應一題，排列和配對的題目可以跳過。默想寫不寫都可以。',
       '最後按「領取裝備」，這一章就完成了。','中間隔幾天也沒關係，想補的時候，到首頁的「月曆補讀」。']) put(paper,'p',text);
     button(paper,again,'tour');
+    const end = () => {
+      button(paper,from === 'settings' ? '回設定' : '返回','back');
+      fine(paper,'經文取自《新標點和合本》（神版），版權由香港聖經公會代理。');
+    };
+    if (!g.upgrade) return end();   // 新玩家沒用過舊首頁，不放對照表
     put(paper,'h2',compare);
     function part(parent,tag,role,text) {
       const el = put(parent,tag,text);
@@ -71,7 +76,7 @@
       part(tr,'th','rowheader',old).setAttribute('scope','row');
       part(tr,'td','cell',now);
     }
-    button(paper,from === 'settings' ? '回設定' : '返回','back');
+    end();
   }
 
   const clamp = (n,min,max) => Math.max(min,Math.min(n,max));

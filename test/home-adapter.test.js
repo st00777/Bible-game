@@ -748,7 +748,8 @@ test('合併日主次鈕都明示章名，專屬題名、通用章、回顧、�
   check('民數記 第20章 · 開始今日靈修', '民數記 第21章 · 開始今日靈修');
   x.w.state.completed.NUM20 = today;
   x.notify('complete');
-  check('民數記 第21章 · 開始今日靈修', '民數記 第20章 · 重新閱讀');
+  check('民數記 第21章 · 再讀一章', '民數記 第20章 · 重新閱讀');
+  assert.match(x.btn('start').parent.textContent, /今天已完成/);
   x.w.state.completed.NUM21 = today;
   x.notify('complete');
   x.w.failChapter = true;
@@ -768,7 +769,7 @@ test('合併日主鈕的章名、分隔點、動作分開排，讀屏及載入�
   const btn = x.btn('start');
   const copy = btn.children[0];
   assert.equal(copy.className, 'jh-chapter-action');
-  assert.deepEqual(copy.children.map(part => part.textContent), ['民數記 第21章', ' · ', '開始今日靈修']);
+  assert.deepEqual(copy.children.map(part => part.textContent), ['民數記 第21章', ' · ', '再讀一章']);
   assert.equal(copy.children[1].className, 'jh-separator');
   const wait = deferred();
   x.w.openChapter = () => wait.promise;
@@ -777,9 +778,21 @@ test('合併日主鈕的章名、分隔點、動作分開排，讀屏及載入�
   wait.resolve('failed');
   await tick();
   assert.equal(btn.children[0], copy);
-  assert.equal(btn.getAttribute('aria-label'), '開始今日靈修，民數記 第21章');
+  assert.equal(btn.getAttribute('aria-label'), '再讀一章，民數記 第21章');
   x.w.state.completed.NUM21 = today;
   x.notify('complete');
   assert.equal(x.btn('start').children[0].children[2].textContent, '重新閱讀');
   assert.equal(x.btn('start').getAttribute('aria-label'), '重新閱讀，民數記 第20章');
+});
+
+test('一天兩章：兩章都沒做、或另一章是以前提前讀的，都照樣寫「開始今日靈修」', async () => {
+  const x = world('param', ['NUM20', 'NUM21']);
+  x.w.state.completed.NUM20 = '2020-01-01';
+  await x.mount();
+  assert.match(x.btn('start').textContent, /第21章 · 開始今日靈修/);
+  assert.doesNotMatch(x.btn('start').parent.textContent, /今天已完成/);
+  x.w.state.completed.NUM5 = today;   // 今天只補讀了別天的章
+  x.notify('complete');
+  assert.match(x.btn('start').textContent, /第21章 · 開始今日靈修/);
+  assert.doesNotMatch(x.btn('start').parent.textContent, /今天已完成/);
 });

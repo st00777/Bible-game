@@ -114,7 +114,7 @@ test('C3 gzip budgets against starting snapshot',() => {
   assert.ok(bytes('settings.js') <= 2584);
   assert.ok(bytes('pages.js') <= 9044);
   assert.ok(bytes('pages.css') <= 4119);
-  assert.ok(bytes('home.js')+bytes('home.css') <= 4009+2925+307);
+  assert.ok(bytes('home.js')+bytes('home.css') <= 4009+2925+347);   // 2027-01-01 加「今天已完成／再讀一章」，放寬 40
 });
 
 test('cover keeps the same settings button and announces new replies',() => {

@@ -92,7 +92,7 @@ function page(start,guide,overrides) {
 for (const [upgrade,isGuest,title,copy] of [
   [true,false,'畫面換新了','走過的路都帶過來了。'],
   [true,true,'畫面換新了','這個瀏覽器裡的進度還在。'],
-  [false,true,'一起翻開第一頁','按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。']
+  [false,true,'一起翻開第一頁','到首頁按中間的開始鈕，讀經文、回應一題，再領裝備。其他地方，之後慢慢看也可以。']
 ]) test('welcome upgrade='+upgrade+' guest='+isGuest,() => {
   const x = page('welcome',Object.freeze({upgrade,isGuest,days:365,chapters:81,items:12}));
   const h = x.all('h1')[0], img = x.all('img')[0];
@@ -128,7 +128,7 @@ for (const isGuest of [true,false]) test('comparison roles and welcome return, g
   x.button('新舊對照表').click();
   assert.deepEqual(x.calls,[]);
   assert.equal(x.all('h1')[0].textContent,'遊戲說明');
-  assert.equal(x.all('p').length,4);
+  assert.equal(x.all('p').length,5);   // 四段說明＋譯本標示
   assert.equal(x.all('table')[0].attrs.role,'table');
   assert.equal(x.all('tr').length,isGuest ? 13 : 15);
   for (const tr of x.all('tr')) {
@@ -147,6 +147,12 @@ for (const isGuest of [true,false]) test('comparison roles and welcome return, g
   assert.equal(x.all('h1')[0].textContent,'畫面換新了');
 });
 
+test('沒用過舊首頁的人：遊戲說明不放新舊對照表，譯本標示還在',() => {
+  const x = page('guide',Object.freeze({upgrade:false,isGuest:true}));
+  assert.equal(x.all('table').length,0);
+  assert.doesNotMatch(x.host.textContent,/新舊對照|以前/);
+  assert.match(x.host.textContent,/帶我看一遍.*返回經文取自《新標點和合本》/);
+});
 test('settings opens once and returns to the guide row',() => {
   let show;
   const x = page('settings',{}, {openGuide:fn => { show = fn; }});
@@ -414,6 +420,6 @@ test('placement clears four target rectangles in portrait and landscape',() => {
 });
 
 test('C4 gzip limits',() => {
-  for (const [file,max] of Object.entries({'guide.js':4096,'pages.js':9194,'settings.js':2584,'pages.css':4193}))
+  for (const [file,max] of Object.entries({'guide.js':4160,'pages.js':9194,'settings.js':2584,'pages.css':4193}))
     assert.ok(gzipSync(source(file)).length <= max,file);
 });

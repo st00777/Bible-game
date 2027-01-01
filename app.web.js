@@ -2519,6 +2519,8 @@ function finishSetup() {
 
   giveGenderItems(selectedGender);
   saveState();
+
+  try { localStorage.setItem('last_seen_version', GAME_VERSION); } catch (e) {}
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   initApp();

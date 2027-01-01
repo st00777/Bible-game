@@ -79,7 +79,7 @@ function buildHomeView(state, env) {
   const pick = core.todayChapterFor(env.today, completed);
   function describe(ch) {
     const id = core.getChapterInfo(ch).chapter, key = core.chapterKey(id);
-    return { key, label: core.chapterFull(id), bookKey: core.bookOfChapter(id)?.key || null, done: !!completed[key] };
+    return { key, label: core.chapterFull(id), bookKey: core.bookOfChapter(id)?.key || null, done: !!completed[key], doneToday: completed[key] === env.today };
   }
   return freeze({
     // isToday=false＝當天沒排程、或排程有但內容還沒做：正式版會回落到別天的章，畫面不能寫成「今日」
@@ -90,6 +90,8 @@ function buildHomeView(state, env) {
     level: Number(state.level) || 1, xp: Number(state.xp) || 0, name: text(state.name) || '旅途中的信徒', gender: text(state.gender) || 'n',
     outfit: outfit(state), items: list(state.items).map(itemView),
     wardrobe: { homeEntry: Math.max(days, Number(state.streak) || 0) >= 3, tryOnFromReward: true },
+    veteran: Object.values(completed).some(d => d && !(d >= '2027-01-01')),   // 新首頁上線前就完成過：才看得懂「以前在哪」
+    canDress: Math.max(days, Number(state.streak) || 0) >= 3 || list(state.items).some(i => { const x = itemView(i); return x.origin !== 'starter' && x.wearable; }),   // 新首頁：領到裝備就能穿脫，不等 3 天（James 2027-01-01）
     journey: walked, lastDone: dated.length ? completed[dated[dated.length - 1]] : null,
     achievements: achievements(env.achievements || [], env.unlockedAt), isGuest: !!env.isGuest,
   });

@@ -238,15 +238,15 @@ for (const first of [hat,bg]) test('先穿'+first.name+'，再穿另一件，試
   assert.ok(h.has('累積 1 天・+35 XP') && h.has('民9'));
   h.click('試穿背景');
   const count = h.focus.length;
-  const tab = h.find('button','帽子・草帽未穿上');
+  const tab = h.find('button','帽子・草帽點一下試穿');
   tab.click(); h.ui.update();
-  assert.ok(h.has('尚未穿上・帽子、背景'));
+  assert.ok(h.has('試穿中・帽子、背景'));
   assert.equal(h.calls('wear').length,0);
   const order = first === hat ? [hat,bg] : [bg,hat];
   for (const [n,i] of order.entries()) {
     const label = i === hat ? '帽子' : '背景';
-    h.click(label+'・'+i.name+'未穿上');
-    h.click('只穿上'+label+'・'+i.name);
+    h.click(label+'・'+i.name+'試穿中');
+    h.click('穿上'+label+'・'+i.name);
     assert.equal(h.calls('wear').length,n+1);
     assert.deepEqual(h.calls('wear')[n],['wear',i.slot,i.id]);
     if (!n) assert.ok(h.has('仍在試穿'));
@@ -265,9 +265,9 @@ for (const first of [hat,bg]) test('先穿'+first.name+'，再穿另一件，試
 test('同部位互換且另一件仍列名', () => {
   const items = [hat,{...hat,id:'h2',name:'皇冠',emoji:'👑'}], h = setup({items});
   h.ui.reward({...prize,items});
-  h.click('試穿帽子'); h.click('帽子・皇冠未穿上');
-  h.click('只穿上帽子・皇冠');
-  assert.ok(h.find('button','帽子・草帽未穿上'));
+  h.click('試穿帽子'); h.click('帽子・皇冠點一下試穿');
+  h.click('穿上帽子・皇冠');
+  assert.ok(h.find('button','帽子・草帽點一下試穿'));
   assert.deepEqual(h.calls('wear'),[['wear','hat','h2']]);
   h.ui.unmount();
 });
@@ -282,7 +282,7 @@ test('衣櫃可單開，同圖合併、全列來源與臉孔例外', () => {
   h.click('衣服相同外觀');
   assert.ok(h.has('看不出有沒有穿上'));
   assert.equal(h.calls('wear').length,0);
-  h.click('手持未穿上');
+  h.click('手持無');
   assert.ok(h.has('這個部位還沒有收藏。'));
 });
 for (const mode of ['pick','confirm','off']) test('約定 '+mode, () => {
@@ -359,7 +359,7 @@ test('檔案大小與畫面邊界', () => {
   assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && !['pages.js','calendar.js','pages.css','pages-data.js','guide.js','entry.css','sheets.css'].includes(f) && /\.(css|js)$/.test(f)))<=40000);
   assert.ok(bytes(['entry.css'])<=1536);   // 登入頁樣式：只有沒登入、沒建角色的人會載
   assert.ok(bytes(['sheets.css'])<=2560);   // 書卷介紹、曠野呼聲的樣式：自己一條上限
-  assert.ok(bytes(['guide.js'])<=4096);   // 教學另外載，自己一條上限
+  assert.ok(bytes(['guide.js'])<=4160);   // 教學另外載，自己一條上限；2027-01-01 加譯本標示，由 4096 放寬
   const code = source('flow.js')+source('wear.js');
   const boundary = /innerHTML|setInterval|fetch\(|localStorage|track\(|applyXp|checkAwards|checkAchievements|completionXp|items\.push|\b(?:35|25)\b/;
   assert.doesNotMatch(code,boundary);
@@ -490,7 +490,7 @@ regression('穿上後回原位置與原鈕','target.focus({ preventScroll:true }
   h.ui.reward(prize);
   h.window.scrollY = 463;
   const trigger = h.find('button','試穿帽子');
-  trigger.click(); h.click('只穿上帽子・草帽'); h.click('回到領獎');
+  trigger.click(); h.click('穿上帽子・草帽'); h.click('回到領獎');
   assert.equal(h.scroll.at(-1),463);
   assert.equal(h.focus.at(-1),trigger);
   assert.equal(trigger.textContent,'已穿上・查看');
@@ -511,7 +511,7 @@ regression('領獎時換人由正式視窗接手',"throw new Error('gone');",'re
 regression('單開衣櫃不自動試穿','.find(Boolean);','.find(Boolean) || all[0];',async patch => {
   const h = setup({...patch,wardrobe:true});
   assert.ok(h.has('目前穿搭'));
-  assert.ok(!h.has('只穿上背景'));
+  assert.ok(!h.has('穿上背景'));
   assert.equal(h.calls('wear').length,0);
 },'Wear');
 regression('完成後 done 同步不能蓋掉領獎',"page !== 'reward' && page !== 'done'","page !== 'done'",async patch => {
@@ -555,7 +555,7 @@ regression('領獎更新同步到已開的衣櫃','wear?.update();','',async pat
 });
 regression('卸載連同衣櫃計時器一併收掉','alive = false;\n      wear?.unmount();','alive = false;',async patch => {
   const h = setup(patch);
-  h.ui.reward(prize); h.click('試穿帽子'); h.click('只穿上帽子・草帽');
+  h.ui.reward(prize); h.click('試穿帽子'); h.click('穿上帽子・草帽');
   assert.equal(h.timers.size,1);
   h.ui.unmount();
   assert.equal(h.timers.size,0);
@@ -574,12 +574,12 @@ regression('確認後所有選項鎖定','b.disabled = s.confirmed;','b.disabled
 regression('同部位替換保留另一部位試穿','trial[slot] = i.id;','delete trial.bg; trial[slot] = i.id;',async patch => {
   const items = [bg,hat,{...hat,id:'c',name:'皇冠',emoji:'👑'}], h = setup({...patch,items});
   h.ui.reward({...prize,items}); h.click('試穿背景');
-  h.click('帽子・草帽未穿上'); h.click('帽子・皇冠未穿上');
-  assert.ok(h.has('尚未穿上・帽子、背景'));
-  h.click('只穿上帽子・皇冠');
+  h.click('帽子・草帽點一下試穿'); h.click('帽子・皇冠點一下試穿');
+  assert.ok(h.has('試穿中・帽子、背景'));
+  h.click('穿上帽子・皇冠');
   assert.ok(h.has('背景仍在試穿'));
-  h.click('帽子・草帽未穿上');
-  assert.ok(h.find('button','只穿上帽子・草帽'));
+  h.click('帽子・草帽點一下試穿');
+  assert.ok(h.find('button','穿上帽子・草帽'));
   assert.deepEqual(h.calls('wear'),[['wear','hat','c']]);
   h.ui.unmount();
 },'Wear');
@@ -595,16 +595,16 @@ regression('場景圖失敗時隱藏整個人像框','scene.onerror = () => { bo
   const scene = h.box.visible().find(el => el.className === 'panorama');
   scene.onerror();
   assert.ok(!h.box.visible().some(n => n.className.includes('jh-portrait')));
-  assert.ok(h.has('目前穿搭') && h.find('button','帽子未穿上'));
+  assert.ok(h.has('目前穿搭') && h.find('button','帽子無'));
 },'Art');
 regression('同部位穿上第二件後仍可試穿第一件','trial[slot] = i.id;',
   "if (!actions.worn().outfit[slot]) trial[slot] = i.id;",async patch => {
     const items = [hat,{...hat,id:'c',name:'皇冠',emoji:'👑'}];
     const h = setup({...patch,items});
     h.ui.reward({...prize,items});
-    h.click('試穿帽子'); h.click('帽子・皇冠未穿上'); h.click('只穿上帽子・皇冠');
-    h.click('帽子・草帽未穿上');
-    assert.ok(h.find('button','只穿上帽子・草帽'));
+    h.click('試穿帽子'); h.click('帽子・皇冠點一下試穿'); h.click('穿上帽子・皇冠');
+    h.click('帽子・草帽點一下試穿');
+    assert.ok(h.find('button','穿上帽子・草帽'));
     assert.ok(h.find('button','帽子・皇冠已穿上'));
     assert.deepEqual(h.calls('wear'),[['wear','hat','c']]);
     h.ui.unmount();

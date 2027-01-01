@@ -49,7 +49,7 @@
       if (!rows.length) return;
       const box = add('details', '');
       add('summary', title(rows.length), box);
-      for (const row of rows) add('p', typeof row === 'string' ? row : [row.nodes, row.text].filter(Boolean).join('　'), box);
+      for (const row of rows) add('p', typeof row === 'string' ? row : [row.nodes, row.text].filter(Boolean).join('　').replace(/\s*✦/,'（今天聚焦在這段）'), box);
     }
     fold(guide.outline, n => '段落大綱（共 ' + n + ' 段）');
     fold(guide.hard, n => '難處說明（共 ' + n + ' 條）');
