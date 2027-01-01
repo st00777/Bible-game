@@ -61,7 +61,7 @@ test('章畫站位與文字、通用圖、閱讀圖各層和清單雙向相符',
   vm.runInNewContext(read('ui/home/art.js').replace('window.JourneyArt =','window.tables = { scenes,poses }; window.JourneyArt ='),{ window });
   assert.deepEqual(JSON.parse(JSON.stringify(window.tables)),{ scenes,poses });
   const g = list.通用圖;
-  const fallback = window.JourneyArt.forChapter('DEU4',{ label:g.標題,verseRef:g.看畫提示 });
+  const fallback = window.JourneyArt.forChapter('DEU8',{ label:g.標題,verseRef:g.看畫提示 });
   assert.deepEqual({...fallback},{ plate:path.basename(g.檔名,'.webp'),title:'用章名',look:'用當天金句的出處',alt:g.替代文字,generic:true });
   const reader = vm.runInNewContext(read('ui/reader/scenes.js')+'\nREADER_SCENES');
   const expected = [];
