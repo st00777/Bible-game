@@ -359,7 +359,7 @@ test('檔案大小與畫面邊界', () => {
   assert.ok(bytes(fs.readdirSync('ui/home').filter(f => !flow.includes(f) && !['pages.js','calendar.js','pages.css','pages-data.js','guide.js','entry.css','sheets.css'].includes(f) && /\.(css|js)$/.test(f)))<=40000);
   assert.ok(bytes(['entry.css'])<=1536);   // 登入頁樣式：只有沒登入、沒建角色的人會載
   assert.ok(bytes(['sheets.css'])<=2560);   // 書卷介紹、曠野呼聲的樣式：自己一條上限
-  assert.ok(bytes(['guide.js'])<=4096);   // 教學另外載，自己一條上限
+  assert.ok(bytes(['guide.js'])<=4160);   // 教學另外載，自己一條上限；2027-01-01 加譯本標示，由 4096 放寬
   const code = source('flow.js')+source('wear.js');
   const boundary = /innerHTML|setInterval|fetch\(|localStorage|track\(|applyXp|checkAwards|checkAchievements|completionXp|items\.push|\b(?:35|25)\b/;
   assert.doesNotMatch(code,boundary);

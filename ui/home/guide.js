@@ -72,6 +72,7 @@
       part(tr,'td','cell',now);
     }
     button(paper,from === 'settings' ? '回設定' : '返回','back');
+    fine(paper,'經文取自《新標點和合本》（神版），版權由香港聖經公會代理。');
   }
 
   const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
